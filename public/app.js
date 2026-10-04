@@ -462,20 +462,20 @@ function onHeard(text, conf = 1, how = {}) {
 //   purple  always listening. She answers what starts with (or contains) her name, and nothing else, apart from an
 //           answer she's waiting for: yes or no to something she asked, "okay" to a ringing timer, "next" in a walkthrough.
 //   green   listening for the next thing said, whatever it is, no name needed. Then back to what it was.
-// Tap: listen to the next thing (green). Hold: always listening on or off (purple / grey).
+// Tap: listen to the next thing (green). Double tap, or hold: always listening on or off (purple / grey).
 let micOnce = 0;                                         // until this moment, the next thing she hears is hers whatever it is
 const micMode = () => micOnce > Date.now() || (settings.listen !== "always" && (listening || window.Hearing?.active)) ? "once" : settings.listen === "always" ? "always" : "off";
 function paintMic() {
   const b = $("#micBtn"), m = micMode(); if (b.dataset.mode === m) return;
   b.dataset.mode = m; b.classList.toggle("always", m === "always"); b.classList.toggle("once", m === "once");
-  b.setAttribute("aria-label", m === "always" ? "Always listening for her name. Tap to say one thing without it. Hold to stop listening." : m === "once" ? "Listening for the next thing you say. Tap to cancel." : "Not listening. Tap to say one thing. Hold for always listening.");
+  b.setAttribute("aria-label", m === "always" ? "Always listening for her name. Tap to say one thing without it. Double tap to stop listening." : m === "once" ? "Listening for the next thing you say. Tap to cancel." : "Not listening. Tap to say one thing. Double tap for always listening.");
 }
 setInterval(paintMic, 300);
 function setAlwaysListening(on) {
   settings.listen = on ? "always" : "push"; saveSettings(); micOnce = 0;
   try { $("#setListen").value = settings.listen; } catch {}
   onSettingChange("listen");
-  $("#heard").textContent = on ? `(always listening: start with "${personality?.name || "Nessari"}")` : "(not listening: tap to say one thing, hold for always)";
+  $("#heard").textContent = on ? `(always listening: start with "${personality?.name || "Nessari"}")` : "(not listening: tap to say one thing, double tap for always)";
   paintMic();
 }
 let micHeld = false, micHoldTimer = null, micDownAt = 0;
@@ -485,9 +485,14 @@ $("#micBtn").addEventListener("pointerdown", () => { micHeld = false; micDownAt 
 $("#micBtn").addEventListener("pointerup", () => { clearTimeout(micHoldTimer); if (micDownAt && performance.now() - micDownAt >= 550) micHold(); micDownAt = 0; });
 for (const ev of ["pointerleave", "pointercancel"]) $("#micBtn").addEventListener(ev, () => { clearTimeout(micHoldTimer); micDownAt = 0; });
 $("#micBtn").addEventListener("contextmenu", e => e.preventDefault());
+let micTapAt = 0, micWasAlways = false;
 $("#micBtn").onclick = () => {
   if (micHeld) { micHeld = false; return; }              // (that was a hold, already handled)
   unlockExtras();
+  // A second tap right after the first is a double tap: always listening on (purple), or off again if it was on.
+  // (The first tap has already turned her green; this takes that back and switches instead.)
+  if (Date.now() - micTapAt < 400) { micTapAt = 0; try { navigator.vibrate?.(30); } catch {} setAlwaysListening(!micWasAlways); return; }
+  micTapAt = Date.now(); micWasAlways = settings.listen === "always";
   if (settings.listen === "always") {                    // purple: the next thing needs no name
     micOnce = micOnce > Date.now() ? 0 : Date.now() + 12000;
     if (micOnce && !listening && !window.Hearing?.active) startListening();

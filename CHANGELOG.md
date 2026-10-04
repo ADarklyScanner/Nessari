@@ -2,12 +2,15 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-04 · v0.40.1 · Double tap for purple
+- Double tap the talk circle to switch always listening on (purple) or off (grey). A single tap is still "the next thing I say" (green), and holding still works too.
+
 ## 2026-10-04 · v0.40 · The talk circle: grey, purple, green
 The circle by the chat box now shows how she's listening, and she answers accordingly.
 - **Grey: not listening.** She answers nothing that's said. Typing still works.
 - **Purple: always listening.** She answers what has her name in it ("Nessari, what time is it") and nothing else. Someone looking at her no longer counts, and neither do the things said right after she speaks; those two rules are how the TV kept getting answered. The only things that get through without her name are answers she is waiting for: yes or no to something she just asked, "okay" to a ringing timer, "next" in a walkthrough.
 - **Green: the next thing you say,** whatever it is, no name needed. Then it goes back to what it was: grey if it was grey, purple if it was purple.
-- **Tap** the circle to say one thing (green). Tap again to cancel. **Hold** it for half a second to switch always listening on or off (purple / grey).
+- **Tap** the circle to say one thing (green). Tap again to cancel. **Double tap** it to switch always listening on or off (purple / grey); holding it for half a second does the same.
 - Settings > Hearing still has "What she answers" if you want the looser way back (her name, a look, or a follow-up), or everything.
 - With Darkly: a spoken reply to it needs her name too ("Nessari, yes"), or a tap first. Typed replies are unchanged.
 - Tested here in a browser with a mouse. The hold has not been tried with a finger on the phone.
