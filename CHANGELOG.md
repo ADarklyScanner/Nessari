@@ -2,6 +2,15 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-04 · v0.33.1 · A timer you can turn off
+Your check-up showed what happened. She heard "turn off the one minute timer", and because the sentence had "one minute timer" in it, she set a second timer. Then both rang, and "shut that one off" wasn't on her short list of words that stop a ringing timer.
+- **Turning one off never sets one.** Anything that starts with turn off, shut, stop, cancel, kill and so on can't start a timer.
+- **Cancel it however you say it.** "Turn off the timer", "turn the timer off", "shut off the one minute timer", "cancel that", "never mind", "turn it off". "The one minute timer" finds it by how long it was set for. With only one timer, that's the one she cancels.
+- **While it's ringing, anything that means "enough" stops it:** "shut that one off", "make it stop", "that's enough", "I heard you". No name needed.
+- **A tap anywhere on her screen stops it,** whatever she did or didn't hear.
+- She says "timer set for 1 minute", not "60 seconds".
+- Tested here by replaying the exact sentences from your check-up. The first one came through as "Hello to the one minute timer"; she still set it, but her ears clipped or misheard the first words, and that part isn't fixed.
+
 ## 2026-10-04 · v0.33 · The rest of the list: volume, brightness, notifications, weather, look-ups
 The last of "add all of it". The first three are the phone's own and work with no internet. Weather and look-ups are the only two that need it, and neither needs an account or a key. All of them are done on the spot without her brain (`public/phone.js`).
 - **Volume.** "Volume up", "quieter", "volume to 60 percent", "mute", "full volume", "how loud are you".

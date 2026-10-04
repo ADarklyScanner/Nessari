@@ -143,7 +143,7 @@
   Q.dateWords = (ms, withYear = false) => { const d = new Date(ms); return `${DAYS[d.getDay()][0].toUpperCase() + DAYS[d.getDay()].slice(1)}, ${MONTHS[d.getMonth()][0].toUpperCase() + MONTHS[d.getMonth()].slice(1)} ${ordinal(d.getDate())}${withYear ? " " + d.getFullYear() : ""}`; };
   Q.span = s => {
     s = Math.max(0, Math.round(s));
-    if (s < 90) return s + (s === 1 ? " second" : " seconds");
+    if (s < 90 && s !== 60) return s + (s === 1 ? " second" : " seconds");
     const dys = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.round(s % 3600 / 60), parts = [];
     if (dys) parts.push(dys + (dys === 1 ? " day" : " days"));
     if (h) parts.push(h + (h === 1 ? " hour" : " hours"));
@@ -242,6 +242,7 @@
   const yours = s => String(s).replace(/\bmy\b/gi, "your").replace(/\bi'm\b/gi, "you're").replace(/\bi am\b/gi, "you are").replace(/\bmyself\b/gi, "yourself").replace(/\bme\b/gi, "you").replace(/\bi\b/g, "you");
   Q.add = ({ at, label = "", kind = "timer", repeat = "" }) => {
     const r = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), at, label: String(label).slice(0, 120), kind, repeat, made: Date.now() };
+    if (kind === "timer") r.secs = Math.round((at - r.made) / 1000);
     Q.reminders.push(r); Q.reminders.sort((a, b) => a.at - b.at); save(); arm(); return r;
   };
   Q.remove = r => { const i = Q.reminders.indexOf(r); if (i >= 0) Q.reminders.splice(i, 1); if (Q.ringing === r) Q.ringing = null; save(); arm(); };
@@ -270,6 +271,11 @@
     else if (Q.ringing === r) done(r);
     arm();
   }
+  // A tap anywhere on her stops whatever is ringing, whatever she did or didn't hear.
+  if (typeof document !== "undefined") document.addEventListener("pointerdown", () => {
+    const r = Q.ringing; if (!r) return;
+    done(r); try { speechSynthesis.cancel(); transcriptLine("bot", "Okay."); } catch {}
+  }, true);
   function done(r) {
     if (Q.ringing === r) Q.ringing = null;
     if (r.repeat) { r.at = Q.nextAfter(r); delete r.rang; Q.reminders.sort((a, b) => a.at - b.at); save(); arm(); }
@@ -281,8 +287,45 @@
   Q.isAck = text => {
     const low = String(text).toLowerCase().replace(/[^a-z' ]+/g, " ").trim(), words = low.split(/\s+/).filter(Boolean);
     if (/^(?:hey |ok(?:ay)? )?(?:nessari )?snooze\b/.test(low)) return true;
-    return words.length > 0 && words.length <= 6 && CORE.test(low) && words.every(w => ACK.has(w));
+    if (words.length > 0 && words.length <= 6 && CORE.test(low) && words.every(w => ACK.has(w))) return true;
+    // While something is ringing he shouldn't have to find the right words: "shut that one off", "turn off the one
+    // minute timer", "make it stop", "that's enough". (Still not any sentence at all, so the TV doesn't answer for him.)
+    return !!Q.ringing && words.length <= 10 && STOP_IT.test(low);
   };
+  const STOP_IT = /\b(?:off|stop|stopped|quiet|enough|silence|hush|shush|shut|cancel|dismiss|kill|end it|knock it|cut it|i hear you|i heard you|heard you|i know|go away)\b/;
+  const OFF_VERB = "cancel|stop|delete|clear|remove|kill|end|silence|dismiss|turn off|shut off|switch off|shut down|get rid of|never ?mind|forget(?: about)?";
+  const secsOf = r => r.secs || Math.round((r.at - (r.made || r.at)) / 1000);
+  // "cancel the timer", "turn off the one minute timer", "shut the pizza timer off", "turn that off" -> what she says, or null
+  function cancelJob(low) {
+    let m, kind = "", label = "", all = false;
+    if ((m = low.match(new RegExp(`^(?:${OFF_VERB})\\s+(all|every|the|my|that|this)?\\s*(?:of )?(?:the |my )?(.*?)\\s*(timers?|reminders?|alarms?)$`)))) { all = /all|every/.test(m[1] || "") || /s$/.test(m[3]); label = m[2]; kind = m[3]; }
+    else if ((m = low.match(/^(?:turn|shut|switch|cut)\s+(all |every |the |my |that |this )?(?:of )?(?:the |my )?(.*?)\s*(timers?|reminders?|alarms?)\s+off$/))) { all = /all|every/.test(m[1] || "") || /s$/.test(m[3]); label = m[2]; kind = m[3]; }
+    else if (/^(?:(?:turn|shut|switch|cut) (?:it|that|this|that one|this one|them) off|(?:turn|shut|switch) off (?:it|that|this|that one|this one)|(?:cancel|stop|kill|end|delete) (?:it|that|this|that one|this one)|never ?mind(?: that| it)?|forget (?:it|that))$/.test(low)) {
+      // no word for what: the thing he set in the last few minutes, or the only timer there is
+      const fresh = Q.reminders.filter(r => Date.now() - (r.made || 0) < 180000).sort((a, b) => b.made - a.made)[0], timers = Q.reminders.filter(r => r.kind === "timer");
+      const one = fresh || (timers.length === 1 ? timers[0] : null);
+      if (!one) return null;
+      Q.remove(one); return `Cancelled ${said(one)}.`;
+    } else return null;
+    kind = kind.replace(/s$/, ""); label = label.replace(/-/g, " ").replace(/\b(?:one|ones|first|last|other)$/, "").trim();
+    const ofKind = Q.reminders.filter(r => r.kind === kind);
+    if (!ofKind.length) return `There's no ${kind} set.`;
+    let pick = ofKind;
+    if (label && !all) {
+      const d = Q.duration(label) || Q.duration(label + "s");               // "the one minute timer", "the 10 minute timer"
+      pick = ofKind.filter(r => (r.label || "").toLowerCase().includes(label) || d && Math.abs(secsOf(r) - d.seconds) <= 1);
+      if (!pick.length) {                                                    // no such name: with only one, that's the one he means
+        if (ofKind.length > 1) return `Which one? You have ${ofKind.map(describe).join("; ")}.`;
+        pick = ofKind;
+      }
+    }
+    if (!all) pick = [pick[0]];
+    pick.forEach(Q.remove);
+    return pick.length === 1 ? `Cancelled ${said(pick[0])}.` : `Cancelled ${pick.length} ${kind}s.`;
+  }
+  const said = r => r.kind === "alarm" ? "the alarm" : r.kind === "timer" ? "the " + (r.label && r.label !== "timer" ? r.label + " " : "") + "timer" : "the reminder" + (r.label ? ": " + yours(r.label) : "");
+  // "cancel the timer" needs no name in front of it when there is one to cancel
+  Q.expecting.push(text => { const low = clean(text).toLowerCase(); return Q.reminders.length > 0 && /\b(?:timers?|alarms?|reminders?)\b/.test(low) && new RegExp(`^(?:${OFF_VERB}|turn|shut|switch)\\b`).test(low); });
   async function loadReminders() {
     try { const j = JSON.parse(await readFile(FILE)); if (Array.isArray(j)) Q.reminders = j.filter(r => r && r.at); } catch {}
     loaded = true;
@@ -365,13 +408,15 @@
       }
       if (Q.isAck(raw)) { done(r); return r.kind === "timer" ? "Okay." : "Got it."; }
     }
+    { const c = cancelJob(low); if (c) return c; }
+    const undoing = new RegExp(`^(?:${OFF_VERB}|turn|shut|switch|cut|no more|don'?t|do not|not)\\b|\\boff$`).test(low);
 
     // ---- timers ----
-    if ((m = low.match(/^(?:set|start|make|create|put|give me)?\s*(?:a |an |another |the )?(?:(.+?)\s+)?timer\b\s*(?:for|of|to)?\s*(.*)$/)) && (Q.duration(m[2]) || Q.duration(m[1] || ""))) {
+    if ((m = low.match(/^(?:set|start|make|create|put|give me)?\s*(?:a |an |another |the )?(?:(.+?)\s+)?timer\b\s*(?:for|of|to)?\s*(.*)$/)) && !undoing && (Q.duration(m[2]) || Q.duration(m[1] || ""))) {
       const inFront = !Q.duration(m[2]) && Q.duration(m[1] || "");          // "a 10 minute timer"
       const d = Q.duration(m[2]) || inFront;
       let label = inFront ? "" : (m[1] || "").replace(/^(?:a|an|the|new|another)\s+/, "");
-      const after = !inFront ? m[2].replace(d.text, "").replace(/^\s*(?:for|called|named|to)?\s*(?:the|my)?\s*/, "").replace(/\bminute\b|\bhour\b/g, "").trim() : "";
+      const after = !inFront ? Q.digits(m[2]).toLowerCase().replace(d.text, "").replace(/^\s*(?:for|called|named|to)?\s*(?:the|my)?\s*/, "").replace(/\bminute\b|\bhour\b/g, "").trim() : "";
       if (after && !Q.duration(after)) label = after;
       const r = Q.add({ at: now + d.seconds * 1000, label: label || "timer", kind: "timer" });
       return `${label ? label[0].toUpperCase() + label.slice(1) + " timer" : "Timer"} set for ${Q.span(d.seconds)}.`;
@@ -400,14 +445,6 @@
     }
     if (/^(?:what(?:'s| is| are)?|list|show|tell me|do i have|any|read)(?: me)?(?: all)?(?: of)?(?: my| the| any)? ?(?:timers?|reminders?|alarms?)(?: (?:set|do i have|are there|running|going))?$/.test(low)) {
       return Q.reminders.length ? `You have ${Q.reminders.length === 1 ? "one thing" : Q.reminders.length + " things"} set: ${Q.reminders.map(describe).join("; ")}.` : "Nothing is set.";
-    }
-    if ((m = low.match(/^(?:cancel|stop|delete|clear|remove|kill|turn off)\s+(all|every|the|my|that)?\s*(?:of )?(?:the |my )?(.*?)\s*(timers?|reminders?|alarms?)$/))) {
-      const kind = m[3].replace(/s$/, ""), all = /all|every/.test(m[1] || "") || /s$/.test(m[3]), label = m[2].trim();
-      let pick = Q.reminders.filter(r => r.kind === kind && (!label || r.label.toLowerCase().includes(label)));
-      if (!pick.length) return `There's no ${label ? label + " " : ""}${kind} set.`;
-      if (!all) pick = [pick[0]];
-      pick.forEach(Q.remove);
-      return pick.length === 1 ? `Cancelled ${kind === "alarm" ? "the alarm" : kind === "timer" ? "the " + (pick[0].label !== "timer" ? pick[0].label + " " : "") + "timer" : "the reminder" + (pick[0].label ? ": " + yours(pick[0].label) : "")}.` : `Cancelled ${pick.length} ${kind}s.`;
     }
 
     // ---- the time and the date ----
