@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-03 · v0.28.1 · She doesn't talk about the heat. At all.
+- She no longer says anything about the phone being hot, at any temperature. She still eases off and switches to the stick figure when it's bad; that goes in the log, not out of her mouth.
+- Her old complaints about heat, the battery and the charger are taken out of her chat history once, automatically. A small brain copies what it sees itself having said, so while they were in there she kept at it even after the cause was removed. Things she said on her own are removed whole; in an answer to you only the offending sentences are.
+
 ## 2026-10-03 · v0.28 · She listens for herself (no beeps), and stops going on about the heat
 v0.27 made the listening worse, not better. The beeps (one to start, one to stop, over and over), the lost first words and the cutting off mid-sentence all come from the same place: the phone's speech service being started and stopped. Muting it didn't work and restarting it faster made it worse. So in her own app she no longer uses that service to listen.
 - **She holds the microphone open herself.** Nothing starts or stops, so there is nothing to beep. She keeps the last second of sound at all times, so when she notices you talking the first word is already recorded. She waits 1.4 seconds of silence before deciding you've finished, so a pause for breath doesn't cut you off. Then her own offline recognizer (the one `robot-hearing-setup` installed) turns the recording into words. She keeps listening while it works, so a second sentence isn't lost.

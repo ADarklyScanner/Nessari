@@ -1135,6 +1135,27 @@ function saveConversation() {
   if (!convSlug) return;
   writeFile(convPath(convSlug), JSON.stringify(history.slice(-60))).catch(() => {});
 }
+// Once: take her old complaints about heat, the battery and the charger out of the chat she re-reads before every
+// reply. A small brain copies what it sees itself having said, so as long as they were in there she kept at it.
+// Things she said by herself go completely (with the prompt that caused them); in an answer to him only the
+// offending sentences go.
+const HEAT_TALK = /\b(?:hot|heat\w*|overheat\w*|temperature|degrees|cool(?:er|ing)?(?: place| spot| down| off)?|charger|charging|plug(?:ged)? (?:me )?in|battery|\d{1,3} ?(?:%|percent))\b/i;
+function scrubHeatTalk() {
+  if (settings.heatScrubbed) return;
+  settings.heatScrubbed = 1; saveSettings();
+  const out = []; let removed = 0;
+  for (let i = 0; i < history.length; i++) {
+    const m = history[i], text = typeof m.content === "string" ? m.content : "";
+    if (m.role === "user" && m.auto && history[i + 1]?.role === "assistant" && (HEAT_TALK.test(text) || HEAT_TALK.test(String(history[i + 1].content)))) { i++; removed += 2; continue; }
+    if (m.role === "assistant" && text && HEAT_TALK.test(text)) {
+      const kept = (text.match(/[^.!?…]+[.!?…]*\s*/g) || [text]).filter(x => !HEAT_TALK.test(x)).join("").trim();
+      removed++;
+      const c = { ...m, content: kept || "Mm." }; delete c.x; out.push(c); continue;
+    }
+    out.push(m);
+  }
+  if (removed) { history = out; try { lastLocalExact = null; } catch {} saveConversation(); logEvent("auto", { detail: `took ${removed} old lines about heat, battery and the charger out of her chat history` }); }
+}
 async function loadConversation() {
   convSlug = slugOf(personality?.name);
   history = [];
@@ -1142,6 +1163,7 @@ async function loadConversation() {
   catch {                                     // first time: bring over the old single conversation file
     try { const h = JSON.parse(await readFile("conversation.json")); if (Array.isArray(h) && h.length) { history = h; saveConversation(); await writeFile("conversation.json", "[]"); } } catch {}
   }
+  scrubHeatTalk();
   $("#transcript").innerHTML = "";
   for (const m of history.slice(-30)) transcriptLine(m.auto ? "act" : m.role === "user" ? "me" : "bot", m.content);
   scrollChat();

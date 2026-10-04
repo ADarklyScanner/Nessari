@@ -32,14 +32,10 @@
       P.level = level; P.base = SLOW[level]; P.why = why;
       try { window.Face?.fps?.(P.base >= 4 ? 15 : P.base >= 2 ? 20 : 30); } catch {}
       try { if (temp != null || thermal) window.Stick?.auto(P.base >= 4 && /hot/.test(why)); } catch {}   // hot: the stick figure takes over from the full face
-      // She only speaks up about it when it's serious (very hot, or nearly flat), and not more than once an hour.
-      // Easing off a bit is noted in the log and otherwise kept to herself: nobody wants a running commentary.
+      // She never talks about it. Heat is her business to manage, not his to hear about: she eases off, switches
+      // to the stick figure when it's bad, and writes it in the log. (She used to announce it, and it became the
+      // only thing she ever said.)
       if (typeof logEvent === "function") logEvent("auto", { detail: `power level: ${level}${why ? " (" + why + ")" : ""}` });
-      if (worse && level === "critical" && now() - (P.toldAt || 0) > 3600000) {
-        P.toldAt = now();
-        window.Mind?.event("power", `you slowed your senses down because ${why}`, { source: "FELT", salience: 0.45 });
-        if (typeof react === "function") react("power-" + level, `you've slowed your eyes and ears down because ${why}. Mention it once, in one short sentence, then drop it`, 60);
-      }
     }
     // hours left, from the drain over the last half hour or so
     if (b) {
