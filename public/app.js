@@ -9,7 +9,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /* ================= settings ================= */
 const DEFAULTS = { brain: "auto", listen: "push", wake: "", voice: "", rate: 1.05, pitch: 1.1, facing: "user", tipStop: true,
-  auto: "normal", chatter: "offline", hearing: "auto", faces: true, tags: true, nfc: false, autoPhoto: false, offListen: true, lockCard: true, hands: true, light: false, autoLight: true, lightColor: "white", lightUi: false, react: true, night: true, autoMove: false, track: true, ears: true, qr: true, vision: true, eyeMode: "motion", muted: false, voiceStyle: "normal" };
+  auto: "normal", chatter: "offline", hearing: "auto", faces: true, tags: true, nfc: false, autoPhoto: false, offListen: true, lockCard: true, hands: true, attend: "addressed", light: false, autoLight: true, lightColor: "white", lightUi: false, react: true, night: true, autoMove: false, track: true, ears: true, qr: true, vision: true, eyeMode: "motion", muted: false, voiceStyle: "normal" };
 const hadSettings = localStorage.getItem("robot-settings") !== null;
 let settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("robot-settings") || "{}") };
 if (!hadSettings && window.NessariApp) settings.listen = "always";      // in her own app she listens all the time unless told otherwise
@@ -401,9 +401,28 @@ function resumeListening() {
   pausedForSpeech = false;
 }
 let styleOnce = null;                                    // a voice style for just the next reply (whisper back to a whisper)
+// Listening all the time, she hears everything in the room: a video, the TV, people talking to each other. She
+// used to hand every sentence of it to her brain, which is how a video about bike bearings got a running commentary
+// and the phone cooked. Now she answers what is meant for her:
+//   her name is in it, or someone is looking at her, or it's one of the next two things said right after she
+//   answered him (so a conversation doesn't need her name every time).
+const convo = { open: false, follows: 0 };
+const lookedAtMe = () => { const V = window.Vision; return !!(V?.available && settings.vision && V.faces > 0 && (V.lookingAtMe || performance.now() - (V.lookedAt || -1e9) < 4000)); };
+const followingUp = () => convo.open && convo.follows < 2 && Date.now() - (window.lastSpokeAt || 0) < 20000;
+function meantForMe(text) {
+  if (settings.attend === "all") return "all";
+  if (window.Dark?.saysName(text)) { convo.open = true; convo.follows = 0; return "name"; }
+  if (!document.hidden && lookedAtMe()) { convo.open = true; convo.follows = 0; return "look"; }
+  if (followingUp()) { convo.follows++; return "follow"; }
+  convo.open = false; return "";
+}
+// (for her hearing: when only her name could make a sentence hers, a long one needn't be worked out to the end)
+window.onlyMyNameCounts = () => settings.listen === "always" && settings.attend !== "all" && !settings.wake.trim() && !(!document.hidden && lookedAtMe()) && !followingUp();
 function onHeard(text, conf = 1, how = {}) {
-  // Screen off: she can't see who's talking, so she only answers to her name (or while a conversation is going).
-  if (document.hidden && window.Dark && !Dark.forMe(text)) { logEvent("auto", { detail: "screen off, heard something not addressed to her: " + text.slice(0, 80) }); return; }
+  if (settings.listen === "always" && !settings.wake.trim() && !how.direct) {
+    const why = meantForMe(text);
+    if (!why) { logEvent("auto", { where: "ears", detail: "heard, but not said to her: " + text.slice(0, 80) }); return; }
+  }
   if (settings.listen === "always" && settings.wake.trim()) {
     const w = settings.wake.trim().toLowerCase();
     const i = text.toLowerCase().indexOf(w);
@@ -2371,7 +2390,7 @@ function onSettingChange(key) {
   refreshChips();
 }
 bindSetting("#setBrain", "brain"); bindSetting("#setChatter", "chatter"); bindSetting("#setHearing", "hearing");
-bindSetting("#setFaces", "faces"); bindSetting("#setTags", "tags"); bindSetting("#setNfc", "nfc"); bindSetting("#setHands", "hands"); window.Hands?.show(settings.hands); bindSetting("#setOffListen", "offListen"); bindSetting("#setAutoLight", "autoLight"); bindSetting("#setLight", "light");
+bindSetting("#setFaces", "faces"); bindSetting("#setTags", "tags"); bindSetting("#setNfc", "nfc"); bindSetting("#setHands", "hands"); window.Hands?.show(settings.hands); bindSetting("#setOffListen", "offListen"); bindSetting("#setAutoLight", "autoLight"); bindSetting("#setLight", "light"); bindSetting("#setAttend", "attend");
 for (const c of ["white", "gray", "dim", "purple", "pink", "red", "orange", "yellow", "green", "cyan", "blue"]) $("#setLightColor").append(new Option(c === "dim" ? "dim grey (darkest)" : c, c));
 bindSetting("#setLightColor", "lightColor");
 // sliders show their number

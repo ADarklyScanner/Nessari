@@ -125,20 +125,34 @@
     try { if (!rec) $("#heard").textContent = "(working out what you said…)"; } catch {}
     let text = "";
     const secs = (blocks.reduce((n, b) => n + b.length, 0) / inRate).toFixed(1);
+    let skipped = false;
     try {
       const name = (typeof personality !== "undefined" && personality?.name) || "";
-      const r = await fetch("/api/hear" + (name ? "?name=" + encodeURIComponent(name) : ""), { method: "POST", headers: { "content-type": "audio/wav" }, body: toWav(blocks, inRate) });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || "hearing failed (" + r.status + ")");
-      text = (j.text || "").trim(); H.lastMs = j.ms;
+      const hear = async bl => {
+        const r = await fetch("/api/hear" + (name ? "?name=" + encodeURIComponent(name) : ""), { method: "POST", headers: { "content-type": "audio/wav" }, body: toWav(bl, inRate) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || "hearing failed (" + r.status + ")");
+        H.lastMs = (H.lastMs || 0) + (j.ms || 0); return (j.text || "").trim();
+      };
+      H.lastMs = 0;
+      // A long stretch of talk that only her name could make hers (a video, the TV, a conversation across the room):
+      // work out the first few seconds only. If her name isn't in them, the rest isn't worth the processor.
+      const headBlocks = Math.ceil(6.5 * inRate / (blocks[0]?.length || 4096));
+      if (blocks.length > headBlocks * 1.25 && window.onlyMyNameCounts?.()) {
+        const head = await hear(blocks.slice(0, headBlocks));
+        if (window.Dark?.saysName(head)) text = await hear(blocks);
+        else { skipped = true; text = head; }
+      } else text = await hear(blocks);
     } catch (e) { H.lastError = e.message; try { logEvent("error", { where: "offline hearing", detail: e.message }); $("#heard").textContent = "(couldn't work out what you said: " + e.message + ")"; } catch {} }
-    try { logEvent("auto", { where: "ears", detail: `clip of ${secs}s (level ${(lv.level || 0).toFixed(4)}, room ${(lv.floor || 0).toFixed(4)}) -> ${text ? '"' + text.slice(0, 80) + '"' : "no words"}${H.lastMs ? " in " + H.lastMs + " ms" : ""}` }); } catch {}
+    try { logEvent("auto", { where: "ears", detail: `clip of ${secs}s (level ${(lv.level || 0).toFixed(4)}, room ${(lv.floor || 0).toFixed(4)}) -> ${text ? '"' + text.slice(0, 80) + '"' : "no words"}${skipped ? " (long, her name wasn't at the start: the rest wasn't worked out)" : ""}${H.lastMs ? " in " + H.lastMs + " ms" : ""}` }); } catch {}
+    if (skipped) { H.state = H.active ? "listening" : "idle"; idleSince = now(); try { if (!rec) { listening = false; setFaceState("listening", false); $("#heard").textContent = ""; } } catch {} return; }
     H.state = H.active ? "listening" : "idle"; idleSince = now();
     try { if (!rec) { listening = false; setFaceState("listening", false); $("#heard").textContent = text; } } catch {}
     if (!text) { if (H.oneShot) H.stop(); return; }
     H.heardCount++; H.lastError = ""; try { hearState.lastHeardAt = Date.now(); } catch {}
+    const wasOneShot = !!H.oneShot;
     if (H.oneShot) H.stop();
-    try { onHeard(text, 0.9, lv); } catch (e) { console.error(e); }
+    try { onHeard(text, 0.9, { ...lv, direct: wasOneShot }); } catch (e) { console.error(e); }
   }
 
   // ---- the hearing test: record a few seconds no matter what, and say what was in it ----

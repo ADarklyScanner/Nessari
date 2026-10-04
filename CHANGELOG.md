@@ -2,6 +2,13 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-03 · v0.29 · She answers you, not the video
+Your check-up showed what was going on. Her own hearing works: it wrote down "no complex setup, no expertise" and "So we bought new bearings as well. If we could have done this conversion we would have, but we didn't have time…" correctly. But those are a video playing in the room. Listening all the time, she handed every sentence she heard to her brain: a 25-second stretch of a bike video took 7 seconds to write down and then a full answer from the offline brain (it worked 61 of the last 180 seconds). That is the "expensive and useless": the phone cooking to comment on a video nobody asked her about.
+- **She answers what's meant for her.** With "listening all the time" she now answers when her name is in it (spelled however the recognizer hears it), when someone is looking at her (if her eyes are on), or for the next two things said within 20 seconds of her answering you, so a conversation doesn't need her name every sentence. Everything else she hears and lets go. Tapping the mic or typing is always for her.
+- **Long background talk isn't worked out.** When only her name could make something hers and it runs longer than about eight seconds, she works out just the first six and a half. If her name isn't there she drops the rest.
+- Settings > Voice and hearing > "What she answers" switches back to "Everything she hears".
+- The log line for these reads "heard, but not said to her".
+
 ## 2026-10-03 · v0.28.1 · She doesn't talk about the heat. At all.
 - She no longer says anything about the phone being hot, at any temperature. She still eases off and switches to the stick figure when it's bad; that goes in the log, not out of her mouth.
 - Her old complaints about heat, the battery and the charger are taken out of her chat history once, automatically. A small brain copies what it sees itself having said, so while they were in there she kept at it even after the cause was removed. Things she said on her own are removed whole; in an answer to you only the offending sentences are.

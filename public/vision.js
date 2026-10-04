@@ -195,7 +195,7 @@ function onFaces(r) {
   // looking at her: nose centered between the outer eye corners
   const nose = m.lm[1], le = m.lm[33], re = m.lm[263];
   const yaw = (nose.x - (le.x + re.x) / 2) / Math.max(0.01, Math.abs(re.x - le.x));
-  const was = V.lookingAtMe; V.lookingAtMe = Math.abs(yaw) < 0.18;
+  const was = V.lookingAtMe; V.lookingAtMe = Math.abs(yaw) < 0.18; if (V.lookingAtMe) V.lookedAt = now();
   if (was && !V.lookingAtMe) V.emit("look_away"); if (!was && V.lookingAtMe) V.emit("look_at");
 
   // nods and head shakes: back-and-forth of the nose relative to the face box
