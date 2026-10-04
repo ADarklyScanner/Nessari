@@ -147,7 +147,7 @@
     return `Yes, I'm linked to Darkly Agent${nick() && !/^\d/.test(nick()) ? ", the one at " + nick() : ""}. Say "ask Darkly" and what you want, and I'll pass it on and read you the answer. It can ask me for things too, and I check with you before I do anything that changes something.`;
   };
   // one line for her brains, so they don't deny knowing it
-  A.line = () => A.status?.configured ? `You're linked to Darkly Agent${nick() ? ` (he may also call it "${nick()}")` : ""}, his own assistant app that runs his trading, leads and schedules. When he says "ask Darkly ...", that is passed on for you and the answer comes back; you can't call it yourself, and you don't know what it knows. It can ask you to do things, and you check with him first.` : "";
+  A.line = () => A.status?.configured ? `You're linked to Darkly Agent${nick() ? ` (he may also call it "${nick()}")` : ""}, his own assistant app that runs his trading, leads and schedules. When he says "ask Darkly ...", that is passed on for you and the answer comes back, and for a couple of minutes afterwards his replies go to it too. You can't call it yourself, and you don't know what it knows: if he wants something from it, tell him to say "ask Darkly" and then what he wants. It can ask you to do things, and you check with him first.` : "";
   if (window.Quick) Quick.before.push(async (text, low) => {
     const name = `(?:the )?(?:dark ?l(?:y|ey|ee|ie)(?: agent)?|my agent|the agent${nick() ? "|" + nick().replace(/[^a-z0-9 ]/gi, "") : ""})`;
     if (new RegExp(`^(?:are you|you|is it|are we) (?:still )?(?:connected|linked|hooked up|talking|paired|synced)(?: up)? (?:to|with) ${name}\\b.*$`, "i").test(low)
@@ -157,23 +157,78 @@
   });
   let askedAboutAt = 0;
 
-  // ---- "ask Darkly ..." ----
-  // the agent writes for a screen (headings, bullets, bold); she reads it out as sentences
-  const plain = s => String(s).replace(/```[\s\S]*?```/g, " ").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[*_#`>|]+/g, "").split(/\n+/).map(l => l.replace(/^\s*(?:[-•]|\d+[.)])\s+/, "").trim()).filter(Boolean)
-    .map(l => /[.!?:;,]$/.test(l) ? l : l + ".").join(" ").replace(/\s{2,}/g, " ").trim();
-  if (window.Quick) Quick.after.push(async (text) => {
-    const m = text.match(/^(?:ask|tell|have|get) (?:the )?(?:dark ?l(?:y|ey|ee|ie)(?: agent)?|agent)[,:]?\s+(?:to\s+)?(.{3,})$/i) || text.match(/^dark ?l(?:y|ey|ee|ie)(?: agent)?[,:]\s*(.{3,})$/i);
-    if (!m) return null;
+  // ---- "ask Darkly ..." and the conversation that follows ----
+  // The agent writes for a screen (headings, bullets, bold, tables, ticks). She reads it out as sentences.
+  const plain = s => {
+    const lines = String(s).replace(/```[\s\S]*?```/g, " ").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").split(/\n+/), out = [];
+    for (let k = 0; k < lines.length; k++) {
+      let l = lines[k];
+      if (/^[\s|:+-]{3,}$/.test(l)) continue;                                              // the rule under a table's heading
+      if (/\|/.test(l) && /^[\s|:+-]{3,}$/.test(lines[k + 1] || "")) continue;             // the table's heading itself
+      if (/\|/.test(l)) l = l.split("|").map(c => c.trim()).filter(Boolean).join(", ");      // a table row: its cells, one after another
+      l = l.replace(/[*_#`>]+/g, "").replace(/[←-⇿⌀-➿⬀-⯿️]|[\u{1F000}-\u{1FAFF}]/gu, "").replace(/^\s*(?:[-•]|\d+[.)])\s+/, "").replace(/\s+—\s+/g, ", ").replace(/\s{2,}/g, " ").trim();
+      if (l) out.push(/[.!?:;,]$/.test(l) ? l : l + ".");
+    }
+    return out.join(" ").replace(/\s{2,}/g, " ").trim();
+  };
+  A.plain = plain;
+  // Once he's asked Darkly something, what he says next is for Darkly too (its "want me to run it?" needs his "yes"),
+  // until he says thanks, taps the chip away, or two minutes pass. Her own quick jobs (a timer, the time) still work.
+  A.thread = { until: 0 };
+  const inThread = () => Date.now() < A.thread.until;
+  function chip() {
+    let el = document.querySelector("#agentChip");
+    if (!inThread()) { el?.remove(); return; }
+    if (!el) { el = document.createElement("button"); el.id = "agentChip"; el.onclick = () => endThread(); document.body.appendChild(el); }
+    el.textContent = "Talking to Darkly  ✕";
+  }
+  const endThread = () => { A.thread.until = 0; chip(); };
+  setInterval(chip, 5000);
+  async function toDarkly(message) {
     if (!A.status?.configured) return "Darkly Agent isn't connected on this phone yet. It's in Settings, Phone, Darkly Agent.";
-    try { speak("Asking Darkly."); } catch {}
-    let r; try { r = await api("/api/darkly/ask", { method: "POST", body: JSON.stringify({ message: m[1] }) }); } catch (e) { return e.message; }
+    $("#heard").textContent = "asking Darkly…";
+    let r; try { r = await api("/api/darkly/ask", { method: "POST", body: JSON.stringify({ message }) }); } catch (e) { return e.message; } finally { try { $("#heard").textContent = ""; } catch {} }
     const full = plain(r.reply); if (!full) return "Darkly didn't say anything.";
+    A.thread.until = Date.now() + (/\?\s*$/.test(full) ? 180000 : 120000); chip();
     const bits = full.split(/(?<=[.!?])\s+/); let out = "";
     for (const b of bits) { if (out.length + b.length > 520) break; out += (out ? " " : "") + b; }
     out = out.trim() || full.slice(0, 500);
-    if (out.length < full.length - 5) { transcriptLine("act", "Darkly: " + full.slice(0, 4000)); return out + " … The rest is in the chat."; }
+    if (out.length < full.length - 5) {
+      transcriptLine("act", "Darkly: " + full.slice(0, 4000));
+      const last = bits[bits.length - 1];                    // if it ended by asking him something, he should hear that part
+      return out + (/\?$/.test(last) && !out.endsWith(last) ? " … " + last : " … The rest is in the chat.");
+    }
     return out;
-  });
+  }
+  let nested = false;
+  if (window.Quick) {
+    // a reply while the conversation with Darkly is open
+    Quick.before.push(async (text, low, raw) => {
+      if (nested || !inThread() || A.waiting || Quick.ringing) return null;
+      const said = String(raw).trim().toLowerCase().replace(/[.!?,]+$/, "");
+      if (/^(?:thanks|thank you|that'?s all|that is all|never ?mind|forget it|stop|done|ok(?:ay)?,? thanks|ok(?:ay)?,? thank you|bye|we'?re done|end|that'?s it)$/.test(said)) { endThread(); return "Okay."; }
+      if (!text) return null;
+      nested = true; let mine = null; try { mine = await Quick.handle(raw); } catch {} finally { nested = false; }
+      if (mine) return mine;                                  // one of her own jobs (a timer, the time, a list): hers
+      // A bare "yes" that she HEARD could have come from the TV, and Darkly may act on it (run the auto-trader).
+      // So a heard yes is read back first. A typed one, and anything longer, goes straight through.
+      const spoken = !!window.inputHeard;
+      if (spoken && low.split(/\s+/).length <= 3 && YES.test(text)) {
+        const line = `Tell Darkly "${text}"?`;
+        transcriptLine("bot", line); card(line); const answer = hear(20000, true);
+        try { await speak(line); window.lastSpokeAt = Date.now(); } catch {}
+        const ok = await answer;
+        if (!ok) return ok === false ? "Okay, I didn't send it." : "I didn't hear a yes, so I didn't send it.";
+      }
+      return toDarkly(text);
+    });
+    Quick.after.push(async (text) => {
+      const m = text.match(/^(?:ask|tell|have|get) (?:the )?(?:dark ?l(?:y|ey|ee|ie)(?: agent)?|agent)[,:]?\s+(?:to\s+)?(.{2,})$/i) || text.match(/^dark ?l(?:y|ey|ee|ie)(?: agent)?[,:]\s*(.{2,})$/i);
+      if (!m) return null;
+      if (A.status?.configured) try { speak("Asking Darkly."); } catch {}
+      return toDarkly(m[1]);
+    });
+  }
 
   // ---- Settings > Phone > Darkly Agent ----
   function render() {

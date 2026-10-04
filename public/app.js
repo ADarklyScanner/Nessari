@@ -450,7 +450,7 @@ function onHeard(text, conf = 1, how = {}) {
   if (settings.listen === "always" && !settings.wake.trim() && Vn?.available && settings.track && Vn.faces > 0 && !Vn.lookingAtMe && !(performance.now() - (Vn.mouthMovedAt || 0) < 3000)
       && !text.toLowerCase().includes((personality?.name || "nessari").toLowerCase()))
     note += "\n(nobody you can see was facing you or moving their lips when you heard that: it may not have been meant for you, or it came from a TV. If it doesn't sound like it's for you, reply with only [quiet].)";
-  ask(text, { hint: (conf < 0.55 ? `\n(speech recognition was unsure about that: ${Math.round(conf * 100)}% confident)` : "") + note });
+  ask(text, { heard: true, hint: (conf < 0.55 ? `\n(speech recognition was unsure about that: ${Math.round(conf * 100)}% confident)` : "") + note });
 }
 $("#micBtn").onclick = () => {
   unlockExtras();
@@ -1512,6 +1512,7 @@ async function ask(userText, opts = {}) {
   // Things she just does (quick.js): timers, reminders, the time, sums, conversions, lists, notes. No brain needed,
   // so they're answered at once, work with no internet, and don't wait behind whatever she's thinking about.
   if (!opts.auto && !opts.quiet && !opts.image && window.Quick) {
+    window.inputHeard = !!opts.heard;                     // (heard, not typed: some things are read back before they're acted on)
     let quick = null; try { quick = (await window.Watch?.handle(userText)) || await Quick.handle(userText); } catch (e) { logEvent("error", { where: "quick", detail: e.message }); }
     if (quick) {
       if (!opts.shown) transcriptLine("me", userText);

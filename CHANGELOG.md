@@ -2,6 +2,14 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-04 · v0.38 · A conversation with Darkly, not one question
+Darkly answered "what's selling" and finished with "Want me to run the autotrader now?" You typed "Yes", and it went to her instead of to Darkly, so she told you she couldn't pass it on.
+- **Your replies now go to Darkly** once you've asked it something: for two minutes after each of its answers, three if it ended with a question. A small "Talking to Darkly ✕" chip shows while that's on. Say or type "thanks", "that's all" or "never mind", or tap the chip, to end it sooner. Her own quick jobs (a timer, the time, a list) still work in between.
+- **A "yes" she hears is read back first:** `Tell Darkly "yes"?`, with Yes / No on screen. A yes can come from the TV, and Darkly may act on it. A typed yes, and anything longer than a couple of words, goes straight through.
+- **Tables read properly.** Darkly's positions table came out as "Symbol P&L %. --------." The heading and the rule under it are dropped, each row is read as its cells, and ticks and warning signs aren't read out.
+- When its answer is too long to say in full and ends with a question, she says the question, since that's the part you need to answer.
+- Tested here against the stand-in agent with the same exchange as on your phone.
+
 ## 2026-10-04 · v0.37 · What the check-up showed
 Your check-up's "What was said" section showed three things going wrong. Her answers to you (from Claude) were fine; these were not.
 - **She said she'd never heard of Darkly Agent, while linked to it.** Nothing had told her brains about the link. Now "are you connected to Darkly" (or "…to referral market", the name in its address) is answered from the actual state of the link, not by a brain guessing, and her brains are told about it in one line.

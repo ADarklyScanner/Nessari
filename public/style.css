@@ -170,3 +170,5 @@ body.stick:not(.stick-ui) #musicBar{background:#0a0a0a;border-color:#1c1c1c;colo
 #agentCard button{flex:1;min-height:46px;font-size:16px}
 body.stick #agentCard{background:#0a0a0a;border-color:#333}
 #agentLog:empty{display:none}
+#agentChip{position:fixed;left:50%;transform:translateX(-50%);top:calc(62px + env(safe-area-inset-top));z-index:29;background:#1d1430;border:1px solid #6b3fa0;color:#d9c8ff;border-radius:999px;padding:5px 12px;font-size:13px;min-height:0;min-width:0}
+body.stick #agentChip{background:#0a0a0a;border-color:#333;color:#888}
