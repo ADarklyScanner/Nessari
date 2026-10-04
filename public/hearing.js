@@ -19,6 +19,9 @@
     if (window.srBroken) return true;                              // Google's recognizer is refused on this phone right now
     if (want === "online") return false;
     if (want === "offline") return true;
+    // In her own app this is how she listens unless told otherwise: she holds the microphone open herself, so
+    // nothing starts and stops (no beeps), the first words aren't lost, and a pause doesn't cut you off.
+    if (window.NessariApp) return true;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     return !SR || !navigator.onLine || !status.online || now() < H.forcedUntil;     // auto: offline whenever the internet isn't there
   };
@@ -32,13 +35,16 @@
   // background level, with a very low absolute minimum. (It used to need a fixed 0.008, which raw speech often
   // never reached: she reacted to thuds and was deaf to words.)
   const trigger = () => Math.max(0.002, floor * 3);
-  let pre = [], rec = null, speechBlocks = 0, silentBlocks = 0, startedAt = 0, quietSince = 0, rate = 48000, idleSince = 0, busySending = false;
-  const PRE_BLOCKS = 4;                   // keep a little sound from just before speech started
+  let pre = [], rec = null, speechBlocks = 0, silentBlocks = 0, startedAt = 0, quietSince = 0, rate = 48000, idleSince = 0, sending = 0, recent = [];
+  const PRE_MS = 900;                     // sound kept from before she noticed speech: the first word is in here
+  const END_MS = 1400;                    // this long with nothing said = you've finished (a breath or a "um" is shorter)
+  const MAX_MS = 25000;                   // one sentence can't run longer than this
+  let preBlocks = 11;
   let recLevels = [];
   function reset() { rec = null; speechBlocks = 0; silentBlocks = 0; recLevels = []; }
 
   H.onAudio = (block, sampleRate) => {
-    if (!H.active || busySending) return;
+    if (!H.active) return;                 // (still listening while an earlier sentence is being worked out)
     rate = sampleRate;
     // don't listen to herself, or to her own music and sound effects
     if ((typeof talking !== "undefined" && talking) || window.Abilities?.isPlaying?.()) { reset(); pre = []; quietSince = now(); return; }
@@ -46,15 +52,19 @@
     let sum = 0; for (let i = 0; i < block.length; i++) sum += block[i] * block[i];
     const rms = Math.sqrt(sum / block.length);
     const blockMs = block.length / sampleRate * 1000;
+    preBlocks = Math.max(2, Math.round(PRE_MS / blockMs));
     H.level = rms; H.floor = floor;
     if (capture) { capture.blocks.push(new Float32Array(block)); capture.levels.push(rms); return; }   // the hearing test is recording: nothing else acts on this sound
     const loud = rms > trigger();
     if (!rec) {
       if (!loud) floor = floor * 0.95 + rms * 0.05;                // only learn the background from quiet moments
       else if (rms < floor * 6) floor = floor * 0.995 + rms * 0.005;  // and creep up slowly if the room really has got noisier
-      pre.push(new Float32Array(block)); if (pre.length > PRE_BLOCKS) pre.shift();
-      speechBlocks = loud ? speechBlocks + 1 : 0;
-      if (speechBlocks * blockMs >= 150) {                         // someone started talking
+      pre.push(new Float32Array(block)); if (pre.length > preBlocks) pre.shift();
+      // someone started talking: two loud blocks out of the last three (a soft first syllable wobbles around the line)
+      recent.push(loud ? 1 : 0); if (recent.length > 3) recent.shift();
+      speechBlocks = recent.reduce((a, b) => a + b, 0);
+      if (speechBlocks >= 2) {
+        recent = [];
         rec = [...pre]; pre = []; silentBlocks = 0; startedAt = now(); H.state = "hearing";
         try { listening = true; setFaceState("listening", true); $("#heard").textContent = "…"; } catch {}   // "listening" also stops her talking over you
         window.Mind?.onUserSpeaking?.("");
@@ -63,13 +73,15 @@
     }
     rec.push(new Float32Array(block)); if (loud) recLevels.push(rms);
     silentBlocks = loud ? 0 : silentBlocks + 1;
-    const long = now() - startedAt > 15000;
-    if (silentBlocks * blockMs >= 850 || long) {
-      const blocks = rec, spoken = (blocks.length - silentBlocks - PRE_BLOCKS) * blockMs;
+    const long = now() - startedAt > MAX_MS;
+    if (silentBlocks * blockMs >= END_MS || long) {
+      // (the quiet at the end is trimmed to a short tail: nothing in it, and less for the recognizer to chew through)
+      const keepTail = Math.round(700 / blockMs), blocks = silentBlocks > keepTail ? rec.slice(0, rec.length - (silentBlocks - keepTail)) : rec;
+      const spoken = recLevels.length * blockMs;
       // how loudly he spoke: a whisper gets a whisper back; a noisy room is worth knowing about
       const lv = [...recLevels].sort((a, b) => a - b), level = lv.length ? lv[lv.length >> 1] : 0;
       H.lastLevel = { level, floor, quiet: level > 0 && level < Math.max(0.004, floor * 5) && floor < 0.002, noisy: floor > 0.02 };
-      reset();
+      reset(); recent = [];
       if (spoken < 280) { H.state = "listening"; try { listening = false; setFaceState("listening", !!H.oneShot); } catch {} return; }   // a click or a cough, not words
       send(blocks, sampleRate);
     }
@@ -79,14 +91,22 @@
   function toWav(blocks, inRate) {
     let n = 0; for (const b of blocks) n += b.length;
     const all = new Float32Array(n); let o = 0; for (const b of blocks) { all.set(b, o); o += b.length; }
-    const ratio = inRate / 16000, outN = Math.floor(n / ratio), pcm = new Int16Array(outN);
-    let peak = 0.01; for (let i = 0; i < n; i++) { const a = Math.abs(all[i]); if (a > peak) peak = a; }
-    const gain = Math.min(40, 0.9 / peak);                          // quiet voices get turned up (the raw microphone is quiet)
+    const ratio = inRate / 16000, outN = Math.floor(n / ratio), out = new Float32Array(outN), pcm = new Int16Array(outN);
     for (let i = 0; i < outN; i++) {                                // average each stretch of input (a simple low-pass)
       const a = Math.floor(i * ratio), b = Math.min(n, Math.floor((i + 1) * ratio)); let s = 0;
       for (let k = a; k < b; k++) s += all[k];
-      pcm[i] = Math.max(-32767, Math.min(32767, (s / Math.max(1, b - a)) * gain * 32767));
+      out[i] = s / Math.max(1, b - a);
     }
+    // take out rumble and any steady offset (table thumps, hum): a gentle high-pass at about 90 Hz
+    let px = 0, py = 0; for (let i = 0; i < outN; i++) { const x = out[i]; py = 0.965 * (py + x - px); px = x; out[i] = py; }
+    // Turn it up to a normal speaking level. Measured on the loudest parts that aren't one-off spikes, so a single
+    // knock doesn't decide the volume for the whole sentence (it used to: the peak set the gain, speech stayed faint).
+    const win = 320, levels = [];
+    for (let i = 0; i + win <= outN; i += win) { let s = 0; for (let k = i; k < i + win; k++) s += out[k] * out[k]; levels.push(Math.sqrt(s / win)); }
+    levels.sort((a, b) => a - b);
+    const speech = levels.length ? levels[Math.floor(levels.length * 0.8)] : 0.01;
+    const gain = Math.min(80, 0.1 / Math.max(speech, 1e-4));
+    for (let i = 0; i < outN; i++) pcm[i] = Math.tanh(out[i] * gain) * 32000;   // (a spike is rounded off, not clipped square)
     const buf = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(buf);
     const str = (off, s) => { for (let i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); };
     str(0, "RIFF"); v.setUint32(4, 36 + pcm.length * 2, true); str(8, "WAVE"); str(12, "fmt "); v.setUint32(16, 16, true);
@@ -97,24 +117,28 @@
   }
   H.toWav = toWav;
 
-  async function send(blocks, inRate) {
-    busySending = true; H.state = "working";
-    try { $("#heard").textContent = "(working out what you said…)"; } catch {}
+  // Sentences are worked out one after another, in the order they were said, while she keeps listening for the next.
+  let chain = Promise.resolve();
+  function send(blocks, inRate) { sending++; const lv = H.lastLevel || {}; chain = chain.then(() => work(blocks, inRate, lv)).catch(e => console.error(e)).then(() => { sending--; }); }
+  async function work(blocks, inRate, lv) {
+    H.state = "working";
+    try { if (!rec) $("#heard").textContent = "(working out what you said…)"; } catch {}
     let text = "";
-    const secs = (blocks.reduce((n, b) => n + b.length, 0) / inRate).toFixed(1), lv = H.lastLevel || {};
+    const secs = (blocks.reduce((n, b) => n + b.length, 0) / inRate).toFixed(1);
     try {
-      const r = await fetch("/api/hear", { method: "POST", headers: { "content-type": "audio/wav" }, body: toWav(blocks, inRate) });
+      const name = (typeof personality !== "undefined" && personality?.name) || "";
+      const r = await fetch("/api/hear" + (name ? "?name=" + encodeURIComponent(name) : ""), { method: "POST", headers: { "content-type": "audio/wav" }, body: toWav(blocks, inRate) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || "hearing failed (" + r.status + ")");
       text = (j.text || "").trim(); H.lastMs = j.ms;
     } catch (e) { H.lastError = e.message; try { logEvent("error", { where: "offline hearing", detail: e.message }); $("#heard").textContent = "(couldn't work out what you said: " + e.message + ")"; } catch {} }
     try { logEvent("auto", { where: "ears", detail: `clip of ${secs}s (level ${(lv.level || 0).toFixed(4)}, room ${(lv.floor || 0).toFixed(4)}) -> ${text ? '"' + text.slice(0, 80) + '"' : "no words"}${H.lastMs ? " in " + H.lastMs + " ms" : ""}` }); } catch {}
-    busySending = false; H.state = H.active ? "listening" : "idle"; idleSince = now();
-    try { listening = false; setFaceState("listening", false); $("#heard").textContent = text; } catch {}
+    H.state = H.active ? "listening" : "idle"; idleSince = now();
+    try { if (!rec) { listening = false; setFaceState("listening", false); $("#heard").textContent = text; } } catch {}
     if (!text) { if (H.oneShot) H.stop(); return; }
     H.heardCount++; H.lastError = ""; try { hearState.lastHeardAt = Date.now(); } catch {}
     if (H.oneShot) H.stop();
-    try { onHeard(text, 0.9, H.lastLevel || {}); } catch (e) { console.error(e); }
+    try { onHeard(text, 0.9, lv); } catch (e) { console.error(e); }
   }
 
   // ---- the hearing test: record a few seconds no matter what, and say what was in it ----

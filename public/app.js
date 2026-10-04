@@ -1110,9 +1110,12 @@ ${window.Mind?.RULES || ""}`;
 }
 
 function quickSenses() {
-  const b = battery ? `battery ${Math.round(battery.level * 100)}%${battery.charging ? " charging" : ""}` : "";
+  // Her battery is only mentioned to her when it's actually low. Told "battery 78%, about 3 hours left" before every
+  // single reply, a small brain can't leave it alone: she kept asking for the charger at 78%.
+  const lowish = battery && !battery.charging && battery.level <= 0.2;
+  const b = lowish ? `battery ${Math.round(battery.level * 100)}%` : "";
   const t = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  const left = window.Power?.runtime || "";
+  const left = lowish ? window.Power?.runtime || "" : "";
   const low = battery && !battery.charging && battery.level <= 0.12 ? "LOW BATTERY: you're running out of energy, so keep it short and ask to be put on the charger" : "";
   const h = new Date().getHours(), tod = h < 5 ? "the middle of the night" : h < 9 ? "early morning" : h < 12 ? "morning" : h < 17 ? "afternoon" : h < 22 ? "evening" : "late at night";
   return `(Robot status, don't repeat this: ${[b, left, low, tod, tipped ? "you are TIPPED OVER" : pose === "flat" ? "lying flat" : "upright", "time " + t].filter(Boolean).join(", ")})`;
@@ -1864,7 +1867,7 @@ setTimeout(() => {
     react("charge", battery.charging ? "your charger was just plugged in" : "your charger was just unplugged", 1));
   battery.addEventListener("levelchange", () => {
     const pct = Math.round(battery.level * 100);
-    if (lastLevel !== null && !battery.charging && [20, 10, 5].some(x => lastLevel > x && pct <= x))
+    if (lastLevel !== null && !battery.charging && [10, 5].some(x => lastLevel > x && pct <= x))
       react("battery" + pct, `your battery just dropped to ${pct}%`, 30, true);
     lastLevel = pct;
   });
@@ -2040,6 +2043,7 @@ if (inApp) {
   $("#btnAppSettings").onclick = () => window.NessariApp.openSettings();
   $("#appHint").textContent = `Her app ${i.version} on ${i.phone || "this phone"}. With the screen off she still hears you and answers to her name; press the power button and her face is right there, over the lock screen.`;
   logEvent("auto", { where: "ears", detail: `running in her own app ${i.version} (Android ${i.sdk}, ${i.phone}); speech services on this phone: ${(i.recognizers || []).join(", ") || "none"}; microphone ${i.mic}, camera ${i.cam}` });
+  { const o = $("#setHearing").options; o[0].textContent = "Automatic: her own hearing (no beeps, nothing lost at the start)"; o[1].textContent = "Always her own hearing"; o[2].textContent = "The phone's speech service (beeps each time it starts and stops)"; }
   $("#setLockCard").closest("label").hidden = true;      // her real face shows on the lock screen; the card was the browser's stand-in
   // Back closes whatever is open; with nothing open, her app goes to the background (still running)
   window.onAppBack = () => {
@@ -2202,7 +2206,7 @@ function renderStatus() {
     ["Cache savings", (() => { const t = cacheStats.read + cacheStats.written + cacheStats.fresh; return t ? Math.round(cacheStats.read / t * 100) + "% reused" : "—"; })()],
     ["Offline brain", status.local ? "running" + (status.localSpeed ? ` (reads ${Math.round(status.localSpeed.read)}, writes ${Math.round(status.localSpeed.write)} tokens/s)` : "") : status.localState === "loading" ? "loading…" : status.localError ? "error: " + status.localError.slice(0, 60) : "not running"],
     ["Offline hearing", { ready: "ready", slow: "works (slow start)", none: "not installed" }[status.hearing] || "?"],
-    ["Hearing now", (window.Hearing?.active ? "phone's own (offline)" : listening ? (inApp ? "the phone's speech service" : "Google's (online)") : listenPaused ? "paused (tap the mic)" : "off") + ` · mode: ${settings.listen}`
+    ["Hearing now", (window.Hearing?.active ? "her own (offline)" : listening ? (inApp ? "the phone's speech service" : "Google's (online)") : listenPaused ? "paused (tap the mic)" : "off") + ` · mode: ${settings.listen}`
       + (hearState.lastHeardAt ? ` · last heard ${Math.round((Date.now() - hearState.lastHeardAt) / 1000)}s ago` : " · nothing heard yet")
       + (hearState.lastError ? ` · last problem: ${SR_WHY[hearState.lastError] || hearState.lastError}` : "") + (window.Hearing?.lastError ? ` · phone's own: ${Hearing.lastError}` : "")],
     ["Offline voice", voices.some(v => v.localService) ? "ready" : ttsBrokenUntil > Date.now() ? "phone's own" : voices.length ? "online voices only" : "?"],

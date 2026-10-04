@@ -258,11 +258,12 @@ async function hearingState() {
 }
 // Whisper invents these when it's handed silence or noise.
 const HALLUCINATED = /^\W*(\[.*\]|\(.*\)|thank you\.?|thanks for watching\.?|you\.?|bye\.?|\.+|so\.?|okay\.?)\W*$/i;
-async function transcribe(wav) {
+async function transcribe(wav, name = "") {
   let text = null;
   if (await whisperUp()) {
     const form = new FormData();
     form.append("file", new Blob([wav], { type: "audio/wav" }), "speech.wav");
+    if (name) form.append("prompt", `${name}, `);          // her name is an unusual word: tell the recognizer how it's spelled
     form.append("temperature", "0.0"); form.append("temperature_inc", "0.2"); form.append("response_format", "json");
     const r = await timedFetch(config().whisperUrl + "/inference", { method: "POST", body: form }, 60000);
     const j = await r.json().catch(() => ({}));
@@ -831,7 +832,7 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/hear" && req.method === "POST") {
       const wav = await readRaw(req, 6 * 1024 * 1024);
       const t0 = Date.now();
-      const text = await transcribe(wav);
+      const text = await transcribe(wav, (url.searchParams.get("name") || "").replace(/[^\p{L}\p{N} '-]/gu, "").slice(0, 40));
       if (text === null) return send(res, 503, { error: "Offline hearing isn't installed. In Termux run: robot-hearing-setup" });
       return send(res, 200, { text, ms: Date.now() - t0 });
     }
