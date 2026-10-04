@@ -1119,7 +1119,10 @@ Your trick book (do_trick; "random" for a surprise): ${window.Tricks?.summary() 
 Morning you're groggy, late at night you're quieter and weirder.
 ${window.Talk?.ONLINE_RULE || ""}
 ${window.Mind?.RULES || ""}`;
-  const agentLine = window.Agent?.line?.() || "";
+  // what her eyes and ears really are, so she doesn't tell him she only sees through photos or can hear where a sound came from
+  const oneMic = window.AudioSmarts?.stereo?.ok !== true;
+  const agentLine = `Your eyes: the phone watches its camera live, a few times a second, on its own. That is how you know where a face is, how close, its expression and whether it's looking at you (it arrives in your senses).${offline ? "" : " Taking a picture to study is a separate thing, for detail."} Your ears: ${oneMic ? "one microphone. You hear words and sounds, but not which direction they came from" : "you hear words and sounds, and can tell the top of the phone from the bottom, not left from right"}.`
+    + (window.Agent?.line?.() ? "\n" + Agent.line() : "");
   // Both brains reuse work when the start of the prompt stays the same (offline: llama's
   // cache, Claude: prompt caching, billed at a fraction of the price). So things that change
   // every second (sensors, clock) are NOT in here; they ride along at the end of your message.

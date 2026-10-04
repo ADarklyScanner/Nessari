@@ -247,6 +247,22 @@
     return `${first.toLowerCase().startsWith(String(r.title).toLowerCase()) ? "" : r.title + ": "}${first}${more ? " … Say tell me more for the rest." : ""}`;
   });
 
+  /* ============================== what she can see and hear, said plainly ============================== */
+  // Straight from her eyes, with no brain in between: a way for him to check what she is actually seeing.
+  const mine = s => String(s).replace(/\bYou see\b/g, "I see").replace(/\bto your (left|right)\b/g, "to my $1").replace(/\bin front of you\b/g, "in front of me").replace(/\blooking right at you\b/g, "looking right at me")
+    .replace(/\bYour camera eyes are off[^.]*\./, "My camera eyes are switched off. It's in Settings, Senses.").replace(/\bVision isn't running\b/, "My eyes aren't running").replace(/\s*Blinks counted so far: \d+\./, "").trim();
+  Q.after.push(async (text, lowClean, raw) => {
+    const low = String(raw).toLowerCase().replace(/^(?:hey[,\s]+)?nessari[,.!?\s]+/, "").replace(/[.!?\s]+$/, "").trim();   // (as he said it: "can you…" is the question here, not politeness)
+    // ("what do you see" stays with her brain: online it takes a picture and describes the whole scene)
+    if (/^(?:can you see me|do you see me|where am i|are you looking at me|can you see (?:my face|anyone|anybody)|do you see (?:anyone|anybody|a face|my face)|where(?:'s| is) my face)$/.test(low))
+      return window.Vision?.describe ? mine(Vision.describe()) : "My eyes aren't running.";
+    if (/^(?:can you (?:tell|hear) where (?:a |the )?(?:sounds?|noises?|voices?|i am|that) (?:comes?|came|is|are)(?: from)?|where did that (?:sound|noise) come from|how many (?:microphones|mics|ears) (?:do you have|have you got))$/.test(low)) {
+      const ok = window.AudioSmarts?.stereo?.ok;
+      return ok === true ? "Only roughly. I have two microphones, at the top and bottom of the phone, so I can tell above from below, not left from right." : ok === false ? "No. The phone only gives me one microphone, so I hear what was said but not where it came from." : "I don't know yet. I need to hear a few sounds first to tell whether I have one microphone or two.";
+    }
+    return null;
+  });
+
   /* ============================== her brain can use these too ============================== */
   P.tool = async (name, input = {}) => {
     try {

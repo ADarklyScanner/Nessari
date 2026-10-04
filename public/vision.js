@@ -118,6 +118,7 @@ function video() { const v = window.trackVid; return v && v.readyState >= 2 ? v 
 //   full: something is going on with her (talking, a touch, a hand held up, someone just arrived, movement)
 //   calm: someone is there but nothing is happening: three looks a second
 //   rest: nobody: one glance a second, for faces only
+let lookGap = 400;                                       // how long it was between her last two looks
 let loopN = 0, lastLook = 0, faceAt = 0, faceFrom = 0, handAt = 0, pokeAt = 0;
 addEventListener("pointerdown", () => { pokeAt = Date.now(); }, true);
 function attention() {
@@ -139,12 +140,15 @@ function camPace(mode) {
 }
 async function loop() {
   if (!engine || inFlight || !settings.vision || document.hidden) { if (!settings.vision || document.hidden) V.mode = "off"; return; }
-  const slow = window.Power?.slow || 1; if (slow > 1 && loopN++ % slow) return;     // hot or low on battery: look less often
+  // Hot or low on battery: look less often. But not while someone is in front of her and the phone is merely warm:
+  // on a phone that is warm all day, that made her lose his face between every look.
+  let slow = window.Power?.slow || 1; if (slow === 2 && Date.now() - faceAt < 4000) slow = 1;
+  if (slow > 1 && loopN++ % slow) return;
   const mode = V.mode = attention();
   camPace(mode);
   if (Date.now() - lastLook < (mode === "full" ? 0 : mode === "calm" ? 300 : 950)) return;
   const v = video(); if (!v || v.currentTime === lastVideoTime) return;
-  lastVideoTime = v.currentTime; tick++; lastLook = Date.now();
+  lastVideoTime = v.currentTime; tick++; lookGap = lastLook ? Math.min(4000, Date.now() - lastLook) : 400; lastLook = Date.now();
   const busyPhone = slowMs > 70 || slow > 1;              // the phone is struggling or saving energy: run the extras less often
   const want = mode === "rest" ? { face: true, obj: tick % 30 === 5 }
     : { face: true, hand: tick % 2 === 0, pose: tick % (busyPhone ? 9 : 3) === 1, obj: tick % (busyPhone ? 30 : 12) === 5, embed: tick % 120 === 60 };
@@ -185,7 +189,7 @@ function onFaces(r) {
   const cx = (m.x0 + m.x1) / 2, cy = (m.y0 + m.y1) / 2;
   // a face is worth more than plain movement, and more still if it's looking at her or talking
   V.faceGaze = { x: mirrorX(cx) * 1.15, y: (cy * 2 - 1) * 0.9 };
-  Attention.offer("face", { ...V.faceGaze, salience: 0.5 + (V.lookingAtMe ? 0.12 : 0) + (V.mouthMoving ? 0.1 : 0), ttl: 500, label: window.People?.here?.find(h => h.name && h.sure)?.name ? window.People.here.find(h => h.name && h.sure).name + "'s face" : "his face" });
+  Attention.offer("face", { ...V.faceGaze, salience: 0.5 + (V.lookingAtMe ? 0.12 : 0) + (V.mouthMoving ? 0.1 : 0), ttl: Math.max(500, Math.round(lookGap * 2.2)),   /* she keeps her eyes on him until she has looked again, however far apart her looks are */ label: window.People?.here?.find(h => h.name && h.sure)?.name ? window.People.here.find(h => h.name && h.sure).name + "'s face" : "his face" });
 
   // arrivals and counts
   if (!faceSince) faceSince = now();
@@ -603,6 +607,7 @@ function describe() {
     + `${V.gesture ? "Hand sign: " + V.gesture + ". " : ""}${V.fingers != null ? V.handsNow() + " " : ""}${V.posture ? "Body: " + V.posture + ". " : ""}Blinks counted so far: ${V.blinks}.`;
 }
 
+V.describe = describe;
 V.run = async (name, input) => {
   if (name === "see_people") return describe() + (hasTask("obj") ? " Objects: " + objectsNow() : "") + (V.sounds?.length ? ` Hearing: ${V.sounds.join(", ")}.` : "");
   if (name === "see_objects") return hasTask("obj") ? objectsNow() : "FAILED: object recognition isn't downloaded (robot-vision-download).";

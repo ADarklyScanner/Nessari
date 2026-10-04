@@ -101,8 +101,8 @@
     [/point_left/, "point_left"], [/point_up/, "point_up"], [/point|finger_gun|call_me/, "point"], [/thumbs_up|^ok$|peace|rock_on/, "thumbs_up"], [/thumbs_down/, "thumbs_down"],
     [/fist_pump|cheer|celebrat/, "cheer"], [/clap|drum/, "clap"], [/facepalm/, "facepalm"], [/cover|peekaboo/, "cover"], [/stop|fist_shake/, "stop"], [/salute/, "salute"],
     [/dance/, "dance"], [/startle|reboot|wide/, "startle"], [/please|blow_kiss/, "bow"], [/look_left|side_eye_left/, "look_left"], [/look_right|side_eye_right/, "look_right"], [/scan_room/, "shake"]];
-  const cur = { ...REST, headX: 0, tilt: 0 }, goal = { ...REST, headX: 0, tilt: 0 };
-  let lookGoal = 0, lookAt = 0;
+  const cur = { ...REST, headX: 0, tilt: 0, eyeX: 0, eyeY: 0 }, goal = { ...REST, headX: 0, tilt: 0, eyeX: 0, eyeY: 0 };
+  let lookGoal = 0, lookAt = 0; const eyeGoal = { x: 0, y: 0 };
   let gest = null, shown = 0;                              // the gesture playing: { frames, i, until }, and fingers held up
 
   function target() {
@@ -113,9 +113,15 @@
     if (gest) Object.assign(goal, gest.frames[gest.i][1]);
     // Her gaze drifts all the time. The figure follows it in half steps and at most once every four seconds,
     // so a wandering eye doesn't keep the whole figure redrawing.
-    const t = performance.now(), want = t < st.lookUntil ? Math.round(clamp(st.lookX, -1, 1) * 2) / 2 : 0;
-    if (want !== lookGoal && t - lookAt > 4000) { lookGoal = want; lookAt = t; }
+    // Her eyes go where she's looking straight away (in quarter steps, so a jittering gaze doesn't keep her
+    // redrawing); her head follows in half steps, a little over a second behind.
+    const t = performance.now(), looking = t < st.lookUntil, lx = looking ? clamp(st.lookX, -1, 1) : 0, want = Math.round(lx * 2) / 2;
+    if (want !== lookGoal && t - lookAt > 1200) { lookGoal = want; lookAt = t; }
     if (!gest) goal.headX = lookGoal;
+    const ly = looking ? clamp(st.lookY || 0, -1, 1) : 0;
+    if (Math.abs(lx - eyeGoal.x) > 0.2 || (!lx && eyeGoal.x)) eyeGoal.x = Math.round(lx * 4) / 4;      // (only when it has really moved on)
+    if (Math.abs(ly - eyeGoal.y) > 0.2 || (!ly && eyeGoal.y)) eyeGoal.y = Math.round(ly * 4) / 4;
+    goal.eyeX = eyeGoal.x; goal.eyeY = eyeGoal.y;
     goal.tilt = tiltNow;                                    // she leans against the tilt of the phone, to stay upright
   }
   const endGest = () => { gest = null; for (const k of ["spin", "roll"]) if (cur[k] > 180) cur[k] -= 360; };   // (a full turn ends where it began)
@@ -156,6 +162,7 @@
     return { rot: turnTo(a.rot, b.rot, k), LW: lerp(a.LW, b.LW, k), LH: lerp(a.LH, b.LH, k), gf: lerp(a.gf, b.gf, k), u: lerp(a.u, b.u, k) };
   }
   S.floor = () => ["bottom", "right", "top", "left"][fl.to];
+  S.pose = () => ({ ...cur });                             // (for checking her from outside)
   function sense(t) {
     const off = typeof settings !== "undefined" && settings.lightTurn === false;
     let g = null; try { g = typeof grav !== "undefined" ? grav : null; } catch {}
@@ -262,13 +269,13 @@
     ctx.beginPath(); ctx.arc(head.x, head.y, hr, 0, TAU); ctx.fillStyle = "#000"; ctx.fill(); ctx.stroke(); ctx.fillStyle = INK;
     const tilt = rad(cur.head) * 0.6 + lean;
     ctx.save(); ctx.translate(head.x, head.y); ctx.rotate(tilt);
-    const gx = cur.headX * hr * 0.28, gy = clamp(st.lookY, -1, 1) * hr * 0.12 * (t < st.lookUntil ? 1 : 0);
+    const gx = cur.headX * hr * 0.28, gy = cur.eyeY * hr * 0.12, ox = (cur.eyeX - cur.headX * 0.5) * hr * 0.13;   // ox: her eyes, on top of where her head is turned
     const blink = t - blinkAt < 130 || st.mood === "sleepy" || cur.mouth > 0.6;
     const ex = hr * 0.38, ey = -hr * 0.12 + gy, er = hr * 0.1;
     ctx.lineWidth = Math.max(0.9, u * 0.035);
     for (const s of [-1, 1]) {
       if (blink) { ctx.beginPath(); ctx.moveTo(gx + s * ex - er * 1.3, ey); ctx.lineTo(gx + s * ex + er * 1.3, ey); ctx.stroke(); }
-      else { ctx.beginPath(); ctx.arc(gx + s * ex, ey, st.mood === "excited" ? er * 1.35 : er, 0, TAU); ctx.fill(); }
+      else { ctx.beginPath(); ctx.arc(gx + ox + s * ex, ey, st.mood === "excited" ? er * 1.35 : er, 0, TAU); ctx.fill(); }
       // brows carry most of the mood
       const b = { angry: 0.45, annoyed: 0.3, suspicious: 0.22, sad: -0.4, confused: s > 0 ? -0.35 : 0.2, smug: s > 0 ? -0.3 : 0, flirty: s > 0 ? -0.3 : 0 }[st.mood];
       if (b !== undefined) { const bx = gx + s * ex, by = ey - hr * 0.3; ctx.beginPath(); ctx.moveTo(bx - s * er * 1.7, by + b * hr * 0.2); ctx.lineTo(bx + s * er * 1.7, by - b * hr * 0.2); ctx.stroke(); }
@@ -332,13 +339,15 @@
     if (t >= blinkNext) { blinkAt = t; blinkNext = t + 2200 + Math.random() * 3800; wake(260); }
     target();
     let moving = false;
-    for (const k in goal) { const d = goal[k] - cur[k]; if (Math.abs(d) > 0.02) { cur[k] += d * 0.38; moving = true; } else cur[k] = goal[k]; }
+    let body = false;                                      // (her eyes and head turning alone don't need twelve frames a second)
+    for (const k in goal) { const d = goal[k] - cur[k]; if (Math.abs(d) > 0.02) { cur[k] += d * (k === "eyeX" || k === "eyeY" ? 0.6 : 0.38); moving = true; if (k !== "eyeX" && k !== "eyeY" && k !== "headX") body = true; } else cur[k] = goal[k]; }
     st.kick *= 0.62;
     const lively = moving || gest || falling || st.talking || st.thinking || cur.bob > 0.01 || t < activeUntil;
     S.busy = moving ? "moving" : gest ? "gesture" : st.talking ? "talking" : st.thinking ? "thinking" : cur.bob > 0.01 ? "bouncing" : t < activeUntil ? "woken" : "";
     const due = lively || st.listening ? true : t - lastDraw > 1800;
     if (due) draw(t);
-    next(lively ? 80 : st.listening ? 220 : 320);          // 12 a second in motion, otherwise a slow heartbeat (which also notices the phone being turned)
+    const eyesOnly = moving && !body && !gest && !falling && !st.talking && !st.thinking && cur.bob <= 0.01 && t >= activeUntil;
+    next(eyesOnly ? 180 : lively ? 80 : st.listening ? 220 : 320);          // 12 a second in motion, otherwise a slow heartbeat (which also notices the phone being turned)
   }
 
   // ---------- on and off ----------

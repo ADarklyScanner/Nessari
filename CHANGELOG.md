@@ -2,6 +2,14 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-04 · v0.39 · Her eyes stay on you
+You said her face tracking seems off, and that she told you she only sees through pictures she takes and has one microphone. She was right about the microphone, and I was wrong to say she can tell which side a sound comes from: your phone gives her one, and even two would only tell above from below.
+- **She was losing your face between looks.** When the phone is warm (yours almost always is) she looked half as often, but let go of a face after half a second, so her eyes wandered off and came back. She now holds on until she has looked again, however far apart her looks are, and a phone that is only warm no longer halves her looks while someone is in front of her. (Hot still does.)
+- **The stick figure was barely following at all.** To save redraws I had limited her head to moving once every four seconds. Now her eyes go where she's looking within about half a second and her head follows a second behind. Eye movement alone is drawn at a gentle pace, and a gaze that only jitters doesn't move them.
+- **She knows what her eyes and ears are.** Her brains are now told that the camera is watched live on the phone a few times a second (that is the tracking), that taking a picture to study is a separate thing, and that she has one microphone and can't tell where a sound came from.
+- **"Can you see me?"** is answered straight from her eyes with no brain in between: whether she sees a face, how close, left or right of her, looking at her or not. Use it to check her tracking. "Can you tell where sounds come from?" gets the plain answer too.
+- Tested here for how quickly the figure's eyes and head follow and how often it redraws. Whether she now holds your face steadily on a warm phone can only be seen on the phone.
+
 ## 2026-10-04 · v0.38 · A conversation with Darkly, not one question
 Darkly answered "what's selling" and finished with "Want me to run the autotrader now?" You typed "Yes", and it went to her instead of to Darkly, so she told you she couldn't pass it on.
 - **Your replies now go to Darkly** once you've asked it something: for two minutes after each of its answers, three if it ended with a question. A small "Talking to Darkly ✕" chip shows while that's on. Say or type "thanks", "that's all" or "never mind", or tap the chip, to end it sooner. Her own quick jobs (a timer, the time, a list) still work in between.
