@@ -127,6 +127,20 @@ KN=0; for K in $GEM; do KN=$((KN+1))
 done
 [ -z "$GEM" ] && echo "  (no Gemini key; optional)"
 
+# --- heat: what is working right now ---
+# Three seconds of each of her programs' processor time. With nobody talking to her, the brain and the hearing
+# should read 0%: anything else is heat for nothing.
+echo "-- Heat --"
+BT=$(termux-battery-status 2>/dev/null | grep -o '"temperature": *[0-9.]*' | grep -o '[0-9.]*$')
+[ -n "$BT" ] && echo "  battery temperature: ${BT}°C (she eases off at 39, more at 42 and 45)"
+HZ=$(getconf CLK_TCK 2>/dev/null || echo 100)
+jiff() { [ -n "$1" ] && awk '{print $14+$15}' "/proc/$1/stat" 2>/dev/null; }
+PB=$(pgrep -f "llama-server .*--port 8080" | head -1); PW=$(pgrep -f "whisper-server .*--port 8081" | head -1); PS=$(pgrep -f "node $DIR/server.js" | head -1)
+B0=$(jiff "$PB"); W0=$(jiff "$PW"); S0=$(jiff "$PS"); sleep 3
+pct() { if [ -n "$1" ] && [ -n "$2" ]; then echo "$(( ($2 - $1) * 100 / (3 * HZ) ))%"; else echo "not running"; fi; }
+echo "  right now, of one processor core: offline brain $(pct "$B0" "$(jiff "$PB")"), offline hearing $(pct "$W0" "$(jiff "$PW")"), her server $(pct "$S0" "$(jiff "$PS")")"
+curl -s -m 4 http://127.0.0.1:3000/api/status 2>/dev/null | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{const w=JSON.parse(d).brainWork;if(w)console.log(`  the brain worked ${w.seconds}s of the last ${w.minutes} min (${w.warms} read-aheads, ${w.answers} answers)`)}catch{}})' 2>/dev/null
+
 # --- her own app ---
 LOG="$DIR/data/logs/robot-log.jsonl"
 if [ -f "$DIR/data/.app" ]; then

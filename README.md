@@ -157,6 +157,9 @@ Panel > Settings > "Her app" has the speech service choice, full screen, and "Le
 
 The app's code is in `app/`. `app/build.sh` builds `app/nessari-unsigned.apk` on a computer; the phone only signs and installs it. The signing key (`~/.robot-app-key.pem`) never leaves the phone. Keep it, because updates must be signed with the same key.
 
+## Light mode (stick figure)
+Say **"light mode"** (or "stick figure") and she becomes a stick-figure woman on a pure black screen, with a small face. She shows the same moods, talking, listening, thinking and gestures, with far less drawing: about 3 frames a second standing still and 12 while moving, against 30 for her full face. Everything else leaves the screen except the chat box and one tiny grey dot in the corner, which brings her buttons back (and hides them again). Her colour can be changed ("make the stick figure purple"). **"Face mode"** brings the face back. Panel > Settings has the switch, and one for letting her change to the stick figure by herself while the phone is hot.
+
 ## Screen off
 
 - **Go dark** ("go dark", "screen off", "lights out"; or the `screen` tool): the page shows pure black and everything keeps

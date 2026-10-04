@@ -35,7 +35,7 @@ async function readRaw(req, limit) {
 }
 
 // ---- remote control from another phone on the same Wi-Fi (off unless config.json has "remote": true) ----
-const remote = { queue: [], state: {}, photo: null };
+const remote = { queue: [], state: {}, photo: null, seenAt: 0 };   // seenAt: when the remote page last asked for anything
 // live video: offers from her page and answers from viewers, keyed by session (no trickle ICE; same Wi-Fi)
 const rtc = {};
 const isLocal = req => { const a = req.socket.remoteAddress || ""; return a === "127.0.0.1" || a === "::1" || a === "::ffff:127.0.0.1"; };
@@ -408,12 +408,19 @@ const llamaError = t => { let msg = t; try { const j = JSON.parse(t); msg = j.er
 const refusedFields = new Set();
 let inFlight = 0;                                                        // requests the brain is working on right now
 const brainBusy = () => inFlight > 0;
+// How hard the offline brain has been working lately (it is the biggest source of heat): [when, milliseconds, kind].
+const brainWork = [], serverSince = Date.now();
+function noteWork(ms, kind) { brainWork.push([Date.now(), ms, kind]); while (brainWork.length && Date.now() - brainWork[0][0] > 30 * 60000) brainWork.shift(); }
+function workSummary(minutes = 10) {
+  const span = Math.min(minutes * 60000, Date.now() - serverSince), rows = brainWork.filter(w => w[0] >= Date.now() - span);
+  return { minutes: Math.max(1, Math.round(span / 60000)), seconds: Math.round(rows.reduce((a, w) => a + w[1], 0) / 1000), warms: rows.filter(w => w[2] === "warm").length, answers: rows.filter(w => w[2] !== "warm").length };
+}
 async function llamaPost(payload, ms, signal) {
   for (let i = 0; i < 6; i++) {
     for (const f of refusedFields) delete payload[f];
-    let r; inFlight++;
+    let r; inFlight++; const t0 = Date.now();
     try { r = await timedFetch(config().localUrl + "/v1/chat/completions", { method: "POST", signal, headers: { "content-type": "application/json" }, body: JSON.stringify(payload) }, ms); }
-    finally { inFlight--; }
+    finally { inFlight--; noteWork(Date.now() - t0, payload.max_tokens === 1 ? "warm" : "answer"); }
     if (r.status !== 400) return { r };
     const msg = llamaError(await r.text());
     const f = (msg.match(/Field '([\w.]+)'/i) || msg.match(/(?:unknown|unsupported|invalid|unrecognized)\s+(?:field|parameter|key|option)\s*:?\s*['"`]?([\w.]+)/i) || [])[1];
@@ -508,8 +515,8 @@ let hwCache = { at: 0, data: null }, sensorList = null, hwRunning = null, sensor
 // "Error in termuxApiReceiver". So: only the sensors she uses, one read at a time, cleanup after, and back off on errors.
 const WANTED_SENSORS = /accelerometer|gyroscope|light|proximity|magnetic|pressure|gravity|step counter|hall/i;
 const SKIP_SENSORS = /uncalibrated|wake.?up|secondary|non.?wakeup.*non|tilt detector|pickup|motion detect|significant|stationary|interrupt|sar|grip|auto.?rotat|device.?orient|game.?rotation|geomagnetic.?rotation|\bstep detector/i;
-async function hardware(force = false) {
-  if (!force && Date.now() - hwCache.at < 6000 && hwCache.data) return hwCache.data;
+async function hardware(force = false, maxAge = 6000) {
+  if (!force && Date.now() - hwCache.at < maxAge && hwCache.data) return hwCache.data;
   if (hwRunning) return hwRunning;                     // one read at a time
   hwRunning = readHardware().finally(() => { hwRunning = null; });
   return hwRunning;
@@ -571,6 +578,7 @@ const server = http.createServer(async (req, res) => {
       }
       const pin = url.searchParams.get("pin") || req.headers["x-pin"];
       if (String(pin) !== String(cfg.remotePin)) return send(res, 401, { error: "Wrong PIN" });
+      if (p === "/api/remote/send" || p === "/api/remote/state") remote.seenAt = Date.now();
       if (p === "/api/remote/send" && req.method === "POST") {
         const body = await readBody(req, 64 * 1024);
         remote.queue.push({ ...body, at: Date.now() }); remote.queue = remote.queue.slice(-50);
@@ -597,7 +605,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
     if (p === "/api/rtc/answer") return send(res, 200, { answer: rtc[url.searchParams.get("session")]?.answer || null });
-    if (p === "/api/remote/poll") { const q = remote.queue; remote.queue = []; return send(res, 200, { commands: q }); }
+    if (p === "/api/remote/poll") { const q = remote.queue; remote.queue = []; return send(res, 200, { commands: q, watching: Date.now() - remote.seenAt < 30000 }); }
     if (p === "/api/remote/report" && req.method === "POST") { remote.state = { ...(await readBody(req, 256 * 1024)), at: Date.now() }; return send(res, 200, { ok: true }); }
     if (p === "/api/remote/photo" && req.method === "PUT") { remote.photo = { buf: await readRaw(req, 8 * 1024 * 1024), at: Date.now() }; return send(res, 200, { ok: true }); }
     if (p === "/api/remote/info") {
@@ -630,7 +638,7 @@ const server = http.createServer(async (req, res) => {
       if (lstate === "down") startBrain("status check found it down");
       const keys = apiKeys();
       const gkeys = geminiKeys();
-      return send(res, 200, { online, local, localState: lstate, localError: lastLocalError || undefined, localSpeed: speed.read ? { read: speed.read, write: speed.write } : undefined, localModel: brainModel() || undefined, tuning: tuning() || undefined, cores: (url.searchParams.has("onscreen") ? noteCores() : coresOnScreen) || undefined, localRoom: Math.floor((budgets(localProps.n_ctx, 220).sys - 8) * 3.2), localChatRoom: Math.floor(budgets(localProps.n_ctx, 220).chat * 3.2), hearing, remote: !!config().remote, hasKey: keys.length > 0, keyCount: keys.length, keyInUse: keys.length ? Math.min(activeKey, keys.length - 1) + 1 : 0,
+      return send(res, 200, { online, local, localState: lstate, localError: lastLocalError || undefined, localSpeed: speed.read ? { read: speed.read, write: speed.write } : undefined, localModel: brainModel() || undefined, brainWork: workSummary(), tuning: tuning() || undefined, cores: (url.searchParams.has("onscreen") ? noteCores() : coresOnScreen) || undefined, localRoom: Math.floor((budgets(localProps.n_ctx, 220).sys - 8) * 3.2), localChatRoom: Math.floor(budgets(localProps.n_ctx, 220).chat * 3.2), hearing, remote: !!config().remote, hasKey: keys.length > 0, keyCount: keys.length, keyInUse: keys.length ? Math.min(activeKey, keys.length - 1) + 1 : 0,
         geminiKeyCount: gkeys.length, geminiKeyInUse: gkeys.length ? Math.min(activeGemini, gkeys.length - 1) + 1 : 0, geminiModel: geminiModelCache,
         model: config().claudeModel, time: new Date().toISOString() });
     }
@@ -673,8 +681,21 @@ const server = http.createServer(async (req, res) => {
       return res.end(text);
     }
 
+    // ---- her settings, kept here too so Chrome and her own app share them (each has its own storage) ----
+    if (p === "/api/settings") {
+      const file = path.join(DATA, "settings.json");
+      if (req.method === "POST") {
+        const body = await readBody(req, 64 * 1024);
+        if (!body || typeof body !== "object" || Array.isArray(body)) return send(res, 400, { error: "settings must be an object" });
+        fs.writeFileSync(file, JSON.stringify(body));
+        return send(res, 200, { ok: true });
+      }
+      let saved = {}; try { saved = JSON.parse(fs.readFileSync(file, "utf8")); } catch {}
+      return send(res, 200, saved);
+    }
+
     // ---- every sensor + RAM/storage/CPU ----
-    if (p === "/api/hw") return send(res, 200, await hardware(url.searchParams.has("fresh")));
+    if (p === "/api/hw") return send(res, 200, await hardware(url.searchParams.has("fresh"), Number(url.searchParams.get("age")) || 6000));
     if (p === "/api/hw/extra") {
       // on-demand phone abilities through Termux:API
       const what = url.searchParams.get("what");

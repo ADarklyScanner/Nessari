@@ -197,6 +197,9 @@
     <label class="check"><input id="setFaces" type="checkbox"> Recognizes people you've introduced ("this is ..."); face prints stay on this phone</label>
     <label class="check"><input id="setTags" type="checkbox"> Reads printed marker tags (<a href="/tags.html" target="_blank" style="color:inherit">print a sheet of tags</a>)</label>
     <label class="check"><input id="setNfc" type="checkbox"> NFC stickers as triggers (tap one to the back of the phone)</label>
+    <label class="check"><input id="setLight" type="checkbox"> Light mode: a white stick figure on a black screen instead of her full face (far less work for the phone; say "light mode" or "face mode")</label>
+    <label>Stick figure colour <select id="setLightColor"></select></label>
+    <label class="check"><input id="setAutoLight" type="checkbox"> Switches to the stick figure by herself while the phone is hot, and back when it has cooled</label>
     <label class="check"><input id="setHands" type="checkbox"> Shows her hands (two floating hands she gestures with)</label>
     <label class="check"><input id="setOffListen" type="checkbox"> Keeps listening when the screen is off (she answers to her name; uses the phone's own hearing)</label>
     <label class="check"><input id="setLockCard" type="checkbox"> Shows on the lock screen as a card with her face, last line and buttons (pauses other apps' music while her page is open)</label>
@@ -245,6 +248,7 @@
 <script src="selfcare.js"></script>
 <script src="dark.js"></script>
 <script src="app.js"></script>
+<script src="stick.js"></script>
 <script type="module" src="vision.js"></script>
 </body>
 </html>

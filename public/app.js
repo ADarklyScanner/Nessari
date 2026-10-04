@@ -9,9 +9,31 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /* ================= settings ================= */
 const DEFAULTS = { brain: "auto", listen: "push", wake: "", voice: "", rate: 1.05, pitch: 1.1, facing: "user", tipStop: true,
-  auto: "normal", chatter: "offline", hearing: "auto", faces: true, tags: true, nfc: false, autoPhoto: false, offListen: true, lockCard: true, hands: true, react: true, night: true, autoMove: false, track: true, ears: true, qr: true, vision: true, eyeMode: "motion", muted: false, voiceStyle: "normal" };
+  auto: "normal", chatter: "offline", hearing: "auto", faces: true, tags: true, nfc: false, autoPhoto: false, offListen: true, lockCard: true, hands: true, light: false, autoLight: true, lightColor: "white", lightUi: false, react: true, night: true, autoMove: false, track: true, ears: true, qr: true, vision: true, eyeMode: "motion", muted: false, voiceStyle: "normal" };
+const hadSettings = localStorage.getItem("robot-settings") !== null;
 let settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("robot-settings") || "{}") };
-const saveSettings = () => localStorage.setItem("robot-settings", JSON.stringify(settings));
+if (!hadSettings && window.NessariApp) settings.listen = "always";      // in her own app she listens all the time unless told otherwise
+// Her settings live in this browser's (or her app's) own storage, and Chrome and her app don't share that. So a
+// copy is kept on her server, and whichever side is behind takes the newer one when it starts.
+const pushSettings = () => fetch("/api/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(settings) }).catch(() => {});
+let settingsTimer = null;
+const saveSettings = () => {
+  settings._at = Date.now();
+  localStorage.setItem("robot-settings", JSON.stringify(settings));
+  clearTimeout(settingsTimer); settingsTimer = setTimeout(pushSettings, 800);
+};
+(async () => {
+  try {
+    const theirs = await (await fetch("/api/settings")).json();
+    // Settings from before this existed carry no date. In Chrome those are the ones he built up, so they count as
+    // newest (once); in her app they are only the defaults, so anything saved elsewhere wins.
+    const legacy = hadSettings && !settings._at;
+    if (legacy && !window.NessariApp) { settings._at = Date.now(); localStorage.setItem("robot-settings", JSON.stringify(settings)); return pushSettings(); }
+    const mine = settings._at || 0, at = theirs && Object.keys(theirs).length ? theirs._at || 1 : 0;
+    if (at > mine) { localStorage.setItem("robot-settings", JSON.stringify(theirs)); location.reload(); }
+    else if (mine > at) pushSettings();
+  } catch {}
+})();
 
 /* ================= server helpers ================= */
 async function api(path, opts = {}) {
@@ -224,10 +246,10 @@ async function checkPerms() {
   for (const [k, name] of [["mic", "microphone"], ["cam", "camera"]]) {
     try { const st = await navigator.permissions.query({ name }); perms[k] = st.state; st.onchange = () => { perms[k] = st.state; permsChanged(); }; } catch {}
   }
-  if (inApp) { if (perms.mic === "granted") { perms.micOk = true; perms.micFail = false; } if (perms.cam === "granted") { perms.camOk = true; perms.camFail = false; } }
   permsChanged();
 }
 function permsChanged() {
+  if (inApp) { if (perms.mic === "granted") { perms.micOk = true; perms.micFail = false; } if (perms.cam === "granted") { perms.camOk = true; perms.camFail = false; } }
   const now = `microphone ${perms.mic}, camera ${perms.cam}`;
   if (now !== perms.logged) {
     const before = perms.logged; perms.logged = now;
@@ -790,9 +812,23 @@ navigator.getBattery?.().then(b => { battery = b; const u = () => refreshChips()
 try { if ("AmbientLightSensor" in window) { const s = new AmbientLightSensor(); s.onreading = () => { light = s.illuminance; }; s.start(); } } catch {}
 
 // Whole-phone hardware from Termux:API (all sensors, RAM, storage, CPU heat)
-let hw = null;
-async function refreshHw() { try { hw = await api("/api/hw"); } catch {} }
-setInterval(refreshHw, 5000); refreshHw();
+// Every read starts two small programs in Termux, which is real processor time (and heat) when done every few
+// seconds around the clock. So: often only while the Sensors tab is open, otherwise a slow heartbeat. In her own
+// app the battery and its temperature come straight from Android, for free.
+let hw = null, hwAt = 0;
+function nativeBattery() {
+  try {
+    if (typeof window.NessariApp?.battery !== "function") return;
+    const b = JSON.parse(window.NessariApp.battery()); hw = hw || {};
+    hw.battery = { ...(hw.battery || {}), temperature: b.temp, percentage: b.level, status: b.charging ? "CHARGING" : "DISCHARGING", thermal: b.thermal };
+  } catch {}
+}
+async function refreshHw(force) {
+  const watching = !$("#panel").hidden && !$("#tab-sensors").hidden, every = watching ? 5000 : 45000;
+  if (force === true || Date.now() - hwAt >= every) { hwAt = Date.now(); try { hw = await api("/api/hw?age=" + (every - 1000)); } catch {} }
+  nativeBattery();
+}
+setInterval(refreshHw, 5000); refreshHw(true);
 
 function hwReport(full = false) {
   if (!hw) return "Phone hardware: not read yet";
@@ -829,7 +865,7 @@ function sensorReport(full = false) {
 let camStream = null;
 async function camOn() {
   if (camStream) return camStream;
-  const video = settings.cameraId ? { deviceId: { exact: settings.cameraId }, width: { ideal: 1280 } } : { facingMode: settings.facing, width: { ideal: 1280 } };
+  const video = settings.cameraId ? { deviceId: { exact: settings.cameraId }, width: { ideal: 1280 }, frameRate: { ideal: 15 } } : { facingMode: settings.facing, width: { ideal: 1280 }, frameRate: { ideal: 15 } };   // 15 frames a second is more than her eyes use; 30 was heat for nothing
   try { camStream = await navigator.mediaDevices.getUserMedia({ video, audio: false }); }
   catch (e) { if (!settings.cameraId) throw e; settings.cameraId = ""; return camOn(); }   // that camera's gone: fall back
   // which way is this camera facing? (mirroring for eye-tracking depends on it)
@@ -1755,6 +1791,7 @@ async function speakUp(prompt, note, topic = "idle", kind = "react") {
 
 function idleTick() {
   if (settings.auto === "off" || (settings.night && nightNow())) return;
+  if (window.Power && Power.base >= 4) return;                          // the phone is hot: no thinking up things to say until it has cooled
   if (Date.now() < nextAuto || Date.now() - lastTalk < 90000) return;   // never right after a conversation
   if (window.Mind) {
     if (Mind.isSleeping() || Mind.presenceScore() < 0.5) return;        // nobody around: no talking to an empty room
@@ -2112,6 +2149,7 @@ setInterval(refreshStatus, 15000);
 let warming = false;
 async function warmLocal() {
   if (warming || busy || talking || !status.local || !personality) return;
+  if (window.Power && Power.base >= 4) return;            // the phone is hot: no reading ahead until it has cooled
   warming = true; brainBusy(true);
   try { await api("/api/local/warm", { method: "POST", body: JSON.stringify({ system: systemPrompt(true) }) }); } catch {} finally { warming = false; brainBusy(false); }
 }
@@ -2131,6 +2169,7 @@ function renderStatus() {
     [HOST + " lets her use", `microphone: ${perms.mic}${perms.micFail ? " (but opening it was refused)" : ""} · camera: ${perms.cam}${perms.camFail ? " (but opening it was refused)" : ""}`],
     ["Screen", window.Dark ? Dark.status() : "?"],
     ["Her app", inApp ? (() => { const i = NessariNative.info(); return `version ${i.version} · speech service: ${(NessariNative.recognizer || i.recognizer || "not used yet").split("/")[0]} · voice: ${i.voice} · ${i.unrestricted ? "allowed to run with the screen off" : "Android may pause her with the screen off (Settings > Her app)"}`; })() : "not in use (this is a browser). robot-app in Termux installs it"],
+    ["Heat", (() => { const t = hw?.battery?.temperature, w = status.brainWork; return (t != null ? `battery ${t.toFixed(0)}°C` : "temperature unknown") + ` · senses at ${window.Power ? "1/" + Power.slow : "?"} speed${window.Power?.why ? " (" + Power.why + ")" : ""} · eyes: ${window.Vision?.mode || "off"}` + (w ? ` · brain worked ${w.seconds}s of the last ${w.minutes} min (${w.warms} read-aheads, ${w.answers} answers)` : ""); })()],
     ["Brain's processor share", status.cores ? `cores ${status.cores.allowed} (${status.cores.fastAllowed} of this phone's ${status.cores.fast} fast cores) while her page is showing` : "?"],
     ["Brain mode", settings.brain],
     ["Body", link.connected ? link.kind + (link.hello ? " ✓" : " (silent)") : "not connected"],
@@ -2254,6 +2293,7 @@ function bindSetting(id, key, cast = v => v) {
   else { el.value = settings[key]; el.onchange = el.oninput = () => { settings[key] = cast(el.value); saveSettings(); onSettingChange(key); }; }
 }
 function onSettingChange(key) {
+  if (key === "light") window.Stick?.set(settings.light, "set in Settings");
   if (key === "listen") { stopListening(); if (settings.listen === "always") startListening(); }
   if (key === "nfc" && settings.nfc) window.Extras?.startNfc();
   if (key === "hands") window.Hands?.show(settings.hands);
@@ -2265,7 +2305,9 @@ function onSettingChange(key) {
   refreshChips();
 }
 bindSetting("#setBrain", "brain"); bindSetting("#setChatter", "chatter"); bindSetting("#setHearing", "hearing");
-bindSetting("#setFaces", "faces"); bindSetting("#setTags", "tags"); bindSetting("#setNfc", "nfc"); bindSetting("#setHands", "hands"); window.Hands?.show(settings.hands); bindSetting("#setOffListen", "offListen"); bindSetting("#setLockCard", "lockCard"); bindSetting("#setAutoPhoto", "autoPhoto"); bindSetting("#setListen", "listen"); bindSetting("#setWake", "wake");
+bindSetting("#setFaces", "faces"); bindSetting("#setTags", "tags"); bindSetting("#setNfc", "nfc"); bindSetting("#setHands", "hands"); window.Hands?.show(settings.hands); bindSetting("#setOffListen", "offListen"); bindSetting("#setAutoLight", "autoLight"); bindSetting("#setLight", "light");
+for (const c of ["white", "gray", "dim", "purple", "pink", "red", "orange", "yellow", "green", "cyan", "blue"]) $("#setLightColor").append(new Option(c === "dim" ? "dim grey (darkest)" : c, c));
+bindSetting("#setLightColor", "lightColor"); bindSetting("#setLockCard", "lockCard"); bindSetting("#setAutoPhoto", "autoPhoto"); bindSetting("#setListen", "listen"); bindSetting("#setWake", "wake");
 bindSetting("#setVoice", "voice"); bindSetting("#setRate", "rate", Number); bindSetting("#setPitch", "pitch", Number);
 bindSetting("#setFacing", "facing"); bindSetting("#setTipStop", "tipStop");
 bindSetting("#setTrack", "track"); bindSetting("#setVision", "vision"); bindSetting("#setEars", "ears"); bindSetting("#setQr", "qr");
@@ -2344,10 +2386,13 @@ async function startLive(session, { audio = true } = {}) {
 function stopLive(session) { const pc = lives[session]; if (pc) { pc.close(); pc._mic?.getTracks().forEach(t => t.stop()); delete lives[session]; } }
 
 /* ================= remote control (another phone) ================= */
+// Checked every second or so only while someone has the remote page open; otherwise a glance every few seconds
+// (it used to ask, and send a full report, 50 times a minute around the clock).
+let remoteWatched = false, remoteReportAt = 0;
 async function remoteTick() {
   if (!status.remote) return;
   let cmds = [];
-  try { cmds = (await api("/api/remote/poll")).commands || []; } catch { return; }
+  try { const r = await api("/api/remote/poll"); cmds = r.commands || []; remoteWatched = r.watching !== false; } catch { return; }
   for (const c of cmds) {
     try {
       transcriptLine("act", `remote: ${c.cmd} ${c.arg ?? ""}`);
@@ -2369,6 +2414,8 @@ async function remoteTick() {
       else if (c.cmd === "camera") transcriptLine("act", "Switched to " + await switchCamera(c.arg));
     } catch (e) { logEvent("error", { where: "remote", detail: e.message }); }
   }
+  if (!remoteWatched && !cmds.length && Date.now() - remoteReportAt < 60000) return;
+  remoteReportAt = Date.now();
   api("/api/remote/report", { method: "POST", body: JSON.stringify({
     mood, said: $("#said").textContent.slice(0, 300), battery: battery ? Math.round(battery.level * 100) : null, charging: battery?.charging,
     brain: $("#chipBrain").textContent, body: $("#chipBody").textContent, busy,
@@ -2376,7 +2423,7 @@ async function remoteTick() {
     lists: { tricks: Tricks.list(), sfx: Abilities.sfxList, songs: Abilities.songList, effects: Face.effects, gestures: Face.gestures, moods: MOOD_NAMES, voices: Object.keys(VOICE_STYLES) }
   }) }).catch(() => {});
 }
-setInterval(remoteTick, 1200);
+(async function remoteLoop() { try { await remoteTick(); } catch {} setTimeout(remoteLoop, remoteWatched ? 1200 : 6000); })();
 
 async function renderRemoteInfo() {
   try {

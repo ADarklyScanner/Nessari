@@ -105,7 +105,9 @@
     return list;
   };
   N.sr = ev => {
+    if (ev.t === "note") { try { logEvent("auto", { where: "ears", detail: ev.text }); } catch {} return; }
     const r = live; if (!r) return;
+    if (ev.t === "alive") { fire(r, "audiostart"); return; }   // still listening, just nothing said
     if (ev.service && ev.service !== N.recognizer) {
       N.recognizer = ev.service;
       if (ev.t === "start") try { logEvent("auto", { where: "ears", detail: "listening with the phone's speech service: " + ev.service }); } catch {}

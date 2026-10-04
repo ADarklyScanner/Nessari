@@ -2,6 +2,31 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-03 · v0.25 · Cooler, a stick-figure light mode, and listening fixed in her app
+You said she installed and opened, feels a little faster, but the voice trouble is back and she still heats up fast. And you asked for a light mode: a stick figure on a black screen.
+
+**Listening in her app**
+- Her settings didn't come with her. Chrome and her app each keep their own storage, so in the app she was back on the default, push-to-talk. Her settings are now also kept on her server and shared both ways, and in her app she listens all the time unless you say otherwise. To carry over the rest of what you'd set in Chrome, open her once in Chrome (`http://127.0.0.1:3000`); it hands them over.
+- Your log showed the phone's first speech service refused twice (it has no microphone permission), the second one working ("Go dark"), then a listen that got no answer at all for 30 seconds. She was reusing one recognizer for every listen, and my best reading is that the second service goes silent when that's done (I can't confirm it from here). Every listen now gets a fresh one, a service that doesn't answer within six seconds is dropped and retried, and she remembers which service worked instead of starting from the refused one each time.
+- A long quiet listen is no longer mistaken for a dead one.
+
+**Heat.** She was doing a lot around the clock that nobody asked for. Now she works when something is happening and rests when nothing is:
+- Sensors: she was starting two small programs in Termux every 6 seconds, forever, to read every sensor and the battery. Now every 45 seconds, and every 5 only while the Sensors tab is open. In her app the battery and its temperature come straight from Android at no cost.
+- Eyes: she studied the camera nine times a second whether anyone was there or not. Now: full attention while something is going on (talking, a touch, a hand held up, someone just arrived), three looks a second when someone is just there, one glance a second when nobody is. The camera itself runs at 15 frames a second instead of 30, and slower while she's resting.
+- Remote control: the page asked the server for commands and sent a full report 50 times a minute even with no remote open. Now every 6 seconds unless someone is actually using the remote.
+- She eases off earlier: at 39°C her senses and face go to half speed (quietly), at 42°C a quarter, at 45°C an eighth. When it's hot she stops thinking up things to say and stops reading ahead with the offline brain until it cools.
+- The check-up (`robot-doctor`) has a Heat section: battery temperature, how much processor the offline brain, hearing and server are using right now, and how many seconds the brain worked in the last ten minutes. Panel > Status has a Heat row too. If she still runs hot, those numbers say what's doing it.
+- A worn phone will still warm up while the offline brain is answering; that part is real work.
+
+**Light mode: a stick figure**
+- She becomes a stick-figure woman (long hair, a dress) on a pure black screen, with a small face. Same moods, talking mouth, listening and thinking signs, and gestures (wave, shrug, nod, point, thumbs up, clap, facepalm, cheer, dance, counting on fingers), drawn with a couple of dozen lines. She redraws about 3 times a second standing still and 12 while moving; her full face redraws 30 times a second.
+- Everything else leaves the screen: only her, the chat box and one tiny grey dot in the top corner stay. Tap the dot to bring the buttons, mic and status chips back, and again to hide them. The chat box and her captions are dimmed to dark grey so the screen stays as black as it can.
+- Her colour can change: white, grey, dim grey (the darkest), purple, pink, red, orange, yellow, green, cyan or blue. Panel > Settings, or say "make the stick figure purple".
+- Say "light mode" or "stick figure", and "face mode" to go back. Or Panel > Settings > "Light mode".
+- She switches to it by herself while the phone is hot (42°C and up) and back when it has cooled. There's a setting to turn that off.
+
+**To get the app's part of this** run `robot-app` again after `robot-update` (app version 1.1).
+
 ## 2026-10-03 · v0.24 · Her own app (no more Chrome)
 You asked why she has to live in Chrome at all. She doesn't any more. She has her own Android app: a full-screen window onto her page that holds the phone's permissions itself, so there is no browser in between to ask, block, time out or throttle. In Termux type `robot-app` once.
 - **Microphone and camera belong to her.** Android asks once when you first open her, like any app. No per-site permission, no "only this time" that runs out, no lock icon.

@@ -105,21 +105,47 @@ V.engineInfo = () => engine ? { mode: engine.mode, have: engine.have, hearing: !
 
 function video() { const v = window.trackVid; return v && v.readyState >= 2 ? v : null; }
 
-let loopN = 0;
+// How hard to look. Studying an empty room nine times a second, around the clock, was most of what her eyes
+// cost (and a good share of the heat). So:
+//   full: something is going on with her (talking, a touch, a hand held up, someone just arrived, movement)
+//   calm: someone is there but nothing is happening: three looks a second
+//   rest: nobody: one glance a second, for faces only
+let loopN = 0, lastLook = 0, faceAt = 0, faceFrom = 0, handAt = 0, pokeAt = 0;
+addEventListener("pointerdown", () => { pokeAt = Date.now(); }, true);
+function attention() {
+  const t = Date.now(), within = (x, ms) => x && t - x < ms;
+  const inTalk = (typeof talking !== "undefined" && talking) || (typeof busy !== "undefined" && busy);
+  const heardAt = typeof hearState !== "undefined" ? hearState.lastHeardAt : 0, movedAt = typeof stillSince !== "undefined" ? stillSince : 0;
+  if (inTalk || within(handAt, 10000) || within(pokeAt, 15000) || within(heardAt, 20000) || within(window.lastSpokeAt, 20000) || within(faceFrom, 15000)) return "full";
+  if (within(faceAt, 12000) || within(movedAt, 4000)) return "calm";
+  return "rest";
+}
+// The camera itself is paced to match: a camera streaming flat out is warm work even when nobody looks at the frames.
+let camRate = 0, camFor = null;
+function camPace(mode) {
+  const want = mode === "full" ? 15 : mode === "calm" ? 8 : 4;
+  const track = typeof camStream !== "undefined" && camStream ? camStream.getVideoTracks()[0] : null;
+  if (!track || (want === camRate && track === camFor)) return;
+  camRate = want; camFor = track;
+  try { track.applyConstraints({ frameRate: { ideal: want } }).catch(() => {}); } catch {}
+}
 async function loop() {
-  if (!engine || inFlight || !settings.vision || document.hidden) return;
+  if (!engine || inFlight || !settings.vision || document.hidden) { if (!settings.vision || document.hidden) V.mode = "off"; return; }
   const slow = window.Power?.slow || 1; if (slow > 1 && loopN++ % slow) return;     // hot or low on battery: look less often
+  const mode = V.mode = attention();
+  camPace(mode);
+  if (Date.now() - lastLook < (mode === "full" ? 0 : mode === "calm" ? 300 : 950)) return;
   const v = video(); if (!v || v.currentTime === lastVideoTime) return;
-  lastVideoTime = v.currentTime; tick++;
+  lastVideoTime = v.currentTime; tick++; lastLook = Date.now();
   const busyPhone = slowMs > 70 || slow > 1;              // the phone is struggling or saving energy: run the extras less often
-  const want = { face: true, hand: tick % 2 === 0, pose: tick % (busyPhone ? 9 : 3) === 1,
-    obj: tick % (busyPhone ? 30 : 12) === 5, embed: tick % 120 === 60 };
+  const want = mode === "rest" ? { face: true, obj: tick % 30 === 5 }
+    : { face: true, hand: tick % 2 === 0, pose: tick % (busyPhone ? 9 : 3) === 1, obj: tick % (busyPhone ? 30 : 12) === 5, embed: tick % 120 === 60 };
   inFlight = true;
   try {
     const { res, ms } = await engine.frame(v, now(), want);
     slowMs = slowMs * 0.9 + ms * 0.1; V.frameMs = Math.round(slowMs);
-    if (res.face) onFaces(res.face);
-    if (res.hand) onHands(res.hand);
+    if (res.face) { if (res.face.faceLandmarks?.length) { if (Date.now() - faceAt > 12000) faceFrom = Date.now(); faceAt = Date.now(); } onFaces(res.face); }
+    if (res.hand) { if (res.hand.landmarks?.length) handAt = Date.now(); onHands(res.hand); }
     if (res.pose) onPose(res.pose);
     if (res.obj) onObjects(res.obj);
     if (res.embed) onScene(res.embed);

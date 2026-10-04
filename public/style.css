@@ -114,3 +114,16 @@ input[type=range]{width:100%}
 #muteBtn{position:absolute;top:calc(54px + env(safe-area-inset-top));right:10px;z-index:1;padding:6px 12px;font-size:1.1rem;background:rgba(20,10,30,.6)}
 #muteBtn.muted{border-color:var(--bad)}
 #chips{max-width:calc(100% - 90px)}
+
+/* ---- light mode (stick.js): a black screen, her, the chat box, and one tiny grey dot that brings the rest back ---- */
+#stickDot{display:none;position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;z-index:2;width:16px;height:16px;padding:0;border-radius:50%;border:0;background:#2b2b2b;min-width:0;min-height:0}
+#stickDot::after{content:"";position:absolute;inset:-14px}                      /* small to look at, easy to hit */
+body.stick #stickDot{display:block}
+body.stick:not(.stick-ui) #chips,body.stick:not(.stick-ui) #faceBtns,body.stick:not(.stick-ui) #muteBtn,body.stick:not(.stick-ui) #micBtn{display:none}
+body.stick.stick-ui #faceBtns{right:40px}
+body.stick #faceView,body.stick{background:#000}
+body.stick:not(.stick-ui) #faceBox{background:#0a0a0a;border-color:#1c1c1c;color:#8a8a8a}
+body.stick:not(.stick-ui) #faceBox::placeholder{color:#3a3a3a}
+body.stick:not(.stick-ui) #faceForm button{background:#0a0a0a;border-color:#1c1c1c;color:#555}
+body.stick:not(.stick-ui) #caption{color:#777;text-shadow:none}
+body.stick:not(.stick-ui) #caption #heard{color:#555}

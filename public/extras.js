@@ -45,7 +45,7 @@
     { name: "hearing_test", description: "Test your own hearing: records five seconds from your microphone, measures how loud his voice is against the room, and has the phone's own hearing write down what it heard. Use it when he says you're not hearing him, or asks you to test your ears or microphone. Ask him to say a sentence while it runs.", input_schema: obj() },
     { name: "hands", description: "Use your two floating hands. gesture: one of " + (window.Hands?.list || []).join(", ") + ". Or count: show a number 0-10 on your fingers. Or show: false to put your hands away, true to bring them back. Use them like a person would: wave hello, thumbs up, shrug, facepalm, count along.",
       input_schema: obj({ gesture: { type: "string" }, count: { type: "number" }, show: { type: "boolean" } }) },
-    { name: "screen", description: "Turn your screen dark (pure black; you keep seeing, hearing and talking, it just saves the display and the battery) or bring your face back. Use when he says 'go dark', 'screen off', 'lights out', 'screen on', 'show your face'.", input_schema: obj({ state: { type: "string", enum: ["dark", "on"] } }, ["state"]) },
+    { name: "screen", description: "Turn your screen dark (pure black; you keep seeing, hearing and talking, it just saves the display and the battery) or bring your face back. Use when he says 'go dark', 'screen off', 'lights out', 'screen on', 'show your face'. Also switches how you look: 'light' = a simple stick figure of you on black (light mode, much less work for the phone), 'face' = your full face. With 'light' you can also give a colour for the figure.", input_schema: obj({ state: { type: "string", enum: ["dark", "on", "light", "face"] }, color: { type: "string", enum: ["white", "gray", "dim", "purple", "pink", "red", "orange", "yellow", "green", "cyan", "blue"] } }, ["state"]) },
     { name: "where_am_i", description: "Check the phone's location and tell which remembered place you're at or near (or that it's somewhere new).", input_schema: obj() }
   ];
   const NAMES = new Set(E.tools.map(t => t.name));
@@ -62,6 +62,12 @@
     if (name === "forget_phone_routine") { try { return (await api("/api/phone/routines?goal=" + encodeURIComponent(input.goal || ""), { method: "DELETE" })).forgotten ? "Forgotten." : "No routine matched that."; } catch (err) { return "FAILED: " + err.message; } }
     if (name === "calibrate_ears") return await calibrateEars();
     if (name === "hearing_test") return window.hearingTest ? await window.hearingTest() : "FAILED: not loaded.";
+    if (name === "screen" && (input.state === "light" || input.state === "face")) {
+      if (!window.Stick) return "FAILED: not loaded.";
+      settings.light = input.state === "light"; saveSettings(); const box = document.querySelector("#setLight"); if (box) box.checked = settings.light;
+      const colored = input.color && settings.light ? " " + Stick.color(input.color) : "";
+      return Stick.set(settings.light, "asked") + colored;
+    }
     if (name === "screen") return window.Dark ? Dark.set(input.state) : "FAILED: not loaded.";
     if (name === "hands") {
       const Hd = window.Hands; if (!Hd) return "FAILED: not loaded.";
@@ -307,6 +313,9 @@
     [/\b(?:show(?: me)?|hold up|count to) (zero|one|two|three|four|five|six|seven|eight|nine|ten|\d{1,2}) ?(?:fingers?)?\b/i, m => { const w = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"].indexOf(m[1].toLowerCase()); const n = w >= 0 ? w : +m[1]; return n <= 10 ? ["hands", { count: n }] : null; }],
     [/\bhigh[- ]?five\b/i, () => ["hands", { gesture: "high_five" }]],
     [/\b(?:give me a |do a |can you )?(wave|thumbs up|thumbs down|peace sign|shrug|facepalm|salute|clap|jazz hands|rock on|finger guns?|fist pump|blow (?:me )?a kiss)\b(?: (?:for|at|to) me)?[.!?]*$/i, m => ["hands", { gesture: { "peace sign": "peace", "finger guns": "finger_gun", "finger gun": "finger_gun", "blow me a kiss": "blow_kiss", "blow a kiss": "blow_kiss" }[m[1].toLowerCase()] || m[1].toLowerCase().replace(/ /g, "_") }]],
+    [/\bstick ?(?:figure|girl|woman|person)?\b.*\b(white|gr[ae]y|dim|purple|pink|red|orange|yellow|green|cyan|blue)\b|\b(white|gr[ae]y|dim|purple|pink|red|orange|yellow|green|cyan|blue) stick/i, m => ["screen", { state: "light", color: (m[1] || m[2]).toLowerCase().replace("grey", "gray") }]],
+    [/\b(?:light(?:er)? mode|stick ?(?:figure|man|girl|woman|person)(?: mode)?|simple (?:mode|face)|easy mode)\b/i, () => ["screen", { state: "light" }]],
+    [/\b(?:face mode|full face|normal (?:mode|face)|real face|(?:your|the) (?:whole|regular|old) face)\b/i, () => ["screen", { state: "face" }]],
     [/\b(?:go dark|screen off|lights out|(?:turn|switch) (?:off )?(?:your|the) (?:screen|face|display)(?: off)?\b(?!.* on\b)|hide your face|black ?out)/i, () => ["screen", { state: "dark" }]],
     [/\b(?:screen on|(?:turn|switch) (?:your|the) (?:screen|face|display) (?:back )?on|show (?:me )?your face|lights on|face on)\b/i, () => ["screen", { state: "on" }]],
     [/systems? check|self.?(?:check|test)|diagnostic|are you (?:ok|okay|working|broken)|what(?:'s| is) wrong with you/i, () => ["self_check", {}]],

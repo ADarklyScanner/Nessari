@@ -5,6 +5,8 @@ import android.app.Activity;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.BatteryManager;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
@@ -66,7 +68,7 @@ import java.util.Set;
  */
 public class MainActivity extends Activity {
     static final String HOME = "http://127.0.0.1:3000/";
-    static final String VERSION = "1.0";
+    static final String VERSION = "1.1";
     static final String TERMUX_RUN = "com.termux.permission.RUN_COMMAND";
     static final int REQ_PERMS = 1, REQ_FILE = 2, REQ_TERMUX = 3;
 
@@ -75,7 +77,7 @@ public class MainActivity extends Activity {
     AudioManager audio;
     SharedPreferences prefs;
     boolean waiting, atHome, gone, probing, asking;
-    long askedAt, voiceRebuiltAt;
+    long askedAt, voiceRebuiltAt, aliveAt;
 
     PermissionRequest webAsk;
     GeolocationPermissions.Callback geoCb;
@@ -401,6 +403,7 @@ public class MainActivity extends Activity {
     void dropRecognizer() {
         if (sr != null) { try { sr.cancel(); } catch (Exception e) { } try { sr.destroy(); } catch (Exception e) { } }
         sr = null; srLive = false;
+        ui.removeCallbacks(noAnswer);
     }
 
     void hear(String lang, boolean partial, boolean offline, boolean quiet, String want) {
@@ -409,9 +412,12 @@ public class MainActivity extends Activity {
             heard(obj("t", "error", "error", "not-allowed", "mine", true)); heard(obj("t", "end")); return;
         }
         if (want == null) want = "";
-        if (!want.equals(srWant)) { srWant = want; srFails = 0; dropRecognizer(); }
+        if (!want.equals(srWant)) { srWant = want; srFails = 0; }
+        // A new recognizer for every listen: reusing one after it has finished (or been cancelled) left some
+        // services silent, with no answer at all.
+        dropRecognizer();
         try {
-            if (sr == null) {
+            {
                 List<String> all = recognizers();
                 String name = srWant.length() > 0 && all.contains(srWant) ? srWant : all.get(srPick % all.size());
                 if (name.equals("on-device") && Build.VERSION.SDK_INT >= 31) sr = SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
@@ -430,10 +436,11 @@ public class MainActivity extends Activity {
             i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
             i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
             if (offline) i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
-            if (srLive) { try { sr.cancel(); } catch (Exception e) { } }
             if (quiet) hush();
             srLive = true;
             sr.startListening(i);
+            ui.removeCallbacks(noAnswer);
+            ui.postDelayed(noAnswer, 6000);
         } catch (Throwable e) {
             dropRecognizer(); srPick++;
             heard(obj("t", "error", "error", "service-not-allowed", "service", srName, "detail", String.valueOf(e.getMessage()))); heard(obj("t", "end"));
@@ -441,6 +448,17 @@ public class MainActivity extends Activity {
     }
 
     void heard(JSONObject o) { js("sr", o); }
+
+    /** The speech service was asked to listen and said nothing back at all: drop it, and after two in a row try the next one. */
+    final Runnable noAnswer = new Runnable() { public void run() {
+        if (!srLive) return;
+        String was = srName;
+        dropRecognizer(); unhush.run();
+        if (++srFails >= 2 && srWant.length() == 0) { srFails = 0; srPick++; prefs.edit().putInt("srPick", srPick).apply(); }
+        heard(obj("t", "note", "text", "the speech service " + was + " didn't answer; starting it again"));
+        heard(obj("t", "error", "error", "aborted", "code", -1, "service", was));
+        heard(obj("t", "end"));
+    } };
 
     /** Some speech services beep each time they start listening. Mute that beep (never her own voice or music). */
     final Runnable unhush = new Runnable() { public void run() {
@@ -461,9 +479,12 @@ public class MainActivity extends Activity {
     }
 
     class Ears implements RecognitionListener {
-        @Override public void onReadyForSpeech(Bundle b) { ui.removeCallbacks(unhush); ui.postDelayed(unhush, 400); heard(obj("t", "start", "service", srName)); }
+        @Override public void onReadyForSpeech(Bundle b) { ui.removeCallbacks(noAnswer); aliveAt = SystemClock.elapsedRealtime(); ui.removeCallbacks(unhush); ui.postDelayed(unhush, 400); heard(obj("t", "start", "service", srName)); }
         @Override public void onBeginningOfSpeech() { heard(obj("t", "speechstart")); }
-        @Override public void onRmsChanged(float db) { }
+        @Override public void onRmsChanged(float db) {      // proof of life every few seconds, so a long quiet listen isn't taken for a dead one
+            long t = SystemClock.elapsedRealtime();
+            if (t - aliveAt > 4000) { aliveAt = t; heard(obj("t", "alive")); }
+        }
         @Override public void onBufferReceived(byte[] b) { }
         @Override public void onEndOfSpeech() { heard(obj("t", "speechend")); }
         @Override public void onEvent(int type, Bundle b) { }
@@ -473,6 +494,7 @@ public class MainActivity extends Activity {
         }
         @Override public void onResults(Bundle b) {
             if (!srLive) return;                              // (some services report the end of one listen twice)
+            ui.removeCallbacks(noAnswer);
             srLive = false; srFails = 0; unhush.run();
             ArrayList<String> l = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
             float[] c = b == null ? null : b.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES);
@@ -482,6 +504,7 @@ public class MainActivity extends Activity {
         }
         @Override public void onError(int code) {
             if (!srLive) return;
+            ui.removeCallbacks(noAnswer);
             srLive = false; unhush.run();
             String why;
             switch (code) {
@@ -629,10 +652,21 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void cancelListening() {
             ui.post(new Runnable() { public void run() {
                 boolean was = srLive;
-                try { if (sr != null) sr.cancel(); } catch (Exception e) { }
-                srLive = false; unhush.run();
+                dropRecognizer(); unhush.run();
                 if (was) heard(obj("t", "end", "aborted", true));
             } });
+        }
+
+        /** Battery level, its temperature and Android's own "how hot is the phone" verdict. Costs nothing to read. */
+        @JavascriptInterface public String battery() {
+            try {
+                Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+                int level = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), scale = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+                int thermal = 0;
+                if (Build.VERSION.SDK_INT >= 29) { PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE); if (pm != null) thermal = pm.getCurrentThermalStatus(); }
+                return obj("level", Math.round(level * 100f / Math.max(1, scale)), "temp", b.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10.0,
+                    "charging", b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0, "thermal", thermal).toString();
+            } catch (Exception e) { return "{}"; }
         }
 
         @JavascriptInterface public void brightness(final float v) {
