@@ -86,6 +86,9 @@ most apps off, the S22's 8 GB can usually hold an 8B Q4 model, which means her N
 fit instead of only a 3B model. To force a specific model, add `"localModel": "~/models/name.gguf"`
 to `data/config.json`.
 
+## Watching the room
+Say **"watch the room"** when you leave and **"I'm back"** when you return. In between she goes dark and quiet and writes down what happens: movement (with pictures), anyone who comes into view (by name if she knows them), sounds she recognizes, anything that's said, being picked up or moved, the lights, the charger. When you're back she tells you, and Settings > Room watch has the full list with the pictures. She must stay open on the screen (dark is fine). Everything stays on the phone under `data/watch/`. The code is `public/watch.js`.
+
 ## Things she just does
 These need no brain and no internet, and she answers at once:
 

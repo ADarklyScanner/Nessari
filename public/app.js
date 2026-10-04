@@ -420,7 +420,9 @@ function meantForMe(text) {
 // (for her hearing: when only her name could make a sentence hers, a long one needn't be worked out to the end)
 window.onlyMyNameCounts = () => settings.listen === "always" && settings.attend !== "all" && !settings.wake.trim() && !(!document.hidden && lookedAtMe()) && !followingUp();
 function onHeard(text, conf = 1, how = {}) {
-  if (settings.listen === "always" && !settings.wake.trim() && !how.direct) {
+  // Watching the room (watch.js): what's said is written down, not answered. "I'm back" (or her name) gets through.
+  if (window.Watch?.on && !how.direct && !Watch.isStop(text) && !window.Dark?.saysName(text) && !(window.Quick?.ringing && Quick.isAck(text))) { Watch.heard(text); return; }
+  if (settings.listen === "always" && !settings.wake.trim() && !how.direct && !(window.Watch?.on && Watch.isStop(text))) {
     const why = meantForMe(text);
     if (!why) { logEvent("auto", { where: "ears", detail: "heard, but not said to her: " + text.slice(0, 80) }); return; }
   }
@@ -1475,7 +1477,7 @@ async function ask(userText, opts = {}) {
   // Things she just does (quick.js): timers, reminders, the time, sums, conversions, lists, notes. No brain needed,
   // so they're answered at once, work with no internet, and don't wait behind whatever she's thinking about.
   if (!opts.auto && !opts.quiet && !opts.image && window.Quick) {
-    let quick = null; try { quick = await Quick.handle(userText); } catch (e) { logEvent("error", { where: "quick", detail: e.message }); }
+    let quick = null; try { quick = (await window.Watch?.handle(userText)) || await Quick.handle(userText); } catch (e) { logEvent("error", { where: "quick", detail: e.message }); }
     if (quick) {
       if (!opts.shown) transcriptLine("me", userText);
       logEvent("heard", { text: userText }); lastTalk = Date.now(); window.Mind?.onUserSaid?.(userText);
@@ -1871,6 +1873,7 @@ async function speakUp(prompt, note, topic = "idle", kind = "react") {
 function idleTick() {
   if (settings.auto === "off" || (settings.night && nightNow())) return;
   if (window.Power && Power.base >= 4) return;                          // the phone is hot: no thinking up things to say until it has cooled
+  if (window.Watch?.on) return;                                         // watching the room: she keeps quiet
   if (Date.now() < nextAuto || Date.now() - lastTalk < 90000) return;   // never right after a conversation
   if (window.Mind) {
     if (Mind.isSleeping() || Mind.presenceScore() < 0.5) return;        // nobody around: no talking to an empty room
@@ -2032,6 +2035,7 @@ function trackTick() {
     }
     const frac = n / gray.length;
     window.lastMotion = { frac, t: performance.now() };
+    try { window.Watch?.motion(frac); } catch {}             // watching the room: movement gets written down (watch.js)
     // ignore tiny noise, and whole-picture changes (lights flicking, the robot itself moving)
     if (frac > 0.006 && frac < 0.5) {
       let x = (sx / n) / 32 - 1, y = (sy / n) / 24 - 1;
@@ -2106,7 +2110,7 @@ if (inApp) {
 $("#closePanel").onclick = () => { $("#panel").hidden = true; document.body.classList.remove("panel-open"); };
 $$("#tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
 const TAB_TITLES = { home: "Settings", talk: "Chat", status: "Status", persona: "Personality", voice: "Voice and hearing", brain: "Brain", look: "Look and screen",
-  sensors: "Eyes and senses", life: "Behaviour", reminders: "Timers and reminders", tricks: "Tricks and fun", body: "Body", phone: "Phone and app", files: "Files", logs: "Logs" };
+  sensors: "Eyes and senses", life: "Behaviour", reminders: "Timers and reminders", watch: "Room watch", tricks: "Tricks and fun", body: "Body", phone: "Phone and app", files: "Files", logs: "Logs" };
 let tabNow = "home";
 $("#panelBack").onclick = () => showTab("home");
 function showTab(name) {
@@ -2122,6 +2126,7 @@ function showTab(name) {
   if (name === "tricks") renderTricks();
   if (name === "phone") renderRemoteInfo();
   if (name === "reminders") window.Quick?.render();
+  if (name === "watch") window.Watch?.render();
   if (name === "sensors") $("#sensorDump").textContent = sensorReport(true);
   if (name === "talk") scrollChat();
 }

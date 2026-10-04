@@ -2,6 +2,17 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-04 · v0.31 · She watches the room
+- Say **"Nessari, watch the room"** when you leave (or tap Settings > Room watch > Watch the room). She gives you twenty seconds to get out, then goes dark and quiet.
+- While you're out she writes down, with the time: **movement** (and takes a picture, up to three per bout of movement); **anyone who comes into view**, by name if you've introduced them; **sounds she recognizes** (a knock, a doorbell, a dog, glass, a door); **anything that's said**; **being picked up, moved or covered**; the **lights** going on or off; the **charger** being pulled.
+- She doesn't speak or use her brain while watching, so it costs very little. A video or people talking don't get answered, they get written down.
+- Say **"I'm back"** (or "what happened", "stop watching") and she tells you: how long you were gone, who was there, how many times something moved and when, what she heard, what was said, how many pictures she took. With nothing to report she says so.
+- **Settings > Room watch** has the full list, newest first, with the pictures, for this watch and earlier ones, and a button to delete a watch and its pictures.
+- If she restarts or the page reloads mid-watch, she carries on watching. Her eye settings are put back the way you had them when the watch ends.
+- "What happened while I was gone" later repeats the last report. "Are you still watching" tells you.
+- She has to stay open on the screen to see (dark is fine; a locked or switched-off screen is not). The pictures and the list stay on the phone, in her files under `watch/`.
+- Tested here in a browser with a fake camera and made-up events, not yet with a real room.
+
 ## 2026-10-04 · v0.30 · Things she just does
 You asked for her to be able to do things for you. This is the first batch: everyday jobs she now handles herself, on the spot, without a brain. That means they work with no internet, answer at once instead of after half a minute of thinking, and cost the phone nothing.
 - **Timers.** "Set a timer for ten minutes", "set a pizza timer for 12 minutes", "how long is left", "cancel the pizza timer". Several at once.

@@ -887,6 +887,29 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
 
+    // ---- room watch: the pictures she takes while he's out (watch.js); the list of what happened is an ordinary file beside them ----
+    if (p === "/api/watch/photo" || p === "/api/watch/session") {
+      const session = (url.searchParams.get("session") || "").replace(/[^\w-]/g, ""), name = (url.searchParams.get("name") || "").replace(/[^\w.-]/g, "");
+      if (!session) return send(res, 400, { error: "Which watch?" });
+      const dir = path.join(DATA, "watch", session);
+      if (p === "/api/watch/session" && req.method === "DELETE") {
+        if (!fs.existsSync(dir)) return send(res, 404, { error: "No such watch" });
+        const trash = path.join(DATA, ".trash"); fs.mkdirSync(trash, { recursive: true });
+        fs.renameSync(dir, path.join(trash, Date.now() + "-watch-" + session));
+        for (const f of fs.readdirSync(trash).sort().reverse().slice(100)) { try { fs.rmSync(path.join(trash, f), { recursive: true, force: true }); } catch {} }
+        return send(res, 200, { ok: true });
+      }
+      if (!/^[\w.-]+\.jpg$/.test(name)) return send(res, 400, { error: "Which picture?" });
+      if (req.method === "PUT") {
+        const jpg = await readRaw(req, 2 * 1024 * 1024);
+        fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, name), jpg);
+        return send(res, 200, { ok: true });
+      }
+      const file = path.join(dir, name);
+      if (!fs.existsSync(file)) return send(res, 404, { error: "No such picture" });
+      return send(res, 200, fs.readFileSync(file), "image/jpeg");
+    }
+
     // Deleting from her pages never destroys anything: the file is moved to a hidden .trash folder (the newest 100 are kept).
     if (p === "/api/files" && req.method === "DELETE") {
       const target = safePath(url.searchParams.get("path") || "");
@@ -896,7 +919,7 @@ const server = http.createServer(async (req, res) => {
       const trash = path.join(DATA, ".trash"); fs.mkdirSync(trash, { recursive: true });
       fs.renameSync(target, path.join(trash, Date.now() + "-" + path.basename(target)));
       const old = fs.readdirSync(trash).sort().reverse().slice(100);
-      for (const f of old) { try { fs.unlinkSync(path.join(trash, f)); } catch {} }
+      for (const f of old) { try { fs.rmSync(path.join(trash, f), { recursive: true, force: true }); } catch {} }
       log({ kind: "file", action: "delete", path: path.relative(DATA, target) });
       return send(res, 200, { ok: true });
     }
