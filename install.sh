@@ -30,7 +30,8 @@ mkdir -p "$DEST/data/logs" "$HOME/models"
 for f in config.json body.json persona.md memory.md; do
   [ -f "$DEST/data/$f" ] || cp "$SRC/data/$f" "$DEST/data/$f"     # never overwrite her existing files
 done
-cp "$SRC/scripts/"*.sh "$DEST/"
+cp "$SRC/scripts/"*.sh "$SRC/scripts/"*.js "$DEST/"
+mkdir -p "$DEST/app" && cp "$SRC/app/nessari-unsigned.apk" "$DEST/app/" 2>/dev/null   # her own Android app (robot-app signs and installs it)
 chmod +x "$DEST/"*.sh
 
 ln -sf "$DEST/robot.sh" "$BIN/robot"
@@ -43,6 +44,7 @@ ln -sf "$DEST/robot-vision-download.sh" "$BIN/robot-vision-download"
 ln -sf "$DEST/robot-hearing-setup.sh" "$BIN/robot-hearing-setup"
 ln -sf "$DEST/robot-tune.sh" "$BIN/robot-tune"
 ln -sf "$DEST/robot-brain-build.sh" "$BIN/robot-brain-build"
+ln -sf "$DEST/robot-app.sh" "$BIN/robot-app"
 
 # Vision engine for face tracking and hand gestures (kept between updates; downloads only what's missing)
 mkdir -p "$DEST/public/vendor"
@@ -88,6 +90,7 @@ echo "  robot-stop        shut her down"
 echo "  robot-update      get the newest version from GitHub and restart her"
 echo "  robot-doctor      check everything and say what's wrong (including: can she work with no internet?)"
 echo "  robot-hearing-setup  install offline hearing (once, needs internet)"
+echo "  robot-app         install her own Android app, so she doesn't need Chrome (once; again after an update that says so)"
 echo "  robot-tune        find the fastest setting for the offline brain on this phone (once, about 3 minutes)"
 echo "  robot-brain-build build the offline brain for this phone's own processor and keep it if it's faster (once, 20-30 minutes)"
 echo "  robot-dedicate    give the whole phone to the robot (turns off other apps)"

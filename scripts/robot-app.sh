@@ -1,0 +1,67 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Install (or update) Nessari's own Android app, so she doesn't need Chrome.
+#
+# The app is a full-screen window onto her page that holds the microphone and camera permissions itself,
+# keeps listening with the screen off, shows her face over the lock screen, and uses the phone's own voice
+# and speech recognizer. It is published unsigned (the code is public, a signing key can't be); this signs
+# it with a key made on this phone, then hands it to Android to install.
+DIR="$HOME/robot"
+IN="$DIR/app/nessari-unsigned.apk"
+OUT="$DIR/data/Nessari.apk"
+PKG=com.darkly.nessari
+[ -f "$IN" ] || { echo "Her app isn't in this copy of her code yet. Run robot-update first."; exit 1; }
+
+echo "1. Signing her app with this phone's own key"
+node "$DIR/apk-sign.js" "$IN" "$OUT" || exit 1
+
+# Let her app start her in Termux with one tap ("Wake her up"). Termux only takes commands from other apps
+# when this is switched on, and then only from apps you have given the "run commands in Termux" permission.
+mkdir -p "$HOME/.termux"; PROPS="$HOME/.termux/termux.properties"; touch "$PROPS"
+if ! grep -q '^[[:space:]]*allow-external-apps[[:space:]]*=[[:space:]]*true' "$PROPS"; then
+  sed -i '/^[[:space:]#]*allow-external-apps/d' "$PROPS"
+  echo "allow-external-apps = true" >> "$PROPS"
+  termux-reload-settings 2>/dev/null || true
+  echo "   (Termux now accepts a \"start her\" from her app; the line added is in ~/.termux/termux.properties)"
+fi
+touch "$DIR/data/.app"                                  # "robot" opens her app from now on (and falls back to Chrome if it isn't there)
+
+echo "2. Installing"
+ADB="adb -s 127.0.0.1:5555"
+if command -v adb >/dev/null 2>&1 && [ "$($ADB get-state 2>/dev/null)" = "device" ]; then
+  # Phone controls are connected: install it and switch on what she needs, with no tapping.
+  RES=$($ADB install -r "$OUT" 2>&1)
+  if echo "$RES" | grep -q Success; then
+    for p in android.permission.RECORD_AUDIO android.permission.CAMERA android.permission.POST_NOTIFICATIONS com.termux.permission.RUN_COMMAND; do
+      $ADB shell pm grant $PKG $p >/dev/null 2>&1
+    done
+    $ADB shell dumpsys deviceidle whitelist +$PKG >/dev/null 2>&1      # allowed to keep running with the screen off
+    echo "   Installed, with microphone and camera switched on."
+    am start -n $PKG/.MainActivity >/dev/null 2>&1
+    echo; echo "Done. She's in your apps as \"Nessari\". From now on \"robot\" opens her there instead of Chrome."
+    exit 0
+  fi
+  echo "   The quiet way didn't work ($(echo "$RES" | tail -1)). Trying Android's installer instead."
+  if echo "$RES" | grep -q UPDATE_INCOMPATIBLE; then
+    echo "   An older Nessari app signed with a different key is installed. Uninstall it (hold her icon > Uninstall), then run robot-app again."
+    exit 1
+  fi
+fi
+
+cp "$OUT" /sdcard/Download/Nessari.apk 2>/dev/null && SAVED=1
+termux-open "$OUT" 2>/dev/null || termux-open --content-type application/vnd.android.package-archive "$OUT" 2>/dev/null
+cat <<MSG
+   Android should now be asking whether to install Nessari. Tap Install.
+
+   If it says something else:
+   - "Termux isn't allowed to install unknown apps": tap Settings, switch on "Allow from this source", go back, tap Install.
+   - "Blocked" by Auto Blocker (Samsung): Settings > Security and privacy > Auto Blocker > off, then run robot-app again.
+     You can switch it back on afterwards.
+   - A Play Protect warning about an unknown developer: tap "More details", then "Install anyway". (The developer is you.)
+   - "App not installed": an older copy signed with a different key is in the way. Uninstall Nessari, run robot-app again.
+MSG
+[ -n "$SAVED" ] && echo "   Nothing appeared? Open the Files app > Downloads and tap Nessari.apk."
+cat <<MSG
+
+3. Open "Nessari" from your apps. The first time she asks for the microphone, camera and notifications:
+   choose "While using the app" and "Allow". After that "robot" opens her there instead of Chrome.
+MSG

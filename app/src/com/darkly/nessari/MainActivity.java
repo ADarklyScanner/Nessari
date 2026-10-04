@@ -1,0 +1,684 @@
+package com.darkly.nessari;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.media.AudioAttributes;
+import android.media.AudioManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.os.SystemClock;
+import android.provider.Settings;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import android.webkit.GeolocationPermissions;
+import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+/**
+ * Nessari's own app. Her page (served by her server in Termux, on this same phone) fills the screen, and this
+ * app holds the Android permissions itself, so there is no browser in between to ask, block or throttle.
+ *
+ * What the page gets that a browser would not give it:
+ *   - the microphone and camera without a per-site permission, and still after the screen goes off
+ *   - the phone's own speech recognizer and voice (a WebView has no Web Speech of its own)
+ *   - her face over the lock screen, the screen kept on, the backlight dimmed
+ *   - starting her in Termux with one tap
+ * The page reaches all of this through window.NessariApp (see public/native.js).
+ */
+public class MainActivity extends Activity {
+    static final String HOME = "http://127.0.0.1:3000/";
+    static final String VERSION = "1.0";
+    static final String TERMUX_RUN = "com.termux.permission.RUN_COMMAND";
+    static final int REQ_PERMS = 1, REQ_FILE = 2, REQ_TERMUX = 3;
+
+    final Handler ui = new Handler(Looper.getMainLooper());
+    WebView web;
+    AudioManager audio;
+    SharedPreferences prefs;
+    boolean waiting, atHome, gone, probing, asking;
+    long askedAt, voiceRebuiltAt;
+
+    PermissionRequest webAsk;
+    GeolocationPermissions.Callback geoCb;
+    String geoOrigin;
+    ValueCallback<Uri[]> fileCb;
+
+    TextToSpeech tts;
+    boolean ttsReady, ttsFailed;
+    final ArrayList<Object[]> ttsWaiting = new ArrayList<Object[]>();
+    Set<Voice> voiceSet;
+    String voiceNow = "";
+
+    SpeechRecognizer sr;
+    String srName = "";            // which service the current recognizer is
+    String srWant = "";            // the page's choice ("" = pick for me)
+    int srPick, srFails;           // which of the candidates is in use, and hard failures in a row
+    boolean srLive, muted;
+
+    @Override protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        Window w = getWindow();
+        w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
+        else w.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+        w.setStatusBarColor(Color.BLACK);
+        w.setNavigationBarColor(Color.BLACK);
+        audio = (AudioManager) getSystemService(AUDIO_SERVICE);
+        prefs = getSharedPreferences("nessari", MODE_PRIVATE);
+        setVolumeControlStream(AudioManager.STREAM_MUSIC);
+        if (prefs.getBoolean("hushed", false)) {              // she was killed in the half second the listening beep was muted: put the sound back
+            try { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0); } catch (Exception e) { }
+            prefs.edit().remove("hushed").apply();
+        }
+        srPick = prefs.getInt("srPick", 0);
+        WebView.setWebContentsDebuggingEnabled(true);
+        makeWeb();
+        startVoice();
+        firstAsk();
+        keepAlive();
+        if (prefs.getBoolean("fullscreen", false)) fullscreen(true);
+    }
+
+    // ------------------------------------------------------------------ her page
+
+    void makeWeb() {
+        web = new WebView(this);
+        web.setBackgroundColor(Color.BLACK);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);      // she may speak and play sounds without being touched first
+        s.setGeolocationEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setUseWideViewPort(true);
+        s.setSupportZoom(false);
+        s.setTextZoom(100);
+        s.setUserAgentString(s.getUserAgentString() + " NessariApp/" + VERSION);
+        web.addJavascriptInterface(new Bridge(), "NessariApp");
+        web.setWebViewClient(new Client());
+        web.setWebChromeClient(new Chrome());
+        setContentView(web);
+        atHome = false; waiting = false;
+        open();
+    }
+
+    /** Load her page if her server answers; otherwise show the "asleep" page and keep trying. */
+    void open() {
+        if (probing) return;
+        probing = true;
+        new Thread(new Runnable() { public void run() {
+            final boolean up = serverUp();
+            ui.post(new Runnable() { public void run() {
+                probing = false;
+                if (gone || web == null) return;
+                if (up) { waiting = false; atHome = true; web.loadUrl(HOME); }
+                else {
+                    if (!waiting) { waiting = true; atHome = false; web.loadDataWithBaseURL("http://asleep.invalid/", ASLEEP, "text/html", "utf-8", null); }
+                    ui.postDelayed(new Runnable() { public void run() { if (waiting) open(); } }, 1500);
+                }
+            } });
+        } }).start();
+    }
+
+    static boolean serverUp() {
+        Socket s = new Socket();
+        try { s.connect(new InetSocketAddress("127.0.0.1", 3000), 700); return true; }
+        catch (Exception e) { return false; }
+        finally { try { s.close(); } catch (Exception e) { } }
+    }
+
+    static boolean local(Uri u) {
+        String h = u == null ? null : u.getHost();
+        return h != null && (h.equals("127.0.0.1") || h.equals("localhost"));
+    }
+
+    class Client extends WebViewClient {
+        @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+            if (!r.isForMainFrame() || local(r.getUrl())) return false;
+            try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); } catch (Exception e) { }   // anything that isn't her opens outside
+            return true;
+        }
+        @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
+            if (r.isForMainFrame() && local(r.getUrl())) open();          // her server isn't up (yet): wait for it
+        }
+        @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+            // Android threw the page away (out of memory, usually while the brain was thinking): start it again.
+            try { ((ViewGroup) v.getParent()).removeView(v); v.destroy(); } catch (Exception e) { }
+            web = null;
+            makeWeb();
+            return true;
+        }
+    }
+
+    class Chrome extends WebChromeClient {
+        @Override public void onPermissionRequest(final PermissionRequest req) {
+            ui.post(new Runnable() { public void run() { pageAsks(req); } });
+        }
+        @Override public void onPermissionRequestCanceled(PermissionRequest req) { if (webAsk == req) webAsk = null; }
+        @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback cb) {
+            if (has(Manifest.permission.ACCESS_FINE_LOCATION) || has(Manifest.permission.ACCESS_COARSE_LOCATION)) { cb.invoke(origin, true, false); return; }
+            if (asking) { cb.invoke(origin, false, false); return; }
+            geoCb = cb; geoOrigin = origin;
+            ask(new String[] { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION });
+        }
+        @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+            if (fileCb != null) fileCb.onReceiveValue(null);
+            fileCb = cb;
+            try { startActivityForResult(p.createIntent(), REQ_FILE); }
+            catch (Exception e) { fileCb = null; cb.onReceiveValue(null); }
+            return true;
+        }
+        @Override public Bitmap getDefaultVideoPoster() { return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888); }
+    }
+
+    // ------------------------------------------------------------------ permissions
+
+    boolean has(String p) { return checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED; }
+
+    /** The page wants the microphone or camera: ask Android once, then say yes for good. */
+    void pageAsks(PermissionRequest req) {
+        if (!local(req.getOrigin())) { req.deny(); return; }
+        ArrayList<String> need = new ArrayList<String>();
+        for (String r : req.getResources()) {
+            if (r.equals(PermissionRequest.RESOURCE_AUDIO_CAPTURE) && !has(Manifest.permission.RECORD_AUDIO)) need.add(Manifest.permission.RECORD_AUDIO);
+            if (r.equals(PermissionRequest.RESOURCE_VIDEO_CAPTURE) && !has(Manifest.permission.CAMERA)) need.add(Manifest.permission.CAMERA);
+        }
+        if (need.isEmpty()) { pageGets(req); return; }
+        if (webAsk != null) { try { webAsk.deny(); } catch (Exception e) { } }
+        webAsk = req;
+        ask(need.toArray(new String[0]));                  // (if a question is already open, at first start, the page gets its answer when that one is answered)
+    }
+
+    void pageGets(PermissionRequest req) {
+        ArrayList<String> ok = new ArrayList<String>();
+        for (String r : req.getResources()) {
+            if (r.equals(PermissionRequest.RESOURCE_AUDIO_CAPTURE) && has(Manifest.permission.RECORD_AUDIO)) ok.add(r);
+            if (r.equals(PermissionRequest.RESOURCE_VIDEO_CAPTURE) && has(Manifest.permission.CAMERA)) ok.add(r);
+        }
+        try { if (ok.isEmpty()) req.deny(); else req.grant(ok.toArray(new String[0])); } catch (Exception e) { }
+    }
+
+    void ask(String[] list) {
+        if (asking) return;                                // Android takes one question at a time
+        asking = true; askedAt = SystemClock.elapsedRealtime();
+        requestPermissions(list, REQ_PERMS);
+    }
+
+    /** At start: the microphone, camera and notification questions in one go. */
+    void firstAsk() {
+        ArrayList<String> need = new ArrayList<String>();
+        for (String p : new String[] { Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA })
+            if (!has(p) && !prefs.getBoolean("blocked:" + p, false)) need.add(p);
+        if (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS) && !prefs.getBoolean("askedNotify", false)) {
+            need.add(Manifest.permission.POST_NOTIFICATIONS);
+            prefs.edit().putBoolean("askedNotify", true).apply();
+        }
+        if (!need.isEmpty()) ask(need.toArray(new String[0]));
+    }
+
+    /** "granted", "prompt" (Android will ask), or "denied" (refused for good: only the Settings app can change it). */
+    String state(String p) {
+        if (has(p)) return "granted";
+        return prefs.getBoolean("blocked:" + p, false) ? "denied" : "prompt";
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] names, int[] results) {
+        if (code == REQ_TERMUX) { if (has(TERMUX_RUN)) startHer(); else note("Android didn't let me start her. Open Termux and type: robot"); return; }
+        // Refused at once, with no question shown and none allowed: Android has it blocked. (A refusal after a
+        // question, a dismissed question, or "only this time" running out all still allow asking again.)
+        boolean instant = SystemClock.elapsedRealtime() - askedAt < 400;
+        SharedPreferences.Editor ed = prefs.edit();
+        for (int i = 0; i < names.length && i < results.length; i++) {
+            boolean blocked = results[i] != PackageManager.PERMISSION_GRANTED && instant && !shouldShowRequestPermissionRationale(names[i]);
+            if (blocked) ed.putBoolean("blocked:" + names[i], true); else ed.remove("blocked:" + names[i]);
+        }
+        ed.apply();
+        asking = false;
+        if (webAsk != null) { pageGets(webAsk); webAsk = null; }
+        if (geoCb != null) {
+            geoCb.invoke(geoOrigin, has(Manifest.permission.ACCESS_FINE_LOCATION) || has(Manifest.permission.ACCESS_COARSE_LOCATION), false);
+            geoCb = null;
+        }
+        keepAlive();
+        js("perms", new JSONObject());
+    }
+
+    @Override protected void onActivityResult(int code, int result, Intent data) {
+        if (code == REQ_FILE && fileCb != null) { fileCb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data)); fileCb = null; }
+    }
+
+    void keepAlive() {
+        // (started the plain way while she is on screen: if Android refuses the notification, nothing crashes)
+        try { startService(new Intent(this, KeepAlive.class)); }
+        catch (Exception e) { try { startForegroundService(new Intent(this, KeepAlive.class)); } catch (Exception e2) { } }
+    }
+
+    // ------------------------------------------------------------------ talking to the page
+
+    void js(final String fn, final JSONObject o) {
+        ui.post(new Runnable() { public void run() {
+            if (web == null || !atHome) return;
+            web.evaluateJavascript("window.NessariNative&&NessariNative." + fn + "&&NessariNative." + fn + "(" + o.toString() + ")", null);
+        } });
+    }
+
+    static JSONObject obj(Object... kv) {
+        JSONObject o = new JSONObject();
+        try { for (int i = 0; i + 1 < kv.length; i += 2) o.put(String.valueOf(kv[i]), kv[i + 1]); } catch (Exception e) { }
+        return o;
+    }
+
+    /** A line on the "asleep" page. */
+    void note(final String text) {
+        ui.post(new Runnable() { public void run() {
+            if (web != null && waiting) web.evaluateJavascript("window.note&&note(" + JSONObject.quote(text) + ")", null);
+        } });
+    }
+
+    // ------------------------------------------------------------------ her voice
+
+    void startVoice() {
+        tts = new TextToSpeech(getApplicationContext(), new TextToSpeech.OnInitListener() { public void onInit(final int status) {
+            ui.post(new Runnable() { public void run() { voiceReady(status == TextToSpeech.SUCCESS); } });
+        } });
+    }
+
+    void voiceReady(boolean ok) {
+        ttsReady = ok; ttsFailed = !ok;
+        if (ok) {
+            try { tts.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()); } catch (Exception e) { }
+            tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                @Override public void onStart(String id) { js("tts", obj("t", "start", "id", id)); }
+                @Override public void onDone(String id) { js("tts", obj("t", "end", "id", id)); }
+                @Override public void onError(String id) { js("tts", obj("t", "error", "id", id, "error", "synthesis-failed")); }
+                @Override public void onError(String id, int code) {
+                    String why = code == TextToSpeech.ERROR_NETWORK || code == TextToSpeech.ERROR_NETWORK_TIMEOUT ? "network"
+                        : code == TextToSpeech.ERROR_NOT_INSTALLED_YET ? "voice-unavailable" : "synthesis-failed";
+                    js("tts", obj("t", "error", "id", id, "error", why, "code", code));
+                }
+                @Override public void onStop(String id, boolean interrupted) { js("tts", obj("t", "error", "id", id, "error", interrupted ? "interrupted" : "canceled")); }
+                @Override public void onRangeStart(String id, int start, int end, int frame) { js("tts", obj("t", "boundary", "id", id, "i", start)); }
+            });
+        }
+        ArrayList<Object[]> q = new ArrayList<Object[]>(ttsWaiting);
+        ttsWaiting.clear();
+        for (Object[] a : q) say((String) a[0], (String) a[1], (Float) a[2], (Float) a[3], (Float) a[4], (String) a[5]);
+        js("tts", obj("t", ok ? "ready" : "failed"));
+    }
+
+    static float clamp(float v, float lo, float hi) { return v != v ? lo : Math.max(lo, Math.min(hi, v)); }
+
+    void say(String id, String text, float rate, float pitch, float volume, String voice) {
+        if (ttsFailed) { js("tts", obj("t", "error", "id", id, "error", "synthesis-unavailable")); return; }
+        if (!ttsReady) { ttsWaiting.add(new Object[] { id, text, rate, pitch, volume, voice }); return; }
+        try {
+            if (voice == null) voice = "";
+            if (!voice.equals(voiceNow)) {
+                Voice pick = null;
+                if (voice.length() > 0) for (Voice v : voices()) if (v.getName().equals(voice)) { pick = v; break; }
+                if (pick == null) pick = tts.getDefaultVoice();
+                if (pick != null) tts.setVoice(pick);
+                voiceNow = voice;
+            }
+            tts.setSpeechRate(clamp(rate, 0.1f, 4f));
+            tts.setPitch(clamp(pitch, 0.1f, 2.5f));
+            Bundle p = new Bundle();
+            p.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, clamp(volume, 0f, 1f));
+            if (tts.speak(text, TextToSpeech.QUEUE_ADD, p, id) == TextToSpeech.SUCCESS) return;
+        } catch (Exception e) { }
+        // The voice engine didn't take it (it was updated or killed): connect to it again and say it then. Not more than once a minute.
+        if (SystemClock.elapsedRealtime() - voiceRebuiltAt > 60000 || voiceRebuiltAt == 0) {
+            voiceRebuiltAt = SystemClock.elapsedRealtime();
+            try { tts.shutdown(); } catch (Exception e) { }
+            ttsReady = false; voiceSet = null; voiceNow = "";
+            ttsWaiting.add(new Object[] { id, text, rate, pitch, volume, voice });
+            startVoice();
+        } else js("tts", obj("t", "error", "id", id, "error", "synthesis-failed"));
+    }
+
+    Set<Voice> voices() {
+        if (voiceSet == null || voiceSet.isEmpty()) { try { voiceSet = tts.getVoices(); } catch (Exception e) { } }
+        if (voiceSet == null) voiceSet = new java.util.HashSet<Voice>();
+        return voiceSet;
+    }
+
+    // ------------------------------------------------------------------ her ears (the phone's own speech recognizer)
+
+    /** The speech services on this phone, best first: Google's speech service, the Google app, then whatever Android defaults to. */
+    List<String> recognizers() {
+        ArrayList<String> out = new ArrayList<String>();
+        try {
+            List<ResolveInfo> all = getPackageManager().queryIntentServices(new Intent("android.speech.RecognitionService"), 0);
+            String[] like = { "com.google.android.tts", "com.google.android.googlequicksearchbox" };
+            for (String pkg : like) for (ResolveInfo r : all) if (r.serviceInfo != null && pkg.equals(r.serviceInfo.packageName)) out.add(new ComponentName(r.serviceInfo.packageName, r.serviceInfo.name).flattenToShortString());
+            for (ResolveInfo r : all) if (r.serviceInfo != null) { String c = new ComponentName(r.serviceInfo.packageName, r.serviceInfo.name).flattenToShortString(); if (!out.contains(c)) out.add(c); }
+        } catch (Exception e) { }
+        if (Build.VERSION.SDK_INT >= 31) { try { if (SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) out.add("on-device"); } catch (Throwable e) { } }
+        out.add("default");
+        return out;
+    }
+
+    void dropRecognizer() {
+        if (sr != null) { try { sr.cancel(); } catch (Exception e) { } try { sr.destroy(); } catch (Exception e) { } }
+        sr = null; srLive = false;
+    }
+
+    void hear(String lang, boolean partial, boolean offline, boolean quiet, String want) {
+        if (!has(Manifest.permission.RECORD_AUDIO)) {
+            if (!"denied".equals(state(Manifest.permission.RECORD_AUDIO))) ask(new String[] { Manifest.permission.RECORD_AUDIO });
+            heard(obj("t", "error", "error", "not-allowed", "mine", true)); heard(obj("t", "end")); return;
+        }
+        if (want == null) want = "";
+        if (!want.equals(srWant)) { srWant = want; srFails = 0; dropRecognizer(); }
+        try {
+            if (sr == null) {
+                List<String> all = recognizers();
+                String name = srWant.length() > 0 && all.contains(srWant) ? srWant : all.get(srPick % all.size());
+                if (name.equals("on-device") && Build.VERSION.SDK_INT >= 31) sr = SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
+                else if (name.equals("default")) {
+                    if (!SpeechRecognizer.isRecognitionAvailable(this)) { heard(obj("t", "error", "error", "service-not-allowed", "service", name)); heard(obj("t", "end")); srPick++; return; }
+                    sr = SpeechRecognizer.createSpeechRecognizer(this);
+                }
+                else sr = SpeechRecognizer.createSpeechRecognizer(this, ComponentName.unflattenFromString(name));
+                srName = name;
+                sr.setRecognitionListener(new Ears());
+            }
+            Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang == null || lang.length() == 0 ? "en-US" : lang);
+            i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, partial);
+            i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+            i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+            if (offline) i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+            if (srLive) { try { sr.cancel(); } catch (Exception e) { } }
+            if (quiet) hush();
+            srLive = true;
+            sr.startListening(i);
+        } catch (Throwable e) {
+            dropRecognizer(); srPick++;
+            heard(obj("t", "error", "error", "service-not-allowed", "service", srName, "detail", String.valueOf(e.getMessage()))); heard(obj("t", "end"));
+        }
+    }
+
+    void heard(JSONObject o) { js("sr", o); }
+
+    /** Some speech services beep each time they start listening. Mute that beep (never her own voice or music). */
+    final Runnable unhush = new Runnable() { public void run() {
+        if (!muted) return;
+        muted = false;
+        try { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0); } catch (Exception e) { }
+        prefs.edit().remove("hushed").apply();
+    } };
+    void hush() {
+        ui.removeCallbacks(unhush);
+        try {
+            if (!muted && !audio.isMusicActive() && !(tts != null && tts.isSpeaking())) {
+                prefs.edit().putBoolean("hushed", true).commit();     // written first: if she is killed while it's muted, the next start undoes it
+                audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0); muted = true;
+            }
+        } catch (Exception e) { }
+        ui.postDelayed(unhush, 1500);
+    }
+
+    class Ears implements RecognitionListener {
+        @Override public void onReadyForSpeech(Bundle b) { ui.removeCallbacks(unhush); ui.postDelayed(unhush, 400); heard(obj("t", "start", "service", srName)); }
+        @Override public void onBeginningOfSpeech() { heard(obj("t", "speechstart")); }
+        @Override public void onRmsChanged(float db) { }
+        @Override public void onBufferReceived(byte[] b) { }
+        @Override public void onEndOfSpeech() { heard(obj("t", "speechend")); }
+        @Override public void onEvent(int type, Bundle b) { }
+        @Override public void onPartialResults(Bundle b) {
+            ArrayList<String> l = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+            if (l != null && !l.isEmpty() && l.get(0) != null && l.get(0).trim().length() > 0) heard(obj("t", "partial", "text", l.get(0)));
+        }
+        @Override public void onResults(Bundle b) {
+            if (!srLive) return;                              // (some services report the end of one listen twice)
+            srLive = false; srFails = 0; unhush.run();
+            ArrayList<String> l = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+            float[] c = b == null ? null : b.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES);
+            if (l == null || l.isEmpty() || l.get(0) == null || l.get(0).trim().length() == 0) heard(obj("t", "error", "error", "no-speech", "code", 7));
+            else heard(obj("t", "result", "text", l.get(0), "conf", (double) (c != null && c.length > 0 ? c[0] : 0f), "alts", new JSONArray(l), "service", srName));
+            heard(obj("t", "end"));
+        }
+        @Override public void onError(int code) {
+            if (!srLive) return;
+            srLive = false; unhush.run();
+            String why;
+            switch (code) {
+                case SpeechRecognizer.ERROR_NO_MATCH: case SpeechRecognizer.ERROR_SPEECH_TIMEOUT: why = "no-speech"; break;
+                case SpeechRecognizer.ERROR_AUDIO: why = "audio-capture"; break;
+                case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS: why = "not-allowed"; break;
+                case SpeechRecognizer.ERROR_NETWORK: case SpeechRecognizer.ERROR_NETWORK_TIMEOUT: case SpeechRecognizer.ERROR_SERVER: why = "network"; break;
+                case SpeechRecognizer.ERROR_RECOGNIZER_BUSY: case SpeechRecognizer.ERROR_CLIENT: why = "aborted"; break;
+                case 12: case 13: why = "language-not-supported"; break;
+                default: why = "service-not-allowed";
+            }
+            boolean hard = !why.equals("no-speech") && !why.equals("network");
+            if (why.equals("no-speech")) srFails = 0;
+            if (hard) {
+                // A service that keeps failing: start fresh, and after two failures in a row try the next service on the phone.
+                dropRecognizer();
+                if (++srFails >= 2 && srWant.length() == 0) { srFails = 0; srPick++; prefs.edit().putInt("srPick", srPick).apply(); }
+            }
+            heard(obj("t", "error", "error", why, "code", code, "service", srName));
+            heard(obj("t", "end"));
+        }
+    }
+
+    // ------------------------------------------------------------------ the screen
+
+    void fullscreen(boolean on) {
+        prefs.edit().putBoolean("fullscreen", on).apply();
+        if (Build.VERSION.SDK_INT < 30) return;
+        try {
+            WindowInsetsController c = getWindow().getInsetsController();
+            if (c == null) return;
+            if (on) { c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); c.hide(WindowInsets.Type.systemBars()); }
+            else c.show(WindowInsets.Type.systemBars());
+        } catch (Throwable e) { }
+    }
+
+    @Override public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        if (focus && prefs.getBoolean("fullscreen", false)) fullscreen(true);
+    }
+
+    @Override public void onBackPressed() {
+        if (web == null || !atHome) { moveTaskToBack(true); return; }
+        // on one of her other pages (the tag sheet, the remote): Back returns to her face
+        String at = web.getUrl();
+        if (at != null && !at.equals(HOME) && web.canGoBack()) { web.goBack(); return; }
+        // Let her page close whatever is open first; with nothing open, Back just puts her in the background (still running).
+        web.evaluateJavascript("(window.NessariNative&&NessariNative.back&&NessariNative.back())?1:0", new ValueCallback<String>() {
+            public void onReceiveValue(String v) { if (!"1".equals(v)) moveTaskToBack(true); }
+        });
+    }
+
+    // ------------------------------------------------------------------ starting her
+
+    void startHer() {
+        if (!has(TERMUX_RUN)) {
+            try { requestPermissions(new String[] { TERMUX_RUN }, REQ_TERMUX); } catch (Exception e) { note("Open Termux and type: robot"); }
+            return;
+        }
+        try {
+            Intent i = new Intent();
+            i.setClassName("com.termux", "com.termux.app.RunCommandService");
+            i.setAction("com.termux.RUN_COMMAND");
+            i.putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/robot");
+            i.putExtra("com.termux.RUN_COMMAND_ARGUMENTS", new String[] { "--from-app" });
+            i.putExtra("com.termux.RUN_COMMAND_WORKDIR", "/data/data/com.termux/files/home");
+            i.putExtra("com.termux.RUN_COMMAND_BACKGROUND", true);
+            if (startForegroundService(i) == null) { note("This Termux can't be started from another app. Open Termux and type: robot"); return; }
+            note("Waking her up. The first few seconds are her brain loading.");
+        } catch (Exception e) { note("Couldn't reach Termux (" + e.getMessage() + "). Open Termux and type: robot"); }
+    }
+
+    void openTermux() {
+        try {
+            Intent i = getPackageManager().getLaunchIntentForPackage("com.termux");
+            if (i == null) { note("Termux isn't installed on this phone."); js("note", obj("text", "Termux isn't installed on this phone.")); return; }
+            startActivity(i);
+        } catch (Exception e) { note("Couldn't open Termux: " + e.getMessage()); }
+    }
+
+    // ------------------------------------------------------------------ what her page can call
+
+    class Bridge {
+        @JavascriptInterface public String info() {
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            return obj("version", VERSION, "sdk", Build.VERSION.SDK_INT, "phone", Build.MANUFACTURER + " " + Build.MODEL,
+                "mic", state(Manifest.permission.RECORD_AUDIO), "cam", state(Manifest.permission.CAMERA),
+                "voice", ttsReady ? "ready" : ttsFailed ? "failed" : "starting",
+                "recognizers", new JSONArray(recognizers()), "recognizer", srName,
+                "unrestricted", pm != null && pm.isIgnoringBatteryOptimizations(getPackageName()),
+                "fullscreen", prefs.getBoolean("fullscreen", false)).toString();
+        }
+        @JavascriptInterface public String perm(String what) {
+            return state("cam".equals(what) ? Manifest.permission.CAMERA : Manifest.permission.RECORD_AUDIO);
+        }
+        @JavascriptInterface public void askPerms(final boolean mic, final boolean cam) {
+            ui.post(new Runnable() { public void run() {
+                ArrayList<String> need = new ArrayList<String>();
+                if (mic && !has(Manifest.permission.RECORD_AUDIO)) need.add(Manifest.permission.RECORD_AUDIO);
+                if (cam && !has(Manifest.permission.CAMERA)) need.add(Manifest.permission.CAMERA);
+                if (need.isEmpty() || asking) js("perms", new JSONObject()); else ask(need.toArray(new String[0]));   // (asks even if marked blocked: he may have changed it in Settings)
+            } });
+        }
+        @JavascriptInterface public void openSettings() {
+            ui.post(new Runnable() { public void run() {
+                try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); } catch (Exception e) { }
+            } });
+        }
+        @JavascriptInterface public void askBattery() {
+            ui.post(new Runnable() { public void run() {
+                try { startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))); }
+                catch (Exception e) { try { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); } catch (Exception e2) { } }
+            } });
+        }
+
+        @JavascriptInterface public void speak(final String id, final String text, final float rate, final float pitch, final float volume, final String voice) {
+            ui.post(new Runnable() { public void run() { say(id, text, rate, pitch, volume, voice); } });
+        }
+        @JavascriptInterface public void stopSpeaking() {
+            ui.post(new Runnable() { public void run() { ttsWaiting.clear(); try { if (tts != null) tts.stop(); } catch (Exception e) { } } });
+        }
+        @JavascriptInterface public boolean speaking() { try { return tts != null && tts.isSpeaking(); } catch (Exception e) { return false; } }
+        @JavascriptInterface public String voices() {
+            JSONArray a = new JSONArray();
+            if (!ttsReady) return a.toString();
+            try {
+                Voice def = tts.getDefaultVoice();
+                for (Voice v : MainActivity.this.voices()) {
+                    Set<String> f = v.getFeatures();
+                    if (f != null && f.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) continue;
+                    Locale l = v.getLocale();
+                    a.put(obj("name", v.getName(), "lang", l == null ? "" : l.toLanguageTag(), "local", !v.isNetworkConnectionRequired(),
+                        "quality", v.getQuality(), "def", def != null && def.getName().equals(v.getName())));
+                }
+            } catch (Exception e) { }
+            return a.toString();
+        }
+
+        @JavascriptInterface public void listen(final String lang, final boolean partial, final boolean offline, final boolean quiet, final String service) {
+            ui.post(new Runnable() { public void run() { hear(lang, partial, offline, quiet, service); } });
+        }
+        @JavascriptInterface public void stopListening() {
+            ui.post(new Runnable() { public void run() { try { if (sr != null && srLive) sr.stopListening(); } catch (Exception e) { } } });
+        }
+        @JavascriptInterface public void cancelListening() {
+            ui.post(new Runnable() { public void run() {
+                boolean was = srLive;
+                try { if (sr != null) sr.cancel(); } catch (Exception e) { }
+                srLive = false; unhush.run();
+                if (was) heard(obj("t", "end", "aborted", true));
+            } });
+        }
+
+        @JavascriptInterface public void brightness(final float v) {
+            ui.post(new Runnable() { public void run() {
+                WindowManager.LayoutParams p = getWindow().getAttributes();
+                p.screenBrightness = v < 0 ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE : clamp(v, 0.004f, 1f);
+                getWindow().setAttributes(p);
+            } });
+        }
+        @JavascriptInterface public void keepScreenOn(final boolean on) {
+            ui.post(new Runnable() { public void run() {
+                if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            } });
+        }
+        @JavascriptInterface public void fullscreen(final boolean on) {
+            ui.post(new Runnable() { public void run() { MainActivity.this.fullscreen(on); } });
+        }
+
+        @JavascriptInterface public void startHer() { ui.post(new Runnable() { public void run() { MainActivity.this.startHer(); } }); }
+        @JavascriptInterface public void openTermux() { ui.post(new Runnable() { public void run() { MainActivity.this.openTermux(); } }); }
+        @JavascriptInterface public void reload() { ui.post(new Runnable() { public void run() { waiting = false; open(); } }); }
+    }
+
+    @Override protected void onDestroy() {
+        gone = true;
+        unhush.run();
+        dropRecognizer();
+        try { if (tts != null) tts.shutdown(); } catch (Exception e) { }
+        try { if (web != null) web.destroy(); } catch (Exception e) { }
+        web = null;
+        if (isFinishing()) { try { stopService(new Intent(this, KeepAlive.class)); } catch (Exception e) { } }
+        super.onDestroy();
+    }
+
+    static final String ASLEEP =
+        "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'>"
+        + "<style>html,body{height:100%;margin:0;background:#000;color:#9fe;font:17px/1.5 sans-serif}"
+        + "body{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box}"
+        + "h1{font-size:26px;margin:0 0 6px;color:#5ff}p{margin:6px 0;opacity:.8;max-width:30em}"
+        + "button{margin:14px 6px 0;padding:14px 22px;font-size:17px;border-radius:14px;border:1px solid #5ff;background:#022;color:#5ff}"
+        + "#n{min-height:3em;margin-top:18px;color:#fd8}code{background:#122;padding:2px 6px;border-radius:6px}"
+        + ".dot{width:14px;height:14px;border-radius:50%;background:#5ff;margin-bottom:22px;animation:b 2.4s ease-in-out infinite}"
+        + "@keyframes b{0%,100%{opacity:.15}50%{opacity:1}}</style>"
+        + "<div class=dot></div><h1>Nessari is asleep</h1>"
+        + "<p>Her brain runs in Termux on this phone. I open her face the moment it answers.</p>"
+        + "<div><button onclick='NessariApp.startHer()'>Wake her up</button><button onclick='NessariApp.openTermux()'>Open Termux</button></div>"
+        + "<p id=n></p><p>Or open Termux yourself and type <code>robot</code></p>"
+        + "<script>function note(t){document.getElementById('n').textContent=t}</script>";
+}

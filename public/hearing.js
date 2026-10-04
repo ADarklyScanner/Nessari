@@ -15,7 +15,7 @@
     const want = (typeof settings !== "undefined" && settings.hearing) || "auto";
     if (!H.available()) return false;
     // screen off: Google's recognizer stops with the screen, the phone's own keeps going
-    if (document.hidden && (typeof settings === "undefined" || settings.offListen !== false)) return true;
+    if (document.hidden && !window.NessariApp && (typeof settings === "undefined" || settings.offListen !== false)) return true;   // (her own app keeps the normal recognizer going)
     if (window.srBroken) return true;                              // Google's recognizer is refused on this phone right now
     if (want === "online") return false;
     if (want === "offline") return true;

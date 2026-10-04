@@ -23,9 +23,15 @@ else
   nohup bash "$DIR/server-loop.sh" >> "$LOGS/server.log" 2>&1 &
   sleep 2
 fi
-# Open the face in Chrome specifically. A fresh Galaxy defaults to Samsung Internet,
-# which doesn't have the speech and Bluetooth features she needs.
-am start -n com.android.chrome/com.google.android.apps.chrome.Main -a android.intent.action.VIEW -d "http://127.0.0.1:3000" >/dev/null 2>&1 \
+# Open her face: in her own app if it's installed (robot-app), otherwise in Chrome. A fresh Galaxy defaults to
+# Samsung Internet, which doesn't have the speech and Bluetooth features she needs, so Chrome is named.
+opened=""
+[ "$1" = "--from-app" ] && opened=app                 # her app started us and is already showing
+if [ -z "$opened" ] && [ -f "$DIR/data/.app" ]; then
+  out=$(am start -n com.darkly.nessari/.MainActivity 2>&1)
+  echo "$out" | grep -qi "error\|exception\|does not exist" || opened=app
+fi
+[ -n "$opened" ] || am start -n com.android.chrome/com.google.android.apps.chrome.Main -a android.intent.action.VIEW -d "http://127.0.0.1:3000" >/dev/null 2>&1 \
   || termux-open-url "http://127.0.0.1:3000" 2>/dev/null \
   || am start -a android.intent.action.VIEW -d "http://127.0.0.1:3000" >/dev/null 2>&1
 echo "She's up. Face: http://127.0.0.1:3000"

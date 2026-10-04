@@ -335,7 +335,7 @@
     if (ears.running) { ears.ctx?.resume?.(); return true; }
     // offline hearing (hearing.js) listens through this same microphone, so it keeps the ears open
     if (!force && !window.Hearing?.active && (!settings.ears || settings.listen === "always" || listening)) return false;
-    if (document.hidden) return false;                 // Chrome refuses the microphone to a page that isn't on the screen; asking just collects refusals
+    if (document.hidden && !window.NessariApp) return false;   // Chrome refuses the microphone to a page that isn't on the screen; asking just collects refusals
     try {
       ears.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 } } });   // both microphones, if the phone allows
       // if Android takes the microphone away, take it back

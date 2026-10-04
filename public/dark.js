@@ -38,6 +38,7 @@
     veil.style.display = "flex"; veil.style.opacity = "1"; veil.style.pointerEvents = "auto";
     const hint = veil.querySelector("#veilHint"); hint.style.opacity = "1"; setTimeout(() => { hint.style.opacity = "0"; }, 5000);
     D.on = true; D.since = Date.now();
+    window.NessariNative?.brightness(0.01);                    // in her own app: the backlight right down as well
     window.Face?.pause?.(true);                               // no point drawing a face nobody can see
     try { logEvent("auto", { detail: "went dark (" + why + "); still seeing, hearing and talking" }); } catch {}
     return "Your screen is dark now (pure black). You can still see, hear and talk. A touch, picking you up, or \"screen on\" brings your face back.";
@@ -45,6 +46,7 @@
   D.wake = (why = "asked") => {
     if (!D.on) return "Your face is already showing.";
     D.on = false; wokeAt = Date.now();
+    window.NessariNative?.brightness(-1);
     // stay in the way (invisible) for a moment, so the touch that woke her doesn't also press whatever is underneath
     veil.style.opacity = "0";
     setTimeout(() => { if (!D.on) veil.style.display = "none"; }, 450);
@@ -96,6 +98,7 @@
   let offHearing = false;                                     // offline hearing was switched on by the screen going off
   function onHidden() {
     D.hiddenSince = Date.now();
+    if (window.NessariApp) return;                             // her own app keeps the microphone with the screen off, and her real face shows on the lock screen: nothing to hand over, no card needed
     startCard();                                               // the lock screen card (and its silent sound) only exist while she's in the background
     if (S().offListen === false || !window.Hearing?.available?.()) return;
     try { if (typeof rec !== "undefined" && rec && typeof listening !== "undefined" && listening) rec.abort(); } catch {}   // Google's recognizer stops with the screen anyway
@@ -136,12 +139,12 @@
   function ensureAudio() { if (!audio) { audio = new Audio(silentWav()); audio.loop = true; } return audio; }
   // The first touch lets the page play sound later by itself. Done muted, so it takes nothing from the recognizer.
   function unlockAudio() {
-    if (unlocked || S().lockCard === false) return;
+    if (unlocked || S().lockCard === false || window.NessariApp) return;
     const a = ensureAudio(); a.muted = true;
     a.play().then(() => { a.pause(); a.muted = false; unlocked = true; }).catch(() => { a.muted = false; });
   }
   async function startCard() {
-    if (S().lockCard === false) return stopCard();
+    if (S().lockCard === false || window.NessariApp) return stopCard();
     if (!("mediaSession" in navigator)) { D.cardError = "this browser has no lock screen cards"; return; }
     setActions(); D.cardReady = true;
     if (!document.hidden) { try { audio?.pause(); } catch {} D.card = false; return; }     // on screen: no sound, no card needed
@@ -232,5 +235,5 @@
   setTimeout(snap, 6000);
 
   // for "systems check" and the Status tab
-  D.status = () => `${D.on ? "dark (still running)" : document.hidden ? "screen off" : "on"}; lock screen card ${S().lockCard === false ? "off" : D.card ? "showing" : "not started (" + (D.cardError || "touch her once") + ")"}; screen-off listening ${S().offListen === false ? "off" : window.Hearing?.available?.() ? "ready" : "needs robot-hearing-setup"}`;
+  D.status = () => `${D.on ? "dark (still running)" : document.hidden ? "screen off" : "on"}; lock screen ${window.NessariApp ? "shows her face itself" : S().lockCard === false ? "card off" : D.card ? "card showing" : "card not started (" + (D.cardError || "touch her once") + ")"}; screen-off listening ${S().offListen === false ? "off" : window.NessariApp || window.Hearing?.available?.() ? "ready" : "needs robot-hearing-setup"}`;
 })();

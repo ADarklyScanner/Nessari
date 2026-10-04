@@ -2,6 +2,20 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-03 · v0.24 · Her own app (no more Chrome)
+You asked why she has to live in Chrome at all. She doesn't any more. She has her own Android app: a full-screen window onto her page that holds the phone's permissions itself, so there is no browser in between to ask, block, time out or throttle. In Termux type `robot-app` once.
+- **Microphone and camera belong to her.** Android asks once when you first open her, like any app. No per-site permission, no "only this time" that runs out, no lock icon.
+- **Hearing uses the phone's own speech service**, called directly instead of through Chrome's online one. It works with the screen off, and if one service on the phone fails twice in a row she moves to the next one by herself (Panel > Settings > "Her app" lets you pick one). Her offline hearing is still the fallback.
+- **Her voice is the phone's own text-to-speech**, called directly. No more "Chrome's voice failed".
+- **Her face is on the lock screen.** Press the power button and she's there, without unlocking. The lock screen card was the browser's stand-in for this and is switched off inside her app.
+- **Screen off, she keeps listening** and answers to her name, with a small "Nessari is awake" notification while she's running. Dark mode also turns the backlight right down.
+- **One tap to wake her.** If her brain isn't running yet the app says so, with a "Wake her up" button that starts her in Termux. (For this `robot-app` switches on `allow-external-apps` in Termux's settings; Android then asks you whether Nessari may run commands in Termux.)
+- **Back button** closes whatever is open on her page; with nothing open she goes to the background, still running.
+- `robot` opens her app from now on, and Chrome if the app isn't there. Chrome still works exactly as before.
+- How it's put together: the app is built from `app/` (two small Java files) and published unsigned, because the code is public and a signing key can't be. `robot-app` signs it on the phone with a key that is made on the phone and stays there (`~/.robot-app-key.pem`), then hands it to Android to install. Keep that key: an update has to be signed with the same one, or Android makes you uninstall her first.
+- Not checked on a real phone yet. Everything on her page's side is tested against a stand-in for the app, and the signed app passes Android's own signature verifier, but I can't run an Android app from here. Expect a round or two of fixes.
+- Two things only Chrome has: Bluetooth from a web page (the body board's link) and NFC stickers. Both need their own piece in the app before they work there.
+
 ## 2026-10-03 · v0.23 · Hearing words, not just thuds
 You said she reacts to thuds and noises but never to anything you say. So the microphone works and the step from sound to words doesn't. I have a likely cause that's mine, but I can't hear your room from here, so this version also adds a test that shows the real numbers.
 - The likely cause: since v0.18 her microphone delivers the raw signal with no automatic volume (I did that so she could tell where sounds come from). In a raw signal, speech across a room is a tiny fraction of the loudness of a bang, and her "someone is talking" trigger was a fixed level that raw speech often never reached. The trigger is now judged against the room's own background level, with a much lower minimum, and quiet recordings are turned up more before they're transcribed.

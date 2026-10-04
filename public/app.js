@@ -134,13 +134,16 @@ function speak(text) {
 
 /* ================= voice in ================= */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const inApp = !!window.NessariApp;                       // running inside her own Android app (see native.js), not a browser
+const HOST = inApp ? "Android" : "Chrome";               // who hands out the microphone and camera
+const offScreenEars = () => inApp && settings.offListen !== false;   // her app can listen with the screen off; a browser can't
 let rec = null, listening = false, pausedForSpeech = false;
 
 let hearingHelpShown = false;
 function startListening() {
   // No internet (or set to offline): listen with the phone's own recognizer instead of Chrome's online one.
   if (window.Hearing?.useOffline()) { if (!Hearing.active) Hearing.start({ oneShot: settings.listen !== "always" }); return; }
-  if (document.hidden) return;                           // off screen Chrome refuses the microphone; the watchdog starts her again when she's back
+  if (document.hidden && !offScreenEars()) return;       // off screen Chrome refuses the microphone; the watchdog starts her again when she's back (her own app keeps it)
   if (perms.mic === "denied") { updatePermBtn(); return; }   // blocked in Chrome: asking again only fails; the button on her face says how to fix it
   if (window.Hearing?.active) Hearing.stop();
   window.Tricks?.earsStop();
@@ -167,17 +170,19 @@ function startListening() {
   rec.onerror = ev => {
     srEventAt = Date.now();
     if (ev.error !== "no-speech" && ev.error !== "aborted") {
-      logEvent("error", { where: "hearing", detail: ev.error });
+      logEvent("error", { where: "hearing", detail: ev.error + (inApp && ev.message ? " (" + ev.message.trim() + ")" : "") });
       hearState.lastError = ev.error; hearState.lastErrorAt = Date.now(); srFails++;
       // Don't fail silently: say what's wrong where he can see it.
       $("#heard").textContent = "(can't listen: " + (SR_WHY[ev.error] || ev.error) + ")";
+      // Her own app tries the phone's other speech services first (it moves on by itself after two failures in a row).
+      const giveUp = !inApp || srFails >= 6;
       if (ev.error === "not-allowed") {
         // The microphone itself opens fine (she hears bangs), so it's Google's speech service that's refused it.
-        if (perms.micOk) { window.srBroken = true; perms.srBlocked = true; updatePermBtn(); if (window.Hearing?.available()) netFail = true; }
+        if (perms.micOk) { if (giveUp) { window.srBroken = true; perms.srBlocked = true; updatePermBtn(); if (window.Hearing?.available()) netFail = true; } }
         else window.onMicResult(false, { name: "NotAllowedError" });
       }
       // Any real failure of Google's recognizer: carry on with the phone's own hearing if it's installed.
-      if (ev.error !== "network" && ev.error !== "service-not-allowed" && window.Hearing?.available()) { netFail = true; Hearing.preferOffline(10); }
+      if (giveUp && ev.error !== "network" && ev.error !== "service-not-allowed" && window.Hearing?.available()) { netFail = true; Hearing.preferOffline(10); }
     }
     if (ev.error === "network" || ev.error === "service-not-allowed") {       // Chrome's recognizer needs the internet
       netFail = true; srNetFailAt = Date.now();
@@ -201,7 +206,7 @@ function startListening() {
 }
 // What went wrong with listening, in words (shown under her face and on the Status tab).
 const SR_WHY = {
-  "not-allowed": "Google's speech service (or Chrome) isn't allowed to use the microphone",
+  "not-allowed": inApp ? "the phone's speech service isn't allowed to use the microphone" : "Google's speech service (or Chrome) isn't allowed to use the microphone",
   "audio-capture": "the microphone is busy or didn't open",
   "network": "Google's speech service needs the internet",
   "service-not-allowed": "Google's speech service isn't available right now",
@@ -219,13 +224,14 @@ async function checkPerms() {
   for (const [k, name] of [["mic", "microphone"], ["cam", "camera"]]) {
     try { const st = await navigator.permissions.query({ name }); perms[k] = st.state; st.onchange = () => { perms[k] = st.state; permsChanged(); }; } catch {}
   }
+  if (inApp) { if (perms.mic === "granted") { perms.micOk = true; perms.micFail = false; } if (perms.cam === "granted") { perms.camOk = true; perms.camFail = false; } }
   permsChanged();
 }
 function permsChanged() {
   const now = `microphone ${perms.mic}, camera ${perms.cam}`;
   if (now !== perms.logged) {
     const before = perms.logged; perms.logged = now;
-    logEvent(perms.mic === "denied" || perms.cam === "denied" ? "error" : "auto", { where: "ears", detail: "Chrome's permissions for her page: " + now });
+    logEvent(perms.mic === "denied" || perms.cam === "denied" ? "error" : "auto", { where: "ears", detail: HOST + "'s permissions for her " + (inApp ? "app: " : "page: ") + now });
     // just allowed: open what was waiting on it
     if (before && !document.hidden) {
       if (perms.mic === "granted") { perms.micFail = false; if (settings.listen === "always" && !listenPaused) startListening(); else window.Tricks?.earsStart(); }
@@ -248,9 +254,10 @@ function updatePermBtn() {
   btn.classList.toggle("ask", !blocked.length && !android.length);
   if (!blocked.length && !android.length && !ask.length && perms.srBlocked) {
     btn.hidden = false; btn.dataset.kind = "google"; btn.dataset.what = "microphone"; btn.classList.remove("ask");
-    btn.textContent = window.Hearing?.available() ? "Google's speech service is refused the microphone, so I'm using the phone's own hearing. Tap for the fix." : "Google's speech service is refused the microphone. Tap for the fix.";
+    const whose = inApp ? "The phone's speech service is" : "Google's speech service is";
+    btn.textContent = window.Hearing?.available() ? whose + " refused the microphone, so I'm using my own offline hearing. Tap for the fix." : whose + " refused the microphone. Tap for the fix.";
   }
-  else if (blocked.length) { btn.hidden = false; btn.dataset.kind = "blocked"; btn.dataset.what = blocked.join(" and "); btn.textContent = `Chrome is blocking my ${blocked.join(" and ")}. Tap here to fix it.`; }
+  else if (blocked.length) { btn.hidden = false; btn.dataset.kind = "blocked"; btn.dataset.what = blocked.join(" and "); btn.textContent = `${HOST} is blocking my ${blocked.join(" and ")}. Tap here to fix it.`; }
   else if (android.length) { btn.hidden = false; btn.dataset.kind = "android"; btn.dataset.what = android.join(" and "); btn.textContent = `Android isn't letting Chrome use the ${android.join(" and ")}. Tap here to fix it.`; }
   else if (ask.length) { btn.hidden = false; btn.dataset.kind = "ask"; btn.textContent = `Tap here so I can ${ask.join(" and ")} you`; }
   else btn.hidden = true;
@@ -267,13 +274,22 @@ async function askPerms() {
   updatePermBtn();
 }
 function showPermHelp(kind, what) {
+  if (inApp && kind !== "google") {                       // in her own app there is one switch, in Android's settings for her
+    $("#permHelpTitle").textContent = `Android is blocking my ${what}`;
+    $("#permHelpBody").innerHTML = `<p>Android has my ${what} switched off, and it won't ask again by itself.</p>
+       <ol><li>Tap <b>Open my settings</b> below.</li><li>Tap <b>Permissions</b>, then <b>Microphone</b> &gt; <b>Allow only while using the app</b>. Do the same for <b>Camera</b>.</li>
+       <li>Also check the quick panel (swipe down from the top twice): <b>Mic access</b> and <b>Camera access</b> must not be switched off.</li>
+       <li>Come back to me. I notice by myself.</li></ol><p><button id="permOpen">Open my settings</button></p>`;
+    $("#permOpen").onclick = () => window.NessariApp.openSettings();
+    $("#permHelp").hidden = false; return;
+  }
   $("#permHelpTitle").textContent = kind === "google" ? "Google's speech service can't use the microphone" : kind === "android" ? `Android isn't letting Chrome use the ${what}` : `Chrome is blocking my ${what}`;
   $("#permHelpBody").innerHTML = kind === "google"
     ? `<p>My microphone works (I hear bangs and knocks), but turning speech into words is done by the <b>Google</b> app, and Android refused it the microphone. Until it's fixed I use the phone's own hearing, which is slower but needs nothing from Google.</p>
        <ol><li>Open the phone's <b>Settings</b> &gt; <b>Apps</b> &gt; <b>Google</b> &gt; <b>Permissions</b> &gt; <b>Microphone</b> &gt; <b>Allow only while using the app</b>.</li>
        <li>If the Google app is switched off ("Disabled"), tap <b>Enable</b>.</li>
        <li>Also check <b>Settings</b> &gt; <b>Apps</b> &gt; <b>Speech Recognition &amp; Synthesis</b> (also called Speech Services by Google) has the microphone too.</li>
-       <li>Come back here and tap the button below.</li></ol>`
+       <li>Come back here and tap the button below.</li></ol>` + (inApp ? `<p style="opacity:.75">Or pick a different speech service in Panel &gt; Settings &gt; "Her app".</p>` : "")
     : kind === "android"
     ? `<p>Chrome says I'm allowed, but Android refused when I tried. The switch is in Android's settings for the Chrome app:</p>
        <ol><li>Open the phone's <b>Settings</b> &gt; <b>Apps</b> &gt; <b>Chrome</b> &gt; <b>Permissions</b>.</li>
@@ -293,6 +309,7 @@ $("#permClose").onclick = () => { $("#permHelp").hidden = true; if (perms.srBloc
 $("#permRetry").onclick = async () => {
   $("#permHelp").hidden = true;
   if (perms.srBlocked) { perms.srBlocked = false; window.srBroken = false; srFails = 0; if (window.Hearing) { Hearing.forcedUntil = 0; if (Hearing.active && settings.hearing !== "offline") Hearing.stop(); } updatePermBtn(); if (settings.listen === "always") startListening(); return; }
+  if (inApp) { window.NessariApp.askPerms(true, !!(settings.track || settings.vision)); return; }   // Android answers at once if it's still blocked, and asks if it no longer is
   await checkPerms(); if (perms.mic !== "denied" && perms.cam !== "denied") await askPerms();
 };
 
@@ -343,7 +360,7 @@ setInterval(() => {
     if (++srFails >= 2 && window.Hearing?.available()) Hearing.preferOffline(10);
     if (settings.listen !== "always") return;
   }
-  if (settings.listen !== "always" || document.hidden || listenPaused) { listenIdleSince = 0; return; }
+  if (settings.listen !== "always" || (document.hidden && !offScreenEars()) || listenPaused) { listenIdleSince = 0; return; }
   // (Not held back while she's thinking: an offline answer can take half a minute, and she should hear "stop" or a new question meanwhile.)
   if (listening || window.Hearing?.active || talking || (typeof recording !== "undefined" && recording)) { listenIdleSince = 0; return; }
   if (!listenIdleSince) { listenIdleSince = Date.now(); return; }
@@ -1944,6 +1961,31 @@ $("#muteBtn").onclick = () => {
   if (settings.muted) speechSynthesis.cancel();
 };
 renderMute(); Abilities.setMuted(!!settings.muted);
+// ---- her own app (native.js): its settings, and Android's Back button ----
+if (inApp) {
+  $("#appSettings").hidden = false;
+  const i = NessariNative.info(), sel = $("#setRecognizer"), nice = n => n === "default" ? "Whatever Android uses" : n === "on-device" ? "Built into Android (works with no internet)" : n.split("/")[0].replace("com.google.android.tts", "Speech Services by Google").replace("com.google.android.googlequicksearchbox", "The Google app").replace("com.samsung.android.bixby.agent", "Samsung (Bixby)");
+  sel.append(new Option("Pick for me", ""));
+  for (const r of i.recognizers || []) sel.append(new Option(nice(r), r));
+  const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch {} return null; };
+  sel.value = ls("nessariRecognizer") || "";
+  sel.onchange = () => { ls("nessariRecognizer", sel.value || null); if (listening) { try { rec.abort(); } catch {} } logEvent("auto", { where: "ears", detail: "speech service set to " + (sel.value || "pick for me") }); };
+  $("#setFullscreen").checked = !!i.fullscreen; $("#setFullscreen").onchange = e => NessariNative.fullscreen(e.target.checked);
+  $("#setQuietBeep").checked = ls("nessariBeep") !== "1"; $("#setQuietBeep").onchange = e => ls("nessariBeep", e.target.checked ? null : "1");
+  $("#btnBattery").onclick = () => window.NessariApp.askBattery();
+  $("#btnAppSettings").onclick = () => window.NessariApp.openSettings();
+  $("#appHint").textContent = `Her app ${i.version} on ${i.phone || "this phone"}. With the screen off she still hears you and answers to her name; press the power button and her face is right there, over the lock screen.`;
+  logEvent("auto", { where: "ears", detail: `running in her own app ${i.version} (Android ${i.sdk}, ${i.phone}); speech services on this phone: ${(i.recognizers || []).join(", ") || "none"}; microphone ${i.mic}, camera ${i.cam}` });
+  $("#setLockCard").closest("label").hidden = true;      // her real face shows on the lock screen; the card was the browser's stand-in
+  // Back closes whatever is open; with nothing open, her app goes to the background (still running)
+  window.onAppBack = () => {
+    if (!$("#permHelp").hidden) { $("#permHelp").hidden = true; return true; }
+    if (!$("#panel").hidden) { $("#closePanel").click(); return true; }
+    if (document.body.classList.contains("typing")) { $("#faceBox").blur(); return true; }
+    return false;
+  };
+} else if (/Android/.test(navigator.userAgent)) $("#appOffer").hidden = false;
+
 $("#closePanel").onclick = () => { $("#panel").hidden = true; document.body.classList.remove("panel-open"); };
 $$("#tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
 function showTab(name) {
@@ -2082,12 +2124,13 @@ function renderStatus() {
     ["Cache savings", (() => { const t = cacheStats.read + cacheStats.written + cacheStats.fresh; return t ? Math.round(cacheStats.read / t * 100) + "% reused" : "—"; })()],
     ["Offline brain", status.local ? "running" + (status.localSpeed ? ` (reads ${Math.round(status.localSpeed.read)}, writes ${Math.round(status.localSpeed.write)} tokens/s)` : "") : status.localState === "loading" ? "loading…" : status.localError ? "error: " + status.localError.slice(0, 60) : "not running"],
     ["Offline hearing", { ready: "ready", slow: "works (slow start)", none: "not installed" }[status.hearing] || "?"],
-    ["Hearing now", (window.Hearing?.active ? "phone's own (offline)" : listening ? "Google's (online)" : listenPaused ? "paused (tap the mic)" : "off") + ` · mode: ${settings.listen}`
+    ["Hearing now", (window.Hearing?.active ? "phone's own (offline)" : listening ? (inApp ? "the phone's speech service" : "Google's (online)") : listenPaused ? "paused (tap the mic)" : "off") + ` · mode: ${settings.listen}`
       + (hearState.lastHeardAt ? ` · last heard ${Math.round((Date.now() - hearState.lastHeardAt) / 1000)}s ago` : " · nothing heard yet")
       + (hearState.lastError ? ` · last problem: ${SR_WHY[hearState.lastError] || hearState.lastError}` : "") + (window.Hearing?.lastError ? ` · phone's own: ${Hearing.lastError}` : "")],
     ["Offline voice", voices.some(v => v.localService) ? "ready" : ttsBrokenUntil > Date.now() ? "phone's own" : voices.length ? "online voices only" : "?"],
-    ["Chrome lets her use", `microphone: ${perms.mic}${perms.micFail ? " (but opening it was refused)" : ""} · camera: ${perms.cam}${perms.camFail ? " (but opening it was refused)" : ""}`],
+    [HOST + " lets her use", `microphone: ${perms.mic}${perms.micFail ? " (but opening it was refused)" : ""} · camera: ${perms.cam}${perms.camFail ? " (but opening it was refused)" : ""}`],
     ["Screen", window.Dark ? Dark.status() : "?"],
+    ["Her app", inApp ? (() => { const i = NessariNative.info(); return `version ${i.version} · speech service: ${(NessariNative.recognizer || i.recognizer || "not used yet").split("/")[0]} · voice: ${i.voice} · ${i.unrestricted ? "allowed to run with the screen off" : "Android may pause her with the screen off (Settings > Her app)"}`; })() : "not in use (this is a browser). robot-app in Termux installs it"],
     ["Brain's processor share", status.cores ? `cores ${status.cores.allowed} (${status.cores.fastAllowed} of this phone's ${status.cores.fast} fast cores) while her page is showing` : "?"],
     ["Brain mode", settings.brain],
     ["Body", link.connected ? link.kind + (link.hello ? " ✓" : " (silent)") : "not connected"],

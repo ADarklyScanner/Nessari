@@ -137,6 +137,26 @@ works. She won't buy, pay, send, post or delete anything unless that's what you 
 - **Seeing herself:** the `see_my_face` tool hands the online brain a picture of her canvas; offline it gets a description.
 - **Pictures from you:** the picture button in Chat (or paste). Online brains see the image; offline, tesseract reads its text.
 
+## Her own app (no Chrome)
+She runs in Chrome by default, but she has her own Android app and is better in it. In Termux:
+
+```
+robot-app
+```
+
+That signs the app with a key made on this phone and hands it to Android to install (Android will ask you to allow it; the script says what to tap). Then open **Nessari** from your apps, or type `robot`.
+
+What changes in her app:
+- The microphone and camera are hers after one Android prompt. No per-site permissions.
+- She hears through the phone's own speech service and speaks with the phone's own voice, directly.
+- She keeps listening with the screen off and answers to her name.
+- Her face shows on the lock screen: press the power button and she's there.
+- If she isn't running, the app shows a "Wake her up" button that starts her in Termux.
+
+Panel > Settings > "Her app" has the speech service choice, full screen, and "Let her keep running with the screen off" (Android's battery setting for her).
+
+The app's code is in `app/`. `app/build.sh` builds `app/nessari-unsigned.apk` on a computer; the phone only signs and installs it. The signing key (`~/.robot-app-key.pem`) never leaves the phone. Keep it, because updates must be signed with the same key.
+
 ## Screen off
 
 - **Go dark** ("go dark", "screen off", "lights out"; or the `screen` tool): the page shows pure black and everything keeps

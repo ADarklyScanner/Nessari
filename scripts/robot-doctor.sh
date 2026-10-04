@@ -127,6 +127,15 @@ KN=0; for K in $GEM; do KN=$((KN+1))
 done
 [ -z "$GEM" ] && echo "  (no Gemini key; optional)"
 
+# --- her own app ---
+LOG="$DIR/data/logs/robot-log.jsonl"
+if [ -f "$DIR/data/.app" ]; then
+  APPLINE=$(grep -h 'running in her own app' "$LOG" 2>/dev/null | tail -1 | sed 's/.*"detail":"\([^"]*\)".*/\1/' | cut -c1-320)
+  if [ -n "$APPLINE" ]; then ok "Her app: $APPLINE"; else warn "Her app is set up but she hasn't been opened in it yet" "Open Nessari from your apps, or type: robot"; fi
+else
+  echo "  (her own app isn't installed; robot-app installs it, so she doesn't need Chrome)"
+fi
+
 # --- recent errors ---
 LOG="$DIR/data/logs/robot-log.jsonl"
 # what her ears have been doing lately (for when she won't listen)

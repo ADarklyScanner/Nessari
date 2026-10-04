@@ -208,6 +208,16 @@
     <label class="check"><input id="setNight" type="checkbox"> Quiet at night (11 PM – 7 AM)</label>
     <label class="check"><input id="setAutoMove" type="checkbox"> Lets her move her body on her own (careful near table edges)</label>
     <p class="muted">Every time she speaks up uses the online brain, so "A lot" costs more.</p>
+    <div id="appSettings" hidden>
+      <h3>Her app</h3>
+      <label>Speech service (turns what you say into words) <select id="setRecognizer"></select></label>
+      <label class="check"><input id="setFullscreen" type="checkbox"> Fills the whole screen (hides the phone's top and bottom bars; swipe from an edge to see them)</label>
+      <label class="check"><input id="setQuietBeep" type="checkbox"> Mutes the beep some speech services make each time they start listening</label>
+      <button id="btnBattery" class="ghost">Let her keep running with the screen off</button>
+      <button id="btnAppSettings" class="ghost">Open her Android settings</button>
+      <p class="hint" id="appHint"></p>
+    </div>
+    <p class="hint" id="appOffer" hidden>She has her own app, so she doesn't need Chrome: in Termux, type <b>robot-app</b>.</p>
     <h3>Remote control</h3>
     <label class="check"><input id="setRemote" type="checkbox"> Let another phone on the same Wi-Fi control her (with a PIN)</label>
     <pre id="remoteInfo"></pre>
@@ -215,6 +225,7 @@
   </div>
 </section>
 
+<script src="native.js"></script>
 <script src="abilities.js"></script>
 <script src="face.js"></script>
 <script src="hands.js"></script>
