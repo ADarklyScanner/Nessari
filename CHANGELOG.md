@@ -2,6 +2,23 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-04 · v0.30 · Things she just does
+You asked for her to be able to do things for you. This is the first batch: everyday jobs she now handles herself, on the spot, without a brain. That means they work with no internet, answer at once instead of after half a minute of thinking, and cost the phone nothing.
+- **Timers.** "Set a timer for ten minutes", "set a pizza timer for 12 minutes", "how long is left", "cancel the pizza timer". Several at once.
+- **Reminders.** "Remind me at 6 pm to call Mom", "remind me in 20 minutes to check the oven", "remind me tomorrow morning about the meeting", "remind me every weekday at 7 to take my pills". If you leave out the time she asks "When?" and takes your next answer.
+- **Alarms.** "Wake me up at 7:30", "set an alarm for 6 am every day".
+- They **ring until you answer**: alarm sound, then she says what it's for, again every 45 seconds, until you say "okay" (or "stop", "thanks", "got it"). "Snooze" or "snooze for 10 minutes" puts it off. A video talking in the room doesn't count as an answer.
+- They're **saved**, so they survive a restart, and if one came due while she was off she tells you when she's back. Settings > Timers and reminders shows what's set, with a Delete button each. (Timers her brain sets go through the same keeper now; they used to vanish on a reload.)
+- **Time and date.** "What time is it", "what's the date", "how many days until Christmas", "what day is October 31st".
+- **Sums.** "What's 17 times 23", "15 percent of 80", "square root of 144", "a 20 percent tip on 45.50".
+- **Conversions.** Length, weight, volume, speed, temperature, pressure, power and torque: "10 mm in inches" (with the nearest fraction: "just over 3/8"), "85 foot pounds in newton meters", "32 psi in bar", "how many ounces in a pound".
+- **Lists.** "Add milk, eggs and bread to the shopping list", "what's on the shopping list", "take eggs off the shopping list", "clear the shopping list", "add oil filter to my parts list". Any list name works.
+- **Notes you can find again.** "Note that the oil filter is a 26300-35505", then later "what did I say about the oil filter". She searches your notes, your lists and her memory.
+- **Flashlight.** "Flashlight on", "flashlight off".
+- "What can you do" lists all this.
+- Anything that isn't one of these goes to her brain exactly as before.
+- Tested here with a few dozen real phrasings each, including how the recognizer writes things ("6 p.m.", "twenty minutes"). Not yet tried on your phone or with your voice.
+
 ## 2026-10-03 · v0.29 · She answers you, not the video
 Your check-up showed what was going on. Her own hearing works: it wrote down "no complex setup, no expertise" and "So we bought new bearings as well. If we could have done this conversion we would have, but we didn't have time…" correctly. But those are a video playing in the room. Listening all the time, she handed every sentence she heard to her brain: a 25-second stretch of a bike video took 7 seconds to write down and then a full answer from the offline brain (it worked 61 of the last 180 seconds). That is the "expensive and useless": the phone cooking to comment on a video nobody asked her about.
 - **She answers what's meant for her.** With "listening all the time" she now answers when her name is in it (spelled however the recognizer hears it), when someone is looking at her (if her eyes are on), or for the next two things said within 20 seconds of her answering you, so a conversation doesn't need her name every sentence. Everything else she hears and lets go. Tapping the mic or typing is always for her.

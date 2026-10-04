@@ -411,6 +411,7 @@ const lookedAtMe = () => { const V = window.Vision; return !!(V?.available && se
 const followingUp = () => convo.open && convo.follows < 2 && Date.now() - (window.lastSpokeAt || 0) < 20000;
 function meantForMe(text) {
   if (settings.attend === "all") return "all";
+  if (window.Quick?.ringing && Quick.isAck(text)) return "alarm";          // "okay", "stop", "snooze" while something is ringing
   if (window.Dark?.saysName(text)) { convo.open = true; convo.follows = 0; return "name"; }
   if (!document.hidden && lookedAtMe()) { convo.open = true; convo.follows = 0; return "look"; }
   if (followingUp()) { convo.follows++; return "follow"; }
@@ -709,20 +710,13 @@ async function sendMorse(text, flashlight) {
   return await Abilities.morse(msg, { flash: on => Face.flash(on) });
 }
 
-const timers = [];
+// Timers her brain sets go through the same keeper as the ones she sets herself (quick.js): they're saved, so they
+// survive a restart, and they ring until he answers.
 function setTimer(seconds, label = "timer") {
-  const s = clamp(Math.round(+seconds || 0), 1, 24 * 3600);
-  const t = { label: String(label).slice(0, 80), at: Date.now() + s * 1000 };
-  t.id = setTimeout(async () => {
-    timers.splice(timers.indexOf(t), 1);
-    Face.effect("strobe", 4); Abilities.vibrate("alarm"); await Abilities.sfx("alarm");
-    const waitFree = async () => { for (let i = 0; i < 60 && !canSpeakUp(); i++) await sleep(1000); };
-    await waitFree();
-    speakUp(`(system: your timer "${t.label}" just went off. Tell him, in character.)`, "timer: " + t.label);
-  }, s * 1000);
-  timers.push(t);
-  const pretty = s >= 3600 ? `${(s / 3600).toFixed(1)} hours` : s >= 60 ? `${Math.round(s / 60)} minutes` : `${s} seconds`;
-  return `Timer "${t.label}" set for ${pretty}. (Timers are lost if the page reloads.)`;
+  const s = clamp(Math.round(+seconds || 0), 1, 30 * 24 * 3600);
+  if (!window.Quick?.add) return "FAILED: the timer keeper isn't loaded.";
+  Quick.add({ at: Date.now() + s * 1000, label: String(label).slice(0, 80), kind: s > 3 * 3600 ? "reminder" : "timer" });
+  return `Set: "${label}" in ${Quick.span(s)} (${Quick.whenWords(Date.now() + s * 1000)}). It's saved, and it will ring until he answers.`;
 }
 
 // Sound, vibration and speech only work after the first tap on the page (Android rule).
@@ -956,7 +950,7 @@ const TOOLS = [
     input_schema: { type: "object", properties: { effect: { type: "string" }, seconds: { type: "number" } }, required: ["effect"] } },
   { name: "morse", description: "Send a short message in Morse code with beeps, vibration and screen flashes (flashlight too if flashlight=true, slower).",
     input_schema: { type: "object", properties: { text: { type: "string" }, flashlight: { type: "boolean" } }, required: ["text"] } },
-  { name: "set_timer", description: "Set a timer or reminder. When it goes off you'll get an alarm and tell him.",
+  { name: "set_timer", description: "Set a timer or reminder (up to 30 days ahead; give the delay in seconds and a label saying what it's for). It is saved, rings by itself with an alarm and the label, and keeps ringing until he answers.",
     input_schema: { type: "object", properties: { seconds: { type: "number" }, label: { type: "string" } }, required: ["seconds"] } },
   { name: "voice_style", description: "Change how your voice sounds from now on: " + Object.keys(VOICE_STYLES).join(", ") + ".",
     input_schema: { type: "object", properties: { style: { type: "string" } }, required: ["style"] } },
@@ -1478,6 +1472,20 @@ function cancelAsk(why) {
   setFaceState("thinking", false); logEvent("auto", { detail: "dropped what she was doing: " + why });
 }
 async function ask(userText, opts = {}) {
+  // Things she just does (quick.js): timers, reminders, the time, sums, conversions, lists, notes. No brain needed,
+  // so they're answered at once, work with no internet, and don't wait behind whatever she's thinking about.
+  if (!opts.auto && !opts.quiet && !opts.image && window.Quick) {
+    let quick = null; try { quick = await Quick.handle(userText); } catch (e) { logEvent("error", { where: "quick", detail: e.message }); }
+    if (quick) {
+      if (!opts.shown) transcriptLine("me", userText);
+      logEvent("heard", { text: userText }); lastTalk = Date.now(); window.Mind?.onUserSaid?.(userText);
+      history.push({ role: "user", content: userText }, { role: "assistant", content: quick }); saveConversation();
+      transcriptLine("bot", quick); logEvent("said", { text: quick, brain: "none (did it herself)" });
+      convo.open = true; convo.follows = 0;
+      await speak(quick); window.lastSpokeAt = Date.now();
+      return;
+    }
+  }
   if (busy) {
     if (opts.auto) return;                                             // her own chatter never interrupts or queues
     if (busyIsAuto) cancelAsk("he spoke");
@@ -2098,7 +2106,7 @@ if (inApp) {
 $("#closePanel").onclick = () => { $("#panel").hidden = true; document.body.classList.remove("panel-open"); };
 $$("#tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
 const TAB_TITLES = { home: "Settings", talk: "Chat", status: "Status", persona: "Personality", voice: "Voice and hearing", brain: "Brain", look: "Look and screen",
-  sensors: "Eyes and senses", life: "Behaviour", tricks: "Tricks and fun", body: "Body", phone: "Phone and app", files: "Files", logs: "Logs" };
+  sensors: "Eyes and senses", life: "Behaviour", reminders: "Timers and reminders", tricks: "Tricks and fun", body: "Body", phone: "Phone and app", files: "Files", logs: "Logs" };
 let tabNow = "home";
 $("#panelBack").onclick = () => showTab("home");
 function showTab(name) {
@@ -2113,6 +2121,7 @@ function showTab(name) {
   if (name === "persona") { renderPersonaForm(); renderVersions(); }
   if (name === "tricks") renderTricks();
   if (name === "phone") renderRemoteInfo();
+  if (name === "reminders") window.Quick?.render();
   if (name === "sensors") $("#sensorDump").textContent = sensorReport(true);
   if (name === "talk") scrollChat();
 }

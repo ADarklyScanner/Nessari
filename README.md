@@ -86,6 +86,18 @@ most apps off, the S22's 8 GB can usually hold an 8B Q4 model, which means her N
 fit instead of only a 3B model. To force a specific model, add `"localModel": "~/models/name.gguf"`
 to `data/config.json`.
 
+## Things she just does
+These need no brain and no internet, and she answers at once:
+
+- **Timers, reminders, alarms:** "set a timer for ten minutes", "remind me at 6 to call Mom", "remind me every weekday at 7 to take my pills", "wake me up at 7:30". They ring until you say "okay" (or "snooze"), and they're saved across restarts. Settings > Timers and reminders lists them.
+- **Time and date:** "what time is it", "how many days until Christmas".
+- **Sums and conversions:** "what's 15 percent of 80", "10 mm in inches", "85 foot pounds in newton meters".
+- **Lists:** "add milk and eggs to the shopping list", "what's on the shopping list", "take eggs off the shopping list".
+- **Notes:** "note that the oil filter is a 26300-35505", later "what did I say about the oil filter".
+- **Flashlight:** "flashlight on".
+
+Everything else goes to her brain. The code is `public/quick.js`.
+
 ## Things she can do
 
 Just ask her, or use Settings > **Tricks** to trigger anything yourself for videos.

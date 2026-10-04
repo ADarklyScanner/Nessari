@@ -63,6 +63,7 @@
     <nav id="tabs">
       <button data-tab="talk"><span class="ico">💬</span><span><b>Chat</b><i>Type to her, send a picture, read back what was said</i></span><span class="go">›</span></button>
       <button data-tab="status"><span class="ico">📋</span><span><b>Status</b><i>Brains, hearing, heat, battery, body: what's working right now</i></span><span class="go">›</span></button>
+      <button data-tab="reminders"><span class="ico">⏰</span><span><b>Timers and reminders</b><i>What's set, and when it rings</i></span><span class="go">›</span></button>
       <h3>Her</h3>
       <button data-tab="persona"><span class="ico">🎭</span><span><b>Personality</b><i>Who she is, her traits, saved personalities</i></span><span class="go">›</span></button>
       <button data-tab="voice"><span class="ico">🎙</span><span><b>Voice and hearing</b><i>Always listening, wake word, her voice, speed and pitch</i></span><span class="go">›</span></button>
@@ -199,6 +200,11 @@
     <div id="logList"></div>
   </div>
 
+  <div class="tab" id="tab-reminders" hidden>
+    <div id="remList"></div>
+    <p class="muted">Just say it: "set a timer for ten minutes", "remind me at 6 to call Mom", "remind me every weekday at 7 to take my pills", "wake me up at 7:30". She keeps ringing until you say "okay" (or "snooze"). They're saved, so they survive a restart.</p>
+  </div>
+
   <div class="tab" id="tab-voice" hidden>
     <h3>Listening</h3>
     <div class="group">
@@ -298,6 +304,7 @@
 <script src="dark.js"></script>
 <script src="app.js"></script>
 <script src="stick.js"></script>
+<script src="quick.js"></script>
 <script type="module" src="vision.js"></script>
 </body>
 </html>
