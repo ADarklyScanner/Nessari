@@ -68,7 +68,7 @@ import java.util.Set;
  */
 public class MainActivity extends Activity {
     static final String HOME = "http://127.0.0.1:3000/";
-    static final String VERSION = "1.1";
+    static final String VERSION = "1.2";
     static final String TERMUX_RUN = "com.termux.permission.RUN_COMMAND";
     static final int REQ_PERMS = 1, REQ_FILE = 2, REQ_TERMUX = 3;
 
@@ -77,7 +77,8 @@ public class MainActivity extends Activity {
     AudioManager audio;
     SharedPreferences prefs;
     boolean waiting, atHome, gone, probing, asking;
-    long askedAt, voiceRebuiltAt, aliveAt;
+    long askedAt, voiceRebuiltAt, aliveAt, loudUntil;
+    boolean segmented, segHeard; int segDeaf;      // one long listen that reports each sentence as it ends (Android 13+), instead of a new listen every couple of seconds
 
     PermissionRequest webAsk;
     GeolocationPermissions.Callback geoCb;
@@ -107,8 +108,8 @@ public class MainActivity extends Activity {
         audio = (AudioManager) getSystemService(AUDIO_SERVICE);
         prefs = getSharedPreferences("nessari", MODE_PRIVATE);
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
-        if (prefs.getBoolean("hushed", false)) {              // she was killed in the half second the listening beep was muted: put the sound back
-            try { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0); } catch (Exception e) { }
+        if (prefs.getBoolean("hushed", false)) {              // she was killed while the listening beep was muted: put the sound back
+            for (int st : BEEP_STREAMS) { try { audio.adjustStreamVolume(st, AudioManager.ADJUST_UNMUTE, 0); } catch (Exception e) { } }
             prefs.edit().remove("hushed").apply();
         }
         srPick = prefs.getInt("srPick", 0);
@@ -351,6 +352,7 @@ public class MainActivity extends Activity {
     static float clamp(float v, float lo, float hi) { return v != v ? lo : Math.max(lo, Math.min(hi, v)); }
 
     void say(String id, String text, float rate, float pitch, float volume, String voice) {
+        loudUntil = SystemClock.elapsedRealtime() + 1500; unhush.run();      // her voice: the sound comes back first
         if (ttsFailed) { js("tts", obj("t", "error", "id", id, "error", "synthesis-unavailable")); return; }
         if (!ttsReady) { ttsWaiting.add(new Object[] { id, text, rate, pitch, volume, voice }); return; }
         try {
@@ -406,7 +408,8 @@ public class MainActivity extends Activity {
         ui.removeCallbacks(noAnswer);
     }
 
-    void hear(String lang, boolean partial, boolean offline, boolean quiet, String want) {
+    void hear(String lang, boolean partial, boolean offline, boolean quiet, String want) { hear(lang, partial, offline, quiet, want, false); }
+    void hear(String lang, boolean partial, boolean offline, boolean quiet, String want, boolean keepOn) {
         if (!has(Manifest.permission.RECORD_AUDIO)) {
             if (!"denied".equals(state(Manifest.permission.RECORD_AUDIO))) ask(new String[] { Manifest.permission.RECORD_AUDIO });
             heard(obj("t", "error", "error", "not-allowed", "mine", true)); heard(obj("t", "end")); return;
@@ -436,7 +439,17 @@ public class MainActivity extends Activity {
             i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
             i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
             if (offline) i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
-            if (quiet) hush();
+            // Listening all the time: ask for one long listen that hands over each sentence as it ends, rather than a
+            // new listen (and a new beep) every couple of seconds. Not every service can; one that can't is noted and
+            // asked the ordinary way from then on.
+            segmented = keepOn && Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("noSeg:" + srName, false);
+            segHeard = false; segDeaf = 0;
+            if (segmented) {
+                i.putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS);
+                i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1200);
+                i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1200);
+            }
+            if (quiet) hush(); else unhush.run();
             srLive = true;
             sr.startListening(i);
             ui.removeCallbacks(noAnswer);
@@ -449,6 +462,15 @@ public class MainActivity extends Activity {
 
     void heard(JSONObject o) { js("sr", o); }
 
+    void noLongListens(String why) {
+        if (!srLive) return;
+        prefs.edit().putBoolean("noSeg:" + srName, true).apply();
+        String was = srName;
+        dropRecognizer(); unhushSoon();
+        heard(obj("t", "note", "text", "the speech service " + was + " doesn't do long listens (" + why + "); using short ones"));
+        heard(obj("t", "error", "error", "aborted", "code", -2, "service", was)); heard(obj("t", "end"));
+    }
+
     /** The speech service was asked to listen and said nothing back at all: drop it, and after two in a row try the next one. */
     final Runnable noAnswer = new Runnable() { public void run() {
         if (!srLive) return;
@@ -460,42 +482,67 @@ public class MainActivity extends Activity {
         heard(obj("t", "end"));
     } };
 
-    /** Some speech services beep each time they start listening. Mute that beep (never her own voice or music). */
+    /**
+     * Some speech services beep every time they start listening and again when they stop, and when she is
+     * listening all the time that is a beep every couple of seconds. So the phone's sounds are muted for as long
+     * as she is listening, and come back the moment she has something to say or play (or stops listening).
+     * (This used to skip the muting whenever "music was playing", and her own page counts as playing: it never muted.)
+     */
+    static final int[] BEEP_STREAMS = { AudioManager.STREAM_MUSIC, AudioManager.STREAM_SYSTEM, AudioManager.STREAM_NOTIFICATION };
     final Runnable unhush = new Runnable() { public void run() {
+        ui.removeCallbacks(this);
         if (!muted) return;
         muted = false;
-        try { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0); } catch (Exception e) { }
+        for (int st : BEEP_STREAMS) { try { audio.adjustStreamVolume(st, AudioManager.ADJUST_UNMUTE, 0); } catch (Exception e) { } }
         prefs.edit().remove("hushed").apply();
     } };
     void hush() {
         ui.removeCallbacks(unhush);
-        try {
-            if (!muted && !audio.isMusicActive() && !(tts != null && tts.isSpeaking())) {
-                prefs.edit().putBoolean("hushed", true).commit();     // written first: if she is killed while it's muted, the next start undoes it
-                audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0); muted = true;
-            }
-        } catch (Exception e) { }
-        ui.postDelayed(unhush, 1500);
+        if (muted || SystemClock.elapsedRealtime() < loudUntil || (tts != null && tts.isSpeaking())) return;
+        prefs.edit().putBoolean("hushed", true).commit();     // written first: if she is killed while it's muted, the next start undoes it
+        muted = true;
+        for (int st : BEEP_STREAMS) { try { audio.adjustStreamVolume(st, AudioManager.ADJUST_MUTE, 0); } catch (Exception e) { } }
     }
+    /** A listen just ended. Another usually starts within a fraction of a second, so the sound stays off across the gap. */
+    void unhushSoon() { ui.removeCallbacks(unhush); ui.postDelayed(unhush, 900); }
 
     class Ears implements RecognitionListener {
-        @Override public void onReadyForSpeech(Bundle b) { ui.removeCallbacks(noAnswer); aliveAt = SystemClock.elapsedRealtime(); ui.removeCallbacks(unhush); ui.postDelayed(unhush, 400); heard(obj("t", "start", "service", srName)); }
+        @Override public void onReadyForSpeech(Bundle b) { ui.removeCallbacks(noAnswer); aliveAt = SystemClock.elapsedRealtime(); heard(obj("t", "start", "service", srName)); }
         @Override public void onBeginningOfSpeech() { heard(obj("t", "speechstart")); }
         @Override public void onRmsChanged(float db) {      // proof of life every few seconds, so a long quiet listen isn't taken for a dead one
             long t = SystemClock.elapsedRealtime();
             if (t - aliveAt > 4000) { aliveAt = t; heard(obj("t", "alive")); }
         }
         @Override public void onBufferReceived(byte[] b) { }
-        @Override public void onEndOfSpeech() { heard(obj("t", "speechend")); }
+        @Override public void onEndOfSpeech() {
+            heard(obj("t", "speechend"));
+            // In a long listen every stretch of speech should produce words. If speech keeps ending with nothing to
+            // show for it, this service doesn't really do long listens: stop asking it to.
+            if (segmented && !segHeard && ++segDeaf >= 3) noLongListens("it heard speech three times and reported nothing");
+        }
+        @Override public void onSegmentResults(Bundle b) {
+            if (!srLive) return;
+            srFails = 0; segHeard = true; segDeaf = 0; aliveAt = SystemClock.elapsedRealtime();
+            ArrayList<String> l = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+            float[] c = b == null ? null : b.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES);
+            if (l != null && !l.isEmpty() && l.get(0) != null && l.get(0).trim().length() > 0)
+                heard(obj("t", "result", "text", l.get(0), "conf", (double) (c != null && c.length > 0 ? c[0] : 0f), "service", srName, "more", true));
+        }
+        @Override public void onEndOfSegmentedSession() {
+            if (!srLive) return;
+            ui.removeCallbacks(noAnswer);
+            srLive = false; unhushSoon();
+            heard(obj("t", "end"));
+        }
         @Override public void onEvent(int type, Bundle b) { }
         @Override public void onPartialResults(Bundle b) {
             ArrayList<String> l = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-            if (l != null && !l.isEmpty() && l.get(0) != null && l.get(0).trim().length() > 0) heard(obj("t", "partial", "text", l.get(0)));
+            if (l != null && !l.isEmpty() && l.get(0) != null && l.get(0).trim().length() > 0) { segHeard = true; segDeaf = 0; heard(obj("t", "partial", "text", l.get(0))); }
         }
         @Override public void onResults(Bundle b) {
             if (!srLive) return;                              // (some services report the end of one listen twice)
             ui.removeCallbacks(noAnswer);
-            srLive = false; srFails = 0; unhush.run();
+            srLive = false; srFails = 0; unhushSoon();
             ArrayList<String> l = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
             float[] c = b == null ? null : b.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES);
             if (l == null || l.isEmpty() || l.get(0) == null || l.get(0).trim().length() == 0) heard(obj("t", "error", "error", "no-speech", "code", 7));
@@ -505,7 +552,7 @@ public class MainActivity extends Activity {
         @Override public void onError(int code) {
             if (!srLive) return;
             ui.removeCallbacks(noAnswer);
-            srLive = false; unhush.run();
+            srLive = false; unhushSoon();
             String why;
             switch (code) {
                 case SpeechRecognizer.ERROR_NO_MATCH: case SpeechRecognizer.ERROR_SPEECH_TIMEOUT: why = "no-speech"; break;
@@ -518,6 +565,13 @@ public class MainActivity extends Activity {
             }
             boolean hard = !why.equals("no-speech") && !why.equals("network");
             if (why.equals("no-speech")) srFails = 0;
+            if (hard && segmented && !segHeard) {             // refused the long listen itself, not a real failure: ask the ordinary way
+                prefs.edit().putBoolean("noSeg:" + srName, true).apply();
+                dropRecognizer();
+                heard(obj("t", "note", "text", "the speech service " + srName + " doesn't do long listens (code " + code + "); using short ones"));
+                heard(obj("t", "error", "error", "aborted", "code", code, "service", srName)); heard(obj("t", "end"));
+                return;
+            }
             if (hard) {
                 // A service that keeps failing: start fresh, and after two failures in a row try the next service on the phone.
                 dropRecognizer();
@@ -645,6 +699,14 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public void listen(final String lang, final boolean partial, final boolean offline, final boolean quiet, final String service) {
             ui.post(new Runnable() { public void run() { hear(lang, partial, offline, quiet, service); } });
+        }
+        /** Listening all the time: one long listen where the phone can do it. (A separate name so an older page still works.) */
+        @JavascriptInterface public void listenOn(final String lang, final boolean partial, final boolean offline, final boolean quiet, final String service) {
+            ui.post(new Runnable() { public void run() { hear(lang, partial, offline, quiet, service, true); } });
+        }
+        /** Her page is about to play a sound of its own: give the phone its sound back, and leave it on for a few seconds. */
+        @JavascriptInterface public void unmute() {
+            ui.post(new Runnable() { public void run() { loudUntil = SystemClock.elapsedRealtime() + 4000; unhush.run(); } });
         }
         @JavascriptInterface public void stopListening() {
             ui.post(new Runnable() { public void run() { try { if (sr != null && srLive) sr.stopListening(); } catch (Exception e) { } } });

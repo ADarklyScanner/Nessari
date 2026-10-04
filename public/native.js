@@ -85,7 +85,9 @@
     this.onstart = this.onend = this.onerror = this.onresult = this.onaudiostart = this.onsoundstart = this.onspeechstart = this.onspeechend = this.onaudioend = this.onnomatch = null;
     this._finals = []; this._stopping = false; this._on = false;
   }
-  const go = r => A.listen(r.lang || "en-US", !!r.interimResults, !navigator.onLine, quiet(), service());
+  // Listening all the time: one long listen where her app and the phone can do it (app 1.2+), instead of a new
+  // listen every couple of seconds. An older app only has the short kind.
+  const go = r => (r.continuous && typeof A.listenOn === "function" ? A.listenOn : A.listen).call(A, r.lang || "en-US", !!r.interimResults, !navigator.onLine, quiet(), service());
   Recognition.prototype.start = function () {
     if (this._on) throw new DOMException("recognition has already started", "InvalidStateError");
     if (live && live !== this) { const old = live; live = null; old._on = false; A.cancelListening(); later(() => fire(old, "end")); }
@@ -117,9 +119,10 @@
     else if (ev.t === "speechend") fire(r, "speechend");
     else if (ev.t === "partial") fire(r, "result", { resultIndex: r._finals.length, results: results(r, ev.text) });
     else if (ev.t === "result") {
+      if (r._finals.length >= 20) r._finals = [];           // (a long listen can run for hours)
       r._finals.push({ text: ev.text + " ", conf: ev.conf > 0 ? ev.conf : 0.9 });
       fire(r, "result", { resultIndex: r._finals.length - 1, results: results(r) });
-      r._again = r.continuous && !r._stopping;
+      if (!ev.more) r._again = r.continuous && !r._stopping;   // (more: the same long listen carries on, nothing to restart)
     }
     else if (ev.t === "error") {
       // Nothing said for a few seconds is not an error when she's listening all the time: just keep listening.
@@ -139,6 +142,18 @@
     }
   };
   window.SpeechRecognition = window.webkitSpeechRecognition = Recognition;
+
+  /* ================= her own sounds ================= */
+  // While she listens her app mutes the phone's sound, so the speech service's beeps aren't heard. Her voice
+  // un-mutes by itself; her songs and sound effects ask for the sound back here, and keep it while they play.
+  let loudAt = 0;
+  N.loud = () => { if (typeof A.unmute !== "function" || Date.now() - loudAt < 800) return; loudAt = Date.now(); try { A.unmute(); } catch {} };
+  const hookSounds = () => {
+    const Ab = window.Abilities; if (!Ab) return setTimeout(hookSounds, 300);
+    for (const name of ["play", "sfx", "morse", "ctx", "out"]) { const orig = Ab[name]; if (typeof orig === "function") Ab[name] = function (...a) { N.loud(); return orig.apply(this, a); }; }
+    setInterval(() => { try { if (Ab.isPlaying()) N.loud(); } catch {} }, 900);
+  };
+  hookSounds();
 
   /* ================= permissions: Android's, not a browser's ================= */
   const stateOf = k => { try { return A.perm(k); } catch { return "prompt"; } };
