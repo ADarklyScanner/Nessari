@@ -2,6 +2,9 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-04 · v0.39.1 · "no brain"
+- The stick figure showed "no brain" under her nearly all the time. That label was wrong: it appeared whenever her last line had come from the offline brain, and her own remarks always do. It now shows only when there really is nothing to answer with: her server has stopped, or there is neither an offline brain running nor an online one she can reach.
+
 ## 2026-10-04 · v0.39 · Her eyes stay on you
 You said her face tracking seems off, and that she told you she only sees through pictures she takes and has one microphone. She was right about the microphone, and I was wrong to say she can tell which side a sound comes from: your phone gives her one, and even two would only tell above from below.
 - **She was losing your face between looks.** When the phone is warm (yours almost always is) she looked half as often, but let go of a face after half a second, so her eyes wandered off and came back. She now holds on until she has looked again, however far apart her looks are, and a phone that is only warm no longer halves her looks while someone is in front of her. (Hot still does.)

@@ -296,7 +296,11 @@
     ctx.globalAlpha = 1;
     if (st.mood === "sleepy" && !st.talking) ctx.fillText("z", head.x + hr * 1.3, head.y - hr * (1.0 + 0.3 * Math.sin(t / 900)));
     if (st.mood === "confused") ctx.fillText("?", head.x + hr * 1.35, head.y - hr * 1.0);
-    if (st.offline) { ctx.globalAlpha = 0.6; ctx.fillText("no brain", LW / 2, Math.min(LH - u * 0.4, ground + u * 1.3)); ctx.globalAlpha = 1; }
+    // "no brain" only when there truly is none to answer with (her server has stopped, or there's neither an offline
+    // brain nor a reachable online one). It used to show whenever her last line came from the offline brain, which,
+    // since her own remarks come from it, was nearly always.
+    let none = false; try { none = typeof status !== "undefined" && !status.local && !(status.online && (status.hasKey || status.geminiKeyCount > 0)); } catch {}
+    if (none) { ctx.globalAlpha = 0.6; ctx.fillText("no brain", LW / 2, Math.min(LH - u * 0.4, ground + u * 1.3)); ctx.globalAlpha = 1; }
   }
 
   // ---------- the clock: fast only while something moves ----------
