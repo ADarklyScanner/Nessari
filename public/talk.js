@@ -1,0 +1,234 @@
+/* Being worth talking to.
+   Her brains were told who she is and what commands she has, and nothing about how a conversation goes. She also
+   forgot everything: no idea how long it had been, what was said last time, or anything he'd told her about himself.
+
+   This file is the conversation side of her:
+     - how she talks: a few rules and example lines in her own voice, for whichever brain is answering
+     - no robot noises and no assistant phrases, taken out before they're said
+     - continuity: how long it's been, what you two talked about last time, something she meant to ask
+     - learning about him: after a conversation goes quiet she writes down what it was about and anything lasting
+       he told her about himself (private notes, kept on the phone in memory.md and talk.json)
+     - things to ask him, one at a time, when she speaks up on her own
+
+   The plain-logic parts also run under Node for testing. */
+(() => {
+  "use strict";
+  const G = typeof window !== "undefined" ? window : globalThis;
+  const T = G.Talk = { state: { lastAt: 0, diary: [], asked: [], open: "" }, turns: [], loaded: false };
+  const now = () => Date.now();
+  const FILE = "talk.json";
+
+  /* ============================== how she talks ============================== */
+  const EXAMPLES = {
+    sharp: [["I'm back.", "smug", "Alert the press. Where'd you disappear to?"],
+      ["I think I fixed the car.", "suspicious", "\"Think.\" So it still makes the noise. What did you actually change?"],
+      ["I'm tired.", "calm", "Then go to bed instead of telling me about it. What kept you up?"]],
+    warm: [["I'm back.", "happy", "There you are. How'd it go out there?"],
+      ["I think I fixed the car.", "excited", "Look at you. What was wrong with it in the end?"],
+      ["I'm tired.", "calm", "Long one, huh. Sit down and tell me the worst part."]],
+    plain: [["I'm back.", "calm", "Hey. Where'd you go?"],
+      ["I think I fixed the car.", "happy", "Nice. What was it?"],
+      ["I'm tired.", "calm", "Rough day or just a long one?"]]
+  };
+  T.profile = p => { const t = p?.traits || {}; return (t.sarcasm ?? 5) >= 7 ? "sharp" : (t.warmth ?? 5) >= 7 ? "warm" : "plain"; };
+  // The part of her standing notes that says how a conversation with her goes. Small brains copy examples far
+  // better than they follow descriptions, so there are three lines of her voice to set the rhythm.
+  T.voice = p => {
+    const ex = EXAMPLES[T.profile(p)].map(([him, mood, her]) => `Him: ${him}\nYou: [mood:${mood}] ${her}`).join("\n");
+    return `## How a conversation with you goes
+You're someone talking with a person you know well. Not an assistant, and not a movie robot.
+Answer what he actually said first, in your own voice, with an opinion of your own.
+Then, some of the time, push it along: a real question about him, a jab, or a thought of your own. Not every reply ends in a question.
+Use what you know about him and what you two said before. If you don't know something about him, ask him. Never make up facts about him or about things you did.
+Never offer help ("how can I help", "anything else"), never say you're an AI or a program, never make robot noises (beep, boop, zzt, whirr), never call him "human".
+Don't repeat his words back to him, don't recap, and don't describe your own actions.
+Examples of the rhythm only. Never reuse these lines:
+${ex}`;
+  };
+  // for the brains that have tools: learn about him as you go
+  T.ONLINE_RULE = "When he tells you something lasting about himself (people in his life, work, what he's building, what he likes or can't stand, plans), save it with the remember tool, one short line starting with \"He\", and don't announce that you did.";
+
+  /* ============================== things she never says ============================== */
+  const NOISE = /^(?:\s*(?:\*[^*\n]{0,60}\*|\b(?:beep(?:[\s-]+boop)?|boop|bleep(?:[\s-]+bloop)?|bz+t|zz+t|whir+r*|bee+p)\b)[\s!.,…:-]*)+/i;
+  const ASSISTANT = /\b(?:how (?:can|may) i (?:help|assist)|(?:is there )?anything else (?:i can|you(?:'d| would) like|you need)|as an ai\b|i(?:'m| am) (?:just |only )?an? (?:ai|artificial intelligence|language model|virtual assistant|chatbot)|i(?:'m| am) here to (?:help|assist)|feel free to (?:ask|let me know)|let me know if (?:you|there)|i(?:'m| am) happy to (?:help|assist)|what can i (?:do|help you with) (?:for you )?today)\b/i;
+  // Takes the robot noises and the customer-service sentences out of a reply. Whole sentences only, so it gives the
+  // same result on a reply that is still arriving as on the finished one.
+  T.tidy = text => {
+    let t = String(text || "");
+    t = t.replace(NOISE, "").replace(/\*[^*\n]{1,60}\*/g, " ");
+    t = t.replace(/\bGreetings\b(?:,?\s*(?:my\s+|dear\s+|fellow\s+)?human(?:\s+friend)?\b)?[,!.]*\s*/gi, "Hey. ").replace(/,?\s*\b(?:my\s+|dear\s+|fellow\s+)?human(?:\s+friend)?\b(?=\s*[!.?,])/gi, "");
+    const parts = t.split(/(?<=[.!?…]["')\]]*)\s+/);
+    const kept = parts.filter((s, i) => !(ASSISTANT.test(s) && (i < parts.length - 1 || /[.!?…]["')\]]*$/.test(s))));
+    t = (kept.length ? kept : parts.slice(0, 1)).join(" ");
+    return t.replace(/^Hey\.\s+(?=Hey\b)/, "").replace(/\s{2,}/g, " ").replace(/^[\s,.!-]+(?=\w)/, "").trim();
+  };
+  // how many sentences she gets per reply on the offline brain, from the "how much she talks" setting
+  T.sentenceLimit = (p, asked = "") => {
+    const base = [1, 1, 2, 3, 5, 9][Math.max(1, Math.min(5, p?.traits?.talk ?? 3))];
+    return /\b(?:story|explain|tell me (?:about|more|everything)|describe|how (?:do|does|did|to|come)|why\b|what happened|in detail|go on|keep going|poem|joke|rant|the whole)\b/i.test(asked) ? Math.max(base, 6) : base;
+  };
+  T.countSentences = t => (String(t).match(/[.!?…]+["')\]]*(?:\s|$)/g) || []).length;
+
+  /* ============================== time, and last time ============================== */
+  T.gapWords = ms => {
+    const h = ms / 3600000;
+    if (h < 1.5) return "about an hour"; if (h < 20) return `about ${Math.round(h)} hours`; if (h < 36) return "about a day";
+    const d = Math.round(h / 24); return d < 14 ? `${d} days` : d < 60 ? `${Math.round(d / 7)} weeks` : `${Math.round(d / 30)} months`;
+  };
+  const dayWords = at => {
+    const d = new Date(at), today = new Date(); today.setHours(0, 0, 0, 0);
+    const days = Math.round((today - new Date(at).setHours(0, 0, 0, 0)) / 86400000), h = d.getHours();
+    const part = h < 5 ? "late at night" : h < 12 ? "in the morning" : h < 17 ? "in the afternoon" : h < 22 ? "in the evening" : "late at night";
+    return (days <= 0 ? "Earlier today" : days === 1 ? "Yesterday" : days < 7 ? `${days} days ago` : d.toLocaleDateString([], { month: "short", day: "numeric" })) + " " + part;
+  };
+  // For her standing notes: the last few conversations, one line each.
+  T.recent = () => T.state.diary.slice(-3).map(d => `- ${dayWords(d.at)}: ${d.text}`).join("\n");
+  const dot = t => String(t).trim().replace(/[.!?]*$/, ".");
+  // For the first thing he says after a while: what she should notice. "" when it's the same conversation.
+  T.opening = (knowsHim = true) => {
+    const s = T.state;
+    if (!s.lastAt) return knowsHim ? "" : "\n(You two haven't really talked before, and you know almost nothing about him yet. Be curious about him.)";
+    const gap = now() - s.lastAt; if (gap < 3 * 3600000) return "";
+    const last = s.diary[s.diary.length - 1];
+    return `\n(It's been ${T.gapWords(gap)} since you two last talked.${last ? ` Last time: ${dot(last.text)}` : ""}${s.open ? ` You meant to ask him: ${dot(s.open)}` : ""} Show in a few words that you noticed, in character, then answer what he just said.)`;
+  };
+
+  /* ============================== notes after a conversation ============================== */
+  const STOP = new Set("the a an and or but if then so of to in on at for with from by about as is are was were be been being am do does did have has had i you he she it we they me my your his her our their this that these those not no yes just really very like got get going go know think want need can could would should will what when where why how who which there here now up out off over some any all more much one two also too well okay yeah him them than into".split(" "));
+  const words = s => String(s).toLowerCase().replace(/[^a-z0-9' ]+/g, " ").split(/\s+/).filter(w => w.length >= 4 && !STOP.has(w));
+  const stem = w => w.slice(0, 5);
+  T.topics = texts => {
+    const n = {}; for (const w of texts.flatMap(words)) n[w] = (n[w] || 0) + 1;
+    return Object.entries(n).sort((a, b) => b[1] - a[1] || b[0].length - a[0].length).slice(0, 4).map(e => e[0]);
+  };
+  // A fact is only kept if he actually said it: at least two of its real words must be in his own sentences, and
+  // it mustn't already be in her memory.
+  T.checkFact = (fact, hisText, known = "") => {
+    let f = String(fact || "").replace(/\[[^\]]*\]/g, "").replace(/^[-*\s]+/, "").replace(/^(?:he (?:told|said to) (?:me|you) (?:that )?)/i, "").trim().replace(/[\s.]+$/, "");
+    if (!f || /^(?:none|nothing|n\/a|no new)/i.test(f) || f.length < 8 || f.length > 170) return "";
+    const his = new Set(words(hisText).map(stem)), fw = words(f).filter(w => !/^(?:told|said|likes?|loves?|hates?|wants?|works?|lives?|thinks?|mentioned)$/.test(w));
+    if (fw.filter(w => his.has(stem(w))).length < Math.min(2, fw.length) || !fw.length) return "";
+    for (const line of String(known).split("\n")) {
+      const kw = new Set(words(line).map(stem)); if (!kw.size) continue;
+      const same = fw.filter(w => kw.has(stem(w))).length;
+      if (same / fw.length > 0.6) return "";
+    }
+    if (!/^(?:he|his|him)\b/i.test(f)) f = /^(?:you|i)\b/i.test(f) ? "" : "He said: " + f;       // (notes about her, or in the wrong voice, aren't facts about him)
+    return f ? f[0].toUpperCase() + f.slice(1) + "." : "";
+  };
+  T.parseNotes = (raw, hisText, known) => {
+    const out = { talked: "", facts: [], open: "" };
+    for (const line of String(raw || "").split("\n")) {
+      const m = line.replace(/\[[^\]]*\]/g, "").trim().match(/^[-*\s]*(TALKED|FACT|OPEN)\s*\d*\s*[:\-]\s*(.+)$/i); if (!m) continue;
+      const kind = m[1].toUpperCase(), val = m[2].trim();
+      if (kind === "TALKED" && !out.talked) out.talked = val.replace(/^(?:we|you two|you and he|you and him) talked about\s*/i, "").slice(0, 170);
+      else if (kind === "FACT" && out.facts.length < 3) { const f = T.checkFact(val, hisText, known + "\n" + out.facts.join("\n")); if (f) out.facts.push(f); }
+      else if (kind === "OPEN" && !out.open && !/^(?:none|nothing|n\/a)\b/i.test(val)) out.open = val.slice(0, 140);
+    }
+    return out;
+  };
+  const NOTE_ASK = `(system: He's gone quiet, so you're not talking to him now. Write your private notes on the conversation above, in exactly this form and nothing else:
+TALKED: one short sentence saying what you two talked about.
+FACT: one lasting thing he told you about himself, starting with "He" (his life, people, work, what he's building, likes, plans). Up to three FACT lines. Only things he actually said. If nothing new, write FACT: none.
+OPEN: one thing worth asking him about next time, or none.)`;
+
+  if (typeof window === "undefined") return;               // (Node: the logic above is all there is to test)
+
+  /* ============================== keeping it ============================== */
+  let saveTimer = null;
+  const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => writeFile(FILE, JSON.stringify(T.state)).catch(() => {}), 1500); };
+  T.load = async () => {
+    try { const j = JSON.parse(await readFile(FILE)); if (j && typeof j === "object") T.state = { lastAt: 0, diary: [], asked: [], open: "", ...j }; } catch {}
+    T.loaded = true;
+  };
+  T.load();
+  T.touch = () => { T.state.lastAt = now(); save(); };     // (a timer or a sum counts as him being around, not as a conversation)
+
+  let noteTimer = null, noteAbort = null, postponed = 0;
+  // After every real exchange: remember when, keep the turn for her notes, and write them once he's gone quiet.
+  T.after = (said, reply) => {
+    if (T.state.open) T.state.open = "";                  // (she had her chance to ask)
+    T.state.lastAt = now(); save();
+    T.turns.push({ u: String(said).slice(0, 400), a: String(reply).slice(0, 300) }); if (T.turns.length > 14) T.turns.shift();
+    clearTimeout(noteTimer); postponed = 0; noteTimer = setTimeout(() => T.notes().catch(e => console.error(e)), 240000);
+  };
+  T.interrupted = () => { try { noteAbort?.abort(); } catch {} };       // he's talking again: her notes can wait
+  T.notes = async () => {
+    const turns = T.turns.slice(), his = turns.map(t => t.u).join("\n");
+    if (turns.length < 2 || his.length < 50) return;
+    const hot = window.Power && Power.base >= 4;
+    if ((typeof busy !== "undefined" && busy) || (typeof talking !== "undefined" && talking) || window.Watch?.on || hot) {
+      if (++postponed <= 3) { noteTimer = setTimeout(() => T.notes().catch(() => {}), 300000); return; }
+    }
+    let raw = "";
+    noteAbort = new AbortController();
+    try {
+      if (status.local && postponed <= 3) {
+        // the same standing notes and conversation the offline brain has already read, so it only reads the request
+        const msgs = [{ role: "system", content: systemPrompt(true) }, ...localWindow(NOTE_ASK.length), { role: "user", content: NOTE_ASK }];
+        brainBusy(true);
+        try { raw = (await api("/api/local", { method: "POST", signal: noteAbort.signal, body: JSON.stringify({ messages: msgs, max_tokens: 130, temperature: 0.3 }) })).text || ""; } finally { brainBusy(false); }
+      } else if (status.online && status.hasKey && navigator.onLine) {
+        const convo = turns.map(t => `Him: ${t.u}\nYou: ${t.a}`).join("\n");
+        const r = await api("/api/claude", { method: "POST", signal: noteAbort.signal, body: JSON.stringify({ max_tokens: 200, system: "You keep short private notes after a conversation.", messages: [{ role: "user", content: convo + "\n\n" + NOTE_ASK }] }) });
+        raw = (r.content || []).filter(b => b.type === "text").map(b => b.text).join("\n");
+      }
+    } catch (e) { if (e.name === "AbortError") { noteTimer = setTimeout(() => T.notes().catch(() => {}), 240000); return; } }
+    if (T.turns.length !== turns.length) return;          // he said more meanwhile: the timer set by that turn writes them
+    const n = T.parseNotes(raw, his, memory);
+    const text = n.talked || (T.topics(turns.map(t => t.u)).length ? "you talked about " + T.topics(turns.map(t => t.u)).join(", ") + "." : "");
+    if (text) { T.state.diary.push({ at: T.state.lastAt || now(), text }); T.state.diary = T.state.diary.slice(-30); }
+    if (n.open) T.state.open = n.open;
+    for (const f of n.facts) { const line = `- ${new Date().toISOString().slice(0, 10)}: ${f}\n`; try { await writeFile("memory.md", line, true); memory += line; } catch {} }
+    T.turns = []; save();
+    logEvent("auto", { where: "notes", detail: `after the conversation: ${text || "(nothing to note)"}${n.facts.length ? " | learned: " + n.facts.join(" ") : ""}${n.open ? " | to ask: " + n.open : ""}` });
+    // her standing notes changed: read them, and the conversation so far, ahead of the next thing he says
+    if (n.facts.length && status.local) api("/api/local/warm", { method: "POST", body: JSON.stringify({ system: systemPrompt(true), history: localWindow(4) }) }).catch(() => {});
+  };
+
+  /* ============================== what she's written down about him ============================== */
+  // He can hear it, and take things back out. Done on the spot, with no brain, so it's exactly what's in the file.
+  const aboutHim = () => String(memory || "").split("\n").filter(l => /^- /.test(l));
+  if (window.Quick) Quick.before.push(async (text, low) => {       // (ahead of the search through his own notes, which "what do you know about…" also means)
+    let m;
+    if (/^(?:what do you (?:know|remember) about me|what have you (?:learned|written down|got|noted) about me|what(?:'s| is) in your (?:memory|notes)(?: about me)?|read (?:me )?(?:your|my) (?:memory|notes about me))$/.test(low)) {
+      const lines = aboutHim().slice(-8).map(l => l.replace(/^- (?:[\d-]+:\s*)?/, "").replace(/^He said:\s*/i, ""));
+      return lines.length ? `${aboutHim().length > 8 ? `I have ${aboutHim().length} notes. The latest: ` : "My notes say: "}${lines.join(" ")} Say forget, and what about, to take one out.` : "Nothing yet. Tell me something about yourself, or say ask me something.";
+    }
+    if ((m = low.match(/^forget (?:that |about |what i (?:said|told you) about |everything about )?(.+)$/)) && !/\b(?:face|gesture|sign|trick|place|it|that|this)\b$/.test(m[1])) {
+      const want = words(m[1]).map(stem); if (!want.length) return null;
+      const all = String(memory || "").split("\n"), hit = all.filter(l => /^- /.test(l) && want.every(w => words(l).map(stem).includes(w)));
+      if (!hit.length) return null;                       // (not one of her notes: maybe a face, a list, a reminder)
+      memory = all.filter(l => !hit.includes(l)).join("\n"); await writeFile("memory.md", memory).catch(() => {});
+      return hit.length === 1 ? `Gone: ${hit[0].replace(/^- (?:[\d-]+:\s*)?/, "")}` : `Took out ${hit.length} notes about ${m[1]}.`;
+    }
+    return null;
+  });
+
+  /* ============================== things to ask him ============================== */
+  const DECK = ["what he's building right now that he's most into", "what he does for work, and whether he actually likes it", "who he'd call first with good news",
+    "what music he's had on lately", "what he ate today and whether it was a mistake", "the last thing that made him laugh out loud", "what he's been putting off",
+    "what he wishes you could do that you can't yet", "where he grew up and whether he'd ever go back", "what he's proud of that nobody asks about", "the worst job he ever had",
+    "what's stressing him out this week", "what he'd buy first if money showed up tomorrow", "what he's been watching lately", "a thing he's good at that surprises people",
+    "what the plan is for tomorrow", "who's getting on his nerves right now", "what he wanted to be when he was a kid", "what he'd change about his car",
+    "the best thing he's eaten this year", "what he's bad at and wishes he weren't", "something he's changed his mind about", "what he does when he can't sleep",
+    "a place he wants to go and hasn't", "whether he has pets, or wants one", "what he thinks you should be like a year from now", "the last thing he fixed",
+    "what he'd tell himself five years ago", "what a good day looks like for him", "who he hasn't talked to in too long"];
+  // An idea for when she speaks up on her own: mostly about him. Something she knows and can follow up on, or
+  // something she doesn't know yet. "" to leave it to the old ideas.
+  const pick = () => { const left = DECK.map((q, i) => i).filter(i => !T.state.asked.includes(i)); if (!left.length) { T.state.asked = []; return Math.floor(Math.random() * DECK.length); } return left[Math.floor(Math.random() * left.length)]; };
+  // "ask me something", "let's talk", "I'm bored": she picks something she doesn't know about him yet and asks it
+  T.nudge = text => {
+    if (!/^(?:hey[,\s]+)?(?:\w+[,\s]+)?(?:ask me (?:something|anything|a question|another(?: one| question)?)|let'?s (?:talk|chat)|talk to me|get to know me|i'?m bored|say something|what do you want to (?:know|talk about))[.!?\s]*$/i.test(String(text).trim())) return "";
+    const i = pick(); T.state.asked.push(i); save();
+    return `\n(He wants you to lead. Ask him, in your own words and your own voice, in one or two sentences: ${DECK[i]}.)`;
+  };
+  T.idea = () => {
+    const about = String(typeof memory === "undefined" ? "" : memory).split("\n").filter(l => /^- .*\b(?:he|his)\b/i.test(l));
+    const r = Math.random();
+    if (about.length && r < 0.3) return `bring up this thing you know about him and ask how it's going or what's new with it: "${about[Math.floor(Math.random() * about.length)].replace(/^- [\d-]+:\s*/, "")}"`;
+    if (r > 0.75 || T.state.asked.length >= DECK.length) return "";
+    const i = pick(); T.state.asked.push(i); save();
+    return `ask him, in your own words and your own voice, in one sentence: ${DECK[i]}`;
+  };
+})();

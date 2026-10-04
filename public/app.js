@@ -406,16 +406,19 @@ let styleOnce = null;                                    // a voice style for ju
 // and the phone cooked. Now she answers what is meant for her:
 //   her name is in it, or someone is looking at her, or it's one of the next two things said right after she
 //   answered him (so a conversation doesn't need her name every time).
-const convo = { open: false, follows: 0 };
+const convo = { open: false, follows: 0, asked: false, chain: 0 };
 const lookedAtMe = () => { const V = window.Vision; return !!(V?.available && settings.vision && V.faces > 0 && (V.lookingAtMe || performance.now() - (V.lookedAt || -1e9) < 4000)); };
-const followingUp = () => convo.open && convo.follows < 2 && Date.now() - (window.lastSpokeAt || 0) < 20000;
+// After she answers, the next three things said within 25 seconds are taken as his. When she's just asked him a
+// question, his answer has 45 seconds and doesn't use one of the three up. Ten in a row at most without her name
+// or a look, so a TV can't keep her going all evening.
+const followingUp = () => convo.open && convo.chain < 10 && (convo.asked ? Date.now() - (window.lastSpokeAt || 0) < 45000 : convo.follows < 3 && Date.now() - (window.lastSpokeAt || 0) < 25000);
 function meantForMe(text) {
   if (settings.attend === "all") return "all";
   if (window.Quick?.ringing && Quick.isAck(text)) return "alarm";          // "okay", "stop", "snooze" while something is ringing
   if (window.Quick?.expects(text)) return "expected";                     // "next" in a walkthrough, "pause" while music plays, the memo he's dictating
-  if (window.Dark?.saysName(text)) { convo.open = true; convo.follows = 0; return "name"; }
-  if (!document.hidden && lookedAtMe()) { convo.open = true; convo.follows = 0; return "look"; }
-  if (followingUp()) { convo.follows++; return "follow"; }
+  if (window.Dark?.saysName(text)) { convo.open = true; convo.follows = 0; convo.chain = 0; return "name"; }
+  if (!document.hidden && lookedAtMe()) { convo.open = true; convo.follows = 0; convo.chain = 0; return "look"; }
+  if (followingUp()) { if (!convo.asked) convo.follows++; convo.chain++; return "follow"; }
   convo.open = false; return "";
 }
 // (for her hearing: when only her name could make a sentence hers, a long one needn't be worked out to the end)
@@ -1092,37 +1095,44 @@ async function runToolInner(name, input) {
 }
 
 function systemPrompt(offline) {
+  // The offline brain is small. It used to be handed every song, sound, vibration and hand gesture she has (more text
+  // than her whole personality), which is how she came out sounding like a toy. Requests for those are recognized and
+  // done before it ever sees them, so it's told only what it needs to hold a conversation.
+  const hasBody = link.connected || (body.tracks || {}).installed || body.parts.some(p => p.installed);
+  const few = (list, want) => want.filter(n => (list || []).includes(n)).join(", ");
   const rules = offline
     ? `Start every reply with your mood like [mood:happy]. Moods: ${MOOD_NAMES.join(", ")}.
-To act, put commands in your reply: [drive:forward:2] (forward, back, left, right; seconds), [part:left arm:wave] (part name, action), [stop].
-Fun commands: [song:NAME] (${Abilities.songList.join(", ")}), [sfx:NAME] (${Abilities.sfxList.join(", ")}), [vibrate:NAME] (${Abilities.vibeList.join(", ")}), [effect:NAME] (${Face.effects.join(", ")}).
-You have two floating hands: [hands:NAME] (${(window.Hands?.list || []).join(", ")}) or [hands:count:NUMBER] to show 0-10 on your fingers. Use them like a person would, not in every reply.
-Only use commands for parts listed as installed. If something is MISSING, complain instead.
-You are running on your offline brain: no internet, and you can't study a photo. But your on-phone senses still work (faces, hands, objects, marker tags, sounds), and you can still play games, do tricks, read text and remember things.
+${hasBody ? `To move, put commands in your reply: [drive:forward:2] (forward, back, left, right; seconds), [part:left arm:wave] (part name, action), [stop]. Only for parts listed as installed.
+` : ""}Once in a while, when it really fits, you may add one of: [hands:NAME] (${few(window.Hands?.list, ["wave", "shrug", "thumbs_up", "facepalm", "point", "clap", "peace", "fist"]) || "wave, shrug"}) or [effect:NAME] (${few(Face.effects, ["sparkle", "heart_eyes", "shades", "dizzy", "glitch_storm"])}). Most replies have none.
+You're on your offline brain: no internet, and you can't study a photo. Timers, lists, music, the time and the like are handled before you see them, so you just talk.
 When a bracket says "(You just did this for him: ...)", that really happened: tell him the result in your own words. Never claim you did something that no bracket confirms.`
     : `Start every reply with your mood like [mood:happy]. Moods: ${MOOD_NAMES.join(", ")}.
 Use your tools to act. Tool results that start with FAILED mean nothing happened: react to that honestly.
 You can look at your own face (see_my_face) and at pictures or screenshots he sends you in the chat.
-You have a synthesizer (play songs, compose your own, sing), sound effects, a vibration motor, face effects and face gestures, Morse code, timers, a flashlight, screen brightness, games, a camera that can save photos and videos, voice memos and notes. Use them freely for bits, reactions and comedic timing, but don't overdo it every reply.
+You have a synthesizer (play songs, compose your own, sing), sound effects, a vibration motor, face effects and face gestures, Morse code, timers, a flashlight, screen brightness, games, a camera that can save photos and videos, voice memos and notes. Use them for bits, reactions and comedic timing now and then, not every reply.
 Your trick book (do_trick; "random" for a surprise): ${window.Tricks?.summary() || ""}. When something you just did was cool, you may save it as a new trick with save_trick.
 Morning you're groggy, late at night you're quieter and weirder.
+${window.Talk?.ONLINE_RULE || ""}
 ${window.Mind?.RULES || ""}`;
   // Both brains reuse work when the start of the prompt stays the same (offline: llama's
   // cache, Claude: prompt caching, billed at a fraction of the price). So things that change
   // every second (sensors, clock) are NOT in here; they ride along at the end of your message.
-  let who = persona, mem = memory || "(empty)";
+  // Her memory goes last: when she learns something, only the new line has to be read.
+  let who = persona, mem = memory || "(nothing yet)";
+  const voice = window.Talk ? Talk.voice(personality) : "";
+  const recent = !offline && window.Talk ? Talk.recent() : "";      // (offline, last time rides on his first message instead)
   const bodyNow = bodyReport(), tail = "Your current senses are attached in brackets at the end of each message from him.";
   // The offline brain reads slowly, so the server says how many characters it has time for (worked out from this
-  // phone's measured speed). The rules and body always go in whole; her personality gets most of what's left,
-  // and memory gets the rest, newest notes first to be kept.
+  // phone's measured speed). The rules, the body and how she talks always go in whole; her personality gets most of
+  // what's left, and memory gets the rest, newest notes first to be kept.
   if (offline && status.localRoom) {
-    const left = Math.max(500, status.localRoom - rules.length - bodyNow.length - tail.length - 80);
+    const left = Math.max(500, status.localRoom - rules.length - voice.length - bodyNow.length - tail.length - 120);
     const cut = (t, n) => { if (t.length <= n) return t; const c = t.slice(0, n), e = Math.max(c.lastIndexOf(". "), c.lastIndexOf("\n")); return (e > n * 0.6 ? c.slice(0, e + 1) : c).trim(); };
     who = cut(who, Math.max(400, Math.floor(left * (mem.length > 40 ? 0.6 : 1))));
     const room = Math.max(0, left - who.length);
     if (mem.length > room) { const lines = mem.split("\n"); let out = []; let n = 0; for (let i = lines.length - 1; i >= 0 && n + lines[i].length + 1 <= room; i--) { out.unshift(lines[i]); n += lines[i].length + 1; } mem = out.join("\n").trim() || "(nothing that fits right now)"; }
   }
-  return `${who}\n\n## Your body right now\n${bodyNow}\n\n## Your memory\n${mem}\n\n## Rules\n${rules}\n${tail}`;
+  return `${who}\n${voice ? "\n" + voice + "\n" : ""}\n## Rules\n${rules}\n${tail}\n\n## Your body right now\n${bodyNow}${recent ? "\n\n## The last few times you two talked\n" + recent : ""}\n\n## What you know and remember\n${mem}`;
 }
 
 function quickSenses() {
@@ -1134,12 +1144,12 @@ function quickSenses() {
   const left = lowish ? window.Power?.runtime || "" : "";
   const low = battery && !battery.charging && battery.level <= 0.12 ? "LOW BATTERY: you're running out of energy, so keep it short and ask to be put on the charger" : "";
   const h = new Date().getHours(), tod = h < 5 ? "the middle of the night" : h < 9 ? "early morning" : h < 12 ? "morning" : h < 17 ? "afternoon" : h < 22 ? "evening" : "late at night";
-  return `(Robot status, don't repeat this: ${[b, left, low, tod, tipped ? "you are TIPPED OVER" : pose === "flat" ? "lying flat" : "upright", "time " + t].filter(Boolean).join(", ")})`;
+  return `(Right now, don't repeat this: ${[b, left, low, tod, tipped ? "you are TIPPED OVER" : pose === "flat" ? "lying flat" : "upright", "time " + t].filter(Boolean).join(", ")})`;
 }
 
 // Conversation survives reloads and restarts: saved to data/conversation.json
 function recentHistory(n) {
-  const h = history.slice(-n).map(m => ({ role: m.role, content: m.content }));
+  const h = history.filter(m => !m.old).slice(-n).map(m => ({ role: m.role, content: m.content }));
   while (h.length && h[0].role !== "user") h.shift();       // must start with something you said
   return h;
 }
@@ -1172,6 +1182,7 @@ function scrubHeatTalk() {
   }
   if (removed) { history = out; try { lastLocalExact = null; } catch {} saveConversation(); logEvent("auto", { detail: `took ${removed} old lines about heat, battery and the charger out of her chat history` }); }
 }
+window.liveHistory = () => history.filter(m => !m.old);
 async function loadConversation() {
   convSlug = slugOf(personality?.name);
   history = [];
@@ -1180,6 +1191,10 @@ async function loadConversation() {
     try { const h = JSON.parse(await readFile("conversation.json")); if (Array.isArray(h) && h.length) { history = h; saveConversation(); await writeFile("conversation.json", "[]"); } } catch {}
   }
   scrubHeatTalk();
+  // Once: everything said before she learned how to hold a conversation stays on screen and in the file, but is no
+  // longer handed to her brains. A small brain copies how it talked before far more than it follows instructions,
+  // so with the old replies in front of it, it would go on sounding like them.
+  if (!settings.talkFresh) { for (const m of history) m.old = true; settings.talkFresh = 1; saveSettings(); if (history.length) saveConversation(); }
   $("#transcript").innerHTML = "";
   for (const m of history.slice(-30)) transcriptLine(m.auto ? "act" : m.role === "user" ? "me" : "bot", m.content);
   scrollChat();
@@ -1209,8 +1224,9 @@ const CACHED_TOOLS = TOOLS.map((t, i) => i === TOOLS.length - 1 ? { ...t, cache_
 
 function claudeHistory() {
   // Drop old messages 10 at a time (not 1 at a time), so the cached start stays the same longer.
-  const start = Math.max(0, Math.ceil((history.length - 40) / 10) * 10);
-  const h = history.slice(start).map(m => ({ role: m.role, content: m.content }));
+  const live = history.filter(m => !m.old);
+  const start = Math.max(0, Math.ceil((live.length - 40) / 10) * 10);
+  const h = live.slice(start).map(m => ({ role: m.role, content: m.content }));
   while (h.length && h[0].role !== "user") h.shift();
   if (h.length) {
     const last = h[h.length - 1];
@@ -1356,9 +1372,10 @@ function cleanLocal(t) {
   return takeMood(t.replace(/\[(drive|part|stop|song|sfx|vibrate|effect|hands?)(?::[^\]]*)?\]/gi, ""))
     .replace(/\[[a-z _-]{2,20}(?::[^\]\n]{0,40})?\]/gi, "").replace(/\[[^\]]*$/, "").replace(/\s{2,}/g, " ");
 }
+const tidyTalk = t => window.Talk ? Talk.tidy(t) : t;
 
 // Offline brain with streaming: speaks each sentence as soon as it's written.
-async function askLocalStreaming(msgs) {
+async function askLocalStreaming(msgs, asked = "") {
   const r = await fetch("/api/local-stream", { method: "POST", signal: askAbort?.signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ messages: msgs, max_tokens: 220 }) });
   if (!r.ok || !r.body) {                              // the server already retried every way it knows: report its reason
     const j = await r.json().catch(() => ({}));
@@ -1366,8 +1383,12 @@ async function askLocalStreaming(msgs) {
   }
   const reader = r.body.getReader(), dec = new TextDecoder();
   let buf = "", full = "", spoken = 0;
+  // A small brain doesn't know when to stop: left alone it writes until it runs out of room, at eight tokens a
+  // second. She gets as many sentences as her "how much she talks" setting allows (more when he asks for a story
+  // or an explanation), and then the brain is stopped.
+  const limit = window.Talk ? Talk.sentenceLimit(personality, asked) : 99;
   const pump = final => {
-    const clean = cleanLocal(full);
+    const clean = tidyTalk(cleanLocal(full));
     const rest = clean.slice(spoken);
     const m = final ? rest.length : (() => { const re = /[.!?…]+["')\]]*\s/g; let last = -1, x; while ((x = re.exec(rest))) last = x.index + x[0].length; return last; })();
     if (m > 0) { speakAppend(rest.slice(0, m)); spoken += m; }
@@ -1384,6 +1405,11 @@ async function askLocalStreaming(msgs) {
       try { full += JSON.parse(data).choices?.[0]?.delta?.content || ""; } catch {}
     }
     pump(false);
+    if (window.Talk && Talk.countSentences(tidyTalk(cleanLocal(full)).slice(0, spoken)) >= limit) {
+      try { await reader.cancel(); } catch {}
+      full = full.replace(/([.!?…]["')\]]*)[^.!?…]*$/, "$1");      // (drop the start of the sentence she won't be saying)
+      break;
+    }
   }
   pump(true);
   return full;
@@ -1395,6 +1421,7 @@ async function askLocalStreaming(msgs) {
 let lastLocalExact = null, localFirst = null;
 let pendingImage = null;                                 // a picture he sent with this turn (base64 JPEG), for whichever brain answers
 function localWindow(newLen) {
+  const history = window.liveHistory();                 // (not what was said before she learned to hold a conversation)
   const room = status.localChatRoom || 1900;
   const text = m => typeof (m.x ?? m.content) === "string" ? (m.x ?? m.content) : JSON.stringify(m.content);
   const total = from => { let n = newLen + 26; for (let k = from; k < history.length; k++) n += text(history[k]).length + 26; return n; };
@@ -1441,7 +1468,7 @@ async function askLocalNow(userText, { lively = false, temperature } = {}) {
   // her own chatter isn't streamed: it gets checked for repeats before she says it
   if (lively) ({ text } = await api("/api/local", { method: "POST", signal: askAbort?.signal, body: JSON.stringify({ messages: msgs, max_tokens: 120, lively, temperature }) }));
   else {
-    try { text = await askLocalStreaming(msgs); localSpoke = true; }
+    try { text = await askLocalStreaming(msgs, userText); localSpoke = true; }
     catch (e) { if (e.final || e.name === "AbortError") throw e; ({ text } = await api("/api/local", { method: "POST", signal: askAbort?.signal, body: JSON.stringify({ messages: msgs, max_tokens: 220 }) })); }
   }
   if (!lively) lastLocalExact = { user: userContent, assistant: text };       // exactly what the brain read and wrote, for next time
@@ -1449,7 +1476,7 @@ async function askLocalNow(userText, { lively = false, temperature } = {}) {
   const allowMove = !autoTurn || settings.autoMove;
   const clean = text.replace(/\[(drive|part|stop|song|sfx|vibrate|effect|hands?)(?::([^\]:]+))?(?::([^\]:]+))?\]/gi, (_, k, a, b) => { cmds.push([k.toLowerCase(), a?.trim(), b?.trim()]); return ""; });
   // Any other leftover [word:thing] tags the small model invented: drop them too.
-  const said = takeMood(clean).replace(/\[[a-z _-]{2,20}(?::[^\]\n]{0,40})?\]/gi, "").replace(/\s{2,}/g, " ").trim();
+  const said = tidyTalk(takeMood(clean).replace(/\[[a-z _-]{2,20}(?::[^\]\n]{0,40})?\]/gi, "").replace(/\s{2,}/g, " ").trim());
   (async () => {
     for (const [k, a, b] of cmds) {
       const fun = { song: () => playSong({ song: a }), sfx: () => Abilities.sfx(a), vibrate: () => Abilities.vibrate(a),
@@ -1484,7 +1511,7 @@ async function ask(userText, opts = {}) {
       logEvent("heard", { text: userText }); lastTalk = Date.now(); window.Mind?.onUserSaid?.(userText);
       history.push({ role: "user", content: userText }, { role: "assistant", content: quick }); saveConversation();
       transcriptLine("bot", quick); logEvent("said", { text: quick, brain: "none (did it herself)" });
-      convo.open = true; convo.follows = 0;
+      convo.open = true; convo.follows = 0; convo.asked = false; window.Talk?.touch();
       await speak(quick); window.lastSpokeAt = Date.now();
       return;
     }
@@ -1502,7 +1529,11 @@ async function ask(userText, opts = {}) {
     }
   }
   const gen = ++askGen;
-  const brainText = userText + (opts.hint || "");
+  const real = !opts.auto && !opts.quiet;                                // he said this (not her own chatter, not a trick's result)
+  if (real) window.Talk?.interrupted();
+  // the first thing he says after hours away: she knows how long it's been and what you two talked about last
+  const opening = real && window.Talk?.loaded ? Talk.opening(window.liveHistory().length > 6 || memory.split("\n").length > 3) : "";
+  const brainText = userText + (opts.hint || "") + opening + (real && window.Talk ? Talk.nudge(userText) : "");
   // a small "hmm" if the answer is taking a while, so she doesn't just sit there (the offline brain can be slow)
   const hum = opts.auto ? 0 : setTimeout(() => { if (gen === askGen && busy && !talking && !settings.muted) Abilities.sfx("hm"); }, 2800);          // notes for the brain only (how he said it), not shown in the chat
   busy = true; busySince = Date.now(); busyIsAuto = !!opts.auto; askAbort = new AbortController();
@@ -1530,7 +1561,7 @@ async function ask(userText, opts = {}) {
     for (const b of order) {
       if (!have[b] || !online) continue;
       $("#heard").textContent = `thinking (${NAMES[b]})…`;
-      try { reply = await (b === "gemini" ? askGemini : askClaude)(brainText); brain = b; break; }
+      try { reply = tidyTalk(await (b === "gemini" ? askGemini : askClaude)(brainText)); brain = b; break; }
       catch (e) {
         logEvent("error", { where: b, detail: e.message });
         window.Behaviors?.netFail();
@@ -1601,6 +1632,8 @@ async function ask(userText, opts = {}) {
   if (localSpoke && !failed) { await endAppend(); $("#said").textContent = reply; }      // already said it while streaming
   else if (reply) await speak(reply);
   if (reply) window.lastSpokeAt = Date.now();
+  if (reply && !failed) convo.asked = /\?["')\]]*\s*$/.test(reply);       // she asked him something: his answer is for her
+  if (real && reply && !failed) window.Talk?.after(userText, reply);
   if (gen === askGen) styleOnce = null;
 }
 let localSpoke = false;
@@ -1884,7 +1917,8 @@ function idleTick() {
   const online = status.online && (status.hasKey || status.geminiKeyCount > 0);
   const offlineChatter = settings.chatter !== "brain" && status.local;
   const ideas = online && !offlineChatter ? IDEAS : IDEAS.filter(i => !/camera|sensors/.test(i));   // the offline brain can't see or use tools
-  const idea = ideas[Math.floor(Math.random() * ideas.length)];
+  const mine = ideas.filter(i => !/YouTube/.test(i) || personality?.youtube);
+  const idea = window.Talk?.idea() || mine[Math.floor(Math.random() * mine.length)];
   const mins = Math.round((Date.now() - lastTalk) / 60000);
   speakUp(`(system: it's been quiet for about ${mins} minutes. Speak up on your own, unprompted. Idea: ${idea}. One or two sentences. Use a tool first if the idea needs one. Don't greet him like it's the first time today.)`,
     "spoke up on her own: " + idea, "idle:" + idea.split(" ").slice(0, 3).join(" "), "idle").then(ok => { if (ok) scheduleAuto(); });

@@ -119,7 +119,7 @@
   }
   let usedAngles = [];
   function angle(kind = "react") {
-    const a = weighted(kind === "idle" ? IDLE_ANGLES : REACT_ANGLES, usedAngles), tone = weighted(TONES, []);
+    const a = weighted(kind === "idle" ? IDLE_ANGLES : REACT_ANGLES, usedAngles), tone = weighted(TONES.filter(t => !(typeof personality !== "undefined" && personality?.traits && ((t === "sweet" && personality.traits.warmth <= 3) || (t === "excited" && personality.traits.drama <= 3)))), []);
     usedAngles.push(a); usedAngles = usedAngles.slice(-15);              // no angle again until 15 others have been used
     lastLine = { angle: a, tone, t: Date.now() };
     return `Angle: ${a}. Tone: ${tone}. Length: ${pick(LENGTHS)}.`;

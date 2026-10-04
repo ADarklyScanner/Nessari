@@ -157,6 +157,15 @@ if [ -f "$LOG" ]; then
   HL=$(grep -h '"where":"hearing"\|"where":"offline hearing"\|"where":"ears"\|stopped listening\|"kind":"heard"' "$LOG" | tail -8 | cut -c1-420)
   if [ -n "$HL" ]; then echo "-- Her ears, most recent last --"; echo "$HL" | sed 's/^/  /'; fi
 fi
+# the last things said between them (for when she isn't worth talking to: what he said, what she said, which brain, how long)
+if [ -f "$LOG" ]; then
+  TALK=$(grep -h '"kind":"heard"\|"kind":"said"\|"where":"notes"' "$LOG" | tail -10 | node -e '
+    let s = ""; process.stdin.on("data", d => s += d).on("end", () => { for (const l of s.split("\n")) { try { const j = JSON.parse(l);
+      if (j.kind === "heard") console.log("  him: " + String(j.text).slice(0, 150));
+      else if (j.kind === "said") console.log("  her (" + String(j.brain || "?").replace("nessari-", "") + ", " + (j.seconds ?? "?") + "s): " + String(j.text).slice(0, 230));
+      else console.log("  notes: " + String(j.detail).slice(0, 260)); } catch {} } });' 2>/dev/null)
+  if [ -n "$TALK" ]; then echo "-- What was said, most recent last --"; echo "$TALK"; fi
+fi
 if [ -f "$LOG" ]; then
   ERRS=$(tail -300 "$LOG" | grep '"kind":"error"' | tail -3)
   [ -n "$ERRS" ] && { echo "-- Last errors she logged --"; echo "$ERRS" | sed 's/^/  /' | cut -c1-220; }

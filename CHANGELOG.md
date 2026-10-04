@@ -2,6 +2,20 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-04 · v0.34 · Worth talking to
+Her brains were told who she is and every command she has, and nothing about how a conversation goes. She also forgot everything: how long it had been, what was said last time, anything you'd told her about yourself. This release is the conversation side of her (`public/talk.js`).
+- **How she talks.** Her standing notes now say how a conversation with her goes (answer what you said, have an opinion, sometimes push it along, never offer "help"), with three example lines in her own voice, picked from her personality settings. Small brains copy examples far better than they follow descriptions.
+- **The offline brain gets a quarter of the rules it used to.** It was handed every song, sound, vibration and hand gesture she has, more text than her whole personality, which is a lot of why she sounded like a toy. Those requests are done before it ever sees them, so it's now told only what it needs to talk.
+- **No robot noises, no customer service.** "Beep boop", "Zzt", "Greetings, human friend", "How can I assist you today", "As an AI" are taken out before she says them, on every brain.
+- **She stops when she's said enough.** The offline brain doesn't know when to stop, at eight tokens a second. It's now cut off after as many sentences as "how much she talks" allows (three by default; more when you ask for a story or an explanation). Shorter waits and less heat.
+- **She knows how long it's been.** The first thing you say after a few hours away, she's told how long, what you two talked about last time, and anything she meant to ask.
+- **She learns about you.** Four minutes after a conversation goes quiet she writes private notes: one line on what it was about, and anything lasting you told her about yourself. A fact is only kept if its words are in what you actually said. "What do you know about me" reads them back; "forget about my brother" takes one out. Online, Claude and Gemini are told to note these as you go.
+- **She asks about you.** "Ask me something", "let's talk" or "I'm bored" and she picks something she doesn't know about you yet. When she speaks up on her own it's now mostly that, or a follow-up on something you told her.
+- **A conversation needs her name less.** After she answers, the next three things said within 25 seconds are taken as yours (it was two in 20), and when she has just asked you a question, your answer has 45 seconds.
+- **A clean start, once.** What she said before today stays on screen and in its file but is no longer shown to her brains, because a small brain copies its own old replies more than it follows new instructions.
+- Her notes stay on the phone (`data/memory.md`, `data/talk.json`). Like the rest of her memory, they are part of what's sent to Claude or Gemini when one of those answers.
+- **Not tested with a real brain.** I can't run her model here, so how she actually sounds now is unknown until you talk to her. The mechanics are tested with a stand-in that behaves like a small model at its worst. `robot-doctor` now ends with "What was said": your last few lines, hers, which brain, how many seconds. Send that and I can tune from what she really says.
+
 ## 2026-10-04 · v0.33.2 · The first words of a sentence
 "Set a one minute timer" reached her as "Hello to the one minute timer". The cause was a speech check inside her hearing program. Its job is to say "that wasn't speech" about a tap or a fan in a tenth of a second, so the phone doesn't spend three seconds working out a noise. But it also trimmed what it kept right down to the syllable, which shaved a soft first word or two off a sentence and dropped pieces after a pause.
 - **It keeps the whole sentence now.** It still throws out noise, but when it finds speech it keeps everything around it. Run here on a real recording played quietly over room noise: before, it kept three chopped pieces starting on the first syllable; now it keeps one piece with room on both sides. Taps and fan noise are still thrown out, in about a tenth of a second.

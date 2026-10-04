@@ -543,7 +543,9 @@ async function benchBrain() {
 }
 // Have the brain read her standing notes ahead of time (it keeps them in its cache), so the first real
 // question only has to read the question. Stopped the moment a real question arrives.
-async function warmBrain(system) {
+// (history: the conversation so far, when her standing notes have just changed, so that is read ahead as well and
+// his next sentence doesn't wait for it)
+async function warmBrain(system, history = null) {
   if (!system) return { ok: false };
   if (warmAbort || inFlight) return { ok: false, busy: warmAbort ? "warming or measuring already" : "answering" };
   const st = await localState();
@@ -551,10 +553,12 @@ async function warmBrain(system) {
   if (!speedKnown()) { benchBrain(); return { ok: false, measuring: true }; }           // know the speed first: it decides how much she gets to read
   const nctx = await localCtx(), b = budgets(nctx, 220), content = fitSystem(system, b.sys);
   const key = sysHash(content);
-  if (key === cacheSys) return { ok: true, already: true };
+  if (key === cacheSys && !history?.length) return { ok: true, already: true };
+  const hist = (history || []).filter(m => m && typeof m.content === "string" && /^(user|assistant)$/.test(m.role)).slice(-40);
+  const messages = hist.length ? fitMessages([{ role: "system", content: system }, ...hist, { role: "user", content: "Hi." }], b) : [{ role: "system", content }, { role: "user", content: "Hi." }];
   const c = warmAbort = new AbortController(), t0 = Date.now();
   try {
-    const { r } = await llamaPost({ messages: [{ role: "system", content }, { role: "user", content: "Hi." }], max_tokens: 1, stream: false, cache_prompt: true }, 240000, c.signal);
+    const { r } = await llamaPost({ messages, max_tokens: 1, stream: false, cache_prompt: true }, 240000, c.signal);
     if (!r?.ok) return { ok: false };
     const j = await r.json().catch(() => ({})); noteSpeed(j.timings); cacheSys = key;
     return { ok: true, ms: Date.now() - t0, tokens: j.timings?.prompt_n };
@@ -861,7 +865,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === "/api/local/warm" && req.method === "POST") {
       const body = await readBody(req);
-      return send(res, 200, await warmBrain(body.system));
+      return send(res, 200, await warmBrain(body.system, Array.isArray(body.history) ? body.history : null));
     }
 
     // ---- offline brain, streamed: words arrive as they're generated so she can start talking sooner ----
