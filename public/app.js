@@ -294,7 +294,8 @@ setInterval(() => {
     if (settings.listen !== "always") return;
   }
   if (settings.listen !== "always" || document.hidden || listenPaused) { listenIdleSince = 0; return; }
-  if (listening || window.Hearing?.active || talking || busy || (typeof recording !== "undefined" && recording)) { listenIdleSince = 0; return; }
+  // (Not held back while she's thinking: an offline answer can take half a minute, and she should hear "stop" or a new question meanwhile.)
+  if (listening || window.Hearing?.active || talking || (typeof recording !== "undefined" && recording)) { listenIdleSince = 0; return; }
   if (!listenIdleSince) { listenIdleSince = Date.now(); return; }
   if (Date.now() - listenIdleSince < 3000 || Date.now() - srNetFailAt < 20000) return;
   listenIdleSince = 0; pausedForSpeech = false;
