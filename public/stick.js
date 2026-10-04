@@ -37,7 +37,7 @@
   // la/ra: upper arm, lf/rf: forearm relative to the upper arm, ll/rl: legs, head: tilt, lean: body, hop: lift, bob: bounce
   // squat: 0 standing .. 1 sitting on the floor; dx: steps to the side; lfl/rfl: a foot lifted; spin: a turn on the
   // spot; roll: head over heels; mouth: held open (a yawn)
-  const REST = { la: 20, lf: 4, ra: 20, rf: 4, ll: 9, rl: 9, head: 0, lean: 0, hop: 0, bob: 0, squat: 0, dx: 0, lfl: 0, rfl: 0, spin: 0, roll: 0, mouth: 0 };
+  const REST = { la: 20, lf: 4, ra: 20, rf: 4, ll: 9, rl: 9, head: 0, lean: 0, hop: 0, bob: 0, squat: 0, dx: 0, lfl: 0, rfl: 0, spin: 0, roll: 0, mouth: 0, eyes: 0 };
   const MOOD_POSE = {
     calm: {}, happy: { la: 22, ra: 22, bob: 0.25 }, excited: { la: 128, lf: 12, ra: 128, rf: 12, bob: 1 },
     smug: { la: 50, lf: -100, ra: 14, head: 7 }, annoyed: { la: 50, lf: -100, ra: 50, rf: -100, head: -5 },
@@ -94,8 +94,90 @@
     sway: [...rep(3, [0.5, { lean: 5, la: 20, ra: 6, head: 4 }], [0.5, { lean: -5, la: 6, ra: 20, head: -4 }]), [0.3, {}]],
     dance: GEST.dance
   };
-  Object.assign(GEST, Object.fromEntries(Object.entries(IDLE).filter(([k]) => !GEST[k])));
-  S.idles = Object.keys(IDLE);
+  // ---------- bigger things to do, some with something in her hands ----------
+  // { frames, prop: what is drawn with her (below), ms: how often she's redrawn while doing it, small: a few seconds
+  //   of nothing much, calm: slow and still (reading, napping) }
+  const glide = (from, to, base = {}, step = 0.16) => { const f = [], n = Math.max(1, Math.round(Math.abs(to - from) / 0.45)); for (let i = 1; i <= n; i++) f.push([step, { ...base, dx: from + (to - from) * i / n }]); return f; };
+  const jug = { la: 30, lf: 40, ra: 30, rf: 40, head: 8 }, book = { ...sat, la: 38, lf: -95, ra: 38, rf: -95, head: 14 };
+  const rope = { la: 42, lf: 30, ra: 42, rf: 30 }, hoop = { la: 125, ra: 125, lf: 15, rf: 15 }, board = { hop: 0.22, la: 62, ra: 62 }, akimbo = { la: 48, lf: -92, ra: 48, rf: -92 };
+  const ACTS = {
+    juggle: { prop: "juggle", ms: 90, frames: [[0.4, jug], ...rep(11, [0.27, { ...jug, rf: 30, lf: 48 }], [0.27, { ...jug, rf: 48, lf: 30 }]), [0.5, { la: 60, ra: 60, hop: 0.2 }], [0.3, {}]] },
+    dribble: { prop: "dribble", ms: 90, frames: [[0.3, { ra: 38, rf: 55, head: 10, headX: 0.5 }], ...rep(11, [0.225, { ra: 38, rf: 72, head: 10, headX: 0.5 }], [0.225, { ra: 38, rf: 48, head: 10, headX: 0.5 }]), [0.3, {}]] },
+    balloon: { prop: "balloon", ms: 120, frames: [[0.5, { ra: 95, rf: 55, head: -8 }], [2.5, { ra: 97, rf: 52, head: -10, lean: -2 }], [2.5, { ra: 93, rf: 58, head: -6, lean: 2 }], [0.3, { ra: 100, rf: 40, head: -14 }], [1.6, { ra: 60, rf: 60, head: -16 }], [0.8, { ra: 132, rf: 25, head: -14 }], [0.3, {}]] },
+    jump_rope: { prop: "rope", ms: 80, frames: [[0.3, rope], ...rep(9, [0.2, { ...rope, hop: 0.38 }], [0.35, { ...rope, hop: 0 }]), [0.4, { la: 30, ra: 30, head: 8 }], [0.3, {}]] },
+    hula: { prop: "hoop", ms: 90, frames: [[0.3, hoop], ...rep(8, [0.35, { ...hoop, lean: 5 }], [0.35, { ...hoop, lean: -5 }]), [0.3, {}]] },
+    read: { prop: "book", ms: 300, calm: true, frames: [[0.6, book], [4, book], [0.4, { ...book, rf: -60 }], [4, book], [0.4, { ...book, rf: -60 }], [3.5, { ...book, head: 10, headX: 0.5 }], [0.5, { squat: 0.35, la: 40, ra: 40 }], [0.3, {}]] },
+    nap: { prop: "zzz", ms: 450, calm: true, frames: [[0.7, { ...sat, la: 22, ra: 22, head: 12 }], [16, { ...sat, la: 24, lf: 14, ra: 24, rf: 14, head: 20, eyes: 1 }], [0.5, { ...sat, head: -6, la: 60, ra: 60 }], [0.5, { squat: 0.35 }], [0.3, {}]] },
+    kickball: { prop: "ball", ms: 80, frames: [...rep(3, [0.5, { rfl: 0.5, rl: -12, headX: 0.5, head: 8 }], [0.2, { rfl: 0.4, rl: 36, headX: 1 }], [0.6, { headX: 1 }], [0.9, { headX: 1, head: 4 }], [0.2, { headX: 0.5 }]), [0.3, {}]] },
+    bubblegum: { prop: "gum", ms: 110, frames: [[3.2, { head: -3 }], [0.15, { la: 62, ra: 62, hop: 0.3, head: -10 }], [0.7, { head: 8, ra: 120, rf: 120 }], [0.3, {}]] },
+    draw_heart: { prop: "heart", ms: 90, frames: [[0.4, { ra: 118, rf: 18, headX: 1 }], ...rep(5, [0.25, { ra: 126, rf: 26, headX: 1 }], [0.25, { ra: 110, rf: 8, headX: 1 }]), [1.6, { ra: 40, rf: 20, headX: 0.5, hop: 0.15 }], [1.0, {}], [0.3, {}]] },
+    butterfly: { prop: "butterfly", ms: 100, frames: [[3.4, { headX: 1, head: -6 }], [3.4, { headX: -1, head: -6 }], [1.8, { headX: 1, head: -8, ra: 138, rf: 12 }], [0.3, {}]] },
+    cat: { prop: "cat", ms: 100, frames: [[2.6, { headX: -1, head: 6 }], [0.5, { squat: 0.55, la: 32, lf: -6, headX: -1, head: 12 }], ...rep(3, [0.45, { squat: 0.55, la: 40, lf: -14, headX: -1, head: 12 }], [0.45, { squat: 0.55, la: 28, lf: 2, headX: -1, head: 12 }]), [0.5, {}], [2.6, { headX: 1, ra: 100, rf: 40 }], [0.3, {}]] },
+    plane: { prop: "plane", ms: 80, frames: [[0.5, { ra: 150, rf: -40, lean: -4 }], [0.3, { ra: 152, rf: -42, lean: -5 }], [0.25, { ra: 95, rf: 0, lean: 6 }], [1.7, { headX: 1, la: 120, lf: 110, head: -4 }], [0.4, {}]] },
+    yoyo: { prop: "yoyo", ms: 90, frames: [[0.4, { ra: 72, rf: 18, head: 10, headX: 0.5 }], ...rep(6, [0.45, { ra: 72, rf: 28, head: 10, headX: 0.5 }], [0.45, { ra: 72, rf: 12, head: 10, headX: 0.5 }]), [0.3, {}]] },
+    handstand: { ms: 80, frames: [[0.35, { la: 160, ra: 160 }], [0.5, { la: 172, ra: 172, roll: 180, ll: 6, rl: 6 }], ...rep(3, [0.4, { la: 172, ra: 172, roll: 180, ll: 24, rl: 2 }], [0.4, { la: 172, ra: 172, roll: 180, ll: 2, rl: 24 }]), [0.5, { la: 150, ra: 150, roll: 0 }], [0.3, { la: 40, ra: 40 }]] },
+    skate: { prop: "board", ms: 80, frames: [[0.5, board], ...glide(0, 2.6, { ...board, lean: 6, headX: 1 }), [0.3, { ...board, dx: 2.6, headX: -1 }], ...glide(2.6, -2.6, { ...board, lean: -6, headX: -1 }), [0.3, { ...board, dx: -2.6, headX: 1 }], ...glide(-2.6, 0, { ...board, lean: 6, headX: 1 }), [0.4, { hop: 0.3 }], [0.3, {}]] },
+    umbrella: { prop: "umbrella", ms: 110, frames: [[0.5, { ra: 10, rf: 165 }], [3.5, { ra: 10, rf: 165, head: -6 }], [0.6, { ra: 10, rf: 165, la: 70, lf: 20, head: -10 }], [3, { ra: 10, rf: 165 }], [0.4, {}]] },
+    coffee: { prop: "cup", ms: 150, calm: true, frames: [[0.5, { ra: 40, rf: -70 }], [1.6, { ra: 40, rf: -70, head: 6 }], [0.5, { ra: 120, rf: 120, head: -6 }], [0.9, { ra: 120, rf: 120, head: -8 }], [0.5, { ra: 40, rf: -70 }], [1.8, { ra: 40, rf: -70, head: 4 }], [0.5, { ra: 120, rf: 120, head: -6 }], [0.9, { ra: 120, rf: 120, head: -8 }], [0.5, { ra: 40, rf: -70 }], [1.2, { ra: 40, rf: -70 }], [0.3, {}]] },
+    sneeze: { prop: "achoo", ms: 80, small: true, frames: [[0.6, { head: -14, la: 30, ra: 30, lean: -3 }], [0.14, { head: 22, lean: 8, hop: 0.25, mouth: 1 }], [0.4, { head: 10 }], [0.6, { ra: 120, rf: 120 }], [0.3, {}]] },
+    hum: { prop: "notes", ms: 130, small: true, frames: [...rep(4, [0.6, { lean: 3, head: 5, la: 26 }], [0.6, { lean: -3, head: -5, ra: 26 }]), [0.3, {}]] },
+    // small ones, for in between
+    neck: { small: true, frames: [[0.5, { head: 16 }], [0.7, { head: 16 }], [0.5, { head: -16 }], [0.7, { head: -16 }], [0.3, {}]] },
+    hips: { small: true, frames: [[0.4, akimbo], [2.2, { ...akimbo, headX: 1 }], [1.4, { ...akimbo, headX: -1 }], [0.3, {}]] },
+    rock: { small: true, frames: [...rep(4, [0.4, { hop: 0.12, lean: 2 }], [0.4, { lean: -2 }]), [0.3, {}]] },
+    scratch: { small: true, frames: [[0.3, { ra: 128, rf: 105, head: 8 }], ...rep(4, [0.15, { ra: 131, rf: 112, head: 8 }], [0.15, { ra: 125, rf: 98, head: 8 }]), [0.3, {}]] },
+    tuck: { small: true, frames: [[0.35, { la: 122, lf: 112, head: -5 }], [0.5, { la: 126, lf: 120, head: -5 }], [0.3, {}]] },
+    shrug: { small: true, frames: GEST.shrug },
+    wave_out: { small: true, frames: GEST.wave },
+    // a jolt to the phone, and being tapped
+    stumble: { hidden: true, frames: [[0.12, { la: 110, ra: 95, lean: 9, lfl: 0.5 }], [0.2, { la: 95, ra: 112, lean: -8, rfl: 0.5 }], [0.25, { la: 80, ra: 80, lean: 4 }], [0.3, {}]] },
+    giggle: { hidden: true, frames: [...rep(3, [0.12, { hop: 0.2, la: 45, ra: 45, head: 6 }], [0.12, { la: 40, ra: 40, head: -6 }]), [0.3, {}]] }
+  };
+  for (const [k, frames] of Object.entries(IDLE)) ACTS[k] = ACTS[k] || { frames, small: /yawn|look_around|watch|scuff|sway|tap_foot/.test(k) };
+  // what's drawn with her: (the canvas, where her hands, head and feet are, seconds since she started)
+  const PROPS = {
+    juggle(c, J, s) { const T = 1.2; for (let i = 0; i < 3; i++) { const ph = (s / T + i / 3) % 1, up = ph < 0.5, a = up ? ph * 2 : (ph - 0.5) * 2, from = up ? J.rh : J.lh, to = up ? J.lh : J.rh, h = (up ? 2.3 : 1.4) * J.u;
+      J.dot(lerp(from.x, to.x, a), lerp(from.y, to.y, a) - 4 * h * a * (1 - a) - J.u * 0.3, J.u * 0.2); } },
+    dribble(c, J, s) { const top = J.rh.y + J.u * 0.5, bot = J.ground - J.u * 0.32, ph = Math.abs(Math.sin(Math.PI * s / 0.45)); J.ring(J.rh.x + J.u * 0.1, bot - (bot - top) * ph, J.u * 0.32); },
+    balloon(c, J, s) { const u = J.u, free = Math.max(0, s - 5.8), x = J.rh.x + Math.sin(s * 1.3) * u * 0.35 + free * u * 0.5, y = J.rh.y - u * 2.5 + Math.sin(s * 2.1) * u * 0.12 - free * free * u * 2.6, bot = y + u * 1.05;
+      c.beginPath(); c.ellipse(x, y, u * 0.85, u * 1.05, 0, 0, TAU); c.stroke();
+      c.beginPath(); c.moveTo(x, bot); c.quadraticCurveTo(x + Math.sin(s * 3) * u * 0.3, bot + u, free ? x + u * 0.2 : J.rh.x, free ? bot + u * 2 : J.rh.y); c.stroke(); },
+    rope(c, J, s) { const k = Math.cos(TAU * (s - 0.4) / 0.55 + Math.PI), hy = (J.lh.y + J.rh.y) / 2, top = J.head.y - J.hr - J.u * 0.9, bot = J.ground + J.u * 0.15;
+      c.beginPath(); c.moveTo(J.lh.x, J.lh.y); c.quadraticCurveTo(J.cx, k > 0 ? hy - k * (hy - top) * 2 : hy - k * (bot - hy) * 2, J.rh.x, J.rh.y); c.stroke(); },
+    hoop(c, J, s) { const a = TAU * s / 0.7; c.beginPath(); c.ellipse(J.hip.x + Math.sin(a) * J.u * 0.55, J.hip.y - J.u * 1.5 + Math.cos(a) * J.u * 0.1, J.u * 2.2, J.u * 0.5, Math.sin(a) * 0.12, 0, TAU); c.stroke(); },
+    book(c, J) { const u = J.u, m = { x: (J.lh.x + J.rh.x) / 2, y: Math.max(J.lh.y, J.rh.y) + u * 0.15 };
+      for (const sd of [-1, 1]) J.line(m, { x: m.x + sd * u * 1.05, y: m.y - u * 0.22 }, { x: m.x + sd * u * 1.05, y: m.y - u * 1.0 }, { x: m.x, y: m.y - u * 0.8 }, m); },
+    zzz(c, J, s) { for (let i = 0; i < 3; i++) { const ph = (s / 3.2 + i / 3) % 1; c.globalAlpha = 1 - ph; c.font = `${Math.round(J.u * (0.6 + ph * 0.7))}px system-ui, sans-serif`; c.fillText("z", J.head.x + J.hr * (1.1 + ph * 1.1), J.head.y - J.hr * (0.8 + ph * 2.2)); } c.globalAlpha = 1; },
+    ball(c, J, s) { const T = 2.4, ph = s % T, x0 = J.cx + J.u * 1.5, xw = J.LW - J.u * 0.5, r = J.u * 0.34; if (s > T * 3 + 0.1) return;
+      J.ring(ph < 0.7 ? x0 : ph < 1.25 ? lerp(x0, xw, (ph - 0.7) / 0.55) : ph < 2.2 ? lerp(xw, x0, (ph - 1.25) / 0.95) : x0, J.ground - r, r); },
+    gum(c, J, s) { const mx = J.head.x, my = J.head.y + J.hr * 0.42; if (s < 3.2) { const r = J.u * (0.1 + 0.8 * s / 3.2); J.ringFill(mx, my + r * 0.55, r); }
+      else if (s < 3.5) for (let i = 0; i < 7; i++) { const a = i / 7 * TAU, k = 0.9 + (s - 3.2) * 3; J.line({ x: mx + Math.cos(a) * J.u * k, y: my + J.u * 0.5 + Math.sin(a) * J.u * k }, { x: mx + Math.cos(a) * J.u * (k + 0.35), y: my + J.u * 0.5 + Math.sin(a) * J.u * (k + 0.35) }); } },
+    heart(c, J, s) { const cx = J.cx0 + J.u * 3.3, cy = J.head.y - J.u * 0.3, k = J.u * 0.085, n = Math.round(clamp((s - 0.4) / 2.5, 0, 1) * 40); if (n < 2) return;
+      c.globalAlpha = s > 4.6 ? clamp(1 - (s - 4.6) / 1.2, 0, 1) : 1; c.beginPath();
+      for (let i = 0; i <= n; i++) { const a = i / 40 * TAU, x = cx + 16 * Math.sin(a) ** 3 * k, y = cy - (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) * k; if (i) c.lineTo(x, y); else c.moveTo(x, y); }
+      c.stroke(); c.globalAlpha = 1; },
+    butterfly(c, J, s) { const x = J.cx0 + Math.sin(s * 0.92) * J.u * 3.4 + Math.sin(s * 2.3) * J.u * 0.5, y = J.head.y - J.u * 1.2 + Math.cos(s * 1.3) * J.u * 1.5, f = Math.abs(Math.sin(s * 9)) * 0.8 + 0.2, w = J.u * 0.42;
+      for (const sd of [-1, 1]) J.line({ x, y }, { x: x + sd * w * f, y: y - w * 0.8 }, { x: x + sd * w * f * 0.75, y: y + w * 0.5 }, { x, y }); },
+    cat(c, J, s) { const u = J.u, stay = J.cx0 - u * 3.3, x = s < 2.6 ? lerp(-u * 2, stay, s / 2.6) : s < 6.4 ? stay : lerp(stay, J.LW + u * 3, (s - 6.4) / 3), moving = s < 2.6 || s > 6.4, g = J.ground, by = g - u * 0.75, sw = moving ? Math.sin(s * 11) * u * 0.22 : 0;
+      J.line({ x: x - u * 0.8, y: by }, { x: x + u * 0.8, y: by });
+      for (const [lx, sg] of [[-0.7, 1], [-0.45, -1], [0.45, 1], [0.7, -1]]) J.line({ x: x + lx * u, y: by }, { x: x + lx * u + sw * sg, y: g });
+      J.ringFill(x + u * 1.05, by - u * 0.25, u * 0.36);
+      J.line({ x: x + u * 0.8, y: by - u * 0.5 }, { x: x + u * 0.84, y: by - u * 0.88 }, { x: x + u * 1.0, y: by - u * 0.6 }); J.line({ x: x + u * 1.1, y: by - u * 0.6 }, { x: x + u * 1.27, y: by - u * 0.88 }, { x: x + u * 1.31, y: by - u * 0.5 });
+      c.beginPath(); c.moveTo(x - u * 0.8, by); c.quadraticCurveTo(x - u * 1.5, by - u * 0.2, x - u * 1.25 + Math.sin(s * 4) * u * 0.25, by - u * 1.0); c.stroke(); },
+    plane(c, J, s) { const u = J.u, t0 = 1.05, p = s < t0 ? { x: J.rh.x, y: J.rh.y - u * 0.2 } : { x: J.cx0 + u * 1.6 + (s - t0) * u * 6.5, y: J.head.y - u * 0.8 + Math.sin((s - t0) * 2.4) * u * 0.7 - (s - t0) * u * 0.25 };
+      J.line({ x: p.x - u * 0.6, y: p.y - u * 0.24 }, { x: p.x + u * 0.6, y: p.y }, { x: p.x - u * 0.6, y: p.y + u * 0.24 }, { x: p.x - u * 0.35, y: p.y }, { x: p.x - u * 0.6, y: p.y - u * 0.24 }); },
+    yoyo(c, J, s) { const y = J.rh.y + J.u * 0.35 + J.u * 2.0 * Math.abs(Math.sin(Math.PI * (s - 0.4) / 0.9)); J.line(J.rh, { x: J.rh.x, y }); J.ringFill(J.rh.x, y + J.u * 0.26, J.u * 0.26); },
+    board(c, J) { const u = J.u, y = J.ground - u * 0.27, x = J.cx; J.line({ x: x - u * 1.45, y: y - u * 0.1 }, { x: x - u * 1.2, y }, { x: x + u * 1.2, y }, { x: x + u * 1.45, y: y - u * 0.1 }); J.ring(x - u * 0.8, J.ground - u * 0.12, u * 0.12); J.ring(x + u * 0.8, J.ground - u * 0.12, u * 0.12); },
+    umbrella(c, J, s) { const u = J.u, x = J.neck.x + u * 0.3, top = J.head.y - J.hr - u * 0.3, R = u * 2.7, cy = top;
+      c.beginPath(); c.ellipse(x, cy, R, R * 0.6, 0, Math.PI, TAU); c.closePath(); c.stroke(); J.line({ x, y: cy }, J.rh);
+      for (let i = 0; i < 16; i++) { const rx = J.cx0 + (((i * 0.618034) % 1) - 0.5) * 12 * u, y0 = top - 3 * u, ry = y0 + ((s * 7 * u + i * 137) % (J.ground - y0)); if (Math.abs(rx - x) < R && ry > top - R * 0.6) continue; J.line({ x: rx, y: ry }, { x: rx - u * 0.12, y: ry + u * 0.5 }); } },
+    cup(c, J, s) { const u = J.u, x = J.rh.x, y = J.rh.y; J.line({ x: x - u * 0.28, y: y - u * 0.3 }, { x: x - u * 0.2, y: y + u * 0.25 }, { x: x + u * 0.2, y: y + u * 0.25 }, { x: x + u * 0.28, y: y - u * 0.3 }, { x: x - u * 0.28, y: y - u * 0.3 });
+      if (y > J.head.y + J.hr) for (const o of [-0.1, 0.1]) { c.beginPath(); c.moveTo(x + o * u, y - u * 0.4); c.quadraticCurveTo(x + o * u + Math.sin(s * 3 + o * 20) * u * 0.18, y - u * 0.7, x + o * u, y - u * 1.0); c.stroke(); } },
+    achoo(c, J, s) { if (s < 0.6 || s > 1.0) return; const x = J.head.x, y = J.head.y + J.hr * 0.5, k = (s - 0.6) / 0.4; for (const a of [-0.5, 0, 0.5]) J.line({ x: x + Math.sin(a) * J.u * (0.9 + k), y: y + Math.cos(a) * J.u * (0.9 + k) }, { x: x + Math.sin(a) * J.u * (1.3 + k * 1.4), y: y + Math.cos(a) * J.u * (1.3 + k * 1.4) }); },
+    notes(c, J, s) { for (let i = 0; i < 3; i++) { const ph = (s / 2.4 + i / 3) % 1; c.globalAlpha = 1 - ph; c.font = `${Math.round(J.u * 0.85)}px system-ui, sans-serif`; c.fillText(i % 2 ? "♪" : "♫", J.head.x + J.hr * (1.2 + ph) + Math.sin(ph * 6) * J.u * 0.2, J.head.y - J.hr * (0.3 + ph * 2.4)); } c.globalAlpha = 1; }
+  };
+  Object.assign(GEST, Object.fromEntries(Object.entries(ACTS).filter(([k]) => !GEST[k]).map(([k, a]) => [k, a.frames])));
+  S.idles = Object.keys(ACTS).filter(k => !ACTS[k].hidden);
   // her face and hand moves, by name, to the nearest thing a stick figure can do
   const AS = [[/wave|hello|bye|high_five|jazz/, "wave"], [/nod|yes/, "nod"], [/shake_head|^no$/, "shake"], [/shrug/, "shrug"], [/chin|think/, "think"],
     [/point_left/, "point_left"], [/point_up/, "point_up"], [/point|finger_gun|call_me/, "point"], [/thumbs_up|^ok$|peace|rock_on/, "thumbs_up"], [/thumbs_down/, "thumbs_down"],
@@ -129,7 +211,7 @@
     if (!S.on) return;
     const frames = GEST[name]; if (!frames) return;
     if (gest) endGest();
-    gest = { frames, i: 0, until: performance.now() + frames[0][0] * 1000, name };
+    gest = { frames, i: 0, until: performance.now() + frames[0][0] * 1000, name, t0: performance.now(), ms: ACTS[name]?.ms || 80, prop: ACTS[name]?.prop || "" };
     wake(frames.reduce((a, f) => a + f[0], 0) * 1000 + 600);
   };
 
@@ -167,6 +249,7 @@
     const off = typeof settings !== "undefined" && settings.lightTurn === false;
     let g = null; try { g = typeof grav !== "undefined" ? grav : null; } catch {}
     if (S.gravity) g = S.gravity;                          // (for testing without a phone)
+    try { if (typeof motion !== "undefined" && motion && g && Math.hypot(motion.x - g.x, motion.y - g.y, motion.z - g.z) > 6) S.jolt = true; } catch {}
     let want = fl.to, tilt = tiltNow;
     if (off || !g || (screen.orientation?.angle || 0) !== 0) { want = 0; tilt = 0; }       // (if the phone turns the page itself, the bottom of the page is already down)
     else {
@@ -230,13 +313,15 @@
     const at = (along, side) => ({ x: hip.x + up.x * along + across.x * side, y: hip.y + up.y * along + across.y * side });
     const waist = at(u * 2.3, 0), hemL = at(-u * 0.75, -u * 1.75), hemR = at(-u * 0.75, u * 1.75);
     // legs: hip to knee to ankle, the knee wherever it has to be for the foot to stay put; then the foot
+    const ank = [];
     for (const ft of feet) {
       const h = { x: cx + ft.side * u * 0.55, y: hip.y + u * 0.75 }, vx = ft.x - h.x, vy = ft.y - h.y, n = Math.hypot(vx, vy) || 0.001, d = Math.min(n, LEG * 2 * 0.999);
       const ax = h.x + vx / n * d, ay = h.y + vy / n * d;  // (the ankle: short of the foot only if it's out of reach)
       const bend = Math.sqrt(Math.max(0, LEG * LEG - d * d / 4)), px = vy / n, py = -vx / n;
       const out = (px * ft.side - py * 0.3) >= (-px * ft.side + py * 0.3) ? 1 : -1;       // knees go outward (and up, when she sits)
       const knee = { x: (h.x + ax) / 2 + px * bend * out, y: (h.y + ay) / 2 + py * bend * out };
-      const air = ground - ay > u * 0.12;                  // off the floor: toes hang
+      ank.push({ x: ax, y: ay });
+      const air = (ft.side < 0 ? cur.lfl : cur.rfl) > 0.12 || cur.hop > 0.3;   // off the floor: toes hang (not on a skateboard)
       line(h, knee, { x: ax, y: ay }, { x: ax + ft.side * u * (air ? 0.42 : 0.62), y: ay + (air ? u * 0.3 : 0) });
     }
     line(neck, waist);
@@ -270,7 +355,7 @@
     const tilt = rad(cur.head) * 0.6 + lean;
     ctx.save(); ctx.translate(head.x, head.y); ctx.rotate(tilt);
     const gx = cur.headX * hr * 0.28, gy = cur.eyeY * hr * 0.12, ox = (cur.eyeX - cur.headX * 0.5) * hr * 0.13;   // ox: her eyes, on top of where her head is turned
-    const blink = t - blinkAt < 130 || st.mood === "sleepy" || cur.mouth > 0.6;
+    const blink = t - blinkAt < 130 || st.mood === "sleepy" || cur.mouth > 0.6 || cur.eyes > 0.5;
     const ex = hr * 0.38, ey = -hr * 0.12 + gy, er = hr * 0.1;
     ctx.lineWidth = Math.max(0.9, u * 0.035);
     for (const s of [-1, 1]) {
@@ -288,6 +373,17 @@
     else { ctx.moveTo(gx - mw, my - curve * hr * 0.12); ctx.quadraticCurveTo(gx + (st.mood === "smug" || st.mood === "flirty" ? mw * 0.4 : 0), my + curve * hr * 0.42, gx + mw, my - curve * hr * 0.12 * (st.mood === "smug" ? 2.2 : 1)); ctx.stroke(); }
     ctx.restore();
     ctx.restore();                                         // (out of the turn and the roll: the signs below stay the right way up)
+    S.at = fl.to === 0 && fl.from === 0 ? { x: cx, y: ground - u * 5, w: u * 2.8, h: u * 5.6 } : null;
+    // whatever she has with her: a ball, a balloon, a book, a cat
+    if (gest && gest.prop && PROPS[gest.prop]) {
+      const J = { lh, rh, head, hr, neck, hip, ank, cx, cx0: LW / 2, ground, u, LW, LH, line,
+        ring: (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke(); },
+        ringFill: (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = "#000"; ctx.fill(); ctx.stroke(); ctx.fillStyle = INK; },
+        dot: (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); } };
+      ctx.lineWidth = THICK; ctx.textAlign = "center";
+      try { PROPS[gest.prop](ctx, J, (t - gest.t0) / 1000); } catch (e) { gest.prop = ""; console.error(e); }
+      ctx.globalAlpha = 1; ctx.fillStyle = INK;
+    }
     // small signs: listening, thinking, sleeping, no brain
     ctx.lineWidth = Math.max(0.9, u * 0.035); ctx.font = `${Math.round(u * 0.95)}px system-ui, sans-serif`; ctx.textAlign = "center";
     if (st.listening && !st.talking) for (const k of [1, 2]) { ctx.globalAlpha = 0.25 + 0.3 * (1 + Math.sin(t / 300 - k)) / 2; ctx.beginPath(); ctx.arc(head.x + hr * 0.9, head.y, hr * (0.45 + 0.32 * k), -0.6, 0.6); ctx.stroke(); }
@@ -318,15 +414,54 @@
     if (!S.on) return;
     inStep = true; try { frame(); } finally { inStep = false; }
   }
-  let lastBusy = performance.now(), idleGap = 26000, lastIdle = "";
-  // one of her fidgets (a named one, or whichever she feels like that she didn't just do)
-  S.idle = name => {
+  let lastBusy = performance.now(), idleGap = 9000;
+  const lately = [];                                       // the last few things she did, so she doesn't do them again straight away
+  // What she feels like doing depends on what's going on: the hour, the weather she last looked up, whether her
+  // music is on, whether a timer is running, her mood.
+  const raining = () => { try { const w = JSON.parse(localStorage.getItem("nessariWeather") || "null"); return !!w && Date.now() - w.at < 3 * 3600000 && /rain|drizzle|shower|thunder|snow/.test(w.now?.sky || ""); } catch { return false; } };
+  const LIVELY = /juggle|dribble|jump_rope|hula|kickball|handstand|skate|jacks|cartwheel|twirl|dance|pace/;
+  function weightOf(name, smallOnly) {
+    const a = ACTS[name]; if (!a || a.hidden || lately.includes(name) || (smallOnly && !a.small)) return 0;
+    const h = new Date().getHours(), night = h >= 22 || h < 6, morning = h >= 6 && h < 10, lively = LIVELY.test(name);
+    let w = a.small ? 1.5 : 1;
+    if (night) w *= name === "nap" ? 7 : /yawn|read/.test(name) ? 3 : lively ? 0.25 : 1; else if (name === "nap") w *= 0.3;
+    if (morning && /coffee|stretch/.test(name)) w *= 4;
+    if (name === "umbrella") w *= raining() ? 8 : 0.2;
+    if (window.Jobs?.musicOn?.()) w *= /dance|hum|sway|hula/.test(name) ? 5 : 0.6;
+    if (window.Quick?.reminders?.some(r => r.kind === "timer") && /watch|tap_foot/.test(name)) w *= 4;
+    if (st.mood === "sad" || st.mood === "sleepy" || st.mood === "bored") w *= lively ? 0.2 : 1;
+    if (st.mood === "excited" || st.mood === "happy") w *= lively ? 1.6 : 1;
+    if (name === "wave_out") w *= (window.Vision?.faces || 0) > 0 ? 2 : 0.3;
+    if (/pace|cartwheel|skate|kickball|cat/.test(name) && Math.min(W, H) < 300) w = 0;       // (no room)
+    return w;
+  }
+  // one of the things she does (a named one, or whatever she feels like now)
+  S.idle = (name, smallOnly = false) => {
     if (!S.on) return "";
-    const pool = S.idles.filter(n => n !== lastIdle && !(st.mood === "sad" && /jacks|cartwheel|twirl|dance/.test(n)) && !(fl.to !== 0 && /pace|cartwheel/.test(n) && Math.min(W, H) < 300));
-    const pick = IDLE[name] ? name : pool[Math.floor(Math.random() * pool.length)];
-    lastIdle = pick; S.gesture(pick); if (gest) gest.idle = true;
+    let pick = ACTS[name] ? name : "";
+    if (!pick) {
+      const pool = S.idles.map(n => [n, weightOf(n, smallOnly)]).filter(x => x[1] > 0); let r = Math.random() * pool.reduce((a, x) => a + x[1], 0);
+      for (const [n, w] of pool) { r -= w; if (r <= 0) { pick = n; break; } }
+      if (!pick) return "";
+    }
+    lately.push(pick); while (lately.length > 7) lately.shift();
+    S.gesture(pick); if (gest) gest.idle = true;
     return pick;
   };
+  // how long she stands still before the next one
+  const hot = () => !!(window.Power && Power.base >= 4), warm = () => window.Power?.level === "warm";
+  const nextGap = () => {
+    const busy = !(typeof settings !== "undefined" && settings.lightBusy === false);
+    return hot() ? 40000 + Math.random() * 50000 : !busy ? 18000 + Math.random() * 34000 : warm() ? 6000 + Math.random() * 9000 : 2500 + Math.random() * 5500;
+  };
+  // a tap on her: she reacts
+  if (typeof document !== "undefined") document.addEventListener("pointerdown", e => {
+    if (!S.on || !S.at || fl.from !== fl.to || e.target.closest?.("button, input, textarea, select, a, #panel, #agentCard")) return;
+    if (Math.abs(e.clientX - S.at.x) > S.at.w || Math.abs(e.clientY - S.at.y) > S.at.h) return;
+    if (gest && !gest.idle) return;
+    S.gesture(["giggle", "startle", "twirl", "wave", "shrug"][Math.floor(Math.random() * 5)]); if (gest) gest.idle = true;
+  }, true);
+  let joltAt = 0;
   function frame() {
     const t = performance.now();
     if (document.hidden || window.Dark?.on) return next(1500);   // nobody can see her: draw nothing
@@ -334,12 +469,16 @@
     const falling = fl.from !== fl.to;
     if (gest && gest.idle && (st.talking || st.thinking)) endGest();      // she drops what she was doing when there's something to say
     if (gest && t >= gest.until) { if (++gest.i >= gest.frames.length) endGest(); else gest.until = t + gest.frames[gest.i][0] * 1000; }
-    // Left standing for a while, she finds something to do. Rarely when the phone is hot.
+    // Left standing, she finds something to do: a few seconds' pause, then the next thing. A warm phone gets longer
+    // pauses; a hot one only the small things, and rarely.
     if (gest || st.talking || st.thinking || falling) lastBusy = t;
     else if (t - lastBusy > idleGap && !st.listening && !(typeof settings !== "undefined" && settings.lightIdle === false)) {
-      lastBusy = t; idleGap = 18000 + Math.random() * 34000;
-      if (!(window.Power && Power.base >= 4 && Math.random() < 0.7)) S.idle();
+      lastBusy = t; idleGap = nextGap();
+      S.idle("", hot());
     }
+    // the phone got a knock or a shake: she loses her footing for a moment
+    if (S.jolt && t - joltAt > 6000 && (!gest || gest.idle) && !falling) { joltAt = t; S.gesture("stumble"); if (gest) gest.idle = true; }
+    S.jolt = false;
     if (t >= blinkNext) { blinkAt = t; blinkNext = t + 2200 + Math.random() * 3800; wake(260); }
     target();
     let moving = false;
@@ -351,7 +490,9 @@
     const due = lively || st.listening ? true : t - lastDraw > 1800;
     if (due) draw(t);
     const eyesOnly = moving && !body && !gest && !falling && !st.talking && !st.thinking && cur.bob <= 0.01 && t >= activeUntil;
-    next(eyesOnly ? 180 : lively ? 80 : st.listening ? 220 : 320);          // 12 a second in motion, otherwise a slow heartbeat (which also notices the phone being turned)
+    // her own pastimes are drawn only as often as each needs (a nap twice a second, juggling eleven times), and less on a warm phone
+    const own = gest && gest.idle && !st.talking && !st.thinking && !falling ? Math.round(gest.ms * (warm() ? 1.3 : 1)) : 0;
+    next(eyesOnly ? 180 : own ? own : lively ? 80 : st.listening ? 220 : 320);          // 12 a second in motion, otherwise a slow heartbeat (which also notices the phone being turned)
   }
 
   // ---------- on and off ----------
@@ -416,12 +557,16 @@
     return true;
   }
   // "do a cartwheel", "sit down", "stretch": done on the spot while she's the stick figure
-  const ASKED = [[/cartwheel/, "cartwheel"], [/twirl|spin/, "twirl"], [/stretch/, "stretch"], [/sit( down)?|take a seat/, "sit"], [/jumping jacks?/, "jacks"], [/pace|walk around|go for a walk/, "pace"], [/yawn/, "yawn"], [/dance/, "dance"], [/stand on one (leg|foot)|flamingo/, "flamingo"]];
+  const ASKED = [[/cartwheel/, "cartwheel"], [/twirl|spin/, "twirl"], [/stretch/, "stretch"], [/nap|sleep/, "nap"], [/sit( down)?|take a seat/, "sit"], [/jumping jacks?/, "jacks"], [/jump rope|skip/, "jump_rope"], [/pace|walk around|go for a walk/, "pace"], [/yawn/, "yawn"], [/dance/, "dance"],
+    [/stand on one (leg|foot)|flamingo/, "flamingo"], [/juggl/, "juggle"], [/dribble|bounce (a|the) ball/, "dribble"], [/balloon/, "balloon"], [/hula/, "hula"], [/read/, "read"], [/kick/, "kickball"], [/bubble/, "bubblegum"], [/heart/, "draw_heart"],
+    [/yo-?yo/, "yoyo"], [/handstand/, "handstand"], [/skate/, "skate"], [/umbrella/, "umbrella"], [/coffee/, "coffee"], [/cat|kitty/, "cat"], [/plane/, "plane"], [/hum|whistle|sing to yourself/, "hum"]];
   const quick = () => { if (!window.Quick) return; Quick.after.push(async (text, low) => {
     if (!S.on) return null;
-    const m = low.match(/^(?:do (?:a |an |some |the )?|go |have a |give me a |show me a )?(cartwheel|twirl|spin|stretch|sit down|sit|take a seat|jumping jacks?|pace|walk around|go for a walk|yawn|dance|little dance|stand on one (?:leg|foot)|flamingo)(?: for me| around)?$/);
+    const said = ["Watch.", "Fine.", "Here goes.", "Like this?"][Math.floor(Math.random() * 4)];
+    if (/^(?:do something|show me something|entertain me|do a trick|what can you do with your body|amuse me)$/.test(low)) { S.idle(); return said; }
+    const m = low.match(/^(?:do (?:a |an |some |the |your )?|go |have a |give me a |show me (?:a |your )?|take a |play with (?:a |the |your )?|blow a |draw (?:me )?a |throw a |ride (?:a |your )?|pet (?:a |the |your )?|get (?:a |your )?|can you )?(cartwheel|twirl|spin|stretch|nap|sit down|sit|take a seat|jumping jacks?|jump rope|skip rope|pace|walk around|go for a walk|yawn|dance|little dance|stand on one (?:leg|foot)|flamingo|juggle|juggling|dribble|bounce (?:a|the) ball|balloon|hula(?: hoop)?|read(?: a book)?|kick (?:a|the) ball|kickball|bubble(?: ?gum)?|heart|yo-?yo|handstand|skateboard|skate|umbrella|coffee|cat|kitty|paper (?:air)?plane|hum|whistle)(?: for me| around| trick)?$/);
     if (!m) return null;
-    S.idle(ASKED.find(([re]) => re.test(m[1]))[1]); return ["Watch.", "Fine.", "Here goes.", "Like this?"][Math.floor(Math.random() * 4)];
+    S.idle(ASKED.find(([re]) => re.test(m[1]))[1]); return said;
   }); };
   const start = () => {
     if (!hook()) return setTimeout(start, 200);

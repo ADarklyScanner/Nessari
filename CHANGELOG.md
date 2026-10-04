@@ -2,6 +2,16 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-04 · v0.41 · The stick figure keeps herself busy
+You asked for her to always be doing something when she's just standing there, without making heat.
+- **About forty things now, with props.** She juggles, bounces a ball, jumps rope, spins a hula hoop, reads a book, drinks a coffee, blows a bubble until it pops, plays with a yo-yo, kicks a ball, rides a skateboard across the screen, does a handstand, throws a paper plane, draws a heart in the air, holds a balloon and loses it, hums (notes drift up), sneezes, naps sitting down. A butterfly visits and lands on her hand. A cat walks in and she crouches to pet it. Plus the small ones: rolls her neck, scratches her head, tucks her hair, rocks on her heels, shrugs, and the older stretches, cartwheel and pacing.
+- **What she picks depends on what's going on.** Late at night it's mostly the nap, yawns and the book. In the morning, coffee and a stretch. If the last weather she looked up was rain, the umbrella. With her music on she dances, hums and hula hoops. With a timer running she checks her wrist and taps her foot. Sad or sleepy, she leaves the lively ones alone. She waves more when she can see someone. She never repeats one of her last seven.
+- **A few seconds between things** (2 to 8), instead of standing for half a minute. Settings > Look and screen > "All the time" off goes back to one thing every half minute or so; "She finds things to do" off stops it altogether.
+- **Tap her** and she reacts: giggles, jumps, twirls, waves or shrugs. **Knock or shake the phone** and she stumbles.
+- **Ask for one:** "do something", or name it: "juggle", "do a handstand", "blow a bubble", "pet the cat", "ride your skateboard", "read a book", "draw me a heart".
+- **Heat.** Each thing is redrawn only as often as it needs: a nap twice a second, juggling eleven times, nothing ever more than twelve. Measured here over 75 seconds of her keeping busy: about 6 redraws a second on average, against 12 while she talks and 30 for her full face. Standing still is about 2. On a warm phone the pauses stretch to 6 to 15 seconds and everything is drawn a third less often (about 4 a second here). On a hot one she does only the small things, one every minute or so (about 2 a second, the same as standing still). She does nothing while the screen is dark. Those are counts of redraws in a desktop browser; I have not measured the temperature on your phone, so if it runs warmer with this on, switch "All the time" off and tell me.
+- Also: the skateboard, umbrella, cat and the rest turn with her when the phone is on its side.
+
 ## 2026-10-04 · v0.40.2 · Green that actually hears you
 You said she doesn't seem to hear during the green part: it just times out. Two causes, both mine.
 - **Green ran out by the clock.** It lasted twelve seconds from the tap. But after you stop talking she needs a second and a half to be sure you've finished and then three or four more to work out the words, so your sentence often arrived after green had ended, and was then dropped for not having her name in it. Now, once you start talking while she's green, she stays green until that sentence has been dealt with, however long it takes. From grey, the same: she no longer goes grey while still working out what you said.
