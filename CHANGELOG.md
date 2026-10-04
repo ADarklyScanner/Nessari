@@ -2,6 +2,14 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-04 · v0.35 · The stick figure: hairlines, hands and feet, fidgets, and a floor that follows the phone
+- **Thinner still.** Her lines are hairlines now, about half what they were, drawn at the screen's full sharpness.
+- **Hands and feet.** Small round hands, feet that sit flat on the floor and hang when she jumps, shoulders, and legs with knees that bend where they need to, so she can sit, crouch and lift a foot.
+- **She fidgets.** Left standing for half a minute or so she finds something to do: stretches, yawns, looks around, taps her foot with her arms crossed, sits down for a while, paces, does jumping jacks, twirls, does a cartwheel and comes back, checks her wrist, stands on one leg, scuffs the floor, sways, dances. Never the same one twice running, and she drops it the moment there's something to say. Rarely when the phone is hot. "Do a cartwheel", "sit down", "stretch", "twirl" ask for one.
+- **She feels which way is down.** Tilt the phone and she leans to stay upright. Turn it onto its right side and she falls to the right edge, lands, and that's her floor; the same for the left side and upside down. Lay the phone flat and she stays where she was. Screen rotation can stay off: the page never turns, only she does, using the tilt sensor she already reads.
+- Two switches in Settings > Look and screen: "She fidgets" and "She feels which way is down".
+- Tested here by feeding the page tilt readings, and by looking at pictures of every pose and floor. On the phone the one thing to check is the direction: if she leans or falls the wrong way when you turn it, tell me and it's a one-line fix.
+
 ## 2026-10-04 · v0.34 · Worth talking to
 Her brains were told who she is and every command she has, and nothing about how a conversation goes. She also forgot everything: how long it had been, what was said last time, anything you'd told her about yourself. This release is the conversation side of her (`public/talk.js`).
 - **How she talks.** Her standing notes now say how a conversation with her goes (answer what you said, have an opinion, sometimes push it along, never offer "help"), with three example lines in her own voice, picked from her personality settings. Small brains copy examples far better than they follow descriptions.

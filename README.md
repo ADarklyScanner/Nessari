@@ -197,6 +197,8 @@ The app's code is in `app/`. `app/build.sh` builds `app/nessari-unsigned.apk` on
 ## Light mode (stick figure)
 Say **"light mode"** (or "stick figure") and she becomes a stick-figure woman on a pure black screen, with a small face. She shows the same moods, talking, listening, thinking and gestures, with far less drawing: about 3 frames a second standing still and 12 while moving, against 30 for her full face. Everything else leaves the screen except the chat box and one tiny grey dot in the corner, which brings her buttons back (and hides them again). Her colour can be changed ("make the stick figure purple"). **"Face mode"** brings the face back. Settings > Look and screen has the switch, and one for letting her change to the stick figure by herself while the phone is hot.
 
+She has hands and feet, and when left standing she fidgets: stretches, sits down, paces, does a cartwheel ("do a cartwheel" asks for one). She also feels which way is down: tilt the phone and she leans to stay upright; turn it onto its side, or upside down, and she falls to that edge and stands on it. That works with screen rotation off. Both can be switched off in Settings › Look and screen.
+
 ## Screen off
 
 - **Go dark** ("go dark", "screen off", "lights out"; or the `screen` tool): the page shows pure black and everything keeps
