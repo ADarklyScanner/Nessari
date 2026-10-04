@@ -98,6 +98,13 @@ These need no brain and no internet, and she answers at once:
 - **Lists:** "add milk and eggs to the shopping list", "what's on the shopping list", "take eggs off the shopping list".
 - **Notes:** "note that the oil filter is a 26300-35505", later "what did I say about the oil filter".
 - **Flashlight:** "flashlight on".
+- **Volume and brightness:** "volume up", "quieter", "volume to 60 percent", "mute"; "brighter", "dim the screen", "brightness to 40 percent", "auto brightness". (Volume goes through the Termux:API app.)
+- **Notifications:** "read my notifications" or "what did I miss". "Announce my notifications" has her say new ones as they arrive (off until you ask; "stop announcing" ends it). Termux:API needs notification access: Android Settings › Notifications › Device & app notifications.
+
+Two more are done the same way but need internet, and no account or key:
+
+- **Weather:** tell her once "my town is Reno" (or Settings › Phone › Weather). Then "what's the weather", "weather tomorrow", "will it rain", "do I need a jacket", "weather in Denver". It comes from Open-Meteo. With no internet she tells you what it was when she last checked. The daily rundown includes it.
+- **Look-ups:** "look up the Hoover Dam" reads the start of the Wikipedia article; "tell me more" carries on. Her brain can use both of these too.
 
 - **Where things are:** "the 10 mm socket is in the top drawer", later "where's the 10 mm socket".
 - **Read it to me:** hold something up and say "read this"; "save that" keeps it.

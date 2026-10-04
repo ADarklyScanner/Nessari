@@ -2,6 +2,17 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-04 · v0.33 · The rest of the list: volume, brightness, notifications, weather, look-ups
+The last of "add all of it". The first three are the phone's own and work with no internet. Weather and look-ups are the only two that need it, and neither needs an account or a key. All of them are done on the spot without her brain (`public/phone.js`).
+- **Volume.** "Volume up", "quieter", "volume to 60 percent", "mute", "full volume", "how loud are you".
+- **Brightness.** "Brighter", "dim the screen", "brightness to 40 percent", "auto brightness". It stops at dim; a black screen is still "go dark" or light mode.
+- **Notifications.** "Read my notifications" or "what did I miss" reads what's waiting: the app, who, what it says. "Announce my notifications" says new ones as they arrive, and "stop announcing" ends it (also a switch in Settings > Phone). It's off until you ask, because anyone in the room hears them. She skips Termux, herself, Android's housekeeping and whatever is playing music, holds them while she's watching the room, and what she announces is not sent to her online brains.
+- **Weather.** Say "my town is Reno" once (or Settings > Phone > Weather). Then "what's the weather", "weather tomorrow", "will it rain", "is it raining", "do I need a jacket", "weather in Denver". It comes from Open-Meteo. With no internet she says so and tells you what it was the last time she checked. The daily rundown now ends with it.
+- **Look-ups.** "Look up the Hoover Dam" reads the start of the Wikipedia article, and "tell me more" carries on. "Look up at me" is still about her eyes.
+- Her brain can use the weather and look-ups by itself when you ask in other words.
+- Not built, as you said: texts and calls (no SIM), and alerts to another phone (the room watch already takes the pictures).
+- Tested here with stand-ins for the phone's controls, the weather service and Wikipedia, since this sandbox can reach neither service. On the phone, the first real answers from Open-Meteo and Wikipedia will be the first real test, and notifications need the Termux:API permission above.
+
 ## 2026-10-04 · v0.32 · The offline jobs: where things are, reading, step by step, memos, the rundown, music, a watch that speaks up
 You said to add everything from the list that she doesn't already have, the offline ones first. These all work with no internet, are done on the spot without her brain, and are in `public/jobs.js`. The ones that need internet or the phone's permissions come next.
 - **Where things are.** "The 10 mm socket is in the top drawer" or "I put the spare key under the mat", then any time later "where's the 10 mm socket". She says where, and when you told her. Close names work ("where are my sockets"). Things about people ("my mom is in the hospital") are left to her brain.

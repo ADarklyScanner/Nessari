@@ -409,6 +409,30 @@ const llamaError = t => { let msg = t; try { const j = JSON.parse(t); msg = j.er
 const refusedFields = new Set();
 let inFlight = 0;                                                        // requests the brain is working on right now
 const brainBusy = () => inFlight > 0;
+// Where is "Reno"? (Open-Meteo's place search.) And, failing a place he's named, where the phone thinks it is.
+async function geocode(name) {
+  try {
+    const r = await timedFetch((process.env.ROBOT_GEO_URL || "https://geocoding-api.open-meteo.com/v1/search") + "?count=1&language=en&name=" + encodeURIComponent(name), {}, 9000);
+    const g = (await r.json())?.results?.[0];
+    return g ? { name: [g.name, g.admin1].filter(Boolean).join(", "), lat: g.latitude, lon: g.longitude, country_code: g.country_code || "" } : null;
+  } catch { return undefined; }                            // (undefined: couldn't ask. null: asked, and there's no such place)
+}
+let phonePlace = { at: 0, place: null };
+async function placeFromPhone() {
+  if (Date.now() - phonePlace.at < 6 * 3600000) return phonePlace.place;
+  const j = parseJson(await run("termux-location", ["-p", "network", "-r", "last"], 12000));
+  phonePlace = { at: Date.now(), place: j && j.latitude ? { name: "here", lat: j.latitude, lon: j.longitude, country_code: "" } : null };
+  return phonePlace.place;
+}
+// the weather service's numbered codes, in words
+function skyWords(code) {
+  const c = Number(code);
+  if (c === 0) return "clear"; if (c === 1) return "mostly clear"; if (c === 2) return "partly cloudy"; if (c === 3) return "overcast";
+  if (c === 45 || c === 48) return "foggy"; if (c >= 51 && c <= 57) return "drizzle"; if (c >= 61 && c <= 67) return c >= 65 ? "heavy rain" : "rain";
+  if (c >= 71 && c <= 77) return c >= 75 ? "heavy snow" : "snow"; if (c >= 80 && c <= 82) return "rain showers"; if (c === 85 || c === 86) return "snow showers";
+  if (c >= 95) return "thunderstorms"; return "unsettled";
+}
+
 // His music: the first of the usual places that has audio files in it. Looked at again at most once a minute.
 const AUDIO_TYPES = { ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".aac": "audio/aac", ".flac": "audio/flac", ".ogg": "audio/ogg", ".opus": "audio/ogg", ".wav": "audio/wav", ".webm": "audio/webm" };
 let musicCache = { at: 0, dir: "", files: [] };
@@ -726,7 +750,8 @@ const server = http.createServer(async (req, res) => {
       const text = String(url.searchParams.get("text") || "").slice(0, 300);
       const cmds = {
         brightness: ["termux-brightness", [url.searchParams.get("value") === "auto" ? "auto" : num(0, 255)], 4000],
-        volume: ["termux-volume", ["music", num(0, 15)], 4000],
+        volume: ["termux-volume", ["music", num(0, 150)], 4000],   // (most phones go to 15; "volumes" says how far this one goes)
+        volumes: ["termux-volume", [], 4000],
         notify: ["termux-notification", ["--title", "Nessari", "--content", text || "Hey.", "--id", "nessari"], 5000],
         toast: ["termux-toast", [text || "Hey."], 4000],
         location: ["termux-location", ["-p", "network", "-r", "once"], 20000],
@@ -907,6 +932,51 @@ const server = http.createServer(async (req, res) => {
       else fs.writeFileSync(target, String(body.content ?? ""));
       log({ kind: "file", action: body.append ? "append" : "write", path: body.path });
       return send(res, 200, { ok: true });
+    }
+
+    // ---- weather (Open-Meteo: free, no key) and look-ups (Wikipedia). Both need internet; neither needs an account. ----
+    if (p === "/api/weather/place" && req.method === "POST") {
+      const body = await readBody(req, 4096), name = String(body.name || "").trim().slice(0, 80);
+      if (!name) return send(res, 400, { error: "Which town?" });
+      const place = await geocode(name);
+      if (place === undefined) return send(res, 502, { error: "I couldn't reach the place search." });
+      if (!place) return send(res, 404, { error: `I couldn't find a place called "${name}".` });
+      fs.writeFileSync(path.join(DATA, "place.json"), JSON.stringify(place));
+      return send(res, 200, place);
+    }
+    if (p === "/api/weather/place") { try { return send(res, 200, JSON.parse(fs.readFileSync(path.join(DATA, "place.json"), "utf8"))); } catch { return send(res, 200, {}); } }
+    if (p === "/api/weather") {
+      const named = url.searchParams.get("place");
+      let place = null;
+      if (named) { place = await geocode(named); if (place === undefined) return send(res, 502, { error: "The weather service didn't answer." }); if (!place) return send(res, 404, { error: `I couldn't find a place called "${named}".` }); }
+      else { try { place = JSON.parse(fs.readFileSync(path.join(DATA, "place.json"), "utf8")); } catch {} }
+      if (!place) place = await placeFromPhone();
+      if (!place) return send(res, 409, { error: "I don't know where we are. Tell me once: \"my town is Reno\"." });
+      // Fahrenheit and miles where he'd expect them: he can say which, else by the country of the place, else by the page's language
+      const want = url.searchParams.get("units");
+      const us = want ? want === "f" : place.country_code ? ["US", "LR", "MM", "BS", "KY", "PW"].includes(place.country_code) : url.searchParams.get("us") !== "0";
+      const q = new URLSearchParams({ latitude: place.lat, longitude: place.lon, current: "temperature_2m,apparent_temperature,weather_code,wind_speed_10m", daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+        temperature_unit: us ? "fahrenheit" : "celsius", wind_speed_unit: us ? "mph" : "kmh", timezone: "auto", forecast_days: "3" });
+      const r = await timedFetch((process.env.ROBOT_WEATHER_URL || "https://api.open-meteo.com/v1/forecast") + "?" + q, {}, 9000).catch(() => null);
+      const j = r && await r.json().catch(() => null);
+      if (!r?.ok || !j?.current) return send(res, 502, { error: "The weather service didn't answer." });
+      const d = j.daily || {};
+      return send(res, 200, { place: place.name, unit: us ? "°F" : "°C", wind: us ? "mph" : "km/h",
+        now: { temp: Math.round(j.current.temperature_2m), feels: Math.round(j.current.apparent_temperature), sky: skyWords(j.current.weather_code), wind: Math.round(j.current.wind_speed_10m) },
+        days: (d.time || []).map((t, i) => ({ date: t, sky: skyWords(d.weather_code?.[i]), hi: Math.round(d.temperature_2m_max?.[i]), lo: Math.round(d.temperature_2m_min?.[i]), rain: d.precipitation_probability_max?.[i] ?? null })) });
+    }
+    if (p === "/api/lookup") {
+      const q = String(url.searchParams.get("q") || "").trim().slice(0, 120);
+      if (!q) return send(res, 400, { error: "Look up what?" });
+      const base = process.env.ROBOT_WIKI_URL || "https://en.wikipedia.org";
+      const ua = { headers: { "user-agent": "NessariRobot/1.0 (personal robot; github.com/ADarklyScanner/darkly-agent)" } };
+      const s = await timedFetch(`${base}/w/api.php?action=query&list=search&format=json&srlimit=1&srsearch=${encodeURIComponent(q)}`, ua, 9000).then(r => r.json()).catch(() => null);
+      if (!s?.query) return send(res, 502, { error: "Wikipedia didn't answer." });
+      const title = s.query.search?.[0]?.title;
+      if (!title) return send(res, 404, { error: `I couldn't find anything about "${q}".` });
+      const j = await timedFetch(`${base}/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, "_"))}`, ua, 9000).then(r => r.json()).catch(() => null);
+      if (!j?.extract) return send(res, 404, { error: `I couldn't find anything about "${q}".` });
+      return send(res, 200, { title: j.title, kind: j.type, text: j.extract, source: "Wikipedia" });
     }
 
     // ---- his music: the audio files in the phone's Music folder (jobs.js plays them through her page) ----

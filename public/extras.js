@@ -46,7 +46,9 @@
     { name: "hands", description: "Use your two floating hands. gesture: one of " + (window.Hands?.list || []).join(", ") + ". Or count: show a number 0-10 on your fingers. Or show: false to put your hands away, true to bring them back. Use them like a person would: wave hello, thumbs up, shrug, facepalm, count along.",
       input_schema: obj({ gesture: { type: "string" }, count: { type: "number" }, show: { type: "boolean" } }) },
     { name: "screen", description: "Turn your screen dark (pure black; you keep seeing, hearing and talking, it just saves the display and the battery) or bring your face back. Use when he says 'go dark', 'screen off', 'lights out', 'screen on', 'show your face'. Also switches how you look: 'light' = a simple stick figure of you on black (light mode, much less work for the phone), 'face' = your full face. With 'light' you can also give a colour for the figure.", input_schema: obj({ state: { type: "string", enum: ["dark", "on", "light", "face"] }, color: { type: "string", enum: ["white", "gray", "dim", "purple", "pink", "red", "orange", "yellow", "green", "cyan", "blue"] } }, ["state"]) },
-    { name: "where_am_i", description: "Check the phone's location and tell which remembered place you're at or near (or that it's somewhere new).", input_schema: obj() }
+    { name: "where_am_i", description: "Check the phone's location and tell which remembered place you're at or near (or that it's somewhere new).", input_schema: obj() },
+    { name: "weather", description: "The real weather outside right now and the forecast for today and the next two days (needs internet). Leave place empty for where he lives.", input_schema: obj({ place: { type: "string", description: "A town, only if he asks about somewhere else" } }) },
+    { name: "look_up", description: "Look something up on Wikipedia (needs internet): a person, place, thing or event. Use it when he asks about a fact you aren't sure of. Returns the article's summary.", input_schema: obj({ query: { type: "string" } }, ["query"]) }
   ];
   const NAMES = new Set(E.tools.map(t => t.name));
   E.handles = n => NAMES.has(n);
@@ -87,6 +89,7 @@
     if (name === "hum_back") return window.AudioSmarts ? await AudioSmarts.humBack(input.seconds || 6, input.instrument || "flute") : "FAILED: not loaded.";
     if (name === "remember_place") return await rememberPlace(input.name);
     if (name === "where_am_i") return await whereAmI();
+    if (name === "weather" || name === "look_up") return window.Phone ? await Phone.tool(name, input) : "FAILED: not loaded.";
     return "Unknown tool " + name;
   };
 
