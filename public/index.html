@@ -22,7 +22,7 @@
   </div>
   <div id="faceBtns">
     <button id="openTalk" class="ghost" aria-label="Open chat">Chat</button>
-    <button id="openPanel" class="ghost" aria-label="Open control panel">Panel</button>
+    <button id="openPanel" class="ghost" aria-label="Open settings">Settings</button>
   </div>
   <button id="muteBtn" class="ghost" aria-label="Mute">🔊</button>
 
@@ -52,21 +52,35 @@
 <!-- ============ CONTROL PANEL ============ -->
 <section id="panel" hidden>
   <header id="panelHead">
-    <nav id="tabs">
-      <button data-tab="status" class="on">Status</button>
-      <button data-tab="talk">Talk</button>
-      <button data-tab="body">Body</button>
-      <button data-tab="persona">Personality</button>
-      <button data-tab="tricks">Tricks</button>
-      <button data-tab="sensors">Sensors</button>
-      <button data-tab="files">Files</button>
-      <button data-tab="logs">Logs</button>
-      <button data-tab="settings">Settings</button>
-    </nav>
+    <button id="panelBack" class="ghost" aria-label="Back to the settings list" hidden>‹</button>
+    <b id="panelTitle">Settings</b>
+    <span class="grow"></span>
     <button id="closePanel" class="ghost">Face</button>
   </header>
 
-  <div class="tab" id="tab-status">
+  <!-- the list every other page is reached from -->
+  <div class="tab" id="tab-home">
+    <nav id="tabs">
+      <button data-tab="talk"><span class="ico">💬</span><span><b>Chat</b><i>Type to her, send a picture, read back what was said</i></span><span class="go">›</span></button>
+      <button data-tab="status"><span class="ico">📋</span><span><b>Status</b><i>Brains, hearing, heat, battery, body: what's working right now</i></span><span class="go">›</span></button>
+      <h3>Her</h3>
+      <button data-tab="persona"><span class="ico">🎭</span><span><b>Personality</b><i>Who she is, her traits, saved personalities</i></span><span class="go">›</span></button>
+      <button data-tab="voice"><span class="ico">🎙</span><span><b>Voice and hearing</b><i>Always listening, wake word, her voice, speed and pitch</i></span><span class="go">›</span></button>
+      <button data-tab="brain"><span class="ico">🧠</span><span><b>Brain</b><i>Which brain answers, online or offline</i></span><span class="go">›</span></button>
+      <button data-tab="look"><span class="ico">🖥</span><span><b>Look and screen</b><i>Light mode (stick figure), her hands, lock screen</i></span><span class="go">›</span></button>
+      <button data-tab="sensors"><span class="ico">👁</span><span><b>Eyes and senses</b><i>Camera, faces, hand signs, tags, sensor readings</i></span><span class="go">›</span></button>
+      <button data-tab="life"><span class="ico">🌙</span><span><b>Behaviour</b><i>Talking on her own, reacting to things, quiet hours</i></span><span class="go">›</span></button>
+      <button data-tab="tricks"><span class="ico">🎪</span><span><b>Tricks and fun</b><i>Songs, sounds, face moves, photos, Morse code</i></span><span class="go">›</span></button>
+      <h3>This phone</h3>
+      <button data-tab="body"><span class="ico">🤖</span><span><b>Body</b><i>Connect the body board, drive, parts, safety</i></span><span class="go">›</span></button>
+      <button data-tab="phone"><span class="ico">📱</span><span><b>Phone and app</b><i>Her Android app, battery, remote control from another phone</i></span><span class="go">›</span></button>
+      <h3>Under the hood</h3>
+      <button data-tab="files"><span class="ico">📁</span><span><b>Files</b><i>Her memory, notes and settings files</i></span><span class="go">›</span></button>
+      <button data-tab="logs"><span class="ico">🧾</span><span><b>Logs</b><i>What she did and what went wrong</i></span><span class="go">›</span></button>
+    </nav>
+  </div>
+
+  <div class="tab" id="tab-status" hidden>
     <div class="grid" id="statusGrid"></div>
     <h3>Body inventory</h3>
     <pre id="bodyReport"></pre>
@@ -94,6 +108,11 @@
     </div>
     <h3>Parts</h3>
     <div id="partsList"></div>
+    <h3>Safety</h3>
+    <div class="group">
+      <label class="check"><span><b>Stop motors if she tips over</b></span><input id="setTipStop" type="checkbox"></label>
+      <label class="check"><span><b>Let her move her body on her own</b><small>Careful near table edges.</small></span><input id="setAutoMove" type="checkbox"></label>
+    </div>
     <p class="muted">To add a part, plug it into a free port and tell her what it is ("motor three is a crane that lifts the hook"). Or edit <b>body.json</b> in Files.</p>
   </div>
 
@@ -117,10 +136,16 @@
     <label>Never does <textarea id="pNever" rows="2"></textarea></label>
     <label class="check"><input id="pYoutube" type="checkbox"> Knows she's sometimes filmed for YouTube and commits to the bit</label>
     <label>Anything else (written straight into her instructions) <textarea id="pNotes" rows="3"></textarea></label>
-    <div class="row"><button id="pSave">Save personality</button><button id="pTest" class="ghost">Save and say hi</button><button id="pUndo" class="ghost">Undo last change</button></div>
-    <p class="muted">You can also just tell her: "be more sarcastic", "stop swearing", "your name is Bolt now". Every change, yours or hers, keeps the old version below.</p>
-    <h3>Older versions</h3>
-    <div id="pVersions"></div>
+    <div class="row"><button id="pSave">Update personality</button><button id="pTest" class="ghost">Update and say hi</button><button id="pUndo" class="ghost">Undo last update</button></div>
+    <p class="muted">Update makes her this personality now. You can also just tell her: "be more sarcastic", "stop swearing", "your name is Bolt now".</p>
+    <h3>Saved personalities</h3>
+    <div class="row"><input id="pSaveName" placeholder="Name for this copy" class="grow"><button id="pSaveAs" class="ghost">Save a copy</button></div>
+    <p class="muted">Copies you save stay here until you delete them. Updating does not add to this list.</p>
+    <div id="pSaved"></div>
+    <details id="pBackupsBox"><summary>Automatic backups (the last few updates)</summary>
+      <div id="pVersions"></div>
+      <div class="row"><button id="pClearBackups" class="ghost">Delete all automatic backups</button></div>
+    </details>
     <h3>What she'll be told</h3>
     <pre id="pPreview"></pre>
   </div>
@@ -143,6 +168,18 @@
   </div>
 
   <div class="tab" id="tab-sensors" hidden>
+    <h3>Seeing</h3>
+    <div class="group">
+      <label class="check"><span><b>See faces, expressions and hand signs</b><small>Works offline. Needs robot-vision-download once.</small></span><input id="setVision" type="checkbox"></label>
+      <label class="check"><span><b>Recognize people you've introduced</b><small>Say "this is ...". Face prints stay on this phone.</small></span><input id="setFaces" type="checkbox"></label>
+      <label class="check"><span><b>Eyes follow movement</b><small>Keeps the camera on, uses more battery.</small></span><input id="setTrack" type="checkbox"></label>
+      <label class="check"><span><b>Read QR codes and barcodes</b></span><input id="setQr" type="checkbox"></label>
+      <label class="check"><span><b>Read printed marker tags</b><small><a href="/tags.html" target="_blank" style="color:inherit">Print a sheet of tags</a></small></span><input id="setTags" type="checkbox"></label>
+      <label class="check"><span><b>NFC stickers as triggers</b><small>Tap one to the back of the phone. Chrome only.</small></span><input id="setNfc" type="checkbox"></label>
+      <label class="check"><span><b>Take photos by herself</b><small>When something interesting happens. Saved to the gallery only.</small></span><input id="setAutoPhoto" type="checkbox"></label>
+      <label class="pick"><span><b>Camera</b></span><select id="setFacing"><option value="user">Front (same side as her face)</option><option value="environment">Back</option></select></label>
+    </div>
+    <h3>Camera and sensor readings</h3>
     <video id="cam" autoplay playsinline muted></video>
     <div class="row"><button id="btnCam">Camera on</button><button id="btnSnap" class="ghost">Test look</button></div>
     <pre id="sensorDump"></pre>
@@ -162,69 +199,80 @@
     <div id="logList"></div>
   </div>
 
-  <div class="tab" id="tab-settings" hidden>
-    <label>Brain <select id="setBrain">
-      <option value="auto">Auto: Gemini, then Claude, then offline</option>
-      <option value="auto-claude">Auto: Claude, then Gemini, then offline</option>
-      <option value="gemini">Gemini only</option>
-      <option value="claude">Claude only</option>
-      <option value="local">Offline brain only</option>
-    </select></label>
-    <label>Her own chatter (reactions, speaking up) <select id="setChatter">
-      <option value="offline">Offline brain when it's running (free, works without internet)</option>
-      <option value="brain">Same brain as above</option>
-    </select></label>
-    <label>Hearing <select id="setHearing">
-      <option value="auto">Auto: Google's when online, the phone's own when offline</option>
-      <option value="offline">Always the phone's own (private, works anywhere)</option>
-      <option value="online">Always Google's (needs internet)</option>
-    </select></label>
-    <label>Listening <select id="setListen"><option value="push">Tap the mic to talk</option><option value="always">Always listening</option></select></label>
-    <label>Wake word (always-listening only, blank = answer everything) <input id="setWake" placeholder="nessari"></label>
-    <label>Voice <select id="setVoice"></select></label>
-    <label>Speed <input id="setRate" type="range" min="0.6" max="1.6" step="0.05"></label>
-    <label>Pitch <input id="setPitch" type="range" min="0.5" max="1.8" step="0.05"></label>
-    <label>Camera <select id="setFacing"><option value="user">Front (same side as the face)</option><option value="environment">Back</option></select></label>
-    <label class="check"><input id="setTipStop" type="checkbox"> Stop motors if she tips over</label>
-    <h3>Her own life</h3>
-    <label>Talks on her own <select id="setAuto">
-      <option value="off">Never</option>
-      <option value="rare">Rarely (every 15–30 min)</option>
-      <option value="normal">Sometimes (every 5–12 min)</option>
-      <option value="chatty">A lot (every 2–5 min)</option>
-    </select></label>
-    <label class="check"><input id="setReact" type="checkbox"> Reacts to things (touches, picked up, charger, lights, battery, someone walking in)</label>
-    <label class="check"><input id="setFaces" type="checkbox"> Recognizes people you've introduced ("this is ..."); face prints stay on this phone</label>
-    <label class="check"><input id="setTags" type="checkbox"> Reads printed marker tags (<a href="/tags.html" target="_blank" style="color:inherit">print a sheet of tags</a>)</label>
-    <label class="check"><input id="setNfc" type="checkbox"> NFC stickers as triggers (tap one to the back of the phone)</label>
-    <label class="check"><input id="setLight" type="checkbox"> Light mode: a white stick figure on a black screen instead of her full face (far less work for the phone; say "light mode" or "face mode")</label>
-    <label>Stick figure colour <select id="setLightColor"></select></label>
-    <label class="check"><input id="setAutoLight" type="checkbox"> Switches to the stick figure by herself while the phone is hot, and back when it has cooled</label>
-    <label class="check"><input id="setHands" type="checkbox"> Shows her hands (two floating hands she gestures with)</label>
-    <label class="check"><input id="setOffListen" type="checkbox"> Keeps listening when the screen is off (she answers to her name; uses the phone's own hearing)</label>
-    <label class="check"><input id="setLockCard" type="checkbox"> Shows on the lock screen as a card with her face, last line and buttons (pauses other apps' music while her page is open)</label>
-    <label class="check"><input id="setAutoPhoto" type="checkbox"> Takes a photo by herself when something interesting happens (saved to the gallery only)</label>
-    <label class="check"><input id="setEars" type="checkbox"> Hears claps and loud noises (2 claps = listen, 3 claps = random trick; pauses while she's listening to you)</label>
-    <label class="check"><input id="setVision" type="checkbox"> Sees faces, expressions and hand signs (offline; needs robot-vision-download once)</label>
-    <label class="check"><input id="setQr" type="checkbox"> Reads QR codes and barcodes she sees</label>
-    <label class="check"><input id="setTrack" type="checkbox"> Eyes follow movement (keeps the camera on, uses more battery)</label>
-    <label class="check"><input id="setNight" type="checkbox"> Quiet at night (11 PM – 7 AM)</label>
-    <label class="check"><input id="setAutoMove" type="checkbox"> Lets her move her body on her own (careful near table edges)</label>
-    <p class="muted">Every time she speaks up uses the online brain, so "A lot" costs more.</p>
+  <div class="tab" id="tab-voice" hidden>
+    <h3>Listening</h3>
+    <div class="group">
+      <label class="pick"><span><b>When she listens</b></span><select id="setListen"><option value="push">Only when I tap the mic</option><option value="always">All the time</option></select></label>
+      <label class="pick"><span><b>Wake word</b><small>Only with "all the time". Blank means she answers everything she hears.</small></span><input id="setWake" placeholder="nessari"></label>
+      <label class="check"><span><b>Keep listening with the screen off</b><small>She answers to her name.</small></span><input id="setOffListen" type="checkbox"></label>
+      <label class="check"><span><b>Hear claps and loud noises</b><small>2 claps = listen, 3 claps = a random trick. Pauses while she's listening to you.</small></span><input id="setEars" type="checkbox"></label>
+    </div>
+    <h3>How she hears</h3>
+    <div class="group">
+      <label class="pick"><span><b>Turning speech into words</b></span><select id="setHearing"><option value="auto">Automatic: online service when there's internet, her own when there isn't</option><option value="offline">Always her own offline hearing (private, works anywhere)</option><option value="online">Always the online service</option></select></label>
+      <label class="pick app-only" hidden><span><b>Speech service</b><small>Which of the phone's services her app uses.</small></span><select id="setRecognizer"></select></label>
+      <label class="check app-only" hidden><span><b>Mute the listening beep</b><small>Some speech services beep each time they start.</small></span><input id="setQuietBeep" type="checkbox"></label>
+      <div class="row"><button id="btnTestHearing" class="ghost">Test hearing</button></div>
+    </div>
+    <h3>Her voice</h3>
+    <div class="group">
+      <label class="pick"><span><b>Voice</b></span><select id="setVoice"></select></label>
+      <label class="pick"><span><b>Speed</b></span><input id="setRate" type="range" min="0.6" max="1.6" step="0.05"></label>
+      <label class="pick"><span><b>Pitch</b></span><input id="setPitch" type="range" min="0.5" max="1.8" step="0.05"></label>
+      <div class="row"><button id="btnTestVoice" class="ghost">Test voice</button></div>
+    </div>
+  </div>
+
+  <div class="tab" id="tab-brain" hidden>
+    <div class="group">
+      <label class="pick"><span><b>Which brain answers you</b></span><select id="setBrain"><option value="auto">Automatic: Gemini, then Claude, then offline</option><option value="auto-claude">Automatic: Claude, then Gemini, then offline</option><option value="gemini">Gemini only</option><option value="claude">Claude only</option><option value="local">Offline brain only</option></select></label>
+      <label class="pick"><span><b>Her own chatter</b><small>Reactions and speaking up by herself.</small></span><select id="setChatter"><option value="offline">Offline brain when it's running (free, no internet needed)</option><option value="brain">Same brain as above</option></select></label>
+    </div>
+    <h3>Conversation</h3>
+    <div class="group">
+      <div class="row"><button id="btnForget" class="ghost">Clear conversation</button></div>
+      <p class="muted">Starts the chat over. Her memory and personality stay.</p>
+    </div>
+  </div>
+
+  <div class="tab" id="tab-look" hidden>
+    <h3>Light mode</h3>
+    <div class="group">
+      <label class="check"><span><b>Light mode</b><small>A stick figure on a black screen instead of her full face. Far less work for the phone. Or say "light mode" / "face mode".</small></span><input id="setLight" type="checkbox"></label>
+      <label class="pick"><span><b>Stick figure colour</b></span><select id="setLightColor"></select></label>
+      <label class="check"><span><b>Switch by herself when the phone is hot</b><small>Stick figure at 42°C, her face again once it has cooled.</small></span><input id="setAutoLight" type="checkbox"></label>
+    </div>
+    <h3>Her face</h3>
+    <div class="group">
+      <label class="check"><span><b>Show her hands</b><small>Two floating hands she gestures with.</small></span><input id="setHands" type="checkbox"></label>
+      <label class="check"><span><b>Lock screen card</b><small>In Chrome: a card with her face, last line and buttons. Pauses other apps' music while her page is open.</small></span><input id="setLockCard" type="checkbox"></label>
+      <label class="check app-only" hidden><span><b>Hide the phone's bars</b><small>Fills the whole screen. Swipe from an edge to see the bars.</small></span><input id="setFullscreen" type="checkbox"></label>
+      <div class="row"><button id="btnFull" class="ghost">Full screen</button></div>
+    </div>
+  </div>
+
+  <div class="tab" id="tab-life" hidden>
+    <div class="group">
+      <label class="pick"><span><b>Talks on her own</b><small>With an online brain each time costs a little, so "A lot" costs more.</small></span><select id="setAuto"><option value="off">Never</option><option value="rare">Rarely (every 15 to 30 minutes)</option><option value="normal">Sometimes (every 5 to 12 minutes)</option><option value="chatty">A lot (every 2 to 5 minutes)</option></select></label>
+      <label class="check"><span><b>React to things</b><small>Touches, being picked up, the charger, lights, battery, someone walking in.</small></span><input id="setReact" type="checkbox"></label>
+      <label class="check"><span><b>Quiet at night</b><small>11 PM to 7 AM.</small></span><input id="setNight" type="checkbox"></label>
+    </div>
+  </div>
+
+  <div class="tab" id="tab-phone" hidden>
     <div id="appSettings" hidden>
       <h3>Her app</h3>
-      <label>Speech service (turns what you say into words) <select id="setRecognizer"></select></label>
-      <label class="check"><input id="setFullscreen" type="checkbox"> Fills the whole screen (hides the phone's top and bottom bars; swipe from an edge to see them)</label>
-      <label class="check"><input id="setQuietBeep" type="checkbox"> Mutes the beep some speech services make each time they start listening</label>
-      <button id="btnBattery" class="ghost">Let her keep running with the screen off</button>
-      <button id="btnAppSettings" class="ghost">Open her Android settings</button>
-      <p class="hint" id="appHint"></p>
+      <div class="group">
+        <div class="row"><button id="btnBattery" class="ghost">Let her keep running with the screen off</button><button id="btnAppSettings" class="ghost">Open her Android settings</button></div>
+        <p class="muted" id="appHint"></p>
+      </div>
     </div>
-    <p class="hint" id="appOffer" hidden>She has her own app, so she doesn't need Chrome: in Termux, type <b>robot-app</b>.</p>
+    <p class="muted" id="appOffer" hidden>She has her own app, so she doesn't need Chrome: in Termux, type <b>robot-app</b>.</p>
     <h3>Remote control</h3>
-    <label class="check"><input id="setRemote" type="checkbox"> Let another phone on the same Wi-Fi control her (with a PIN)</label>
-    <pre id="remoteInfo"></pre>
-    <div class="row"><button id="btnFull">Full screen</button><button id="btnTestVoice" class="ghost">Test voice</button><button id="btnTestHearing" class="ghost">Test hearing</button><button id="btnForget" class="ghost">Clear conversation</button></div>
+    <div class="group">
+      <label class="check"><span><b>Let another phone control her</b><small>Same Wi-Fi, with a PIN.</small></span><input id="setRemote" type="checkbox"></label>
+      <pre id="remoteInfo"></pre>
+    </div>
   </div>
 </section>
 

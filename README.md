@@ -88,7 +88,7 @@ to `data/config.json`.
 
 ## Things she can do
 
-Just ask her, or use Panel > **Tricks** to trigger anything yourself for videos.
+Just ask her, or use Settings > **Tricks** to trigger anything yourself for videos.
 
 - **Music:** a built-in synthesizer with instruments (chip, saw, flute, bell, organ, bass) and drums. She knows public-domain
   songs (Twinkle, Ode to Joy, Happy Birthday, The Entertainer, Für Elise, Jingle Bells, Saints...) and some of her own,
@@ -153,12 +153,12 @@ What changes in her app:
 - Her face shows on the lock screen: press the power button and she's there.
 - If she isn't running, the app shows a "Wake her up" button that starts her in Termux.
 
-Panel > Settings > "Her app" has the speech service choice, full screen, and "Let her keep running with the screen off" (Android's battery setting for her).
+Settings has her app's extras: the speech service choice (Voice and hearing), hiding the phone's bars (Look and screen), and "Let her keep running with the screen off" under Phone and app (Android's battery setting for her).
 
 The app's code is in `app/`. `app/build.sh` builds `app/nessari-unsigned.apk` on a computer; the phone only signs and installs it. The signing key (`~/.robot-app-key.pem`) never leaves the phone. Keep it, because updates must be signed with the same key.
 
 ## Light mode (stick figure)
-Say **"light mode"** (or "stick figure") and she becomes a stick-figure woman on a pure black screen, with a small face. She shows the same moods, talking, listening, thinking and gestures, with far less drawing: about 3 frames a second standing still and 12 while moving, against 30 for her full face. Everything else leaves the screen except the chat box and one tiny grey dot in the corner, which brings her buttons back (and hides them again). Her colour can be changed ("make the stick figure purple"). **"Face mode"** brings the face back. Panel > Settings has the switch, and one for letting her change to the stick figure by herself while the phone is hot.
+Say **"light mode"** (or "stick figure") and she becomes a stick-figure woman on a pure black screen, with a small face. She shows the same moods, talking, listening, thinking and gestures, with far less drawing: about 3 frames a second standing still and 12 while moving, against 30 for her full face. Everything else leaves the screen except the chat box and one tiny grey dot in the corner, which brings her buttons back (and hides them again). Her colour can be changed ("make the stick figure purple"). **"Face mode"** brings the face back. Settings > Look and screen has the switch, and one for letting her change to the stick figure by herself while the phone is hot.
 
 ## Screen off
 
@@ -230,7 +230,7 @@ and she comments out loud now and then. Scratching her chin makes her purr.
 
 ## Personality builder
 
-Panel > **Personality**. Pick a preset (Nessari, Plain robot, Grumpy old robot, Hyper puppy-bot) or build your own:
+Settings > **Personality**. Pick a preset (Nessari, Plain robot, Grumpy old robot, Hyper puppy-bot) or build your own:
 name, who she is, who she's inspired by, trait sliders (sarcasm, warmth, chaos, bluntness, confidence,
 curiosity, drama, swearing, reply length), how she feels about her body, how she treats you, catchphrases,
 likes, dislikes, and free-form notes. The bottom of the tab shows exactly what she'll be told.
@@ -273,8 +273,8 @@ Power: two 18650 cells feed the motor drivers (VM), and a 5 V ≥3 A buck conver
 and ESP32. **Connect all grounds together.** Don't power servos from the ESP32's 3.3 V pin.
 
 Linking to the phone:
-- **USB-C:** use a hub with PD pass-through (charger in, ESP32 on a USB port). Panel > Body > Connect USB. Chrome on Android has limited USB serial support, so if it doesn't show the board, use Bluetooth.
-- **Bluetooth:** Panel > Body > Connect Bluetooth > "Darkly Body".
+- **USB-C:** use a hub with PD pass-through (charger in, ESP32 on a USB port). Settings > Body > Connect USB. Chrome on Android has limited USB serial support, so if it doesn't show the board, use Bluetooth.
+- **Bluetooth:** Settings > Body > Connect Bluetooth > "Darkly Body".
 
 If nothing arrives from the phone for 1.5 seconds, the board stops every motor on its own.
 

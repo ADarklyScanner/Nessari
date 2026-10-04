@@ -2,6 +2,13 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-03 · v0.26 · A real settings screen, tidier personality saving, steadier captions
+- **Settings.** The panel's nine tabs (with everything else crammed into one long "Settings" tab) are now one list, like a phone's own settings: Chat, Status, then Personality, Voice and hearing, Brain, Look and screen, Eyes and senses, Behaviour, Tricks and fun, then Body, Phone and app, Files, Logs. Tap a row to open its page, the arrow at the top left to come back. Every switch has a name and a line saying what it does. Nothing was removed; each control moved to the page it belongs on (the camera and face settings are with the camera view, the two motor safety switches are on the Body page, and so on). The button on her face now says "Settings".
+- **Personality.** There were two save buttons that did nearly the same thing, and every save added another entry to a list you couldn't delete from. Now: **Update personality** makes her that personality (**Update and say hi** does the same and has her greet you). **Save a copy** stores what's in the form under a name you choose, and those copies stay until you delete them. Behind that, only the last five updates are kept as automatic backups for Undo, in a folded-away list, each with a Delete button and a "Delete all". Deleted items go to a hidden trash folder in her files rather than being destroyed.
+- **Her speech text.** Her words and the grey "what she heard" line shared one timer. Every half-heard word restarted it and brought her last sentence back, so it flashed or never left, and a four-line answer got the same three seconds as one word. They're timed separately now: her words stay while she's speaking and then long enough to read (longer for more text); the heard line shows for a few seconds after it changes.
+- **Stick figure.** Much thinner lines.
+- Smaller things: the red STOP button no longer sits in the settings header when there's no body to stop (Tricks keeps its "Stop everything"); the voice speed and pitch sliders show their number; in her own app the "tap my face to wake up my speaker" hint is gone because it isn't needed there.
+
 ## 2026-10-03 · v0.25.1 · The kiss she never saw
 - Every time she started she said she'd seen you blow a kiss. That was my mistake in v0.25: to keep cool her eyes now rest between looks, and two separate glances that both caught a slightly pursed mouth counted as one "held" kiss. An expression (kiss, wink, raised brows, yawn, puffed cheeks) or a hand sign now only counts when she has watched it continuously, at least three looks in a row. When she catches the start of one while resting, she looks closely for a few seconds instead of guessing.
 

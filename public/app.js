@@ -169,7 +169,7 @@ function startListening() {
   if (perms.mic === "denied") { updatePermBtn(); return; }   // blocked in Chrome: asking again only fails; the button on her face says how to fix it
   if (window.Hearing?.active) Hearing.stop();
   window.Tricks?.earsStop();
-  if (!SR) { transcriptLine("act", "Speech recognition isn't available in this browser. Use the Talk tab."); return; }
+  if (!SR) { transcriptLine("act", "Speech recognition isn't available in this browser. Type to me in the box under my face."); return; }
   if (listening) return;
   rec = new SR();
   srEventAt = Date.now();
@@ -211,7 +211,7 @@ function startListening() {
       if (window.Hearing?.available()) Hearing.preferOffline(5);
       else if (!hearingHelpShown) {
         hearingHelpShown = true;
-        const msg = "I can't hear you without internet yet. In Termux run robot-hearing-setup once (needs internet that one time). Until then, type to me in Panel > Talk.";
+        const msg = "I can't hear you without internet yet. In Termux run robot-hearing-setup once (needs internet that one time). Until then, type to me in the box under my face.";
         transcriptLine("act", msg); $("#said").textContent = msg;
       }
     }
@@ -311,7 +311,7 @@ function showPermHelp(kind, what) {
        <ol><li>Open the phone's <b>Settings</b> &gt; <b>Apps</b> &gt; <b>Google</b> &gt; <b>Permissions</b> &gt; <b>Microphone</b> &gt; <b>Allow only while using the app</b>.</li>
        <li>If the Google app is switched off ("Disabled"), tap <b>Enable</b>.</li>
        <li>Also check <b>Settings</b> &gt; <b>Apps</b> &gt; <b>Speech Recognition &amp; Synthesis</b> (also called Speech Services by Google) has the microphone too.</li>
-       <li>Come back here and tap the button below.</li></ol>` + (inApp ? `<p style="opacity:.75">Or pick a different speech service in Panel &gt; Settings &gt; "Her app".</p>` : "")
+       <li>Come back here and tap the button below.</li></ol>` + (inApp ? `<p style="opacity:.75">Or pick a different speech service in Settings &gt; Voice and hearing.</p>` : "")
     : kind === "android"
     ? `<p>Chrome says I'm allowed, but Android refused when I tried. The switch is in Android's settings for the Chrome app:</p>
        <ol><li>Open the phone's <b>Settings</b> &gt; <b>Apps</b> &gt; <b>Chrome</b> &gt; <b>Permissions</b>.</li>
@@ -709,6 +709,7 @@ function setTimer(seconds, label = "timer") {
 // Sound, vibration and speech only work after the first tap on the page (Android rule).
 function showUnlockHint() {
   if (Abilities.isUnlocked()) return;
+  if (window.NessariApp) { try { Abilities.unlock(); } catch {} return; }     // her own app may play sound without being touched first
   $("#heard").textContent = "tap my face once to wake up my speaker";
 }
 window.addEventListener("abilities-unlocked", () => { if (/wake up my speaker/.test($("#heard").textContent)) $("#heard").textContent = ""; });
@@ -1659,14 +1660,18 @@ async function loadPersonality() {
   persona = buildPersona(personality);       // always rebuilt, so personality wording improvements arrive with updates
 }
 
+const P_SAVED = "personality-saved", P_KEEP = 5;      // copies he saved by name; and how many automatic backups are kept
+const deleteFile = p => api("/api/files?path=" + encodeURIComponent(p), { method: "DELETE" });
 async function savePersonality() {
   const json = JSON.stringify(personality, null, 2);
   let old = null;
   try { old = await readFile("personality.json"); } catch {}
   if (old && old !== json) {
+    // the one before is kept as an automatic backup (for Undo); only the last few, so the list doesn't grow forever
     let nm = "personality"; try { nm = JSON.parse(old).name || nm; } catch {}
     nm = String(nm).replace(/[^\w -]/g, "").trim().slice(0, 30) || "personality";
     await writeFile(`${P_ARCHIVE}/${stamp()} ${nm}.json`, old);
+    for (const n of (await listVersions()).slice(P_KEEP)) await deleteFile(P_ARCHIVE + "/" + n).catch(() => {});
   }
   persona = buildPersona(personality);
   await writeFile("personality.json", json);
@@ -1676,34 +1681,42 @@ async function savePersonality() {
   if (!$("#tab-persona").hidden) renderVersions();
 }
 
-async function listVersions() {
+async function listVersions(dir = P_ARCHIVE) {
   try {
-    const j = await api("/api/files?path=" + P_ARCHIVE);
+    const j = await api("/api/files?path=" + dir);
     return (j.items || []).filter(i => !i.dir && i.name.endsWith(".json")).map(i => i.name).sort().reverse();
   } catch { return []; }
 }
 
+// Two lists: copies he saved by name (kept until he deletes them), and the automatic backups behind Undo.
 async function renderVersions() {
-  const box = $("#pVersions"), names = await listVersions();
-  box.innerHTML = "";
-  if (!names.length) { box.innerHTML = "<p class='muted'>No older versions yet. Every save keeps the one before it here.</p>"; return; }
-  for (const n of names.slice(0, 40)) {
-    const d = document.createElement("div"); d.className = "part";
-    d.innerHTML = "<div></div><div class='acts'><button>Restore</button><button class='ghost'>Preview</button></div>";
-    d.firstChild.textContent = n.replace(/\.json$/, "").replace(/^(\d{4}-\d\d-\d\d)_(\d\d)-(\d\d)-\d\d ?/, "$1 $2:$3 · ");
-    const [restore, preview] = d.querySelectorAll("button");
-    restore.onclick = () => restoreVersion(n);
-    preview.onclick = async () => {
-      try { $("#pPreview").textContent = buildPersona(JSON.parse(await readFile(P_ARCHIVE + "/" + n))); $("#pPreview").scrollIntoView({ block: "start" }); }
-      catch (e) { alert("Can't open: " + e.message); }
-    };
-    box.append(d);
+  for (const [dir, box, empty] of [[P_SAVED, $("#pSaved"), "No saved copies yet."], [P_ARCHIVE, $("#pVersions"), "No backups yet. Each update keeps the one before it here."]]) {
+    const names = await listVersions(dir);
+    box.innerHTML = "";
+    if (!names.length) { box.innerHTML = `<p class='muted'>${empty}</p>`; continue; }
+    for (const n of (dir === P_SAVED ? names.slice().sort((a, b) => a.localeCompare(b)) : names).slice(0, 60)) {
+      const d = document.createElement("div"); d.className = "part";
+      d.innerHTML = "<div></div><div class='acts'><button>Use</button><button class='ghost'>Preview</button><button class='ghost danger'>Delete</button></div>";
+      d.firstChild.textContent = n.replace(/\.json$/, "").replace(/^(\d{4}-\d\d-\d\d)_(\d\d)-(\d\d)-\d\d ?/, "$1 $2:$3 · ");
+      const [use, preview, del] = d.querySelectorAll("button");
+      use.onclick = () => restoreVersion(n, true, dir);
+      preview.onclick = async () => {
+        try { $("#pPreview").textContent = buildPersona(JSON.parse(await readFile(dir + "/" + n))); $("#pPreview").scrollIntoView({ block: "start" }); }
+        catch (e) { alert("Can't open: " + e.message); }
+      };
+      del.onclick = async () => {
+        if (dir === P_SAVED && !confirm(`Delete the saved copy "${n.replace(/\.json$/, "")}"?`)) return;
+        try { await deleteFile(dir + "/" + n); d.remove(); if (!box.children.length) box.innerHTML = `<p class='muted'>${empty}</p>`; } catch (e) { alert("Couldn't delete: " + e.message); }
+      };
+      box.append(d);
+    }
   }
+  $("#pBackupsBox").querySelector("summary").textContent = `Automatic backups (the last ${P_KEEP} updates)`;
 }
 
-async function restoreVersion(n, ask = true) {
-  if (ask && !confirm("Go back to this version? The current one is kept in the list.")) return;
-  try { personality = JSON.parse(await readFile(P_ARCHIVE + "/" + n)); }
+async function restoreVersion(n, ask = true, dir = P_ARCHIVE) {
+  if (ask && !confirm("Make her this personality? The one she has now is kept in the automatic backups.")) return;
+  try { personality = JSON.parse(await readFile(dir + "/" + n)); }
   catch (e) { return alert("Can't open: " + e.message); }
   await savePersonality();
   renderPersonaForm();
@@ -1741,13 +1754,27 @@ function previewPersona() { readPersonaForm(); $("#pPreview").textContent = buil
   for (const name of Object.keys(PRESETS)) sel.append(new Option(name, name));
   sel.onchange = () => { if (sel.value && confirm(`Replace the current personality with "${sel.value}"?`)) { personality = structuredClone(PRESETS[sel.value]); renderPersonaForm(); } sel.value = ""; };
   for (const id of [...Object.keys(P_FIELDS), "pYoutube"]) { const el = $("#" + id); el.oninput = el.onchange = previewPersona; }
-  $("#pSave").onclick = async () => { readPersonaForm(); await savePersonality(); $("#pSave").textContent = "Saved ✓"; setTimeout(() => $("#pSave").textContent = "Save personality", 1200); };
+  $("#pSave").onclick = async () => { readPersonaForm(); await savePersonality(); $("#pSave").textContent = "Updated ✓"; setTimeout(() => $("#pSave").textContent = "Update personality", 1200); };
+  // Save a copy: what's in the form right now, under a name, kept until he deletes it. Doesn't change who she is.
+  $("#pSaveAs").onclick = async () => {
+    readPersonaForm();
+    const name = ($("#pSaveName").value.trim() || personality.name || "personality").replace(/[^\w -]/g, "").trim().slice(0, 40) || "personality";
+    if ((await listVersions(P_SAVED)).includes(name + ".json") && !confirm(`Replace the saved copy "${name}"?`)) return;
+    await writeFile(`${P_SAVED}/${name}.json`, JSON.stringify(personality, null, 2));
+    $("#pSaveName").value = ""; $("#pSaveAs").textContent = "Saved ✓"; setTimeout(() => $("#pSaveAs").textContent = "Save a copy", 1200);
+    renderVersions();
+  };
+  $("#pClearBackups").onclick = async () => {
+    const names = await listVersions(); if (!names.length || !confirm(`Delete all ${names.length} automatic backups? Saved copies are not touched.`)) return;
+    for (const n of names) await deleteFile(P_ARCHIVE + "/" + n).catch(() => {});
+    renderVersions();
+  };
   $("#pTest").onclick = async () => { readPersonaForm(); await savePersonality(); $("#panel").hidden = true; document.body.classList.remove("panel-open"); ask("(system: your personality was just updated. Say hi in your new personality.)", { quiet: true }); };
   $("#pUndo").onclick = async () => {
     const names = await listVersions();
     if (!names.length) return alert("Nothing to undo yet.");
     await restoreVersion(names[0], false);
-    $("#pUndo").textContent = "Undone ✓"; setTimeout(() => $("#pUndo").textContent = "Undo last change", 1200);
+    $("#pUndo").textContent = "Undone ✓"; setTimeout(() => $("#pUndo").textContent = "Undo last update", 1200);
   };
 })();
 
@@ -1989,7 +2016,7 @@ document.addEventListener("visibilitychange", () => {
   refreshStatus();
 });
 
-$("#openPanel").onclick = () => { $("#panel").hidden = false; document.body.classList.add("panel-open"); showTab("status"); };
+$("#openPanel").onclick = () => { $("#panel").hidden = false; document.body.classList.add("panel-open"); showTab("home"); };
 $("#openTalk").onclick = () => { $("#panel").hidden = false; document.body.classList.add("panel-open"); showTab("talk"); $("#typeBox").focus(); };
 function renderMute() { $("#muteBtn").textContent = settings.muted ? "🔇" : "🔊"; $("#muteBtn").classList.toggle("muted", !!settings.muted); }
 $("#muteBtn").onclick = () => {
@@ -2000,7 +2027,7 @@ $("#muteBtn").onclick = () => {
 renderMute(); Abilities.setMuted(!!settings.muted);
 // ---- her own app (native.js): its settings, and Android's Back button ----
 if (inApp) {
-  $("#appSettings").hidden = false;
+  $("#appSettings").hidden = false; $$(".app-only").forEach(e => e.hidden = false);
   const i = NessariNative.info(), sel = $("#setRecognizer"), nice = n => n === "default" ? "Whatever Android uses" : n === "on-device" ? "Built into Android (works with no internet)" : n.split("/")[0].replace("com.google.android.tts", "Speech Services by Google").replace("com.google.android.googlequicksearchbox", "The Google app").replace("com.samsung.android.bixby.agent", "Samsung (Bixby)");
   sel.append(new Option("Pick for me", ""));
   for (const r of i.recognizers || []) sel.append(new Option(nice(r), r));
@@ -2017,7 +2044,7 @@ if (inApp) {
   // Back closes whatever is open; with nothing open, her app goes to the background (still running)
   window.onAppBack = () => {
     if (!$("#permHelp").hidden) { $("#permHelp").hidden = true; return true; }
-    if (!$("#panel").hidden) { $("#closePanel").click(); return true; }
+    if (!$("#panel").hidden) { if (tabNow !== "home" && tabNow !== "talk") showTab("home"); else $("#closePanel").click(); return true; }
     if (document.body.classList.contains("typing")) { $("#faceBox").blur(); return true; }
     return false;
   };
@@ -2025,15 +2052,22 @@ if (inApp) {
 
 $("#closePanel").onclick = () => { $("#panel").hidden = true; document.body.classList.remove("panel-open"); };
 $$("#tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+const TAB_TITLES = { home: "Settings", talk: "Chat", status: "Status", persona: "Personality", voice: "Voice and hearing", brain: "Brain", look: "Look and screen",
+  sensors: "Eyes and senses", life: "Behaviour", tricks: "Tricks and fun", body: "Body", phone: "Phone and app", files: "Files", logs: "Logs" };
+let tabNow = "home";
+$("#panelBack").onclick = () => showTab("home");
 function showTab(name) {
-  $$("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+  if (name === "settings") name = "home";                 // (the old all-in-one Settings tab is now the list itself)
+  tabNow = name;
   $$(".tab").forEach(t => t.hidden = t.id !== "tab-" + name);
+  $("#panelTitle").textContent = TAB_TITLES[name] || "Settings"; $("#panelBack").hidden = name === "home";
+  const page = $("#tab-" + name); if (page && name !== "talk") page.scrollTop = 0;
   if (name === "status") renderStatus();
   if (name === "files") openDir("");
   if (name === "logs") loadLogs();
   if (name === "persona") { renderPersonaForm(); renderVersions(); }
   if (name === "tricks") renderTricks();
-  if (name === "settings") renderRemoteInfo();
+  if (name === "phone") renderRemoteInfo();
   if (name === "sensors") $("#sensorDump").textContent = sensorReport(true);
   if (name === "talk") scrollChat();
 }
@@ -2048,17 +2082,23 @@ function transcriptLine(who, text) {
   if (nearBottom || who === "me" || t.offsetParent === null) t.scrollTop = t.scrollHeight;
 }
 // Her words fade from her face a few seconds after she's done saying them (they stay in Chat).
-// Muted, the caption is the only way to get her answer, so it stays long enough to read.
-let captionKey = "", captionAt = 0;
+// The two lines are timed separately. They used to share one timer, keyed on both texts: every half-heard word
+// (and in always-listening mode there's a steady trickle of those) brought her last sentence back, so it flashed
+// or never left; and three seconds was the same for one word as for four lines, so long answers vanished unread.
+//   her words:  shown while she's saying them, then long enough to read (longer for more text, or when muted)
+//   what she heard / notices: shown for a few seconds after they last changed
+const cap = { saidAt: 0, heardAt: 0, talkedAt: 0 };
+new MutationObserver(() => { cap.saidAt = Date.now(); $("#said").classList.remove("gone"); }).observe($("#said"), { childList: true, characterData: true, subtree: true });
+new MutationObserver(() => { cap.heardAt = Date.now(); $("#heard").classList.remove("gone"); }).observe($("#heard"), { childList: true, characterData: true, subtree: true });
 setInterval(() => {
-  const said = $("#said").textContent, key = said + "|" + $("#heard").textContent;
-  if (key !== captionKey) { captionKey = key; captionAt = Date.now(); $("#caption").classList.remove("gone"); return; }
-  // Held only while she's talking or working on an answer. (It used to be held while she was listening too, and in
-  // always-listening mode that's all the time, which is why her words never went away.)
-  if (talking || busy || /wake up my speaker/.test($("#heard").textContent)) { captionAt = Date.now(); $("#caption").classList.remove("gone"); return; }
-  const hold = settings.muted ? clamp(2500 + said.length * 60, 5000, 20000) : 3000;
-  if (Date.now() - captionAt > hold) $("#caption").classList.add("gone");
-}, 400);
+  const now = Date.now(), said = $("#said").textContent, heard = $("#heard").textContent;
+  if (talking) cap.talkedAt = now;
+  const read = settings.muted ? clamp(2500 + said.length * 60, 5000, 20000) : clamp(1500 + said.length * 40, 3000, 9000);
+  const saidOn = !!said && (talking || now - Math.max(cap.saidAt, cap.talkedAt) < read);
+  const heardOn = !!heard && (/wake up my speaker/.test(heard) || now - cap.heardAt < (/^\(can't/.test(heard) ? 8000 : 4000) || (busy && now - cap.heardAt < 60000));
+  $("#said").classList.toggle("gone", !saidOn);
+  $("#heard").classList.toggle("gone", !heardOn);
+}, 300);
 
 // Typing to her right on her face: same as the Chat box (it shows up there too), but you keep looking at her.
 $("#faceForm").onsubmit = e => {
@@ -2168,7 +2208,7 @@ function renderStatus() {
     ["Offline voice", voices.some(v => v.localService) ? "ready" : ttsBrokenUntil > Date.now() ? "phone's own" : voices.length ? "online voices only" : "?"],
     [HOST + " lets her use", `microphone: ${perms.mic}${perms.micFail ? " (but opening it was refused)" : ""} · camera: ${perms.cam}${perms.camFail ? " (but opening it was refused)" : ""}`],
     ["Screen", window.Dark ? Dark.status() : "?"],
-    ["Her app", inApp ? (() => { const i = NessariNative.info(); return `version ${i.version} · speech service: ${(NessariNative.recognizer || i.recognizer || "not used yet").split("/")[0]} · voice: ${i.voice} · ${i.unrestricted ? "allowed to run with the screen off" : "Android may pause her with the screen off (Settings > Her app)"}`; })() : "not in use (this is a browser). robot-app in Termux installs it"],
+    ["Her app", inApp ? (() => { const i = NessariNative.info(); return `version ${i.version} · speech service: ${(NessariNative.recognizer || i.recognizer || "not used yet").split("/")[0]} · voice: ${i.voice} · ${i.unrestricted ? "allowed to run with the screen off" : "Android may pause her with the screen off (Settings > Phone and app)"}`; })() : "not in use (this is a browser). robot-app in Termux installs it"],
     ["Heat", (() => { const t = hw?.battery?.temperature, w = status.brainWork; return (t != null ? `battery ${t.toFixed(0)}°C` : "temperature unknown") + ` · senses at ${window.Power ? "1/" + Power.slow : "?"} speed${window.Power?.why ? " (" + Power.why + ")" : ""} · eyes: ${window.Vision?.mode || "off"}` + (w ? ` · brain worked ${w.seconds}s of the last ${w.minutes} min (${w.warms} read-aheads, ${w.answers} answers)` : ""); })()],
     ["Brain's processor share", status.cores ? `cores ${status.cores.allowed} (${status.cores.fastAllowed} of this phone's ${status.cores.fast} fast cores) while her page is showing` : "?"],
     ["Brain mode", settings.brain],
@@ -2307,7 +2347,9 @@ function onSettingChange(key) {
 bindSetting("#setBrain", "brain"); bindSetting("#setChatter", "chatter"); bindSetting("#setHearing", "hearing");
 bindSetting("#setFaces", "faces"); bindSetting("#setTags", "tags"); bindSetting("#setNfc", "nfc"); bindSetting("#setHands", "hands"); window.Hands?.show(settings.hands); bindSetting("#setOffListen", "offListen"); bindSetting("#setAutoLight", "autoLight"); bindSetting("#setLight", "light");
 for (const c of ["white", "gray", "dim", "purple", "pink", "red", "orange", "yellow", "green", "cyan", "blue"]) $("#setLightColor").append(new Option(c === "dim" ? "dim grey (darkest)" : c, c));
-bindSetting("#setLightColor", "lightColor"); bindSetting("#setLockCard", "lockCard"); bindSetting("#setAutoPhoto", "autoPhoto"); bindSetting("#setListen", "listen"); bindSetting("#setWake", "wake");
+bindSetting("#setLightColor", "lightColor");
+// sliders show their number
+for (const id of ["#setRate", "#setPitch"]) { const el = $(id), b = el.closest("label").querySelector("b"), base = b.textContent, show = () => { b.textContent = `${base}: ${(+el.value).toFixed(2)}`; }; el.addEventListener("input", show); show(); } bindSetting("#setLockCard", "lockCard"); bindSetting("#setAutoPhoto", "autoPhoto"); bindSetting("#setListen", "listen"); bindSetting("#setWake", "wake");
 bindSetting("#setVoice", "voice"); bindSetting("#setRate", "rate", Number); bindSetting("#setPitch", "pitch", Number);
 bindSetting("#setFacing", "facing"); bindSetting("#setTipStop", "tipStop");
 bindSetting("#setTrack", "track"); bindSetting("#setVision", "vision"); bindSetting("#setEars", "ears"); bindSetting("#setQr", "qr");

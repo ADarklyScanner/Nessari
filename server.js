@@ -886,6 +886,20 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
 
+    // Deleting from her pages never destroys anything: the file is moved to a hidden .trash folder (the newest 100 are kept).
+    if (p === "/api/files" && req.method === "DELETE") {
+      const target = safePath(url.searchParams.get("path") || "");
+      const st = fs.statSync(target, { throwIfNoEntry: false });
+      if (!st || st.isDirectory()) return send(res, 404, { error: "No such file" });
+      if (path.dirname(target) === DATA) return send(res, 400, { error: "Her main files can't be deleted from here" });
+      const trash = path.join(DATA, ".trash"); fs.mkdirSync(trash, { recursive: true });
+      fs.renameSync(target, path.join(trash, Date.now() + "-" + path.basename(target)));
+      const old = fs.readdirSync(trash).sort().reverse().slice(100);
+      for (const f of old) { try { fs.unlinkSync(path.join(trash, f)); } catch {} }
+      log({ kind: "file", action: "delete", path: path.relative(DATA, target) });
+      return send(res, 200, { ok: true });
+    }
+
     // ---- logs ----
     if (p === "/api/log" && req.method === "POST") {
       const body = await readBody(req);

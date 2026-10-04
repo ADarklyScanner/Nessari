@@ -7,7 +7,7 @@
    Nothing else in her code changes: this listens in on what the face and hands are told to do
    (Face.setMood, setTalking, kick, setState, gesture, lookAt; Hands.gesture, count) and acts it out.
 
-   Stick.set(true|false)   switch (also settings.light, Panel > Settings, or say "light mode" / "face mode")
+   Stick.set(true|false)   switch (also settings.light, Settings > Look and screen, or say "light mode" / "face mode")
    Stick.auto(hot)         called by her power care: stick figure while the phone is hot, face back when it's cool */
 (() => {
   "use strict";
@@ -112,7 +112,7 @@
     const lean = rad(cur.lean), up = { x: Math.sin(lean), y: -Math.cos(lean) };
     const neck = { x: hip.x + up.x * u * 4.2, y: hip.y + up.y * u * 4.2 + breathe };
     const hr = u * 1.55, head = { x: neck.x + up.x * hr + Math.sin(rad(cur.head)) * hr * 0.25 + cur.headX * u * 0.25, y: neck.y + up.y * hr };
-    const INK = ink(), THICK = Math.max(2.5, u * 0.27);
+    const INK = ink(), THICK = Math.max(1.5, u * 0.075);   // thin lines: a drawing, not a road sign
     ctx.strokeStyle = ctx.fillStyle = INK; ctx.lineWidth = THICK; ctx.lineCap = ctx.lineJoin = "round";
     const line = (...p) => { ctx.beginPath(); ctx.moveTo(p[0].x, p[0].y); for (let i = 1; i < p.length; i++) ctx.lineTo(p[i].x, p[i].y); ctx.stroke(); };
     // a limb: from a joint, a first part at angle a (0 = straight down, positive = outward on that side), then a second bent by b
@@ -135,7 +135,7 @@
     foot(-1, cur.ll * 0.6); foot(1, cur.rl * 0.6);
     // fingers held up when she counts
     if (shown > 0 && gest && gest.frames === GEST.count) {
-      ctx.lineWidth = Math.max(2, u * 0.16);
+      ctx.lineWidth = Math.max(1.2, u * 0.055);
       for (let i = 0; i < shown; i++) { const a = -0.9 + (i + 0.5) * (1.8 / shown), ex = rh.x + Math.sin(a) * u * 0.9, ey = rh.y - Math.cos(a) * u * 0.9; line(rh, { x: ex, y: ey }); }
       ctx.lineWidth = THICK;
     }
@@ -157,7 +157,7 @@
     const gx = cur.headX * hr * 0.28, gy = clamp(st.lookY, -1, 1) * hr * 0.12 * (t < st.lookUntil ? 1 : 0);
     const blink = t - blinkAt < 130 || st.mood === "sleepy";
     const ex = hr * 0.38, ey = -hr * 0.12 + gy, er = hr * 0.11;
-    ctx.lineWidth = Math.max(2, u * 0.17);
+    ctx.lineWidth = Math.max(1.3, u * 0.065);
     for (const s of [-1, 1]) {
       if (blink) { ctx.beginPath(); ctx.moveTo(gx + s * ex - er * 1.3, ey); ctx.lineTo(gx + s * ex + er * 1.3, ey); ctx.stroke(); }
       else { ctx.beginPath(); ctx.arc(gx + s * ex, ey, st.mood === "excited" ? er * 1.35 : er, 0, TAU); ctx.fill(); }
@@ -173,7 +173,7 @@
     else { ctx.moveTo(gx - mw, my - curve * hr * 0.12); ctx.quadraticCurveTo(gx + (st.mood === "smug" || st.mood === "flirty" ? mw * 0.4 : 0), my + curve * hr * 0.42, gx + mw, my - curve * hr * 0.12 * (st.mood === "smug" ? 2.2 : 1)); ctx.stroke(); }
     ctx.restore();
     // small signs: listening, thinking, sleeping, no brain
-    ctx.lineWidth = Math.max(2, u * 0.14); ctx.font = `${Math.round(u * 0.95)}px system-ui, sans-serif`; ctx.textAlign = "center";
+    ctx.lineWidth = Math.max(1.2, u * 0.055); ctx.font = `${Math.round(u * 0.95)}px system-ui, sans-serif`; ctx.textAlign = "center";
     if (st.listening && !st.talking) for (const k of [1, 2]) { ctx.globalAlpha = 0.25 + 0.3 * (1 + Math.sin(t / 300 - k)) / 2; ctx.beginPath(); ctx.arc(head.x + hr * 0.9, head.y, hr * (0.45 + 0.32 * k), -0.6, 0.6); ctx.stroke(); }
     ctx.globalAlpha = 1;
     if (st.thinking) for (let i = 0; i < 3; i++) { ctx.globalAlpha = (Math.floor(t / 350) % 3) >= i ? 1 : 0.2; ctx.beginPath(); ctx.arc(head.x + hr * (1.2 + i * 0.5), head.y - hr * (1.1 + i * 0.35), u * (0.1 + i * 0.05), 0, TAU); ctx.fill(); }
