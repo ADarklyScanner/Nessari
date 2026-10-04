@@ -71,9 +71,10 @@
       if (speechBlocks >= 2) {
         recent = [];
         rec = [...pre]; pre = []; silentBlocks = 0; startedAt = now(); H.state = "hearing";
+        try { window.onSpeechStart?.(); } catch {}
         try { listening = true; setFaceState("listening", true); $("#heard").textContent = "…"; } catch {}   // "listening" also stops her talking over you
         window.Mind?.onUserSpeaking?.("");
-      } else if (H.oneShot && now() - idleSince > 9000) H.stop();   // tapped the mic, said nothing
+      } else if (H.oneShot && !sending && now() - idleSince > 12000) H.stop();   // tapped the circle, said nothing (not while what he said is still being worked out)
       return;
     }
     rec.push(new Float32Array(block)); if (loud) recLevels.push(rms);
@@ -88,7 +89,7 @@
       H.lastLevel = { level, floor, quiet: level > 0 && level < Math.max(0.004, floor * 5) && floor < 0.002, noisy: floor > 0.02 };
       reset(); recent = [];
       if (patient) { patient = false; END_MS = 1400; MAX_MS = 25000; }
-      if (spoken < 280) { H.state = "listening"; try { listening = false; setFaceState("listening", !!H.oneShot); } catch {} return; }   // a click or a cough, not words
+      if (spoken < 280) { H.state = "listening"; try { listening = false; setFaceState("listening", !!H.oneShot); window.onSpeechNothing?.(); } catch {} return; }   // a click or a cough, not words
       send(blocks, sampleRate);
     }
   };
@@ -123,9 +124,23 @@
   }
   H.toWav = toWav;
 
-  // Sentences are worked out one after another, in the order they were said, while she keeps listening for the next.
-  let chain = Promise.resolve();
-  function send(blocks, inRate) { sending++; const lv = { ...(H.lastLevel || {}), t1: Date.now(), t0: Date.now() - blocks.reduce((n, b) => n + b.length, 0) / inRate * 1000 }; chain = chain.then(() => work(blocks, inRate, lv)).catch(e => console.error(e)).then(() => { sending--; }); }
+  // Sentences are worked out one at a time, in the order they were said, while she keeps listening for the next.
+  // Working one out takes a few seconds, so in a room with a TV on they pile up, and anything he says then waits its
+  // turn behind them. So: no more than two are ever kept waiting (an answer to something said a quarter of a minute ago
+  // is no use to anyone), and when he taps the circle to say something, whatever was waiting is dropped.
+  const queue = []; let pumping = false;
+  function send(blocks, inRate) {
+    const lv = { ...(H.lastLevel || {}), t1: Date.now(), t0: Date.now() - blocks.reduce((n, b) => n + b.length, 0) / inRate * 1000 };
+    queue.push({ blocks, inRate, lv }); while (queue.length > 2) queue.shift();
+    sending = queue.length + (pumping ? 1 : 0); pump();
+  }
+  async function pump() {
+    if (pumping) return; pumping = true;
+    while (queue.length) { const j = queue.shift(); sending = queue.length + 1; try { await work(j.blocks, j.inRate, j.lv); } catch (e) { console.error(e); } }
+    sending = 0; pumping = false;
+  }
+  // He's about to say something to her: forget what was waiting to be worked out, and anything half-heard.
+  H.flush = () => { queue.length = 0; reset(); pre = []; recent = []; idleSince = now(); };
   async function work(blocks, inRate, lv) {
     H.state = "working";
     try { if (!rec) $("#heard").textContent = "(working out what you said…)"; } catch {}
@@ -152,10 +167,10 @@
       } else text = await hear(blocks);
     } catch (e) { H.lastError = e.message; try { logEvent("error", { where: "offline hearing", detail: e.message }); $("#heard").textContent = "(couldn't work out what you said: " + e.message + ")"; } catch {} }
     try { logEvent("auto", { where: "ears", detail: `clip of ${secs}s (level ${(lv.level || 0).toFixed(4)}, room ${(lv.floor || 0).toFixed(4)}) -> ${text ? '"' + text.slice(0, 80) + '"' : H.lastMs && H.lastMs < 450 ? "not speech (a knock, a tap, a hum)" : "no words"}${skipped ? " (long, her name wasn't at the start: the rest wasn't worked out)" : ""}${H.lastMs ? " in " + H.lastMs + " ms" : ""}` }); } catch {}
-    if (skipped) { H.state = H.active ? "listening" : "idle"; idleSince = now(); try { if (!rec) { listening = false; setFaceState("listening", false); $("#heard").textContent = ""; } } catch {} return; }
+    if (skipped) { try { window.onSpeechNothing?.(); } catch {} H.state = H.active ? "listening" : "idle"; idleSince = now(); try { if (!rec) { listening = false; setFaceState("listening", false); $("#heard").textContent = ""; } } catch {} return; }
     H.state = H.active ? "listening" : "idle"; idleSince = now();
     try { if (!rec) { listening = false; setFaceState("listening", false); $("#heard").textContent = text; } } catch {}
-    if (!text) { if (H.oneShot) H.stop(); return; }
+    if (!text) { try { window.onSpeechNothing?.(); } catch {} if (H.oneShot) H.stop(); return; }
     H.heardCount++; H.lastError = ""; try { hearState.lastHeardAt = Date.now(); } catch {}
     const wasOneShot = !!H.oneShot;
     if (H.oneShot) H.stop();

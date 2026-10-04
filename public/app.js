@@ -431,9 +431,9 @@ function meantForMe(text, how = {}) {
   convo.open = false; return "";
 }
 // (for her hearing: when only her name could make a sentence hers, a long one needn't be worked out to the end)
-window.onlyMyNameCounts = () => !window.Quick?.wantsAll() && settings.listen === "always" && settings.attend !== "all" && !settings.wake.trim() && !(micOnce > Date.now()) && (settings.attend !== "addressed" || (!(!document.hidden && lookedAtMe()) && !followingUp()));
+window.onlyMyNameCounts = () => !window.Quick?.wantsAll() && settings.listen === "always" && settings.attend !== "all" && !settings.wake.trim() && !micGreen() && (settings.attend !== "addressed" || (!(!document.hidden && lookedAtMe()) && !followingUp()));
 function onHeard(text, conf = 1, how = {}) {
-  if (micOnce > Date.now()) { micOnce = 0; how = { ...how, direct: true }; paintMic(); }      // green: this one is hers, whatever it is
+  if (micGreen()) { micOnce = micKeep = 0; how = { ...how, direct: true }; paintMic(); }      // green: this one is hers, whatever it is
   // Watching the room (watch.js): what's said is written down, not answered. "I'm back" (or her name) gets through.
   if (window.Watch?.on && !how.direct && !Watch.isStop(text) && !window.Dark?.saysName(text) && !(window.Quick?.ringing && Quick.isAck(text))) { Watch.heard(text); return; }
   if (settings.listen === "always" && !settings.wake.trim() && !how.direct && !(window.Watch?.on && Watch.isStop(text))) {
@@ -464,7 +464,14 @@ function onHeard(text, conf = 1, how = {}) {
 //   green   listening for the next thing said, whatever it is, no name needed. Then back to what it was.
 // Tap: listen to the next thing (green). Double tap, or hold: always listening on or off (purple / grey).
 let micOnce = 0;                                         // until this moment, the next thing she hears is hers whatever it is
-const micMode = () => micOnce > Date.now() || (settings.listen !== "always" && (listening || window.Hearing?.active)) ? "once" : settings.listen === "always" ? "always" : "off";
+// Working out what he said takes her several seconds after he stops. Green used to run out by the clock while she
+// was still doing that, so his sentence arrived "too late" and was dropped for not having her name in it. Now, once
+// he starts talking while she's green, she stays green until that sentence has been dealt with.
+let micKeep = 0;
+const micGreen = () => micOnce > Date.now() || micKeep > Date.now();
+window.onSpeechStart = () => { if (micOnce > Date.now()) micKeep = Date.now() + 60000; };
+window.onSpeechNothing = () => { if (micKeep) { micKeep = 0; if (settings.listen === "always") micOnce = Date.now() + 8000; paintMic(); } };   // a cough, not words: she's still waiting for him
+const micMode = () => micGreen() || (settings.listen !== "always" && (listening || window.Hearing?.active)) ? "once" : settings.listen === "always" ? "always" : "off";
 function paintMic() {
   const b = $("#micBtn"), m = micMode(); if (b.dataset.mode === m) return;
   b.dataset.mode = m; b.classList.toggle("always", m === "always"); b.classList.toggle("once", m === "once");
@@ -472,7 +479,7 @@ function paintMic() {
 }
 setInterval(paintMic, 300);
 function setAlwaysListening(on) {
-  settings.listen = on ? "always" : "push"; saveSettings(); micOnce = 0;
+  settings.listen = on ? "always" : "push"; saveSettings(); micOnce = micKeep = 0;
   try { $("#setListen").value = settings.listen; } catch {}
   onSettingChange("listen");
   $("#heard").textContent = on ? `(always listening: start with "${personality?.name || "Nessari"}")` : "(not listening: tap to say one thing, double tap for always)";
@@ -494,7 +501,8 @@ $("#micBtn").onclick = () => {
   if (Date.now() - micTapAt < 400) { micTapAt = 0; try { navigator.vibrate?.(30); } catch {} setAlwaysListening(!micWasAlways); return; }
   micTapAt = Date.now(); micWasAlways = settings.listen === "always";
   if (settings.listen === "always") {                    // purple: the next thing needs no name
-    micOnce = micOnce > Date.now() ? 0 : Date.now() + 12000;
+    const was = micGreen(); micKeep = 0; micOnce = was ? 0 : Date.now() + 12000;
+    if (micOnce) try { window.Hearing?.flush?.(); } catch {}        // (the TV's last few sentences don't get to go first)
     if (micOnce && !listening && !window.Hearing?.active) startListening();
     $("#heard").textContent = micOnce ? "(listening: go ahead)" : "";
   } else if (listening || window.Hearing?.active) stopListening();   // green, tapped again: never mind

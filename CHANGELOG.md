@@ -2,6 +2,12 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-04 · v0.40.2 · Green that actually hears you
+You said she doesn't seem to hear during the green part: it just times out. Two causes, both mine.
+- **Green ran out by the clock.** It lasted twelve seconds from the tap. But after you stop talking she needs a second and a half to be sure you've finished and then three or four more to work out the words, so your sentence often arrived after green had ended, and was then dropped for not having her name in it. Now, once you start talking while she's green, she stays green until that sentence has been dealt with, however long it takes. From grey, the same: she no longer goes grey while still working out what you said.
+- **Your sentence waited behind the TV.** Everything she hears is worked out one at a time. With a video on, a few sentences were always waiting, and yours went to the back. Now a tap drops whatever was waiting, and no more than two sentences are ever kept waiting at all.
+- Tested here with a stand-in for her speech recognition slowed to nine seconds: before, the tapped sentence was dropped; now it is answered and the circle returns to what it was.
+
 ## 2026-10-04 · v0.40.1 · Double tap for purple
 - Double tap the talk circle to switch always listening on (purple) or off (grey). A single tap is still "the next thing I say" (green), and holding still works too.
 
