@@ -2,6 +2,15 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-03 · v0.22.1 · She notices when Chrome won't let her hear or see
+Your check-up showed the cause of the voice trouble: Chrome was refusing her the microphone ("not-allowed", "Permission denied"). Nothing in her listening code can get around that, so now she spots it and helps you fix it.
+- She checks whether Chrome allows her page the microphone and camera. If Chrome hasn't decided, a button appears on her face: "Tap here so I can hear and see you". One tap and Chrome asks. Choose "Allow while visiting the site"; "Only this time" runs out and she goes deaf again.
+- If Chrome has her blocked, the button says so and opens step-by-step directions to the exact setting. If Chrome says yes but Android itself refuses, she can tell the difference and points at Android's settings for Chrome instead.
+- She re-checks the moment you come back to her page, so changing the setting and returning is enough.
+- She no longer asks for the microphone or camera while her page is off the screen. Chrome always refuses that, which is where the pile of "Permission denied" lines after every update came from. She waits and opens them when her page is back in front.
+- The Status tab has a row showing what Chrome currently allows, and the check-up's ears section logs it.
+- robot-stop's leftover "No such file or directory" line is gone for real this time.
+
 ## 2026-10-03 · v0.22 · Type to her on her face
 - A box under her face to type to her, next to a smaller mic button. What you type and what she answers still go to Chat; you just don't have to leave her face. When the keyboard opens, her face shrinks to fit above it.
 - The STOP button is gone from her face. It's for motors, and there aren't any yet. It comes back by itself when a body is connected, and it's still in the panel.

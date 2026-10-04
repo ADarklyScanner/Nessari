@@ -29,6 +29,7 @@
 
   <canvas id="face" aria-label="Robot face"></canvas>
 
+  <button id="permBtn" hidden></button>
   <div id="caption"><div id="heard"></div><div id="said"></div></div>
 
   <div id="faceBar">
@@ -36,6 +37,15 @@
     <form id="faceForm"><input id="faceBox" placeholder="Type to her" autocomplete="off" enterkeyhint="send" aria-label="Type to her"><button aria-label="Send">➤</button></form>
   </div>
 </main>
+
+<!-- ============ when Chrome won't let her hear or see ============ -->
+<div id="permHelp" hidden>
+  <div id="permHelpBox">
+    <h3 id="permHelpTitle"></h3>
+    <div id="permHelpBody"></div>
+    <div style="display:flex;gap:8px;margin-top:14px"><button id="permRetry">I've changed it, try again</button><button id="permClose" class="ghost">Close</button></div>
+  </div>
+</div>
 
 <!-- ============ STOP (always on top) ============ -->
 <button id="stopBtn" aria-label="Stop all motors">STOP</button>

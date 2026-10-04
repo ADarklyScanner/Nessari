@@ -140,6 +140,8 @@ let hearingHelpShown = false;
 function startListening() {
   // No internet (or set to offline): listen with the phone's own recognizer instead of Chrome's online one.
   if (window.Hearing?.useOffline()) { if (!Hearing.active) Hearing.start({ oneShot: settings.listen !== "always" }); return; }
+  if (document.hidden) return;                           // off screen Chrome refuses the microphone; the watchdog starts her again when she's back
+  if (perms.mic === "denied") { updatePermBtn(); return; }   // blocked in Chrome: asking again only fails; the button on her face says how to fix it
   if (window.Hearing?.active) Hearing.stop();
   window.Tricks?.earsStop();
   if (!SR) { transcriptLine("act", "Speech recognition isn't available in this browser. Use the Talk tab."); return; }
@@ -156,7 +158,7 @@ function startListening() {
       const r = ev.results[i];
       if (r.isFinal) { final += r[0].transcript; if (r[0].confidence > 0) conf = Math.min(conf, r[0].confidence); } else interim += r[0].transcript;
     }
-    srEventAt = Date.now(); srFails = 0; hearState.lastHeardAt = Date.now();
+    srEventAt = Date.now(); srFails = 0; hearState.lastHeardAt = Date.now(); window.onMicResult(true);
     $("#heard").textContent = (final || interim).trim();
     if (interim.trim()) window.Mind?.onUserSpeaking(interim);       // nods and little reactions while he talks
     if (final.trim()) onHeard(final.trim(), conf);
@@ -169,6 +171,7 @@ function startListening() {
       hearState.lastError = ev.error; hearState.lastErrorAt = Date.now(); srFails++;
       // Don't fail silently: say what's wrong where he can see it.
       $("#heard").textContent = "(can't listen: " + (SR_WHY[ev.error] || ev.error) + ")";
+      if (ev.error === "not-allowed") window.onMicResult(false, { name: "NotAllowedError" });
       // Any real failure of Google's recognizer: carry on with the phone's own hearing if it's installed.
       if (ev.error !== "network" && ev.error !== "service-not-allowed" && window.Hearing?.available()) { netFail = true; Hearing.preferOffline(10); }
     }
@@ -203,6 +206,79 @@ const SR_WHY = {
 };
 const hearState = { lastError: "", lastErrorAt: 0, lastHeardAt: 0 };
 let srEventAt = 0, srFails = 0, listenPaused = false;
+// ---- is Chrome letting her use the microphone and camera? ----
+// Chrome keeps a yes/no/ask-me for each, per site. If it's "no" (blocked) nothing she does can open them, and if
+// it's "ask" Chrome only asks after a tap. So she checks, and when she can't hear or see she puts a button on
+// her face that either asks (one tap) or explains exactly where the block is.
+const perms = { mic: "unknown", cam: "unknown", micFail: false, camFail: false, micOk: false, camOk: false, logged: "" };   // micOk/camOk: it really opened, whatever Chrome reports
+async function checkPerms() {
+  for (const [k, name] of [["mic", "microphone"], ["cam", "camera"]]) {
+    try { const st = await navigator.permissions.query({ name }); perms[k] = st.state; st.onchange = () => { perms[k] = st.state; permsChanged(); }; } catch {}
+  }
+  permsChanged();
+}
+function permsChanged() {
+  const now = `microphone ${perms.mic}, camera ${perms.cam}`;
+  if (now !== perms.logged) {
+    const before = perms.logged; perms.logged = now;
+    logEvent(perms.mic === "denied" || perms.cam === "denied" ? "error" : "auto", { where: "ears", detail: "Chrome's permissions for her page: " + now });
+    // just allowed: open what was waiting on it
+    if (before && !document.hidden) {
+      if (perms.mic === "granted") { perms.micFail = false; if (settings.listen === "always" && !listenPaused) startListening(); else window.Tricks?.earsStart(); }
+      if (perms.cam === "granted") { perms.camFail = false; if (settings.track && !trackTimer) startTracking(); }
+    }
+  }
+  updatePermBtn();
+}
+// the microphone opened (or was refused) just now
+window.onMicResult = (ok, e) => {
+  if (ok) { if (perms.micFail || !perms.micOk) { perms.micFail = false; perms.micOk = true; updatePermBtn(); } return; }
+  if (e?.name === "NotAllowedError" && !document.hidden) { perms.micFail = true; perms.micOk = false; checkPerms(); }
+};
+function updatePermBtn() {
+  const wantCam = settings.track || settings.vision, btn = $("#permBtn"); if (!btn) return;
+  const blocked = [perms.mic === "denied" && "microphone", wantCam && perms.cam === "denied" && "camera"].filter(Boolean);
+  const ask = [perms.mic === "prompt" && !perms.micOk && "hear", wantCam && perms.cam === "prompt" && !perms.camOk && "see"].filter(Boolean);
+  // Chrome says yes but opening it was refused anyway: the block is in Android's settings for Chrome
+  const android = [perms.mic === "granted" && perms.micFail && "microphone", perms.cam === "granted" && perms.camFail && "camera"].filter(Boolean);
+  btn.classList.toggle("ask", !blocked.length && !android.length);
+  if (blocked.length) { btn.hidden = false; btn.dataset.kind = "blocked"; btn.dataset.what = blocked.join(" and "); btn.textContent = `Chrome is blocking my ${blocked.join(" and ")}. Tap here to fix it.`; }
+  else if (android.length) { btn.hidden = false; btn.dataset.kind = "android"; btn.dataset.what = android.join(" and "); btn.textContent = `Android isn't letting Chrome use the ${android.join(" and ")}. Tap here to fix it.`; }
+  else if (ask.length) { btn.hidden = false; btn.dataset.kind = "ask"; btn.textContent = `Tap here so I can ${ask.join(" and ")} you`; }
+  else btn.hidden = true;
+}
+async function askPerms() {
+  const wantCam = settings.track || settings.vision;
+  const want = { audio: perms.mic !== "granted", video: wantCam && perms.cam !== "granted" };
+  if (!want.audio && !want.video) want.audio = true;
+  try { const st = await navigator.mediaDevices.getUserMedia(want); st.getTracks().forEach(t => t.stop()); perms.micFail = perms.camFail = false; if (want.audio) perms.micOk = true; if (want.video) perms.camOk = true; }
+  catch (e) { logEvent("error", { where: "ears", detail: "asked for permission and was refused: " + e.message }); }
+  await checkPerms();
+  if (perms.mic === "granted" || perms.micOk) { if (settings.listen === "always" && !listenPaused) startListening(); else window.Tricks?.earsStart(); }
+  if ((perms.cam === "granted" || perms.camOk) && settings.track && !trackTimer) startTracking();
+  updatePermBtn();
+}
+function showPermHelp(kind, what) {
+  $("#permHelpTitle").textContent = kind === "android" ? `Android isn't letting Chrome use the ${what}` : `Chrome is blocking my ${what}`;
+  $("#permHelpBody").innerHTML = kind === "android"
+    ? `<p>Chrome says I'm allowed, but Android refused when I tried. The switch is in Android's settings for the Chrome app:</p>
+       <ol><li>Open the phone's <b>Settings</b> &gt; <b>Apps</b> &gt; <b>Chrome</b> &gt; <b>Permissions</b>.</li>
+       <li>Tap <b>Microphone</b> and choose <b>Allow only while using the app</b>. Do the same for <b>Camera</b>.</li>
+       <li>Also check the quick panel (swipe down from the top twice): <b>Mic access</b> and <b>Camera access</b> must not be switched off.</li>
+       <li>Come back here and tap the button below.</li></ol>`
+    : `<p>Chrome has this site set to "blocked", so I can't even ask. To unblock it:</p>
+       <ol><li>In Chrome, tap the <b>three dots</b> (top right) &gt; <b>Settings</b> &gt; <b>Site settings</b>.</li>
+       <li>Tap <b>Microphone</b>. Under "Blocked", tap <b>127.0.0.1:3000</b> and choose <b>Allow</b>. Do the same under <b>Camera</b>.</li>
+       <li>If I'm installed as an app and there are no three dots: press and hold my icon on the home screen &gt; the <b>(i)</b> &gt; <b>Site settings</b>.</li>
+       <li>Come back here and tap the button below.</li></ol>
+       <p style="opacity:.75">When Chrome asks, pick <b>Allow while visiting the site</b>. "Only this time" runs out and I go deaf again.</p>`;
+  $("#permHelp").hidden = false;
+}
+$("#permBtn").onclick = () => { const b = $("#permBtn"); if (b.dataset.kind === "ask") askPerms(); else showPermHelp(b.dataset.kind, b.dataset.what); };
+$("#permClose").onclick = () => { $("#permHelp").hidden = true; };
+$("#permRetry").onclick = async () => { $("#permHelp").hidden = true; await checkPerms(); if (perms.mic !== "denied" && perms.cam !== "denied") await askPerms(); };
+checkPerms();
+
 // Always-listening has to survive anything that knocks the recognizer over (another sound taking the audio focus,
 // the screen going off and on, a recognizer that just stops). Every couple of seconds: if she's meant to be
 // listening and isn't, start again.
@@ -1727,7 +1803,10 @@ if (window.Face) Face.onTouch = (kind, zone = "face", extra = "") => {
 let trackVid = null, trackCtx = null, prevFrame = null, trackTimer = null, stillSince = Date.now();
 async function startTracking() {
   if (!settings.track || trackTimer) return;
-  try { await camOn(); } catch (e) { logEvent("error", { where: "tracking", detail: "camera: " + e.message }); return; }
+  if (document.hidden) return;                           // Chrome refuses the camera to a page that isn't on the screen; she tries again when it's back
+  if (perms.cam === "denied") return;                    // blocked in Chrome: the button on her face explains how to unblock it
+  try { await camOn(); if (perms.camFail || !perms.camOk) { perms.camFail = false; perms.camOk = true; updatePermBtn(); } }
+  catch (e) { logEvent("error", { where: "tracking", detail: "camera: " + e.message }); if (e.name === "NotAllowedError") { perms.camFail = true; perms.camOk = false; checkPerms(); } return; }
   trackVid = window.trackVid = document.createElement("video");
   trackVid.muted = true; trackVid.playsInline = true;
   const c = document.createElement("canvas"); c.width = 64; c.height = 48;
@@ -1800,6 +1879,7 @@ function unlockExtras() {
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
   unlockExtras();
+  checkPerms();                                          // he may have just changed Chrome's setting
   setTimeout(() => { if (settings.track && !trackTimer) startTracking(); if (!listening) window.Tricks?.earsStart(); }, 600);
   refreshStatus();
 });
@@ -1958,6 +2038,7 @@ function renderStatus() {
       + (hearState.lastHeardAt ? ` · last heard ${Math.round((Date.now() - hearState.lastHeardAt) / 1000)}s ago` : " · nothing heard yet")
       + (hearState.lastError ? ` · last problem: ${SR_WHY[hearState.lastError] || hearState.lastError}` : "") + (window.Hearing?.lastError ? ` · phone's own: ${Hearing.lastError}` : "")],
     ["Offline voice", voices.some(v => v.localService) ? "ready" : ttsBrokenUntil > Date.now() ? "phone's own" : voices.length ? "online voices only" : "?"],
+    ["Chrome lets her use", `microphone: ${perms.mic}${perms.micFail ? " (but opening it was refused)" : ""} · camera: ${perms.cam}${perms.camFail ? " (but opening it was refused)" : ""}`],
     ["Screen", window.Dark ? Dark.status() : "?"],
     ["Brain's processor share", status.cores ? `cores ${status.cores.allowed} (${status.cores.fastAllowed} of this phone's ${status.cores.fast} fast cores) while her page is showing` : "?"],
     ["Brain mode", settings.brain],

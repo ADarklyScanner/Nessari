@@ -112,6 +112,7 @@
     const ok = await window.Tricks?.earsStart?.(true);              // opens the microphone (shared with her ears)
     if (!ok) {
       H.active = false; H.state = "idle"; H.lastError = "couldn't open the microphone";
+      if (document.hidden) return false;               // off screen: Chrome won't hand over the microphone; she tries again when her page is back
       try { logEvent("error", { where: "offline hearing", detail: H.lastError }); $("#heard").textContent = "(can't listen: the microphone didn't open. In Chrome: the icon left of the address > Permissions > Microphone > Allow)"; } catch {}
       return false;
     }

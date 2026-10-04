@@ -335,6 +335,7 @@
     if (ears.running) { ears.ctx?.resume?.(); return true; }
     // offline hearing (hearing.js) listens through this same microphone, so it keeps the ears open
     if (!force && !window.Hearing?.active && (!settings.ears || settings.listen === "always" || listening)) return false;
+    if (document.hidden) return false;                 // Chrome refuses the microphone to a page that isn't on the screen; asking just collects refusals
     try {
       ears.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 } } });   // both microphones, if the phone allows
       // if Android takes the microphone away, take it back
@@ -356,7 +357,7 @@
       const mute = ears.ctx.createGain(); mute.gain.value = 0;
       src.connect(tap); tap.connect(mute); mute.connect(ears.ctx.destination);
       const buf = new Float32Array(ears.an.fftSize);
-      ears.running = true;
+      ears.running = true; window.onMicResult?.(true);
       ears.timer = setInterval(() => {
         if (document.hidden) return;
         ears.an.getFloatTimeDomainData(buf);
@@ -372,7 +373,7 @@
         ears.prev = rms;
       }, 25);
       return true;
-    } catch (e) { logEvent("error", { where: "ears", detail: e.message }); earsStop(); return false; }
+    } catch (e) { logEvent("error", { where: "ears", detail: e.message }); earsStop(); window.onMicResult?.(false, e); return false; }
   }
   function earsStop() {
     clearInterval(ears.timer); ears.running = false;
