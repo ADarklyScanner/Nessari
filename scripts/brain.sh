@@ -35,6 +35,8 @@ elif [ -n "$WSRV" ] && [ -f "$WMODEL" ]; then
   # background noise don't get "transcribed" into made-up words.
   VAD="$(ls "$HOME"/models/silero*.bin "$HOME"/whisper.cpp/models/*silero*ggml*.bin 2>/dev/null | head -1)"
   VADARGS=(); [ -f "$VAD" ] && "$WSRV" --help 2>&1 | grep -q -- "--vad " && VADARGS=(--vad -vm "$VAD" -sns)
+  # (kept loose: it is there to throw out noise, not to trim the start of a sentence; server.js asks for the same per clip)
+  [ ${#VADARGS[@]} -gt 0 ] && "$WSRV" --help 2>&1 | grep -q -- "--vad-speech-pad-ms" && VADARGS+=(-vt 0.35 -vp 400 -vsd 1000)
   nohup bash -c 'for i in 1 2 3 4 5 6 7 8; do "$0" "$@"; [ -f "'"$DIR"'/data/.stopping" ] && break; sleep 5; done' \
     "$WSRV" -m "$WMODEL" --host 127.0.0.1 --port 8081 -t 4 -l en -nt "${VADARGS[@]}" > "$LOGS/whisper.log" 2>&1 &
 else

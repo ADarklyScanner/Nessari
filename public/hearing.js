@@ -151,7 +151,7 @@
         else { skipped = true; text = head; }
       } else text = await hear(blocks);
     } catch (e) { H.lastError = e.message; try { logEvent("error", { where: "offline hearing", detail: e.message }); $("#heard").textContent = "(couldn't work out what you said: " + e.message + ")"; } catch {} }
-    try { logEvent("auto", { where: "ears", detail: `clip of ${secs}s (level ${(lv.level || 0).toFixed(4)}, room ${(lv.floor || 0).toFixed(4)}) -> ${text ? '"' + text.slice(0, 80) + '"' : "no words"}${skipped ? " (long, her name wasn't at the start: the rest wasn't worked out)" : ""}${H.lastMs ? " in " + H.lastMs + " ms" : ""}` }); } catch {}
+    try { logEvent("auto", { where: "ears", detail: `clip of ${secs}s (level ${(lv.level || 0).toFixed(4)}, room ${(lv.floor || 0).toFixed(4)}) -> ${text ? '"' + text.slice(0, 80) + '"' : H.lastMs && H.lastMs < 450 ? "not speech (a knock, a tap, a hum)" : "no words"}${skipped ? " (long, her name wasn't at the start: the rest wasn't worked out)" : ""}${H.lastMs ? " in " + H.lastMs + " ms" : ""}` }); } catch {}
     if (skipped) { H.state = H.active ? "listening" : "idle"; idleSince = now(); try { if (!rec) { listening = false; setFaceState("listening", false); $("#heard").textContent = ""; } } catch {} return; }
     H.state = H.active ? "listening" : "idle"; idleSince = now();
     try { if (!rec) { listening = false; setFaceState("listening", false); $("#heard").textContent = text; } } catch {}

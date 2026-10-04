@@ -2,6 +2,12 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-04 · v0.33.2 · The first words of a sentence
+"Set a one minute timer" reached her as "Hello to the one minute timer". The cause was a speech check inside her hearing program. Its job is to say "that wasn't speech" about a tap or a fan in a tenth of a second, so the phone doesn't spend three seconds working out a noise. But it also trimmed what it kept right down to the syllable, which shaved a soft first word or two off a sentence and dropped pieces after a pause.
+- **It keeps the whole sentence now.** It still throws out noise, but when it finds speech it keeps everything around it. Run here on a real recording played quietly over room noise: before, it kept three chopped pieces starting on the first syllable; now it keeps one piece with room on both sides. Taps and fan noise are still thrown out, in about a tenth of a second.
+- In the check-up, a clip thrown out this way now reads "not speech (a knock, a tap, a hum)" instead of "no words", so you can tell it from a sentence she couldn't make out.
+- Not tested with your voice on the phone. If first words still go missing, the next thing to change is how early her own microphone listening starts a clip.
+
 ## 2026-10-04 · v0.33.1 · A timer you can turn off
 Your check-up showed what happened. She heard "turn off the one minute timer", and because the sentence had "one minute timer" in it, she set a second timer. Then both rang, and "shut that one off" wasn't on her short list of words that stop a ringing timer.
 - **Turning one off never sets one.** Anything that starts with turn off, shut, stop, cancel, kill and so on can't start a timer.

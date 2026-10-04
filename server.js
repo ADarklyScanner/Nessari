@@ -265,6 +265,11 @@ async function transcribe(wav, name = "") {
     form.append("file", new Blob([wav], { type: "audio/wav" }), "speech.wav");
     if (name) form.append("prompt", `${name}, `);          // her name is an unusual word: tell the recognizer how it's spelled
     form.append("temperature", "0.0"); form.append("temperature_inc", "0.2"); form.append("response_format", "json");
+    // The speech check inside whisper is only there to say "that wasn't speech" (taps, a fan) without the cost of working
+    // it out. Left at its own settings it also trims what it keeps to the syllable, which cut the first word or two off
+    // sentences that start softly ("Set a…") and dropped pieces after a pause. Her page has already cut the clip to
+    // the sentence, so: keep everything around the speech it finds. (Ignored when whisper runs without the check.)
+    form.append("vad_threshold", "0.35"); form.append("vad_speech_pad_ms", "400"); form.append("vad_min_silence_duration_ms", "1000");
     const r = await timedFetch(config().whisperUrl + "/inference", { method: "POST", body: form }, 60000);
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error("whisper: " + (j.error || r.status));
