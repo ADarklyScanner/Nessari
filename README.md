@@ -90,7 +90,7 @@ to `data/config.json`.
 Say **"watch the room"** when you leave and **"I'm back"** when you return. In between she goes dark and quiet and writes down what happens: movement (with pictures), anyone who comes into view (by name if she knows them), sounds she recognizes, anything that's said, being picked up or moved, the lights, the charger. When you're back she tells you, and Settings > Room watch has the full list with the pictures. She must stay open on the screen (dark is fine). Everything stays on the phone under `data/watch/`. The code is `public/watch.js`.
 
 ## Talking with her
-- She answers her name, anyone looking at her, and the next few things said right after she speaks. When she asks you something, your answer needs no name.
+- The circle by the chat box shows how she's listening. **Grey:** not at all. **Purple:** always, and she answers only what has her name in it (plus an answer she's waiting for, like yes or no). **Green:** the next thing you say, no name needed. Tap for green; hold for half a second to switch purple on or off.
 - The first thing you say after hours away, she knows how long it's been and what you talked about last.
 - After a conversation goes quiet she writes down what it was about and anything lasting you told her about yourself. "What do you know about me" reads it back. "Forget about …" takes a note out. "Remember that …" adds one.
 - "Ask me something", "let's talk" or "I'm bored": she asks about you.

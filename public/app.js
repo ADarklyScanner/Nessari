@@ -9,10 +9,13 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /* ================= settings ================= */
 const DEFAULTS = { brain: "auto", listen: "push", wake: "", voice: "", rate: 1.05, pitch: 1.1, facing: "user", tipStop: true,
-  auto: "normal", chatter: "offline", hearing: "auto", faces: true, tags: true, nfc: false, autoPhoto: false, offListen: true, lockCard: true, hands: true, attend: "addressed", watchAlarm: "off", announce: false, bright: null, lightIdle: true, lightTurn: true, agentAllow: {}, rundownAt: "", rundownOnMorning: true, light: false, autoLight: true, lightColor: "white", lightUi: false, react: true, night: true, autoMove: false, track: true, ears: true, qr: true, vision: true, eyeMode: "motion", muted: false, voiceStyle: "normal" };
+  auto: "normal", chatter: "offline", hearing: "auto", faces: true, tags: true, nfc: false, autoPhoto: false, offListen: true, lockCard: true, hands: true, attend: "name", watchAlarm: "off", announce: false, bright: null, lightIdle: true, lightTurn: true, agentAllow: {}, rundownAt: "", rundownOnMorning: true, light: false, autoLight: true, lightColor: "white", lightUi: false, react: true, night: true, autoMove: false, track: true, ears: true, qr: true, vision: true, eyeMode: "motion", muted: false, voiceStyle: "normal" };
 const hadSettings = localStorage.getItem("robot-settings") !== null;
 let settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("robot-settings") || "{}") };
-if (!hadSettings && window.NessariApp) settings.listen = "always";      // in her own app she listens all the time unless told otherwise
+if (!hadSettings && window.NessariApp) settings.listen = "always";
+// Once: while she's always listening she answers to her name and nothing else (it was her name, a look, or the things
+// said right after she spoke, which is how the TV kept getting an answer). The looser way is still there in Settings.
+if (!settings.attendName) { if (settings.attend !== "all") settings.attend = "name"; settings.attendName = 1; localStorage.setItem("robot-settings", JSON.stringify(settings)); }      // in her own app she listens all the time unless told otherwise
 // Her settings live in this browser's (or her app's) own storage, and Chrome and her app don't share that. So a
 // copy is kept on her server, and whichever side is behind takes the newer one when it starts.
 const pushSettings = () => fetch("/api/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(settings) }).catch(() => {});
@@ -417,6 +420,7 @@ function meantForMe(text, how = {}) {
   if (window.Quick?.ringing && Quick.isAck(text)) return "alarm";          // "okay", "stop", "snooze" while something is ringing
   if (window.Quick?.expects(text)) return "expected";                     // "next" in a walkthrough, "pause" while music plays, the memo he's dictating
   if (window.Dark?.saysName(text)) { convo.open = true; convo.follows = 0; convo.chain = 0; return "name"; }
+  if (settings.attend !== "addressed") { convo.open = false; return ""; }       // "Only her name": nothing else counts
   // Someone looking at her: theirs to say, unless she watched their mouth stay shut the whole time it was being said
   // (he's looking at her while the TV talks).
   const seen = !document.hidden && settings.vision && window.Vision?.available && Vision.faces > 0;
@@ -427,8 +431,9 @@ function meantForMe(text, how = {}) {
   convo.open = false; return "";
 }
 // (for her hearing: when only her name could make a sentence hers, a long one needn't be worked out to the end)
-window.onlyMyNameCounts = () => !window.Quick?.wantsAll() && settings.listen === "always" && settings.attend !== "all" && !settings.wake.trim() && !(!document.hidden && lookedAtMe()) && !followingUp();
+window.onlyMyNameCounts = () => !window.Quick?.wantsAll() && settings.listen === "always" && settings.attend !== "all" && !settings.wake.trim() && !(micOnce > Date.now()) && (settings.attend !== "addressed" || (!(!document.hidden && lookedAtMe()) && !followingUp()));
 function onHeard(text, conf = 1, how = {}) {
+  if (micOnce > Date.now()) { micOnce = 0; how = { ...how, direct: true }; paintMic(); }      // green: this one is hers, whatever it is
   // Watching the room (watch.js): what's said is written down, not answered. "I'm back" (or her name) gets through.
   if (window.Watch?.on && !how.direct && !Watch.isStop(text) && !window.Dark?.saysName(text) && !(window.Quick?.ringing && Quick.isAck(text))) { Watch.heard(text); return; }
   if (settings.listen === "always" && !settings.wake.trim() && !how.direct && !(window.Watch?.on && Watch.isStop(text))) {
@@ -452,19 +457,44 @@ function onHeard(text, conf = 1, how = {}) {
     note += "\n(nobody you can see was facing you or moving their lips when you heard that: it may not have been meant for you, or it came from a TV. If it doesn't sound like it's for you, reply with only [quiet].)";
   ask(text, { heard: true, hint: (conf < 0.55 ? `\n(speech recognition was unsure about that: ${Math.round(conf * 100)}% confident)` : "") + note });
 }
+// ---- the talk circle ----
+//   grey    not listening. She answers nothing that's said (typing still works).
+//   purple  always listening. She answers what starts with (or contains) her name, and nothing else, apart from an
+//           answer she's waiting for: yes or no to something she asked, "okay" to a ringing timer, "next" in a walkthrough.
+//   green   listening for the next thing said, whatever it is, no name needed. Then back to what it was.
+// Tap: listen to the next thing (green). Hold: always listening on or off (purple / grey).
+let micOnce = 0;                                         // until this moment, the next thing she hears is hers whatever it is
+const micMode = () => micOnce > Date.now() || (settings.listen !== "always" && (listening || window.Hearing?.active)) ? "once" : settings.listen === "always" ? "always" : "off";
+function paintMic() {
+  const b = $("#micBtn"), m = micMode(); if (b.dataset.mode === m) return;
+  b.dataset.mode = m; b.classList.toggle("always", m === "always"); b.classList.toggle("once", m === "once");
+  b.setAttribute("aria-label", m === "always" ? "Always listening for her name. Tap to say one thing without it. Hold to stop listening." : m === "once" ? "Listening for the next thing you say. Tap to cancel." : "Not listening. Tap to say one thing. Hold for always listening.");
+}
+setInterval(paintMic, 300);
+function setAlwaysListening(on) {
+  settings.listen = on ? "always" : "push"; saveSettings(); micOnce = 0;
+  try { $("#setListen").value = settings.listen; } catch {}
+  onSettingChange("listen");
+  $("#heard").textContent = on ? `(always listening: start with "${personality?.name || "Nessari"}")` : "(not listening: tap to say one thing, hold for always)";
+  paintMic();
+}
+let micHeld = false, micHoldTimer = null, micDownAt = 0;
+const micHold = () => { if (micHeld) return; micHeld = true; try { navigator.vibrate?.(30); } catch {} unlockExtras(); setAlwaysListening(settings.listen !== "always"); };
+$("#micBtn").addEventListener("pointerdown", () => { micHeld = false; micDownAt = performance.now(); clearTimeout(micHoldTimer); micHoldTimer = setTimeout(micHold, 550); });
+// (if the phone was too busy to run the timer, how long the finger was down still decides it)
+$("#micBtn").addEventListener("pointerup", () => { clearTimeout(micHoldTimer); if (micDownAt && performance.now() - micDownAt >= 550) micHold(); micDownAt = 0; });
+for (const ev of ["pointerleave", "pointercancel"]) $("#micBtn").addEventListener(ev, () => { clearTimeout(micHoldTimer); micDownAt = 0; });
+$("#micBtn").addEventListener("contextmenu", e => e.preventDefault());
 $("#micBtn").onclick = () => {
+  if (micHeld) { micHeld = false; return; }              // (that was a hold, already handled)
   unlockExtras();
-  // Always-listening: the mic is a pause button. (It used to switch the setting to tap-to-talk without saying so,
-  // which is how "she's supposed to listen all the time" quietly stopped being true.)
-  if (settings.listen === "always") {
-    listenPaused = !listenPaused && (listening || window.Hearing?.active);
-    if (listenPaused) { stopListening(); $("#heard").textContent = "(not listening: tap the mic to listen again)"; }
-    else { $("#heard").textContent = ""; listenIdleSince = 0; if (!listening && !window.Hearing?.active) startListening(); }
-    $("#micBtn").classList.toggle("paused", listenPaused);
-    return;
-  }
-  if (listening || window.Hearing?.active) stopListening();
-  else startListening();
+  if (settings.listen === "always") {                    // purple: the next thing needs no name
+    micOnce = micOnce > Date.now() ? 0 : Date.now() + 12000;
+    if (micOnce && !listening && !window.Hearing?.active) startListening();
+    $("#heard").textContent = micOnce ? "(listening: go ahead)" : "";
+  } else if (listening || window.Hearing?.active) stopListening();   // green, tapped again: never mind
+  else startListening();                                 // grey: listen to one thing
+  paintMic();
 };
 
 /* ================= body link (USB serial or Bluetooth) ================= */
