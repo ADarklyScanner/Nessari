@@ -1,0 +1,185 @@
+/* Darkly Agent and her.
+   Darkly Agent can ask her for a fixed list of named things (the list is in darkly.js, on the server side of this
+   phone). This file is where they get done, and where he is asked first.
+
+     reads (what's on a list, who's in the room, what's set) just happen.
+     anything that changes something (say this out loud, set a reminder, add to a list, start the music) she asks him
+       about first, out loud and with a Yes / No on screen. In Settings > Phone he can tick "always allow" for
+       the ones he's happy to let through. A request the agent made right after reading something off the web is
+       always asked, ticked or not, and she says so.
+     he is always asked before notifications or the phone's location are sent.
+
+   And the other way round: "ask Darkly how the trades did today" sends his words to the agent's own chat and she
+   reads back the answer. Only when he says so: her own brains can't call the agent. */
+(() => {
+  "use strict";
+  const A = window.Agent = { status: null, waiting: null, log: [] };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const yes = v => v === true || /^(?:true|on|yes|1|start)$/i.test(String(v).trim());
+  const txt = (v, n = 300) => String(v ?? "").replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
+  const quick = async sentence => { const r = await Quick.handle(sentence); if (!r) throw new Error("she didn't understand that request"); return r; };
+  const listNames = async () => ((await api("/api/files?path=notes")).items || []).filter(i => /-list\.md$/.test(i.name)).map(i => i.name.replace(/-list\.md$/, "").replace(/-/g, " "));
+
+  // ---- the things she can be asked for, by the same names the server declares ----
+  const DO = {
+    "robot.status": async () => ({ appOpen: true, time: new Date().toString(), batteryPercent: battery ? Math.round(battery.level * 100) : null, charging: battery ? !!battery.charging : null,
+      brain: status.online && (status.hasKey || status.geminiKeyCount > 0) && settings.brain !== "local" ? "online" : status.local ? "offline (on the phone)" : "none",
+      watchingTheRoom: !!window.Watch?.on, timersAndReminders: Quick.reminders.length, musicPlaying: !!window.Jobs?.musicOn?.(), stickFigure: !!window.Stick?.on, facesInView: window.Vision?.faces || 0 }),
+    "robot.who_is_here": async () => ({ camera: !!(settings.vision && window.Vision?.available), facesInView: window.Vision?.faces || 0, description: window.People ? txt(await People.who(), 400) : "She can't tell who people are right now." }),
+    "robot.reminders": async () => ({ count: Quick.reminders.length, items: Quick.reminders.map(r => ({ kind: r.kind, what: r.label || "", when: Quick.whenWords(r.at), at: new Date(r.at).toISOString(), repeats: r.repeat || "" })) }),
+    "robot.list_read": async p => { const name = txt(p.list, 40); if (!name) return { lists: await listNames() }; return { list: name, items: await Quick.lists.read(Quick.lists.name(name)) }; },
+    "robot.notes_search": async p => ({ query: txt(p.query, 80), found: await Quick.handle("what did i say about " + txt(p.query, 80)) || "Nothing found." }),
+    "robot.watch_report": async () => {
+      if (window.Watch?.on) return { watchingNow: true, since: new Date(Watch.started).toISOString(), report: Watch.report(Watch.events, Watch.started, Date.now()) };
+      const last = (await Watch.sessions())[0]; if (!last) return { report: "She hasn't watched the room yet." };
+      const ev = await Watch.load(last); return { watchingNow: false, report: Watch.report(ev, ev[0]?.t || Date.now(), ev[ev.length - 1]?.t || Date.now()) };
+    },
+    "robot.notifications": async () => ({ notifications: await Phone.readNotes() }),
+    "robot.location": async () => { const l = (await api("/api/hw/extra?what=location")).result; if (!l || l.latitude == null) throw new Error("the phone didn't give a location"); return { latitude: l.latitude, longitude: l.longitude, accuracyMetres: l.accuracy ?? null }; },
+    "robot.say": async p => { const t = txt(p.text, 500); if (!t) throw new Error("nothing to say"); transcriptLine("bot", t); await speak(t); window.lastSpokeAt = Date.now(); return { said: t }; },
+    "robot.ask": async p => {
+      const qn = txt(p.question, 300); if (!qn) throw new Error("no question");
+      transcriptLine("bot", qn); await speak(qn); window.lastSpokeAt = Date.now();
+      const answer = await hear(30000);
+      return answer === null ? { answered: false, note: "He didn't answer within half a minute." } : { answered: true, answer };
+    },
+    "robot.remind": async p => { const r = await quick(`remind me ${txt(p.when, 80)} to ${txt(p.text, 160)}`); if (/^When\?/.test(r)) { await Quick.handle("never mind"); throw new Error(`she couldn't work out the time from "${txt(p.when, 80)}"`); } return { set: r }; },
+    "robot.timer": async p => { const m = Number(p.minutes); if (!(m > 0 && m <= 24 * 60)) throw new Error("minutes must be between 1 and 1440"); return { set: await quick(`set a ${txt(p.label, 30)} timer for ${m} minutes`.replace(/\s+/g, " ")) }; },
+    "robot.list_add": async p => { if (!txt(p.items)) throw new Error("nothing to add"); return { done: await quick(`add ${txt(p.items, 200)} to the ${txt(p.list, 40) || "to-do"} list`) }; },
+    "robot.note": async p => { if (!txt(p.text)) throw new Error("nothing to note"); return { done: await quick(`note that ${txt(p.text, 300)}`) }; },
+    "robot.flashlight": async p => { await api("/api/hw/extra?what=torch_" + (yes(p.on) ? "on" : "off")); return { flashlight: yes(p.on) ? "on" : "off" }; },
+    "robot.volume": async p => { const n = Number(p.percent); if (!(n >= 0 && n <= 100)) throw new Error("percent must be 0 to 100"); return { volumePercent: await Phone.volume(Math.round(n), 0) }; },
+    "robot.music": async p => { const w = txt(p.play, 80); return { result: /^(?:stop|off|pause|none)$/i.test(w) ? (await Quick.handle("stop the music")) || "Nothing was playing." : await quick(!w || /^(?:anything|something|shuffle|music|some music)$/i.test(w) ? "play some music" : "play " + w) }; },
+    "robot.watch": async p => ({ result: yes(p.on) ? await Watch.start() : Watch.stop() })
+  };
+  A.can = id => !!DO[id];
+  // what she's being asked to do, in words he can say yes or no to
+  const SAYS = {
+    "robot.say": p => `say: "${txt(p.text, 160).replace(/[.]+$/, "")}"`, "robot.ask": p => `ask you: "${txt(p.question, 160)}"`, "robot.remind": p => `remind you ${txt(p.when, 60)} to ${txt(p.text, 120)}`,
+    "robot.timer": p => `start a ${txt(p.label, 30)} timer for ${Number(p.minutes) || "?"} minutes`.replace(/\s+/g, " "), "robot.list_add": p => `add ${txt(p.items, 120)} to the ${txt(p.list, 40) || "to-do"} list`,
+    "robot.note": p => `write down: "${txt(p.text, 160)}"`, "robot.flashlight": p => `turn the flashlight ${yes(p.on) ? "on" : "off"}`, "robot.volume": p => `set my volume to ${Number(p.percent)} percent`,
+    "robot.music": p => /^(?:stop|off|pause|none)$/i.test(txt(p.play)) ? "stop the music" : `play ${txt(p.play, 60) || "some music"}`, "robot.watch": p => yes(p.on) ? "start watching the room" : "stop watching the room",
+    "robot.notifications": () => "send it the notifications on this phone", "robot.location": () => "tell it where this phone is"
+  };
+
+  // ---- waiting for him: a yes or no, or an answer to a question she was asked to put to him ----
+  const YES = /^(?:yes|yeah|yep|yup|sure|ok(?:ay)?|go ahead|do it|fine|please do|allow(?: it)?|go for it|alright|all right)\b/i, NO = /^(?:no|nope|nah|don'?t|do not|stop|cancel|never ?mind|not now|deny|leave it)\b/i;
+  function hear(ms, onlyYesNo = false) {
+    return new Promise(resolve => {
+      const done = v => { clearTimeout(t); A.waiting = null; card(null); resolve(v); };
+      const t = setTimeout(() => done(null), ms);
+      A.waiting = { onlyYesNo, done };
+    });
+  }
+  if (window.Quick) {
+    Quick.expecting.push(text => !!A.waiting && (!A.waiting.onlyYesNo || YES.test(Quick.clean(text)) || NO.test(Quick.clean(text))));
+    Quick.before.push(async (text, low, raw) => {
+      const w = A.waiting; if (!w) return null;
+      if (!w.onlyYesNo) { w.done(txt(raw, 400)); return "Got it."; }
+      if (YES.test(text)) { w.done(true); return "Okay."; }
+      if (NO.test(text)) { w.done(false); return "Okay, I won't."; }
+      return null;
+    });
+  }
+  let cardEl = null;
+  function card(text) {
+    if (!text) { cardEl?.remove(); cardEl = null; return; }
+    cardEl?.remove();
+    cardEl = document.createElement("div"); cardEl.id = "agentCard";
+    cardEl.innerHTML = `<p></p><div><button class="yes">Yes</button><button class="no ghost">No</button></div>`;
+    cardEl.querySelector("p").textContent = text;
+    cardEl.querySelector(".yes").onclick = () => A.waiting?.done(true); cardEl.querySelector(".no").onclick = () => A.waiting?.done(false);
+    document.body.appendChild(cardEl);
+  }
+  async function confirm(cmd) {
+    const what = (SAYS[cmd.actionId] || (() => cmd.actionId.replace(/^robot\./, "").replace(/_/g, " ")))(cmd.params || {});
+    const line = `Darkly wants me to ${what}${/[.?!]"?$/.test(what) ? "" : "."}${cmd.requestedAfterReadingExternalContent ? " It asked right after reading something from the web." : ""} Should I?`;
+    for (let i = 0; i < 40 && ((typeof busy !== "undefined" && busy) || (typeof talking !== "undefined" && talking)); i++) await sleep(500);   // not over the top of whatever she's saying
+    transcriptLine("bot", line); card(line);
+    const answer = hear(60000, true);
+    try { await speak(line); window.lastSpokeAt = Date.now(); } catch {}
+    return answer;
+  }
+  const allowed = id => !!(settings.agentAllow && settings.agentAllow[id]);
+  async function run(cmd) {
+    const act = (A.status?.actions || []).find(a => a.id === cmd.actionId);
+    if (!act || !DO[cmd.actionId]) return { ok: false, error: "The robot doesn't have that action." };
+    const needs = act.effect === "write" || act.alwaysConfirm || !!cmd.requiresConfirmation;     // (the phone's own list decides; the agent can ask for more caution, never less)
+    const standing = allowed(act.id) && !act.alwaysConfirm && !cmd.requestedAfterReadingExternalContent;
+    if (needs && !standing) {
+      if (window.Watch?.on) return { ok: false, error: "She's watching the room and he isn't there to say yes, so it wasn't done." };
+      const ok = await confirm(cmd);
+      if (ok === null) return { ok: false, error: "Nobody answered on the phone within a minute, so it wasn't done." };
+      if (!ok) return { declined: true };
+    }
+    try { return { ok: true, result: await DO[cmd.actionId](cmd.params || {}) }; }
+    catch (e) { return { ok: false, error: String(e.message || e).slice(0, 300) }; }
+  }
+
+  // ---- collecting what Darkly asked for (the request is held open on this phone until there's something) ----
+  let stopped = false, wakeUp = null;
+  const nap = ms => new Promise(r => { wakeUp = r; setTimeout(r, ms); });       // (cut short the moment he connects it in Settings)
+  async function loop() {
+    for (;;) {
+      if (stopped) return;
+      try {
+        if (!A.status?.configured) { await refresh(); if (!A.status?.configured) { await nap(60000); continue; } }
+        const r = await api("/api/darkly/next");
+        for (const cmd of r.commands || []) {
+          const out = await run(cmd);
+          A.log.unshift({ at: Date.now(), what: cmd.actionId, outcome: out.declined ? "you said no" : out.ok ? "done" : out.error }); A.log = A.log.slice(0, 12);
+          await api("/api/darkly/result", { method: "POST", body: JSON.stringify({ commandId: cmd.id, actionId: cmd.actionId, ...out }) }).catch(() => {});
+          render();
+        }
+      } catch { await sleep(8000); }
+    }
+  }
+  async function refresh() { try { A.status = await api("/api/darkly/status"); } catch {} render(); if (A.status?.configured) wakeUp?.(); return A.status; }
+  A.refresh = refresh; A.run = run;
+
+  // ---- "ask Darkly ..." ----
+  // the agent writes for a screen (headings, bullets, bold); she reads it out as sentences
+  const plain = s => String(s).replace(/```[\s\S]*?```/g, " ").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[*_#`>|]+/g, "").split(/\n+/).map(l => l.replace(/^\s*(?:[-•]|\d+[.)])\s+/, "").trim()).filter(Boolean)
+    .map(l => /[.!?:;,]$/.test(l) ? l : l + ".").join(" ").replace(/\s{2,}/g, " ").trim();
+  if (window.Quick) Quick.after.push(async (text) => {
+    const m = text.match(/^(?:ask|tell|have|get) (?:the )?(?:dark ?l(?:y|ey|ee|ie)(?: agent)?|agent)[,:]?\s+(?:to\s+)?(.{3,})$/i) || text.match(/^dark ?l(?:y|ey|ee|ie)(?: agent)?[,:]\s*(.{3,})$/i);
+    if (!m) return null;
+    if (!A.status?.configured) return "Darkly Agent isn't connected on this phone yet. It's in Settings, Phone, Darkly Agent.";
+    try { speak("Asking Darkly."); } catch {}
+    let r; try { r = await api("/api/darkly/ask", { method: "POST", body: JSON.stringify({ message: m[1] }) }); } catch (e) { return e.message; }
+    const full = plain(r.reply); if (!full) return "Darkly didn't say anything.";
+    const bits = full.split(/(?<=[.!?])\s+/); let out = "";
+    for (const b of bits) { if (out.length + b.length > 520) break; out += (out ? " " : "") + b; }
+    out = out.trim() || full.slice(0, 500);
+    if (out.length < full.length - 5) { transcriptLine("act", "Darkly: " + full.slice(0, 4000)); return out + " … The rest is in the chat."; }
+    return out;
+  });
+
+  // ---- Settings > Phone > Darkly Agent ----
+  function render() {
+    const box = document.querySelector("#agentBox"); if (!box) return;
+    const s = A.status || {};
+    document.querySelector("#agentState").textContent = !s.configured ? "Not connected." : s.connected ? `Connected to ${s.host}. It has asked for ${s.asked} thing${s.asked === 1 ? "" : "s"} since she started.` : `Set up for ${s.host}, but not reachable right now${s.lastError ? ": " + s.lastError : "."}`;
+    document.querySelector("#agentForm").hidden = !!s.configured; document.querySelector("#btnAgentOff").hidden = !s.configured;
+    const list = document.querySelector("#agentAllow"); list.innerHTML = ""; list.hidden = !s.configured;
+    for (const a of (s.actions || []).filter(a => a.effect === "write")) {
+      const l = document.createElement("label"); l.className = "check";
+      l.innerHTML = `<span><b></b><small></small></span><input type="checkbox">`;
+      l.querySelector("b").textContent = "Always allow: " + a.id.replace(/^robot\./, "").replace(/_/g, " "); l.querySelector("small").textContent = a.description;
+      const c = l.querySelector("input"); c.checked = allowed(a.id);
+      c.onchange = () => { settings.agentAllow = { ...(settings.agentAllow || {}), [a.id]: c.checked }; saveSettings(); };
+      list.appendChild(l);
+    }
+    const log = document.querySelector("#agentLog"); log.textContent = A.log.length ? A.log.map(x => `${new Date(x.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}  ${x.what.replace(/^robot\./, "")}: ${x.outcome}`).join("\n") : "";
+  }
+  const on = (id, fn) => { const el = document.querySelector(id); if (el) el.onclick = fn; };
+  on("#btnAgentOn", async () => {
+    const url = document.querySelector("#agentUrl").value, pass = document.querySelector("#agentPass").value, st = document.querySelector("#agentState");
+    st.textContent = "Connecting…";
+    try { A.status = await api("/api/darkly/connect", { method: "POST", body: JSON.stringify({ url, passcode: pass }) }); document.querySelector("#agentPass").value = ""; render(); wakeUp?.(); }
+    catch (e) { st.textContent = e.message; }
+  });
+  on("#btnAgentOff", async () => { try { A.status = await api("/api/darkly/connect", { method: "DELETE" }); } catch {} render(); });
+  refresh().then(loop);
+  setInterval(() => { if (!document.hidden && !document.querySelector("#tab-phone")?.hidden) refresh(); }, 20000);
+})();

@@ -12,6 +12,7 @@ import os from "node:os";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import * as phone from "./phone.js";
+import * as darkly from "./darkly.js";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.ROBOT_DATA || path.join(ROOT, "data");
@@ -943,6 +944,9 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
 
+    // ---- Darkly Agent: it asks her for things, she asks it things (darkly.js). Only from this phone. ----
+    if (p.startsWith("/api/darkly/")) return darkly.handle(p, req, res, { send, readBody, url });
+
     // ---- weather (Open-Meteo: free, no key) and look-ups (Wikipedia). Both need internet; neither needs an account. ----
     if (p === "/api/weather/place" && req.method === "POST") {
       const body = await readBody(req, 4096), name = String(body.name || "").trim().slice(0, 80);
@@ -1080,6 +1084,7 @@ phone.init({ dataDir: DATA, apiKeys, geminiKeys, geminiModels, timedFetch, log, 
   CLAUDE_URL: process.env.ROBOT_CLAUDE_URL || "https://api.anthropic.com/v1/messages" });
 // Listens on all interfaces so the optional remote page works; everything except /remote is refused
 // for other devices (see the isLocal check at the top of the handler).
+darkly.init({ log, hw: () => hwCache.data });
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`Darkly robot brain on http://127.0.0.1:${PORT}  (files: ${DATA})`);
   log({ kind: "boot", port: PORT });

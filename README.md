@@ -97,6 +97,13 @@ Say **"watch the room"** when you leave and **"I'm back"** when you return. In b
 - Her voice comes from Settings › Personality. The offline brain is kept to the number of sentences "how much she talks" allows.
 - `robot-doctor` ends with the last things said, which brain answered and how long it took.
 
+## Darkly Agent
+Settings › Phone › Darkly Agent links her to your Darkly Agent (its address and passcode stay in `~/.robot-darkly` on the phone). Then:
+- **In Darkly's chat** you can ask for things on the robot: "what's on the robot's shopping list", "have the robot remind me at six to call Mom", "tell her to say dinner's ready". The agent can only ask for the named actions listed in `darkly.js`. It can't open apps or tap the screen.
+- **She asks first** before anything that changes something (out loud, and Yes / No on screen), unless you've ticked "always allow" for that action. She always asks before sending notifications or location, and whenever the agent asked right after reading something off the web.
+- **Say "ask Darkly …"** to her and she puts it to the agent and reads back the answer.
+- Her app has to be open for any of it. `robot-doctor` shows whether she's linked.
+
 ## Things she just does
 These need no brain and no internet, and she answers at once:
 

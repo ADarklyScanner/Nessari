@@ -2,6 +2,20 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-04 · v0.36 · Darkly Agent and her, linked
+Darkly Agent already had a place for a phone built into it: a phone hands it a list of named things it can do, the agent asks for one by name, the phone does it and reports back. Nothing had ever filled that place. She does now.
+- **Connect it once:** Settings > Phone > Darkly Agent. Type the address you open Darkly Agent at and its passcode. They are kept in `~/.robot-darkly` on this phone and nowhere else: not in her page, not in her logs, not in the code.
+- **What Darkly can ask her for** (in its chat, say things like "what's on the robot's shopping list", "have the robot remind me at six to call Mom", "tell her to say dinner's ready", "is anyone in the room with the robot"):
+  - reads, which just happen: how she is, who she can see, what timers and reminders are set, what's on a list, a search of your notes, what she saw the last time she watched the room.
+  - things that change something, which she asks you about first, out loud and with a Yes / No on the screen: say something, ask you a question and report your answer, set a reminder or a timer, add to a list, write a note, the flashlight, her volume, music, start or stop watching the room.
+  - the phone's notifications and its location: she asks every time.
+- **"Always allow."** Each of the changing things has a switch in that same settings page, for the ones you're happy to let through without being asked. A request Darkly made right after reading something off the web is asked regardless, and she says so. That is the protection against a web page talking the agent into something.
+- **"Ask Darkly…"** Say "ask Darkly how the trades did today" and your words go to the agent's own chat; she reads the answer back. Only when you say so: her own brains can't call the agent.
+- She also sends it her battery level and the room's light every five minutes, so it can answer "is the robot charged".
+- **What this is not.** Darkly can't open apps or tap the screen: the list has nothing that drives the phone, and it can only ask for what's on the list. And this is not a second copy of Darkly Agent on this phone. One copy runs the auto-trader, and a second would trade twice.
+- With her app closed, Darkly is told so and nothing is done. Nobody else on the Wi-Fi can reach any of this.
+- Nothing in Darkly Agent had to change. Tested here against a stand-in built from Darkly Agent's real device code (`device.js`, `sensors.js`), not against your live agent. If yours was deployed before that code existed she'll say it needs redeploying.
+
 ## 2026-10-04 · v0.35 · The stick figure: hairlines, hands and feet, fidgets, and a floor that follows the phone
 - **Thinner still.** Her lines are hairlines now, about half what they were, drawn at the screen's full sharpness.
 - **Hands and feet.** Small round hands, feet that sit flat on the floor and hang when she jumps, shoulders, and legs with knees that bend where they need to, so she can sit, crouch and lift a foot.

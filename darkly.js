@@ -1,0 +1,206 @@
+// The link to Darkly Agent.
+//
+// Darkly Agent (the Railway app) was built with a place for a phone: the phone declares a list of named things it
+// can do, the agent asks for one of them by name, the phone does it and reports back. The agent never connects to
+// the phone; the phone collects its requests. This file is the phone's side of that, for the robot.
+//
+// What that gives him:
+//   - from Darkly's chat: "tell the robot to remind me at six", "what's on the robot's shopping list", "have her say
+//     dinner's ready", "is anyone in the room"
+//   - from her: "ask Darkly how the trades did today"
+//
+// What it is not, on purpose:
+//   - not remote control of the phone. Darkly can only ask for the actions listed below. It cannot open apps or tap
+//     the screen, and the list has nothing that drives the phone.
+//   - not a second copy of Darkly Agent. One copy runs the auto-trader; a second one on this phone would trade twice.
+//
+// Anything that changes something is asked of him first, on this phone, out loud and on screen, unless he has
+// ticked "always allow" for that one action here. A request the agent made right after reading something from the
+// web is always asked, whatever is ticked. That check lives here, on the phone, where the agent can't skip it.
+//
+// The address and passcode live in ~/.robot-darkly on this phone (address on the first line, passcode on the
+// second). They are never in the code, never sent to her page, and only ever sent to that address.
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+
+const FILE = process.env.ROBOT_DARKLY_FILE || path.join(os.homedir(), ".robot-darkly");
+export const DEVICE_ID = "nessari";
+const EVERY = (Number(process.env.ROBOT_DARKLY_POLL) || 30) * 1000;      // how often she collects what Darkly asked for
+
+// What she can be asked to do. "read" only reads; "write" changes something and needs his okay.
+// (Params are name -> a description for the agent. Only these are accepted.)
+export const ACTIONS = [
+  { id: "robot.status", effect: "read", description: "How the robot is right now: whether her app is open, battery, which brain she is on, whether she is watching the room, how many timers and reminders are set." },
+  { id: "robot.who_is_here", effect: "read", description: "Who the robot can see right now: how many faces, and the names of any she has been introduced to." },
+  { id: "robot.reminders", effect: "read", description: "The timers, reminders and alarms set on the robot, with their times." },
+  { id: "robot.list_read", effect: "read", description: "Read one of the lists kept on the robot (shopping, parts, to do...). Leave the name empty to get the names of all lists.", params: { list: "The list's name, e.g. shopping. Empty for all list names." } },
+  { id: "robot.notes_search", effect: "read", description: "Search the notes and voice memos kept on the robot for a few words.", params: { query: "What to look for." } },
+  { id: "robot.watch_report", effect: "read", description: "What the robot saw and heard the last time she was left watching the room: movement, people, sounds, things said." },
+  { id: "robot.notifications", effect: "read", alwaysConfirm: true, description: "The notifications showing on the robot's phone (which app, title, text). He is asked each time, because this sends their contents to the agent." },
+  { id: "robot.location", effect: "read", alwaysConfirm: true, description: "Where the robot's phone is (latitude and longitude). He is asked each time." },
+  { id: "robot.say", effect: "write", description: "Have the robot say something out loud in the room, in her voice.", params: { text: "What she should say. One to three sentences." } },
+  { id: "robot.ask", effect: "write", description: "Have the robot ask him a question out loud and report back what he answers (she listens for up to half a minute).", params: { question: "The question to ask him." } },
+  { id: "robot.remind", effect: "write", description: "Set a reminder on the robot. She says it out loud at that time and repeats until he answers.", params: { text: "What to remind him of.", when: "When, in plain words: 'at 6 pm', 'in 20 minutes', 'tomorrow at 9', 'every weekday at 7'." } },
+  { id: "robot.timer", effect: "write", description: "Start a timer on the robot.", params: { minutes: "How many minutes.", label: "Optional name, e.g. pizza." } },
+  { id: "robot.list_add", effect: "write", description: "Add things to one of the lists kept on the robot.", params: { list: "The list's name, e.g. shopping.", items: "What to add, separated by commas." } },
+  { id: "robot.note", effect: "write", description: "Write a note into the robot's notes, which he can search later by voice.", params: { text: "The note." } },
+  { id: "robot.flashlight", effect: "write", description: "Turn the robot phone's flashlight on or off.", params: { on: "true or false." } },
+  { id: "robot.volume", effect: "write", description: "Set how loud the robot is.", params: { percent: "0 to 100." } },
+  { id: "robot.music", effect: "write", description: "Play music from the robot phone's Music folder, or stop it.", params: { play: "What to play: a song, album or artist name, 'anything' for a shuffle, or 'stop'." } },
+  { id: "robot.watch", effect: "write", description: "Start or stop the robot watching the room (she goes dark and quiet and writes down what happens, with pictures of movement).", params: { on: "true to start, false to stop." } }
+];
+
+// ---- the address and passcode ----
+export function conf() {
+  try {
+    const lines = fs.readFileSync(FILE, "utf8").split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith("#"));
+    const url = (lines[0] || "").replace(/\/+$/, ""), passcode = lines[1] || "";
+    return /^https?:\/\/[^\s/]+/.test(url) && passcode ? { url, passcode } : null;
+  } catch { return null; }
+}
+export function saveConf(url, passcode) {
+  url = String(url || "").trim().replace(/\/+$/, ""); passcode = String(passcode || "").trim();
+  if (!/^https:\/\/[^\s]+$/.test(url) && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/\S*)?$/.test(url)) throw new Error("The address should start with https:// (the one you open Darkly Agent at).");
+  if (passcode.length < 4 || /\s/.test(passcode)) throw new Error("That passcode doesn't look right.");
+  fs.writeFileSync(FILE, `# Darkly Agent: address, then passcode. Stays on this phone.\n${url}\n${passcode}\n`, { mode: 0o600 });
+  try { fs.chmodSync(FILE, 0o600); } catch {}
+}
+export function forget() { try { fs.rmSync(FILE, { force: true }); } catch {} st.registered = false; st.ok = false; }
+
+const st = { ok: false, registered: false, lastOk: 0, lastError: "", toPage: [], waiters: [], pageAt: 0, inFlight: new Map(), fails: 0, readings: [], asked: 0, done: 0 };
+let deps = { log: () => {}, hw: () => null, pageState: () => ({}) }, timer = null;
+
+async function call(pathname, { method = "GET", body, ms = 15000, headers = {} } = {}) {
+  const c = conf(); if (!c) throw new Error("Darkly Agent isn't connected on this phone.");
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(c.url + pathname, { method, signal: ctl.signal, headers: { "x-agent-passcode": c.passcode, ...(body ? { "content-type": "application/json" } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) throw new Error("Darkly Agent refused the passcode.");
+    if (r.status === 404 && pathname.startsWith("/device/")) throw new Error("That Darkly Agent doesn't have the phone link yet. It needs deploying from its current code (the main branch).");
+    if (!r.ok) throw new Error(j.error || "Darkly Agent answered " + r.status);
+    return j;
+  } catch (e) { throw new Error(e.name === "AbortError" ? "Darkly Agent took too long to answer." : /fetch failed|ENOTFOUND|ECONN|EAI_AGAIN/i.test(String(e.message) + String(e.cause?.code || "")) ? "Couldn't reach Darkly Agent (no internet, or the address is wrong)." : e.message); }
+  finally { clearTimeout(t); }
+}
+
+export async function register() {
+  const r = await call("/device/register", { method: "POST", body: { deviceId: DEVICE_ID, name: "Nessari (the robot)", actions: ACTIONS.map(a => ({ params: {}, ...a })) } });
+  st.registered = true; st.ok = true; st.lastOk = Date.now(); st.lastError = ""; st.registeredAt = Date.now();
+  deps.log({ kind: "auto", where: "darkly", detail: `connected to Darkly Agent: ${r.actionCount} things it can ask her for` });
+  return r;
+}
+const report = (commandId, out) => call("/device/result", { method: "POST", body: { commandId, ...out } }).catch(e => deps.log({ kind: "error", where: "darkly", detail: "couldn't report back: " + e.message }));
+// Her page is there if it is waiting for a request right now, is in the middle of one, or asked a moment ago.
+const pageOpen = () => st.waiters.length > 0 || st.inFlight.size > 0 || Date.now() - st.pageAt < 5000;
+
+// What the server can answer by itself when her app isn't open.
+function statusOnly() {
+  const b = deps.hw()?.battery || {};
+  return { appOpen: false, note: "Her app isn't open on the phone, so she can't speak, listen or see right now.", batteryPercent: b.percentage ?? null, charging: b.status ? /charging|full/i.test(b.status) : null };
+}
+function toPage(cmd) {
+  const giveUp = why => { if (!st.inFlight.has(cmd.id)) return; clearTimeout(st.inFlight.get(cmd.id)); st.inFlight.delete(cmd.id); st.toPage = st.toPage.filter(c => c.id !== cmd.id); report(cmd.id, { ok: false, error: why }); };
+  st.inFlight.set(cmd.id, setTimeout(() => giveUp("The robot didn't answer in time."), 150000));     // (asking him can take a minute, and listening for his answer half of one)
+  setTimeout(() => { if (st.toPage.includes(cmd)) giveUp("Her app isn't open on the phone, so nothing was done."); }, 12000);   // her page never came for it
+  st.toPage.push(cmd); flush();
+}
+function flush() {
+  if (!st.toPage.length || !st.waiters.length) return;
+  const cmds = st.toPage.splice(0), w = st.waiters.shift();
+  w(cmds);
+}
+async function poll() {
+  const c = conf();
+  if (!c) { st.registered = false; st.ok = false; return 60000; }
+  try {
+    if (!st.registered || Date.now() - (st.registeredAt || 0) > 6 * 3600000) await register();
+    const r = await call(`/device/commands?deviceId=${DEVICE_ID}&max=5`);
+    if (r.ok === false) { st.registered = false; throw new Error(r.error || "the agent doesn't know this phone"); }
+    st.ok = true; st.lastOk = Date.now(); st.lastError = ""; st.fails = 0;
+    for (const cmd of r.commands || []) {
+      st.asked++;
+      deps.log({ kind: "auto", where: "darkly", detail: `Darkly asked for ${cmd.actionId}${cmd.reason ? " (" + String(cmd.reason).slice(0, 120) + ")" : ""}` });
+      if (!ACTIONS.some(a => a.id === cmd.actionId)) { report(cmd.id, { ok: false, error: "The robot doesn't have that action." }); continue; }
+      if (!pageOpen()) { report(cmd.id, cmd.actionId === "robot.status" ? { ok: true, result: statusOnly() } : { ok: false, error: "Her app isn't open on the phone, so nothing was done." }); continue; }
+      toPage(cmd);
+    }
+    await pushReadings();
+    return EVERY;
+  } catch (e) {
+    st.ok = false; if (e.message !== st.lastError) deps.log({ kind: "error", where: "darkly", detail: e.message }); st.lastError = e.message;
+    return Math.min(300000, 30000 * 2 ** Math.min(4, ++st.fails));          // not hammered while it's unreachable
+  }
+}
+// A little of what the phone senses, so the agent can answer "is the robot charged", "is it dark in there".
+let pushedAt = 0;
+async function pushReadings() {
+  if (Date.now() - pushedAt < 5 * 60000) return;
+  const out = st.readings.splice(0), hw = deps.hw(), at = new Date().toISOString();
+  const b = hw?.battery;
+  if (b && b.percentage != null) out.push({ sensor: "battery", value: b.percentage, unit: "%", at, meta: { charging: /charging|full/i.test(b.status || ""), from: "robot" } });
+  const light = Object.entries(hw?.sensors || {}).find(([n]) => /light/i.test(n))?.[1]?.[0];
+  if (light != null) out.push({ sensor: "light", value: light, unit: "lux", at, meta: { from: "robot" } });
+  if (!out.length) return;
+  pushedAt = Date.now();
+  await call("/sensor-reading", { method: "POST", body: { readings: out.slice(-20) } }).catch(() => {});
+}
+
+const loop = async () => { let wait = 60000; try { wait = await poll(); } catch {} timer = setTimeout(loop, wait); };
+const kick = (ms = 100) => { clearTimeout(timer); timer = setTimeout(loop, ms); };
+export function init(d) { deps = { ...deps, ...d }; kick(4000); }
+
+export function status() {
+  const c = conf();
+  return { configured: !!c, host: c ? new URL(c.url).host : "", connected: !!c && st.ok, lastOk: st.lastOk, lastError: st.lastError, asked: st.asked, done: st.done, actions: ACTIONS.map(a => ({ id: a.id, effect: a.effect, description: a.description, alwaysConfirm: !!a.alwaysConfirm })) };
+}
+
+// The routes her page uses (all of them only from this phone: the server refuses outside callers before this).
+export async function handle(p, req, res, { send, readBody, url }) {
+  if (p === "/api/darkly/status") return send(res, 200, status());
+  if (p === "/api/darkly/connect" && req.method === "POST") {
+    const b = await readBody(req, 4096);
+    let before = null; try { before = fs.readFileSync(FILE, "utf8"); } catch {}
+    try { saveConf(b.url, b.passcode); st.registered = false; await register(); kick(); return send(res, 200, status()); }
+    catch (e) {                                            // it didn't work: what was there before stays, a wrong passcode is not kept
+      try { if (before === null) fs.rmSync(FILE, { force: true }); else fs.writeFileSync(FILE, before, { mode: 0o600 }); } catch {}
+      st.registered = false; kick();
+      return send(res, 400, { error: e.message });
+    }
+  }
+  if (p === "/api/darkly/connect" && req.method === "DELETE") { forget(); return send(res, 200, status()); }
+  if (p === "/api/darkly/next") {                          // held open until Darkly asks for something (or 25 s pass)
+    st.pageAt = Date.now();
+    if (st.toPage.length) return send(res, 200, { commands: st.toPage.splice(0) });
+    const cmds = await new Promise(resolve => {
+      const w = c => { clearTimeout(t); resolve(c); }, t = setTimeout(() => { st.waiters = st.waiters.filter(x => x !== w); resolve([]); }, 25000);
+      st.waiters.push(w); res.on("close", () => { clearTimeout(t); st.waiters = st.waiters.filter(x => x !== w); resolve(null); });
+    });
+    st.pageAt = Date.now();
+    if (cmds === null) return;                             // her page went away
+    return send(res, 200, { commands: cmds });
+  }
+  if (p === "/api/darkly/result" && req.method === "POST") {
+    const b = await readBody(req, 64 * 1024);
+    const t = st.inFlight.get(b.commandId); if (!t) return send(res, 410, { error: "too late" });
+    clearTimeout(t); st.inFlight.delete(b.commandId); st.done++;
+    const out = b.declined ? { declined: true } : b.ok ? { ok: true, result: b.result ?? null } : { ok: false, error: String(b.error || "It didn't work.").slice(0, 900) };
+    deps.log({ kind: "auto", where: "darkly", detail: `${b.actionId || "request"}: ${b.declined ? "he said no" : b.ok ? "done" : "failed: " + out.error}` });
+    await report(b.commandId, out);
+    return send(res, 200, { ok: true });
+  }
+  if (p === "/api/darkly/ask" && req.method === "POST") {  // "ask Darkly ...": his words go to the agent's own chat
+    const b = await readBody(req, 16 * 1024), message = String(b.message || "").trim().slice(0, 2000);
+    if (!message) return send(res, 400, { error: "Ask it what?" });
+    try { const r = await call("/chat", { method: "POST", body: { message }, ms: 150000, headers: { "x-session-id": "chat" } }); return send(res, 200, { reply: String(r.reply || ""), provider: r.provider || "" }); }
+    catch (e) { return send(res, 502, { error: e.message }); }
+  }
+  if (p === "/api/darkly/readings" && req.method === "POST") {
+    const b = await readBody(req, 16 * 1024);
+    for (const r of (Array.isArray(b.readings) ? b.readings : []).slice(0, 10)) if (r && r.sensor && r.value != null) st.readings.push({ sensor: String(r.sensor), value: r.value, unit: r.unit || null, at: new Date().toISOString(), meta: { from: "robot" } });
+    st.readings = st.readings.slice(-20);
+    return send(res, 200, { ok: true });
+  }
+  return send(res, 404, { error: "unknown" });
+}

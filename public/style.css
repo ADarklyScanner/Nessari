@@ -162,3 +162,11 @@ body.stick:not(.stick-ui) #caption #heard{color:#555}
 #musicBar span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #musicBar button{padding:6px 9px;font-size:.9rem;background:transparent;border:0;min-width:0}
 body.stick:not(.stick-ui) #musicBar{background:#0a0a0a;border-color:#1c1c1c;color:#666}
+
+/* ---- Darkly Agent asking for something (agent.js): the question, with Yes and No ---- */
+#agentCard{position:fixed;left:12px;right:12px;top:calc(56px + env(safe-area-inset-top));z-index:30;background:#16101f;border:1px solid #6b3fa0;border-radius:14px;padding:14px 16px;box-shadow:0 8px 30px rgba(0,0,0,.6)}
+#agentCard p{margin:0 0 12px;font-size:16px;line-height:1.35;color:#f1e9ff}
+#agentCard div{display:flex;gap:10px}
+#agentCard button{flex:1;min-height:46px;font-size:16px}
+body.stick #agentCard{background:#0a0a0a;border-color:#333}
+#agentLog:empty{display:none}

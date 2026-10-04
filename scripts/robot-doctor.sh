@@ -130,6 +130,13 @@ done
 # --- heat: what is working right now ---
 # Three seconds of each of her programs' processor time. With nobody talking to her, the brain and the hearing
 # should read 0%: anything else is heat for nothing.
+# Darkly Agent: is she linked to it, and can she reach it
+DK=$(curl -s -m 5 http://127.0.0.1:3000/api/darkly/status 2>/dev/null)
+if echo "$DK" | grep -q '"configured":true'; then
+  DH=$(echo "$DK" | sed -n 's/.*"host":"\([^"]*\)".*/\1/p')
+  if echo "$DK" | grep -q '"connected":true'; then ok "Darkly Agent: linked to $DH"
+  else warn "Darkly Agent: set up for $DH but not reachable" "$(echo "$DK" | sed -n 's/.*"lastError":"\([^"]*\)".*/\1/p')"; fi
+else echo "  (Darkly Agent not linked; optional. Settings > Phone > Darkly Agent)"; fi
 echo "-- Heat --"
 BT=$(termux-battery-status 2>/dev/null | grep -o '"temperature": *[0-9.]*' | grep -o '[0-9.]*$')
 [ -n "$BT" ] && echo "  battery temperature: ${BT}°C (she eases off at 39, more at 42 and 45)"

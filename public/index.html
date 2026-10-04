@@ -300,6 +300,18 @@
       <div class="row"><input id="setPlace" type="text" placeholder="Your town" autocomplete="off"><button id="btnPlace" class="ghost">Set town</button></div>
       <p class="muted" id="weatherPlace"></p>
     </div>
+    <h3>Darkly Agent</h3>
+    <div class="group" id="agentBox">
+      <p class="muted" id="agentState">Not connected.</p>
+      <div id="agentForm">
+        <div class="row"><input id="agentUrl" type="url" placeholder="https://… where you open Darkly Agent" autocomplete="off"></div>
+        <div class="row"><input id="agentPass" type="password" placeholder="Its passcode" autocomplete="off"><button id="btnAgentOn" class="ghost">Connect</button></div>
+      </div>
+      <p class="muted">Connected, Darkly Agent can ask her for a fixed list of things: what's on a list, who's in the room, say this out loud, set a reminder, add to a list, play music, watch the room. It can't open apps or tap the screen. She asks you before anything that changes something, unless you tick it below; she always asks before sending notifications or the phone's location, and whenever the agent asked right after reading something off the web. And you can say "ask Darkly…" to her. The address and passcode stay on this phone.</p>
+      <div id="agentAllow" hidden></div>
+      <pre id="agentLog"></pre>
+      <button id="btnAgentOff" class="ghost" hidden>Disconnect</button>
+    </div>
     <h3>Remote control</h3>
     <div class="group">
       <label class="check"><span><b>Let another phone control her</b><small>Same Wi-Fi, with a PIN.</small></span><input id="setRemote" type="checkbox"></label>
@@ -334,6 +346,7 @@
 <script src="watch.js"></script>
 <script src="phone.js"></script>
 <script src="talk.js"></script>
+<script src="agent.js"></script>
 <script type="module" src="vision.js"></script>
 </body>
 </html>
