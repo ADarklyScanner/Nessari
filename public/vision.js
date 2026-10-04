@@ -116,7 +116,7 @@ function attention() {
   const t = Date.now(), within = (x, ms) => x && t - x < ms;
   const inTalk = (typeof talking !== "undefined" && talking) || (typeof busy !== "undefined" && busy);
   const heardAt = typeof hearState !== "undefined" ? hearState.lastHeardAt : 0, movedAt = typeof stillSince !== "undefined" ? stillSince : 0;
-  if (inTalk || within(handAt, 10000) || within(pokeAt, 15000) || within(heardAt, 20000) || within(window.lastSpokeAt, 20000) || within(faceFrom, 15000)) return "full";
+  if (inTalk || within(handAt, 10000) || within(pokeAt, 15000) || within(heardAt, 20000) || within(window.lastSpokeAt, 20000) || within(faceFrom, 15000) || within(exprAt, 3000)) return "full";
   if (within(faceAt, 12000) || within(movedAt, 4000)) return "calm";
   return "rest";
 }
@@ -231,11 +231,18 @@ function onFaces(r) {
 
 // Smaller things a face does: winks, blown kisses, raised eyebrows, yawns, puffed cheeks.
 // Each must be held for a moment (so a passing twitch doesn't count) and then has a cooldown.
-const held = {}, firedAt = {}, jawTrack = [];
-function holdFor(key, on, ms, cooldown, fire) {
+// "Held" means watched continuously: at least three looks in a row, none more than a quarter second apart.
+// When her eyes are resting (a look every third of a second, or every second) two separate glances that both
+// happen to catch the same twitch are NOT a held expression. That mistake made her announce a kiss she never
+// saw every time she started (v0.25). A first sighting makes her look closely for a few seconds instead.
+const held = {}, heldN = {}, heldLast = {}, firedAt = {}, jawTrack = [];
+let exprAt = 0;                                           // when she last caught the start of an expression
+function holdFor(key, on, ms, cooldown, fire, maxGap = 250) {   // (hands are looked at every other frame, so they pass a wider gap)
+  const t = now();
   if (!on) { held[key] = 0; return; }
-  if (!held[key]) held[key] = now();
-  else if (now() - held[key] > ms && now() - (firedAt[key] || 0) > cooldown) { firedAt[key] = now(); held[key] = now() + 1e9; fire(); }
+  if (!held[key] || t - (heldLast[key] || 0) > maxGap) { held[key] = t; heldN[key] = 1; heldLast[key] = t; exprAt = Date.now(); return; }
+  heldLast[key] = t; heldN[key]++;
+  if (t - held[key] > ms && heldN[key] >= 3 && t - (firedAt[key] || 0) > cooldown) { firedAt[key] = t; held[key] = t + 1e9; fire(); }
 }
 function faceExtras(cats, { blinkL, blinkR, jaw, smile }) {
   const pucker = score(cats, "mouthPucker"), funnel = score(cats, "mouthFunnel");
@@ -310,7 +317,7 @@ function handExtras(r) {
   const custom = matchCustom(lm);
   const sign = custom ? "custom:" + custom.name : signOf(lm, up);
   V.sign = sign;
-  if (sign && sign !== "fist" && sign !== "open" && sign !== "one_finger") holdFor("sign:" + sign, true, 450, 5000, () => V.emit("sign", { sign, custom }));
+  if (sign && sign !== "fist" && sign !== "open" && sign !== "one_finger") holdFor("sign:" + sign, true, 450, 5000, () => V.emit("sign", { sign, custom }), 550);
   for (const k of Object.keys(held)) if (k.startsWith("sign:") && k !== "sign:" + sign) held[k] = 0;
   // pointing: only the index finger out. Her eyes follow the fingertip, and she notices which way it points.
   if (sign === "one_finger") {
@@ -320,7 +327,7 @@ function handExtras(r) {
     V.pointing = { dir, x: mirrorX(tip.x), y: tip.y * 2 - 1, vx: dx / len, vy: dy / len };
     Attention.offer("finger", { x: V.pointing.x * 1.15, y: V.pointing.y * 0.95, salience: 0.7, ttl: 500, label: "his fingertip" });   // follow the fingertip
     if (dir !== pointCandidate) { pointCandidate = dir; pointSince = now(); }
-    else holdFor("point:" + dir, true, 700, 6000, () => V.emit("point", V.pointing));
+    else holdFor("point:" + dir, true, 700, 6000, () => V.emit("point", V.pointing), 550);
   } else { V.pointing = null; pointCandidate = null; for (const k of Object.keys(held)) if (k.startsWith("point:")) held[k] = 0; }
 }
 function onHands(r) {

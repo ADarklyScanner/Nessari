@@ -2,6 +2,9 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-03 · v0.25.1 · The kiss she never saw
+- Every time she started she said she'd seen you blow a kiss. That was my mistake in v0.25: to keep cool her eyes now rest between looks, and two separate glances that both caught a slightly pursed mouth counted as one "held" kiss. An expression (kiss, wink, raised brows, yawn, puffed cheeks) or a hand sign now only counts when she has watched it continuously, at least three looks in a row. When she catches the start of one while resting, she looks closely for a few seconds instead of guessing.
+
 ## 2026-10-03 · v0.25 · Cooler, a stick-figure light mode, and listening fixed in her app
 You said she installed and opened, feels a little faster, but the voice trouble is back and she still heats up fast. And you asked for a light mode: a stick figure on a black screen.
 
