@@ -156,3 +156,9 @@ body.stick:not(.stick-ui) #faceBox::placeholder{color:#3a3a3a}
 body.stick:not(.stick-ui) #faceForm button{background:#0a0a0a;border-color:#1c1c1c;color:#555}
 body.stick:not(.stick-ui) #caption{color:#777;text-shadow:none}
 body.stick:not(.stick-ui) #caption #heard{color:#555}
+
+/* ---- what's playing (jobs.js): a small bar above the chat box while her music is on ---- */
+#musicBar{position:relative;z-index:1;display:flex;align-items:center;gap:6px;max-width:92vw;margin-bottom:6px;padding:4px 6px 4px 12px;border-radius:14px;background:#140a1f;border:1px solid var(--line);font-size:.85rem;color:var(--muted)}
+#musicBar span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#musicBar button{padding:6px 9px;font-size:.9rem;background:transparent;border:0;min-width:0}
+body.stick:not(.stick-ui) #musicBar{background:#0a0a0a;border-color:#1c1c1c;color:#666}

@@ -409,6 +409,28 @@ const llamaError = t => { let msg = t; try { const j = JSON.parse(t); msg = j.er
 const refusedFields = new Set();
 let inFlight = 0;                                                        // requests the brain is working on right now
 const brainBusy = () => inFlight > 0;
+// His music: the first of the usual places that has audio files in it. Looked at again at most once a minute.
+const AUDIO_TYPES = { ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".aac": "audio/aac", ".flac": "audio/flac", ".ogg": "audio/ogg", ".opus": "audio/ogg", ".wav": "audio/wav", ".webm": "audio/webm" };
+let musicCache = { at: 0, dir: "", files: [] };
+function musicList() {
+  if (Date.now() - musicCache.at < 60000) return musicCache;
+  const places = [process.env.ROBOT_MUSIC, config().musicDir, path.join(os.homedir(), "storage", "music"), path.join(SHARED, "Music"), "/sdcard/Music", "/storage/emulated/0/Music", path.join(DATA, "music")].filter(Boolean);
+  let dir = "", files = [];
+  const walk = (d, depth) => {
+    let items = []; try { items = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const it of items) {
+      if (files.length >= 5000 || it.name.startsWith(".")) continue;
+      const full = path.join(d, it.name);
+      if (it.isDirectory()) { if (depth < 5) walk(full, depth + 1); }
+      else if (AUDIO_TYPES[path.extname(it.name).toLowerCase()]) files.push(path.relative(dir, full));
+    }
+  };
+  for (const pl of places) { dir = path.resolve(pl); files = []; walk(dir, 0); if (files.length) break; }
+  if (!files.length) dir = "";
+  musicCache = { at: Date.now(), dir, files: files.sort(), looked: places };
+  return musicCache;
+}
+
 // How hard the offline brain has been working lately (it is the biggest source of heat): [when, milliseconds, kind].
 const brainWork = [], serverSince = Date.now();
 function noteWork(ms, kind) { brainWork.push([Date.now(), ms, kind]); while (brainWork.length && Date.now() - brainWork[0][0] > 30 * 60000) brainWork.shift(); }
@@ -885,6 +907,30 @@ const server = http.createServer(async (req, res) => {
       else fs.writeFileSync(target, String(body.content ?? ""));
       log({ kind: "file", action: body.append ? "append" : "write", path: body.path });
       return send(res, 200, { ok: true });
+    }
+
+    // ---- his music: the audio files in the phone's Music folder (jobs.js plays them through her page) ----
+    if (p === "/api/music") return send(res, 200, musicList());
+    if (p === "/api/music/file") {
+      const lib = musicList(), rel = url.searchParams.get("path") || "";
+      const file = path.resolve(lib.dir || "/nonexistent", rel);
+      if (!lib.dir || !file.startsWith(lib.dir + path.sep) || !fs.existsSync(file)) return send(res, 404, { error: "No such song" });
+      const size = fs.statSync(file).size, type = AUDIO_TYPES[path.extname(file).toLowerCase()] || "application/octet-stream";
+      const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || "");
+      let start = 0, end = size - 1;
+      if (m) { if (m[1] === "") { start = Math.max(0, size - Number(m[2])); } else { start = Number(m[1]); if (m[2]) end = Math.min(end, Number(m[2])); } }
+      if (start > end || start >= size) { res.writeHead(416, { "Content-Range": `bytes */${size}` }); return res.end(); }
+      res.writeHead(m ? 206 : 200, { "Content-Type": type, "Accept-Ranges": "bytes", "Content-Length": end - start + 1, ...(m ? { "Content-Range": `bytes ${start}-${end}/${size}` } : {}) });
+      return fs.createReadStream(file, { start, end }).on("error", () => res.end()).pipe(res);
+    }
+    // ---- voice memos: the recording itself (the words go in notes/memos.md) ----
+    if (p === "/api/memo") {
+      const name = (url.searchParams.get("name") || "").replace(/[^\w.-]/g, "");
+      if (!/^[\w.-]+\.wav$/.test(name)) return send(res, 400, { error: "Which memo?" });
+      const dir = path.join(DATA, "memos"), file = path.join(dir, name);
+      if (req.method === "PUT") { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file, await readRaw(req, 16 * 1024 * 1024)); return send(res, 200, { ok: true }); }
+      if (!fs.existsSync(file)) return send(res, 404, { error: "No such memo" });
+      return send(res, 200, fs.readFileSync(file), "audio/wav");
     }
 
     // ---- room watch: the pictures she takes while he's out (watch.js); the list of what happened is an ordinary file beside them ----

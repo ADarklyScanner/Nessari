@@ -37,8 +37,11 @@
   const trigger = () => Math.max(0.002, floor * 3);
   let pre = [], rec = null, speechBlocks = 0, silentBlocks = 0, startedAt = 0, quietSince = 0, rate = 48000, idleSince = 0, sending = 0, recent = [];
   const PRE_MS = 900;                     // sound kept from before she noticed speech: the first word is in here
-  const END_MS = 1400;                    // this long with nothing said = you've finished (a breath or a "um" is shorter)
-  const MAX_MS = 25000;                   // one sentence can't run longer than this
+  let END_MS = 1400;                      // this long with nothing said = you've finished (a breath or a "um" is shorter)
+  let MAX_MS = 25000;                     // one sentence can't run longer than this
+  // For the next thing said only: wait longer before deciding it's over, and let it run longer (a voice memo).
+  H.patience = (endMs, maxMs) => { END_MS = endMs; MAX_MS = maxMs; patient = true; };
+  let patient = false;
   let preBlocks = 11;
   let recLevels = [];
   function reset() { rec = null; speechBlocks = 0; silentBlocks = 0; recLevels = []; }
@@ -57,7 +60,9 @@
     if (capture) { capture.blocks.push(new Float32Array(block)); capture.levels.push(rms); return; }   // the hearing test is recording: nothing else acts on this sound
     const loud = rms > trigger();
     if (!rec) {
-      if (!loud) floor = floor * 0.95 + rms * 0.05;                // only learn the background from quiet moments
+      // her own music is playing: the music is the room now, and a voice has to rise above it to count
+      if (window.Jobs?.musicOn?.()) floor = floor * 0.9 + rms * 0.1;
+      else if (!loud) floor = floor * 0.95 + rms * 0.05;           // only learn the background from quiet moments
       else if (rms < floor * 6) floor = floor * 0.995 + rms * 0.005;  // and creep up slowly if the room really has got noisier
       pre.push(new Float32Array(block)); if (pre.length > preBlocks) pre.shift();
       // someone started talking: two loud blocks out of the last three (a soft first syllable wobbles around the line)
@@ -82,6 +87,7 @@
       const lv = [...recLevels].sort((a, b) => a - b), level = lv.length ? lv[lv.length >> 1] : 0;
       H.lastLevel = { level, floor, quiet: level > 0 && level < Math.max(0.004, floor * 5) && floor < 0.002, noisy: floor > 0.02 };
       reset(); recent = [];
+      if (patient) { patient = false; END_MS = 1400; MAX_MS = 25000; }
       if (spoken < 280) { H.state = "listening"; try { listening = false; setFaceState("listening", !!H.oneShot); } catch {} return; }   // a click or a cough, not words
       send(blocks, sampleRate);
     }
@@ -138,6 +144,7 @@
       // A long stretch of talk that only her name could make hers (a video, the TV, a conversation across the room):
       // work out the first few seconds only. If her name isn't in them, the rest isn't worth the processor.
       const headBlocks = Math.ceil(6.5 * inRate / (blocks[0]?.length || 4096));
+      H.lastClip = { blocks, rate: inRate, at: Date.now() };          // (a voice memo keeps the recording as well as the words)
       if (blocks.length > headBlocks * 1.25 && window.onlyMyNameCounts?.()) {
         const head = await hear(blocks.slice(0, headBlocks));
         if (window.Dark?.saysName(head)) text = await hear(blocks);

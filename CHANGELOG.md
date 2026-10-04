@@ -2,6 +2,18 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-04 · v0.32 · The offline jobs: where things are, reading, step by step, memos, the rundown, music, a watch that speaks up
+You said to add everything from the list that she doesn't already have, the offline ones first. These all work with no internet, are done on the spot without her brain, and are in `public/jobs.js`. The ones that need internet or the phone's permissions come next.
+- **Where things are.** "The 10 mm socket is in the top drawer" or "I put the spare key under the mat", then any time later "where's the 10 mm socket". She says where, and when you told her. Close names work ("where are my sockets"). Things about people ("my mom is in the hospital") are left to her brain.
+- **Read it to me.** Hold a label, a letter or a page up to her camera and say "read this". She reads it aloud with the phone's own text reader. "Save that" keeps it in your notes.
+- **Step by step.** Put the steps in a list ("add drain the oil, swap the filter and fill with five quarts to the oil change list"), then "walk me through the oil change list". She reads one step and waits. "Next", "repeat", "back", "which step", "stop". You don't need her name for those while a walkthrough is on, and talk in the room that isn't one of them is ignored.
+- **Voice memos.** "Take a memo", she says "Go ahead", and whatever you say next is kept, pauses and all, up to two minutes: the words in your notes, and the recording beside it. "Read my last memo" reads it back, and "what did I say about…" finds it.
+- **The day's rundown.** "What's on today" (or "good morning"): the time and date, today's reminders and alarms, what's coming up, how many things are on each list. Settings > Behaviour can have her give it by herself once a day at a time you choose, the first time she sees or hears someone after that.
+- **Your music.** "Play some music" shuffles the audio files in the phone's Music folder; "play night drive" plays what matches a name, an album or an artist folder. "Pause", "resume", "next", "back", "louder", "quieter", "what's playing", "stop". A small bar above the chat box shows the song with the same buttons. The music drops while she talks, and to be heard over it you have to speak up over it.
+- **A watch that speaks up.** Settings > Room watch > "If someone's there": stay quiet (as before), ask who's there, or ask and then sound the alarm if nobody says "I'm back" within eight seconds. At most once a minute.
+- "What can you do" lists all of it.
+- Tested here with a few dozen phrasings in a browser, with stand-ins for the camera reader and for your music. On the phone, music needs files in the Music folder, and reading needs the text reader your install already has.
+
 ## 2026-10-04 · v0.31 · She watches the room
 - Say **"Nessari, watch the room"** when you leave (or tap Settings > Room watch > Watch the room). She gives you twenty seconds to get out, then goes dark and quiet.
 - While you're out she writes down, with the time: **movement** (and takes a picture, up to three per bout of movement); **anyone who comes into view**, by name if you've introduced them; **sounds she recognizes** (a knock, a doorbell, a dog, glass, a door); **anything that's said**; **being picked up, moved or covered**; the **lights** going on or off; the **charger** being pulled.

@@ -63,6 +63,7 @@
     const who = /^person-/.test(key) ? (String(what).match(/^(.+?) just came into view/) || [])[1] : "";
     const e = record(kind, who ? `${who} came into view` : words || mine(what), who ? { who } : {});
     if (kind === "person" || kind === "close" || kind === "moved") photo(e);
+    if (kind === "person" || kind === "moved") challenge();
   };
   // her tracker calls this with how much of the picture changed (0..1)
   W.motion = (frac, sure = false) => {
@@ -80,7 +81,30 @@
     const e = record("motion", "something moved");
     episode = { e, last: now(), shots: 1 };
     photo(e);
+    challenge();
   };
+  // If he's set it so: someone's there, and she says so. "Speak": she asks who it is. "Alarm": she asks, waits eight
+  // seconds for "I'm back", then sounds the alarm. At most once a minute.
+  let challengedAt = 0;
+  function challenge() {
+    const mode = settings.watchAlarm || "off";
+    if (mode === "off" || !W.on || now() - challengedAt < 60000) return;
+    challengedAt = now();
+    (async () => {
+      try {
+        try { window.Dark?.on && Dark.wake("someone's here"); } catch {}
+        const ask1 = mode === "alarm" ? "Who's there? Say \"I'm back\", or the alarm goes off." : "Who's there? If it's you, say \"I'm back\".";
+        record("alarm", "I asked who was there"); transcriptLine("bot", ask1); await speak(ask1); window.lastSpokeAt = now();
+        if (mode === "alarm") {
+          await sleep(8000); if (!W.on) return;
+          record("alarm", "nobody answered: I sounded the alarm");
+          for (let i = 0; i < 3 && W.on; i++) { try { Face.effect("strobe", 3); Abilities.vibrate("alarm"); await Abilities.sfx("alarm"); } catch {} }
+          if (W.on) await speak("This room is being watched, and you are being recorded.");
+        }
+        setTimeout(() => { if (W.on) try { window.Dark?.go("watching the room"); } catch {} }, 20000);
+      } catch {}
+    })();
+  }
   // something was said while she's watching
   W.heard = text => { if (W.on && now() >= armedAt) record("speech", `someone said: "${String(text).slice(0, 200)}"`); };
 
@@ -141,6 +165,7 @@
     if (sounds.length) { const c = {}; for (const e of sounds) c[e.text] = (c[e.text] || 0) + 1; parts.push("sounds I heard: " + Object.entries(c).slice(0, 4).map(([t, n]) => t.replace(/\s*\([^)]*\)/g, "") + (n > 1 ? " (" + times(n) + ")" : "")).join(", ")); }
     const speech = of("speech"); if (speech.length) parts.push(`${speech.length === 1 ? "one thing was" : speech.length + " things were"} said, ${speech.length > 1 ? "the first " : ""}at ${first(speech)}: ${speech[0].text.replace(/^someone said: /, "")}`);
     const light = of("light"); if (light.length) parts.push(light.map(e => `${e.text} at ${clock(e.t)}`).slice(0, 3).join(", "));
+    const alarms = of("alarm").filter(e => /sounded/.test(e.text)); if (alarms.length) parts.push(`I sounded the alarm ${times(alarms.length)} (${range(alarms)})`);
     const power = of("power"); if (power.length) parts.push(power.map(e => `${e.text} at ${clock(e.t)}`).slice(0, 2).join(", "));
     const pics = events.filter(e => e.photo).length || photos;
     const cap = s => s[0].toUpperCase() + s.slice(1);

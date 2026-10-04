@@ -264,6 +264,18 @@
     const familiar = (hit.seen || 0) > 8 ? " (very familiar thing)" : (hit.seen || 0) > 2 ? " (seen it before)" : "";
     return `${thing}${how}: ${hit.where}. Source: ${hit.source}, ${ago(hit.t)}. Confidence ${c.toFixed(2)}: say you're ${confWord(c)}.${familiar}`;
   }
+  // The plain version, for answering on the spot (quick jobs): exact name, then one inside the other, then the same words.
+  function whereIs(thing) {
+    let k = keyOf(thing);
+    const alias = Object.entries(world.names).find(([, n]) => keyOf(n.name) === k); if (alias) k = alias[0];
+    const squash = x => String(x).toLowerCase().replace(/[^a-z0-9]/g, "").replace(/(ers|er|es|s)$/, "");
+    let name = world.things[k] ? k : Object.keys(world.things).find(n => n.includes(k) || k.includes(n));
+    if (!name && squash(k).length > 3) name = Object.keys(world.things).find(n => squash(n).includes(squash(k)) || squash(k).includes(squash(n)));
+    if (!name) { const q = toks(k); let best = 0; for (const n of Object.keys(world.things)) { const t = toks(n); let inter = 0; for (const w of q) if (t.has(w)) inter++; const sc = q.size ? inter / Math.max(q.size, t.size) : 0; if (sc > best && sc >= 0.5) { best = sc; name = n; } } }
+    if (!name) return null;
+    const hit = world.things[name]; hit.uses = (hit.uses || 1) + 1; saveWorld();
+    return { name, where: hit.where, source: hit.source, t: hit.t, exact: name === k };
+  }
   function learnName(thing, name) {
     world.names[keyOf(thing)] = { name, t: nowMs() };
     event("user_corrected", `he calls "${thing}" "${name}"`, { source: "TOLD", salience: 0.6 });
@@ -457,6 +469,7 @@ How you think and talk:
   setTimeout(() => consolidate().catch(() => {}), 20000);
 
   window.Mind = {
+    whereIs, noteWhere,
     S, perceive, touch, event, moodImpulse, onUserSpeaking, onUserSaid, onSheSaid, onAction, context, RULES,
     distracted, glance, presenceScore, loadWorld, activeLoops, triggerLoops, addLoop, isSleeping: () => sleepMode, wake,
     tools: TOOLS, handles: n => NAMES.has(n), run, events, world: () => world

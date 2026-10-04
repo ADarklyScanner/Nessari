@@ -9,7 +9,12 @@
 (() => {
   "use strict";
   const G = typeof window !== "undefined" ? window : globalThis;
-  const Q = G.Quick = { reminders: [], ringing: null };
+  // Other files add jobs of their own (jobs.js): "before" ones get first say (a walkthrough waiting for "next", a
+  // memo waiting to be spoken), "after" ones are tried when nothing built in matched. "expecting" says whether a
+  // sentence is an answer she's waiting for, so it counts as said to her without her name.
+  const Q = G.Quick = { reminders: [], ringing: null, before: [], after: [], expecting: [], capturing: [] };
+  Q.expects = text => Q.expecting.some(f => { try { return f(text); } catch { return false; } });
+  Q.wantsAll = () => Q.capturing.some(f => { try { return f(); } catch { return false; } });
   const pad = n => String(n).padStart(2, "0");
 
   // ============================== numbers said as words ==============================
@@ -341,6 +346,7 @@
     if (!loaded) await loadReminders();
     const text = clean(raw), low = text.toLowerCase(), now = Date.now();
     let m;
+    for (const job of Q.before) { const r = await job(text, low, raw); if (r) return r; }
 
     // ---- he's answering her "When?" ----
     if (pending && now < pending.until) {
@@ -462,9 +468,11 @@
 
     // ---- what can you do ----
     if (/^(?:what can you (?:do|help (?:me )?with)|what do you do|what are you good for|help|what are your (?:skills|abilities))$/.test(low))
-      return "Right away, with or without internet: timers, reminders and alarms; the time and date; sums and unit conversions; shopping and to-do lists; taking a note and finding it again; the flashlight. With my eyes: reading text, telling who's here, naming what I see. And you can just talk to me.";
+      return "Right away, with or without internet: timers, reminders and alarms; the time and date; sums and unit conversions; lists, and walking you through one step by step; notes and voice memos, and finding them again; where you left things; reading out whatever you hold up; your music; a rundown of your day; the flashlight; and watching the room while you're out. And you can just talk to me.";
+    for (const job of Q.after) { const r = await job(text, low, raw); if (r) return r; }
     return null;
   };
+  Q.clean = clean; Q.lists = { read: readList, write: writeList, name: listName, say: sayList }; Q.yours = yours;
 
   // "christmas", "friday", "october 31st", "the 15th", "tomorrow" -> midnight of that day (the next one coming), or null
   function dayNamed(s, now, pastOk = false) {

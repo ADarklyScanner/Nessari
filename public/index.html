@@ -204,6 +204,7 @@
   <div class="tab" id="tab-watch" hidden>
     <div class="row"><button id="watchToggle">Watch the room</button></div>
     <p class="muted" id="watchState"></p>
+    <label class="pick"><span><b>If someone's there</b><small>What she does when something moves or someone comes into view.</small></span><select id="setWatchAlarm"><option value="off">Write it down, stay quiet</option><option value="speak">Ask who's there</option><option value="alarm">Ask, then sound the alarm if nobody says "I'm back"</option></select></label>
     <label class="pick"><span><b>Which watch</b></span><select id="watchPick"></select></label>
     <div id="watchList"></div>
     <div class="row"><button id="watchDelete" class="ghost danger">Delete this watch and its pictures</button></div>
@@ -273,6 +274,8 @@
       <label class="pick"><span><b>Talks on her own</b><small>With an online brain each time costs a little, so "A lot" costs more.</small></span><select id="setAuto"><option value="off">Never</option><option value="rare">Rarely (every 15 to 30 minutes)</option><option value="normal">Sometimes (every 5 to 12 minutes)</option><option value="chatty">A lot (every 2 to 5 minutes)</option></select></label>
       <label class="check"><span><b>React to things</b><small>Touches, being picked up, the charger, lights, battery, someone walking in.</small></span><input id="setReact" type="checkbox"></label>
       <label class="check"><span><b>Quiet at night</b><small>11 PM to 7 AM.</small></span><input id="setNight" type="checkbox"></label>
+      <label class="pick"><span><b>Daily rundown at</b><small>Once a day, the first time she sees or hears someone after this time: the date, today's reminders, what's on your lists. Leave empty for never. You can also just ask: "what's on today".</small></span><input id="setRundownAt" type="time"></label>
+      <label class="check"><span><b>"Good morning" gets the rundown</b><small>Off: a plain "good morning" is just a greeting.</small></span><input id="setRundownOnMorning" type="checkbox"></label>
     </div>
   </div>
 
@@ -315,6 +318,7 @@
 <script src="app.js"></script>
 <script src="stick.js"></script>
 <script src="quick.js"></script>
+<script src="jobs.js"></script>
 <script src="watch.js"></script>
 <script type="module" src="vision.js"></script>
 </body>

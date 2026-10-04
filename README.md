@@ -99,7 +99,14 @@ These need no brain and no internet, and she answers at once:
 - **Notes:** "note that the oil filter is a 26300-35505", later "what did I say about the oil filter".
 - **Flashlight:** "flashlight on".
 
-Everything else goes to her brain. The code is `public/quick.js`.
+- **Where things are:** "the 10 mm socket is in the top drawer", later "where's the 10 mm socket".
+- **Read it to me:** hold something up and say "read this"; "save that" keeps it.
+- **Step by step:** "walk me through the oil change list", then "next", "repeat", "back".
+- **Voice memos:** "take a memo", then talk; "read my last memo".
+- **The day's rundown:** "what's on today", or by herself at a set time (Settings > Behaviour).
+- **Music:** "play some music", "play <name>", "pause", "next", "louder" (files in the phone's Music folder).
+
+Everything else goes to her brain. The code is `public/quick.js` and `public/jobs.js`.
 
 ## Things she can do
 
