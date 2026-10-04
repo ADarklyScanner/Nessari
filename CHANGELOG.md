@@ -2,6 +2,9 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-03 · v0.22.2 · Termux button removed
+- The Termux button on her face is gone. Chrome was sending it to the Play Store instead of opening Termux.
+
 ## 2026-10-03 · v0.22.1 · She notices when Chrome won't let her hear or see
 Your check-up showed the cause of the voice trouble: Chrome was refusing her the microphone ("not-allowed", "Permission denied"). Nothing in her listening code can get around that, so now she spots it and helps you fix it.
 - She checks whether Chrome allows her page the microphone and camera. If Chrome hasn't decided, a button appears on her face: "Tap here so I can hear and see you". One tap and Chrome asks. Choose "Allow while visiting the site"; "Only this time" runs out and she goes deaf again.

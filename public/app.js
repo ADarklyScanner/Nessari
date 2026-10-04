@@ -1894,9 +1894,6 @@ $("#muteBtn").onclick = () => {
   if (settings.muted) speechSynthesis.cancel();
 };
 renderMute(); Abilities.setMuted(!!settings.muted);
-$("#openTermux").onclick = () => {
-  location.href = "intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.termux;end";
-};
 $("#closePanel").onclick = () => { $("#panel").hidden = true; document.body.classList.remove("panel-open"); };
 $$("#tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
 function showTab(name) {
