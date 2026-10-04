@@ -125,7 +125,7 @@
 
   // Sentences are worked out one after another, in the order they were said, while she keeps listening for the next.
   let chain = Promise.resolve();
-  function send(blocks, inRate) { sending++; const lv = H.lastLevel || {}; chain = chain.then(() => work(blocks, inRate, lv)).catch(e => console.error(e)).then(() => { sending--; }); }
+  function send(blocks, inRate) { sending++; const lv = { ...(H.lastLevel || {}), t1: Date.now(), t0: Date.now() - blocks.reduce((n, b) => n + b.length, 0) / inRate * 1000 }; chain = chain.then(() => work(blocks, inRate, lv)).catch(e => console.error(e)).then(() => { sending--; }); }
   async function work(blocks, inRate, lv) {
     H.state = "working";
     try { if (!rec) $("#heard").textContent = "(working out what you said…)"; } catch {}

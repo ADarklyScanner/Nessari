@@ -137,6 +137,26 @@
   async function refresh() { try { A.status = await api("/api/darkly/status"); } catch {} render(); if (A.status?.configured) wakeUp?.(); return A.status; }
   A.refresh = refresh; A.run = run;
 
+  // ---- "are you connected to Darkly?" : answered from what is actually the case, not from a brain's guess ----
+  // (he may call it by the name in its address, too: "referral market")
+  const nick = () => String(A.status?.host || "").split(".")[0].replace(/-(?:production|prod|staging|app)$/i, "").replace(/-/g, " ").trim();
+  A.about = () => {
+    const s = A.status || {};
+    if (!s.configured) return "No. Darkly Agent isn't linked on this phone yet. It's in Settings, Phone, Darkly Agent: its address and its passcode.";
+    if (!s.connected) return `It's set up, but I can't reach it right now${s.lastError ? ": " + s.lastError.replace(/\.$/, "") : ""}.`;
+    return `Yes, I'm linked to Darkly Agent${nick() && !/^\d/.test(nick()) ? ", the one at " + nick() : ""}. Say "ask Darkly" and what you want, and I'll pass it on and read you the answer. It can ask me for things too, and I check with you before I do anything that changes something.`;
+  };
+  // one line for her brains, so they don't deny knowing it
+  A.line = () => A.status?.configured ? `You're linked to Darkly Agent${nick() ? ` (he may also call it "${nick()}")` : ""}, his own assistant app that runs his trading, leads and schedules. When he says "ask Darkly ...", that is passed on for you and the answer comes back; you can't call it yourself, and you don't know what it knows. It can ask you to do things, and you check with him first.` : "";
+  if (window.Quick) Quick.before.push(async (text, low) => {
+    const name = `(?:the )?(?:dark ?l(?:y|ey|ee|ie)(?: agent)?|my agent|the agent${nick() ? "|" + nick().replace(/[^a-z0-9 ]/gi, "") : ""})`;
+    if (new RegExp(`^(?:are you|you|is it|are we) (?:still )?(?:connected|linked|hooked up|talking|paired|synced)(?: up)? (?:to|with) ${name}\\b.*$`, "i").test(low)
+      || new RegExp(`^(?:do you know|can you (?:talk to|reach|use|see)|what(?:'s| is)|what about|have you got|do you have) ${name}\\b.*$`, "i").test(low)
+      || /^(?:or|and|what about|how about) (?:the |my )?[a-z']+(?: [a-z']+){0,2}\??$/.test(low) && !/\b(?:we|i|you|it|could|should|can|get|is|are|do|go)\b/.test(low) && Date.now() - askedAboutAt < 60000) { askedAboutAt = Date.now(); await refresh(); return A.about(); }   // ("or referral market?" right after)
+    return null;
+  });
+  let askedAboutAt = 0;
+
   // ---- "ask Darkly ..." ----
   // the agent writes for a screen (headings, bullets, bold); she reads it out as sentences
   const plain = s => String(s).replace(/```[\s\S]*?```/g, " ").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[*_#`>|]+/g, "").split(/\n+/).map(l => l.replace(/^\s*(?:[-•]|\d+[.)])\s+/, "").trim()).filter(Boolean)

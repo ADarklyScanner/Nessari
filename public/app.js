@@ -412,13 +412,18 @@ const lookedAtMe = () => { const V = window.Vision; return !!(V?.available && se
 // question, his answer has 45 seconds and doesn't use one of the three up. Ten in a row at most without her name
 // or a look, so a TV can't keep her going all evening.
 const followingUp = () => convo.open && convo.chain < 10 && (convo.asked ? Date.now() - (window.lastSpokeAt || 0) < 45000 : convo.follows < 3 && Date.now() - (window.lastSpokeAt || 0) < 25000);
-function meantForMe(text) {
+function meantForMe(text, how = {}) {
   if (settings.attend === "all") return "all";
   if (window.Quick?.ringing && Quick.isAck(text)) return "alarm";          // "okay", "stop", "snooze" while something is ringing
   if (window.Quick?.expects(text)) return "expected";                     // "next" in a walkthrough, "pause" while music plays, the memo he's dictating
   if (window.Dark?.saysName(text)) { convo.open = true; convo.follows = 0; convo.chain = 0; return "name"; }
-  if (!document.hidden && lookedAtMe()) { convo.open = true; convo.follows = 0; convo.chain = 0; return "look"; }
-  if (followingUp()) { if (!convo.asked) convo.follows++; convo.chain++; return "follow"; }
+  // Someone looking at her: theirs to say, unless she watched their mouth stay shut the whole time it was being said
+  // (he's looking at her while the TV talks).
+  const seen = !document.hidden && settings.vision && window.Vision?.available && Vision.faces > 0;
+  const moved = seen && how.t0 && Vision.mouthMoved ? Vision.mouthMoved(how.t0, how.t1) : null;
+  if (moved === false) how.shut = true;
+  if (!document.hidden && lookedAtMe() && moved !== false) { convo.open = true; convo.follows = 0; convo.chain = 0; return "look"; }
+  if (followingUp() && moved !== false) { if (!convo.asked) convo.follows++; convo.chain++; return "follow"; }
   convo.open = false; return "";
 }
 // (for her hearing: when only her name could make a sentence hers, a long one needn't be worked out to the end)
@@ -427,8 +432,8 @@ function onHeard(text, conf = 1, how = {}) {
   // Watching the room (watch.js): what's said is written down, not answered. "I'm back" (or her name) gets through.
   if (window.Watch?.on && !how.direct && !Watch.isStop(text) && !window.Dark?.saysName(text) && !(window.Quick?.ringing && Quick.isAck(text))) { Watch.heard(text); return; }
   if (settings.listen === "always" && !settings.wake.trim() && !how.direct && !(window.Watch?.on && Watch.isStop(text))) {
-    const why = meantForMe(text);
-    if (!why) { logEvent("auto", { where: "ears", detail: "heard, but not said to her: " + text.slice(0, 80) }); return; }
+    const why = meantForMe(text, how);
+    if (!why) { logEvent("auto", { where: "ears", detail: `heard, but not said to her${how.shut ? " (he was looking, but his mouth didn't move)" : ""}: ` + text.slice(0, 80) }); return; }
   }
   if (settings.listen === "always" && settings.wake.trim()) {
     const w = settings.wake.trim().toLowerCase();
@@ -1114,6 +1119,7 @@ Your trick book (do_trick; "random" for a surprise): ${window.Tricks?.summary() 
 Morning you're groggy, late at night you're quieter and weirder.
 ${window.Talk?.ONLINE_RULE || ""}
 ${window.Mind?.RULES || ""}`;
+  const agentLine = window.Agent?.line?.() || "";
   // Both brains reuse work when the start of the prompt stays the same (offline: llama's
   // cache, Claude: prompt caching, billed at a fraction of the price). So things that change
   // every second (sensors, clock) are NOT in here; they ride along at the end of your message.
@@ -1126,13 +1132,13 @@ ${window.Mind?.RULES || ""}`;
   // phone's measured speed). The rules, the body and how she talks always go in whole; her personality gets most of
   // what's left, and memory gets the rest, newest notes first to be kept.
   if (offline && status.localRoom) {
-    const left = Math.max(500, status.localRoom - rules.length - voice.length - bodyNow.length - tail.length - 120);
+    const left = Math.max(500, status.localRoom - rules.length - agentLine.length - voice.length - bodyNow.length - tail.length - 120);
     const cut = (t, n) => { if (t.length <= n) return t; const c = t.slice(0, n), e = Math.max(c.lastIndexOf(". "), c.lastIndexOf("\n")); return (e > n * 0.6 ? c.slice(0, e + 1) : c).trim(); };
     who = cut(who, Math.max(400, Math.floor(left * (mem.length > 40 ? 0.6 : 1))));
     const room = Math.max(0, left - who.length);
     if (mem.length > room) { const lines = mem.split("\n"); let out = []; let n = 0; for (let i = lines.length - 1; i >= 0 && n + lines[i].length + 1 <= room; i--) { out.unshift(lines[i]); n += lines[i].length + 1; } mem = out.join("\n").trim() || "(nothing that fits right now)"; }
   }
-  return `${who}\n${voice ? "\n" + voice + "\n" : ""}\n## Rules\n${rules}\n${tail}\n\n## Your body right now\n${bodyNow}${recent ? "\n\n## The last few times you two talked\n" + recent : ""}\n\n## What you know and remember\n${mem}`;
+  return `${who}\n${voice ? "\n" + voice + "\n" : ""}\n## Rules\n${rules}${agentLine ? "\n" + agentLine : ""}\n${tail}\n\n## Your body right now\n${bodyNow}${recent ? "\n\n## The last few times you two talked\n" + recent : ""}\n\n## What you know and remember\n${mem}`;
 }
 
 function quickSenses() {
@@ -1466,7 +1472,8 @@ async function askLocalNow(userText, { lively = false, temperature } = {}) {
   const msgs = [{ role: "system", content: systemPrompt(true) }, ...localWindow(userContent.length), { role: "user", content: userContent }];
   let text;
   // her own chatter isn't streamed: it gets checked for repeats before she says it
-  if (lively) ({ text } = await api("/api/local", { method: "POST", signal: askAbort?.signal, body: JSON.stringify({ messages: msgs, max_tokens: 120, lively, temperature }) }));
+  if (lively) ({ text } = await api("/api/local", { method: "POST", signal: askAbort?.signal, body: JSON.stringify({ messages: msgs, max_tokens: 48, lively, temperature }) }));
+  if (lively && window.Talk) text = Talk.aside(text);     // one short sentence to him, or nothing
   else {
     try { text = await askLocalStreaming(msgs, userText); localSpoke = true; }
     catch (e) { if (e.final || e.name === "AbortError") throw e; ({ text } = await api("/api/local", { method: "POST", signal: askAbort?.signal, body: JSON.stringify({ messages: msgs, max_tokens: 220 }) })); }
@@ -1633,6 +1640,7 @@ async function ask(userText, opts = {}) {
   else if (reply) await speak(reply);
   if (reply) window.lastSpokeAt = Date.now();
   if (reply && !failed) convo.asked = /\?["')\]]*\s*$/.test(reply);       // she asked him something: his answer is for her
+  if (opts.auto && reply && !failed && convo.asked) { convo.open = true; convo.follows = 0; }     // (also when she asked out of the blue)
   if (real && reply && !failed) window.Talk?.after(userText, reply);
   if (gen === askGen) styleOnce = null;
 }
@@ -1898,7 +1906,12 @@ async function speakUp(prompt, note, topic = "idle", kind = "react") {
   if (!canSpeakUp()) return false;
   if (window.Variety?.shouldStayQuiet(topic)) { Face.gesture(Math.random() < 0.5 ? "side_eye_left" : "eye_roll"); logEvent("auto", { detail: "stayed quiet (said enough about " + topic + " today): " + note }); return false; }
   logEvent("auto", { detail: note });
-  const guide = window.Variety ? window.Variety.guide(topic, kind) : "";
+  // The small offline brain was being handed a tone, an angle, a list of things already said and "be original" on top
+  // of the event, and answered with forty seconds of word salad about "him" and people called Bob. It gets the
+  // event and one plain instruction instead. (The check for repeating herself still runs afterwards.)
+  const small = settings.chatter !== "brain" && status.local;
+  const guide = small ? `\nSay ONE short sentence about it, to him, under 15 words. Talk to him as "you", never about "him". No names you weren't given. Plain words. If it isn't worth a remark, reply [quiet].`
+    : window.Variety ? window.Variety.guide(topic, kind) : "";
   await ask(prompt.replace(/\)\s*$/, "") + guide + ")", { quiet: true, auto: true, note, topic });
   lastTalk = Date.now();
   return true;

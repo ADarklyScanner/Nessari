@@ -2,6 +2,15 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-04 · v0.37 · What the check-up showed
+Your check-up's "What was said" section showed three things going wrong. Her answers to you (from Claude) were fine; these were not.
+- **She said she'd never heard of Darkly Agent, while linked to it.** Nothing had told her brains about the link. Now "are you connected to Darkly" (or "…to referral market", the name in its address) is answered from the actual state of the link, not by a brain guessing, and her brains are told about it in one line.
+- **Her own remarks were forty seconds of word salad.** "The rhythm has changed… he's not here to witness another dramatic exit from stationary bliss", and someone called Bob. Those come from the small offline brain, which was being handed a tone, an angle, a list of things already said and "be original" on top of what had just happened. Now it gets the event and one plain instruction: one short sentence, to you, under fifteen words. It is stopped after about a third of the words it used to be allowed, and what comes back is only said if it is a finished sentence or two, short, and talking to you rather than about "him". Anything else, she says nothing. Each of those remarks was costing 26 to 43 seconds of the processor (most of the 155 seconds your check-up showed); they should now take a few.
+- **She answered the TV.** "You've got food, you can put it in the chicken right there" got through because you were looking at her when it was said, and someone looking at her counted as them talking to her. She now also watches the mouth: if she can see you and your mouth didn't move while the sentence was said, it isn't yours, for the "looking at her" rule and for the follow-ups after she speaks. When she can't see well enough to tell, it works as before. Her name always works.
+- When she asks you something out of the blue, your answer now counts without her name.
+- The check-up's first line used to say things like "Beep boop, human friend! I love taking selfies!" That was the speed test's own made-up toy robot, not her. The test now asks a plain question and is labelled as a speed test.
+- Tested here by running your phone's actual lines through the new filter (all four are dropped), and the rest with stand-ins. The mouth check has not been tried on a real face.
+
 ## 2026-10-04 · v0.36 · Darkly Agent and her, linked
 Darkly Agent already had a place for a phone built into it: a phone hands it a list of named things it can do, the agent asks for one by name, the phone does it and reports back. Nothing had ever filled that place. She does now.
 - **Connect it once:** Settings > Phone > Darkly Agent. Type the address you open Darkly Agent at and its passcode. They are kept in `~/.robot-darkly` on this phone and nowhere else: not in her page, not in her logs, not in the code.

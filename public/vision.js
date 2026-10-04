@@ -10,6 +10,14 @@ const V = window.Vision = {
   emit(ev, data) { for (const fn of this.listeners[ev] || []) { try { fn(data); } catch (e) { console.error(e); } } }
 };
 const now = () => performance.now();
+const jawLog = [];
+// Did the face she was watching move its mouth between these two moments? true / false, or null when she wasn't
+// looking often enough to say (so the question stays open rather than being answered wrongly).
+V.mouthMoved = (t0, t1) => {
+  const s = jawLog.filter(([t]) => t >= t0 - 400 && t <= t1 + 400).map(x => x[1]);
+  if (s.length < 4) return null;
+  return Math.max(...s) - Math.min(...s) > 0.05;
+};
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const BASE = "./vendor/mediapipe/";
 
@@ -260,6 +268,8 @@ function faceExtras(cats, { blinkL, blinkR, jaw, smile }) {
   jawTrack.push([now(), jaw]); while (jawTrack.length && now() - jawTrack[0][0] > 1200) jawTrack.shift();
   let jmin = 1, jmax = 0, flips = 0, dirJ = 0; for (let k = 1; k < jawTrack.length; k++) { const v = jawTrack[k][1], d = v - jawTrack[k - 1][1]; jmin = Math.min(jmin, v); jmax = Math.max(jmax, v); if (Math.abs(d) > 0.03) { const s = Math.sign(d); if (dirJ && s !== dirJ) flips++; dirJ = s; } }
   V.mouthMoving = jawTrack.length > 4 && jmax - jmin > 0.1 && flips >= 2;
+  // ...and a longer record by the clock, because a sentence is only worked out a few seconds after it was said
+  jawLog.push([Date.now(), jaw]); while (jawLog.length && Date.now() - jawLog[0][0] > 40000) jawLog.shift();
   if (V.mouthMoving) V.mouthMovedAt = now();
   V.faceDetail = { winking: blinkL > 0.6 !== blinkR > 0.6, pucker: pucker > 0.6, browsUp: browsUp > 0.6, jawOpen: jaw > 0.6 };
 }

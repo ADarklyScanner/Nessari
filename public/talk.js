@@ -67,6 +67,21 @@ ${ex}`;
     const base = [1, 1, 2, 3, 5, 9][Math.max(1, Math.min(5, p?.traits?.talk ?? 3))];
     return /\b(?:story|explain|tell me (?:about|more|everything)|describe|how (?:do|does|did|to|come)|why\b|what happened|in detail|go on|keep going|poem|joke|rant|the whole)\b/i.test(asked) ? Math.max(base, 6) : base;
   };
+  // One of her own remarks, from the offline brain: the first sentence or two, short, said to him. A run-on, or a
+  // line about "him" in the third person (or about herself as "the robot"), isn't said at all.
+  T.aside = raw => {
+    const mood = (String(raw).match(/\[mood:[a-z]+\]/i) || [""])[0], quiet = /\[quiet\]/i.test(raw);
+    let t = T.tidy(String(raw).replace(/\[[^\]]*\]/g, " ").replace(/\s+/g, " ").trim());
+    if (quiet || !t) return "[quiet]";
+    const parts = t.split(/(?<=[.!?…]["')\]]*)\s+(?=[A-Z"'\d(])/).filter(Boolean);       // (not at "..." carrying on in lower case)
+    let out = parts[0] || "";
+    if (out.split(/\s+/).length < 3 && !parts[1]) return "[quiet]";
+    if (parts[1] && /[.!?…]["')\]]*$/.test(parts[1]) && (out + " " + parts[1]).length <= 130) out += " " + parts[1];
+    if (!/[.!?…]["')\]]*$/.test(out)) return "[quiet]";                 // it ran out of room mid-sentence
+    if (out.length > 170 || out.split(/\s+/).length > 30) return "[quiet]";
+    if (/\b(?:he|him|his|he's|he'd|he'll)\b/i.test(out) || /\b(?:the|my|this) (?:human|user|owner|robot)\b/i.test(out)) return "[quiet]";
+    return (mood ? mood + " " : "") + out;
+  };
   T.countSentences = t => (String(t).match(/[.!?…]+["')\]]*(?:\s|$)/g) || []).length;
 
   /* ============================== time, and last time ============================== */

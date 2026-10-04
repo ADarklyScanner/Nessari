@@ -321,9 +321,9 @@ function cpuTemps() {
 function localSampling(body) {
   const lively = body.lively ? 1 : 0;                  // spontaneous lines get more variety than answers to questions
   return {
-    temperature: Math.min(1.3, Number(body.temperature) || (lively ? 1.0 : 0.8)),
+    temperature: Math.min(1.3, Number(body.temperature) || (lively ? 0.85 : 0.8)),
     top_p: 0.95, min_p: 0.05, top_k: 80,                // (0 would mean "weigh every word in the vocabulary": a sort of 128,000 numbers for each token written)
-    repeat_penalty: 1.12, repeat_last_n: 512, presence_penalty: lively ? 0.5 : 0.25, frequency_penalty: lively ? 0.3 : 0.1,
+    repeat_penalty: 1.12, repeat_last_n: 512, presence_penalty: lively ? 0.3 : 0.25, frequency_penalty: lively ? 0.15 : 0.1,   // (pushed harder than this, a 3B model stops repeating itself by ceasing to make sense)
     dry_multiplier: 0.8, dry_base: 1.75, dry_allowed_length: 2, dry_penalty_last_n: 1024,
     seed: Math.floor(Math.random() * 2 ** 31)
   };

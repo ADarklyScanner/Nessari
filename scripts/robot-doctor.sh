@@ -31,11 +31,11 @@ if [ "$BH" = 200 ]; then
   # a real question, through her server (the same path she uses), long enough to time how fast the brain reads
   T0=$(date +%s)
   OUT=$(curl -s -m 200 http://127.0.0.1:3000/api/local -H 'content-type: application/json' \
-    -d '{"messages":[{"role":"system","content":"You are a small robot named Nessari who lives in an old phone. You are curious, a little cheeky, and you like short answers. You can see with a camera, hear with a microphone, and you remember the people you meet. When someone greets you, greet them back in your own way. Keep every answer to one short sentence."},{"role":"user","content":"Say hello and tell me one thing you like."}],"max_tokens":32}')
+    -d '{"messages":[{"role":"system","content":"This is a speed test of a small language model running on a phone. It is not a conversation and there is no character to play. The text below is long enough to time how fast the model reads: a kettle boils water, a clock tells the time, a lamp gives light, a door opens and closes, a road goes from one town to the next, and rain falls from clouds. Answer the question in one short plain sentence."},{"role":"user","content":"What do people use an umbrella for?"}],"max_tokens":32}')
   T=$(( $(date +%s) - T0 ))
   RES=$(printf '%s' "$OUT" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s),t=j.timings||{};if(j.text&&j.text.trim())console.log(["OK",j.text.replace(/\s+/g," ").trim().slice(0,70),Math.round(t.readPerSec||0),Math.round(t.writePerSec||0)].join("\t"));else console.log("ERR\t"+String(j.error||s).slice(0,220))}catch{console.log("ERR\t"+(s.slice(0,220)||"no reply from her server"))}})' 2>/dev/null)
   if [ "$(printf '%s' "$RES" | cut -f1)" = OK ]; then
-    ok "Offline brain answers (${T}s): $(printf '%s' "$RES" | cut -f2)"
+    ok "Offline brain answers a test question (${T}s; a speed test, not her voice): $(printf '%s' "$RES" | cut -f2)"
     RS=$(printf '%s' "$RES" | cut -f3); WS=$(printf '%s' "$RES" | cut -f4)
     [ -f "$DIR/data/.brain-model" ] && echo "   model: $(basename "$(cat "$DIR/data/.brain-model")")"
     if [ "${RS:-0}" -gt 0 ]; then
