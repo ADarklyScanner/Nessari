@@ -171,7 +171,11 @@ function startListening() {
       hearState.lastError = ev.error; hearState.lastErrorAt = Date.now(); srFails++;
       // Don't fail silently: say what's wrong where he can see it.
       $("#heard").textContent = "(can't listen: " + (SR_WHY[ev.error] || ev.error) + ")";
-      if (ev.error === "not-allowed") window.onMicResult(false, { name: "NotAllowedError" });
+      if (ev.error === "not-allowed") {
+        // The microphone itself opens fine (she hears bangs), so it's Google's speech service that's refused it.
+        if (perms.micOk) { window.srBroken = true; perms.srBlocked = true; updatePermBtn(); if (window.Hearing?.available()) netFail = true; }
+        else window.onMicResult(false, { name: "NotAllowedError" });
+      }
       // Any real failure of Google's recognizer: carry on with the phone's own hearing if it's installed.
       if (ev.error !== "network" && ev.error !== "service-not-allowed" && window.Hearing?.available()) { netFail = true; Hearing.preferOffline(10); }
     }
@@ -197,7 +201,7 @@ function startListening() {
 }
 // What went wrong with listening, in words (shown under her face and on the Status tab).
 const SR_WHY = {
-  "not-allowed": "Chrome isn't allowed to use the microphone. In Chrome: the icon left of the address > Permissions > Microphone > Allow",
+  "not-allowed": "Google's speech service (or Chrome) isn't allowed to use the microphone",
   "audio-capture": "the microphone is busy or didn't open",
   "network": "Google's speech service needs the internet",
   "service-not-allowed": "Google's speech service isn't available right now",
@@ -242,7 +246,11 @@ function updatePermBtn() {
   // Chrome says yes but opening it was refused anyway: the block is in Android's settings for Chrome
   const android = [perms.mic === "granted" && perms.micFail && "microphone", perms.cam === "granted" && perms.camFail && "camera"].filter(Boolean);
   btn.classList.toggle("ask", !blocked.length && !android.length);
-  if (blocked.length) { btn.hidden = false; btn.dataset.kind = "blocked"; btn.dataset.what = blocked.join(" and "); btn.textContent = `Chrome is blocking my ${blocked.join(" and ")}. Tap here to fix it.`; }
+  if (!blocked.length && !android.length && !ask.length && perms.srBlocked) {
+    btn.hidden = false; btn.dataset.kind = "google"; btn.dataset.what = "microphone"; btn.classList.remove("ask");
+    btn.textContent = window.Hearing?.available() ? "Google's speech service is refused the microphone, so I'm using the phone's own hearing. Tap for the fix." : "Google's speech service is refused the microphone. Tap for the fix.";
+  }
+  else if (blocked.length) { btn.hidden = false; btn.dataset.kind = "blocked"; btn.dataset.what = blocked.join(" and "); btn.textContent = `Chrome is blocking my ${blocked.join(" and ")}. Tap here to fix it.`; }
   else if (android.length) { btn.hidden = false; btn.dataset.kind = "android"; btn.dataset.what = android.join(" and "); btn.textContent = `Android isn't letting Chrome use the ${android.join(" and ")}. Tap here to fix it.`; }
   else if (ask.length) { btn.hidden = false; btn.dataset.kind = "ask"; btn.textContent = `Tap here so I can ${ask.join(" and ")} you`; }
   else btn.hidden = true;
@@ -259,8 +267,14 @@ async function askPerms() {
   updatePermBtn();
 }
 function showPermHelp(kind, what) {
-  $("#permHelpTitle").textContent = kind === "android" ? `Android isn't letting Chrome use the ${what}` : `Chrome is blocking my ${what}`;
-  $("#permHelpBody").innerHTML = kind === "android"
+  $("#permHelpTitle").textContent = kind === "google" ? "Google's speech service can't use the microphone" : kind === "android" ? `Android isn't letting Chrome use the ${what}` : `Chrome is blocking my ${what}`;
+  $("#permHelpBody").innerHTML = kind === "google"
+    ? `<p>My microphone works (I hear bangs and knocks), but turning speech into words is done by the <b>Google</b> app, and Android refused it the microphone. Until it's fixed I use the phone's own hearing, which is slower but needs nothing from Google.</p>
+       <ol><li>Open the phone's <b>Settings</b> &gt; <b>Apps</b> &gt; <b>Google</b> &gt; <b>Permissions</b> &gt; <b>Microphone</b> &gt; <b>Allow only while using the app</b>.</li>
+       <li>If the Google app is switched off ("Disabled"), tap <b>Enable</b>.</li>
+       <li>Also check <b>Settings</b> &gt; <b>Apps</b> &gt; <b>Speech Recognition &amp; Synthesis</b> (also called Speech Services by Google) has the microphone too.</li>
+       <li>Come back here and tap the button below.</li></ol>`
+    : kind === "android"
     ? `<p>Chrome says I'm allowed, but Android refused when I tried. The switch is in Android's settings for the Chrome app:</p>
        <ol><li>Open the phone's <b>Settings</b> &gt; <b>Apps</b> &gt; <b>Chrome</b> &gt; <b>Permissions</b>.</li>
        <li>Tap <b>Microphone</b> and choose <b>Allow only while using the app</b>. Do the same for <b>Camera</b>.</li>
@@ -275,8 +289,44 @@ function showPermHelp(kind, what) {
   $("#permHelp").hidden = false;
 }
 $("#permBtn").onclick = () => { const b = $("#permBtn"); if (b.dataset.kind === "ask") askPerms(); else showPermHelp(b.dataset.kind, b.dataset.what); };
-$("#permClose").onclick = () => { $("#permHelp").hidden = true; };
-$("#permRetry").onclick = async () => { $("#permHelp").hidden = true; await checkPerms(); if (perms.mic !== "denied" && perms.cam !== "denied") await askPerms(); };
+$("#permClose").onclick = () => { $("#permHelp").hidden = true; if (perms.srBlocked) { perms.srBlocked = false; updatePermBtn(); } };   // (told once; she carries on with her own hearing)
+$("#permRetry").onclick = async () => {
+  $("#permHelp").hidden = true;
+  if (perms.srBlocked) { perms.srBlocked = false; window.srBroken = false; srFails = 0; if (window.Hearing) { Hearing.forcedUntil = 0; if (Hearing.active && settings.hearing !== "offline") Hearing.stop(); } updatePermBtn(); if (settings.listen === "always") startListening(); return; }
+  await checkPerms(); if (perms.mic !== "denied" && perms.cam !== "denied") await askPerms();
+};
+
+// ---- the hearing test: five seconds of whatever the microphone hears, measured and put into words ----
+// For when she reacts to noises but not to speech: it shows whether speech is loud enough to be noticed at all,
+// and whether the phone's own hearing can turn it into words. The result also goes in the log for the check-up.
+window.hearingTest = async () => {
+  const out = [], say = t => { out.push(t); $("#said").textContent = t; };
+  if (!window.Hearing) return "FAILED: her hearing isn't loaded.";
+  if (document.hidden) return "FAILED: her page has to be on the screen for this.";
+  stopListening(); if (rec && listening) { try { rec.abort(); } catch {} }
+  await sleep(400);
+  if (!(await Tricks.earsStart(true))) return "FAILED: the microphone didn't open (" + (perms.mic === "denied" ? "Chrome has it blocked" : "see the button on her face") + ").";
+  $("#said").textContent = "Hearing test: say a sentence now, at your normal distance. Five seconds.";
+  Abilities.sfx?.("boop"); await sleep(700);
+  const c = await Hearing.capture(5);
+  const pct = c.total ? Math.round(c.heard / c.total * 100) : 0;
+  say(`Microphone: quiet moments ${c.quiet.toFixed(4)}, your voice about ${c.loud.toFixed(4)} (peak ${c.peak.toFixed(4)}). She notices sound above ${c.trigger.toFixed(4)}; ${pct}% of the five seconds was above that.`);
+  let verdict;
+  if (!c.total) verdict = "No sound arrived from the microphone at all.";
+  else if (c.loud <= c.trigger) verdict = "Your voice wasn't louder than the room, so she wouldn't have noticed anyone talking. Try closer to the phone, and tell me these numbers.";
+  else verdict = "Your voice stood out from the room, so she would have noticed it.";
+  let heard = "";
+  if (status.hearing === "ready" || status.hearing === "slow") {
+    try { const r = await Hearing.transcribe(c.blocks, c.rate); heard = r.text; out.push(r.text ? `The phone's own hearing wrote: "${r.text}" (took ${(r.ms / 1000).toFixed(1)} s).` : `The phone's own hearing found no words in it (took ${(r.ms / 1000).toFixed(1)} s).`); }
+    catch (e) { out.push("The phone's own hearing failed: " + e.message); }
+  } else out.push("The phone's own hearing isn't installed (robot-hearing-setup).");
+  out.push(verdict);
+  const text = out.join(" ");
+  logEvent("auto", { where: "ears", detail: "HEARING TEST: " + text });
+  transcriptLine("act", text); $("#said").textContent = heard ? `I heard: "${heard}"` : verdict;
+  if (settings.listen === "always" && !listenPaused) setTimeout(startListening, 800);
+  return text;
+};
 checkPerms();
 
 // Always-listening has to survive anything that knocks the recognizer over (another sound taking the audio focus,
@@ -2177,6 +2227,7 @@ bindSetting("#setVoice", "voice"); bindSetting("#setRate", "rate", Number); bind
 bindSetting("#setFacing", "facing"); bindSetting("#setTipStop", "tipStop");
 bindSetting("#setTrack", "track"); bindSetting("#setVision", "vision"); bindSetting("#setEars", "ears"); bindSetting("#setQr", "qr");
 bindSetting("#setAuto", "auto"); bindSetting("#setReact", "react"); bindSetting("#setNight", "night"); bindSetting("#setAutoMove", "autoMove");
+$("#btnTestHearing").onclick = async () => { $("#btnTestHearing").disabled = true; $("#panel").hidden = true; document.body.classList.remove("panel-open"); try { await hearingTest(); } finally { $("#btnTestHearing").disabled = false; } };
 $("#btnFull").onclick = () => document.documentElement.requestFullscreen?.().catch(() => {});
 $("#btnTestVoice").onclick = () => speak("Testing. One two. Yes, I can hear myself, unfortunately.");
 $("#btnForget").onclick = () => {

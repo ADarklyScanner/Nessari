@@ -2,6 +2,13 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-03 · v0.23 · Hearing words, not just thuds
+You said she reacts to thuds and noises but never to anything you say. So the microphone works and the step from sound to words doesn't. I have a likely cause that's mine, but I can't hear your room from here, so this version also adds a test that shows the real numbers.
+- The likely cause: since v0.18 her microphone delivers the raw signal with no automatic volume (I did that so she could tell where sounds come from). In a raw signal, speech across a room is a tiny fraction of the loudness of a bang, and her "someone is talking" trigger was a fixed level that raw speech often never reached. The trigger is now judged against the room's own background level, with a much lower minimum, and quiet recordings are turned up more before they're transcribed.
+- If Google's speech service is refused the microphone ("not-allowed") while her own microphone clearly works, she now knows it's Google's side, switches to the phone's own hearing for the rest of the session, and a button on her face explains where the Google app's microphone permission is.
+- Hearing test: Panel > Settings > "Test hearing" (or type "test your hearing"). She records five seconds while you talk, then reports how loud your voice was against the room, whether that's enough for her to notice, and what the phone's own hearing wrote down.
+- Every clip she sends to the phone's own hearing is logged with its loudness and what came back, so the check-up's ears section shows what actually happened.
+
 ## 2026-10-03 · v0.22.2 · Termux button removed
 - The Termux button on her face is gone. Chrome was sending it to the Play Store instead of opening Termux.
 

@@ -16,6 +16,7 @@
     if (!H.available()) return false;
     // screen off: Google's recognizer stops with the screen, the phone's own keeps going
     if (document.hidden && (typeof settings === "undefined" || settings.offListen !== false)) return true;
+    if (window.srBroken) return true;                              // Google's recognizer is refused on this phone right now
     if (want === "online") return false;
     if (want === "offline") return true;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -25,7 +26,12 @@
   H.preferOffline = (minutes = 5) => { H.forcedUntil = now() + minutes * 60000; };
 
   // ---- voice activity detection ----
-  let floor = 0.006;                      // the room's background level, learned as it goes
+  let floor = 0.003;                      // the room's background level, learned as it goes
+  // Her microphone delivers the raw signal (no automatic volume), where normal speech across a room is only a few
+  // thousandths of full scale, far quieter than a bang. So "someone is talking" is judged against the room's own
+  // background level, with a very low absolute minimum. (It used to need a fixed 0.008, which raw speech often
+  // never reached: she reacted to thuds and was deaf to words.)
+  const trigger = () => Math.max(0.002, floor * 3);
   let pre = [], rec = null, speechBlocks = 0, silentBlocks = 0, startedAt = 0, quietSince = 0, rate = 48000, idleSince = 0, busySending = false;
   const PRE_BLOCKS = 4;                   // keep a little sound from just before speech started
   let recLevels = [];
@@ -40,9 +46,12 @@
     let sum = 0; for (let i = 0; i < block.length; i++) sum += block[i] * block[i];
     const rms = Math.sqrt(sum / block.length);
     const blockMs = block.length / sampleRate * 1000;
-    const loud = rms > Math.max(0.008, floor * 3.2);
+    H.level = rms; H.floor = floor;
+    if (capture) { capture.blocks.push(new Float32Array(block)); capture.levels.push(rms); return; }   // the hearing test is recording: nothing else acts on this sound
+    const loud = rms > trigger();
     if (!rec) {
       if (!loud) floor = floor * 0.95 + rms * 0.05;                // only learn the background from quiet moments
+      else if (rms < floor * 6) floor = floor * 0.995 + rms * 0.005;  // and creep up slowly if the room really has got noisier
       pre.push(new Float32Array(block)); if (pre.length > PRE_BLOCKS) pre.shift();
       speechBlocks = loud ? speechBlocks + 1 : 0;
       if (speechBlocks * blockMs >= 150) {                         // someone started talking
@@ -59,7 +68,7 @@
       const blocks = rec, spoken = (blocks.length - silentBlocks - PRE_BLOCKS) * blockMs;
       // how loudly he spoke: a whisper gets a whisper back; a noisy room is worth knowing about
       const lv = [...recLevels].sort((a, b) => a - b), level = lv.length ? lv[lv.length >> 1] : 0;
-      H.lastLevel = { level, floor, quiet: level > 0 && level < 0.025 && floor < 0.006, noisy: floor > 0.03 };
+      H.lastLevel = { level, floor, quiet: level > 0 && level < Math.max(0.004, floor * 5) && floor < 0.002, noisy: floor > 0.02 };
       reset();
       if (spoken < 280) { H.state = "listening"; try { listening = false; setFaceState("listening", !!H.oneShot); } catch {} return; }   // a click or a cough, not words
       send(blocks, sampleRate);
@@ -72,7 +81,7 @@
     const all = new Float32Array(n); let o = 0; for (const b of blocks) { all.set(b, o); o += b.length; }
     const ratio = inRate / 16000, outN = Math.floor(n / ratio), pcm = new Int16Array(outN);
     let peak = 0.01; for (let i = 0; i < n; i++) { const a = Math.abs(all[i]); if (a > peak) peak = a; }
-    const gain = Math.min(8, 0.9 / peak);                           // quiet voices get turned up
+    const gain = Math.min(40, 0.9 / peak);                          // quiet voices get turned up (the raw microphone is quiet)
     for (let i = 0; i < outN; i++) {                                // average each stretch of input (a simple low-pass)
       const a = Math.floor(i * ratio), b = Math.min(n, Math.floor((i + 1) * ratio)); let s = 0;
       for (let k = a; k < b; k++) s += all[k];
@@ -92,12 +101,14 @@
     busySending = true; H.state = "working";
     try { $("#heard").textContent = "(working out what you said…)"; } catch {}
     let text = "";
+    const secs = (blocks.reduce((n, b) => n + b.length, 0) / inRate).toFixed(1), lv = H.lastLevel || {};
     try {
       const r = await fetch("/api/hear", { method: "POST", headers: { "content-type": "audio/wav" }, body: toWav(blocks, inRate) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || "hearing failed (" + r.status + ")");
       text = (j.text || "").trim(); H.lastMs = j.ms;
     } catch (e) { H.lastError = e.message; try { logEvent("error", { where: "offline hearing", detail: e.message }); $("#heard").textContent = "(couldn't work out what you said: " + e.message + ")"; } catch {} }
+    try { logEvent("auto", { where: "ears", detail: `clip of ${secs}s (level ${(lv.level || 0).toFixed(4)}, room ${(lv.floor || 0).toFixed(4)}) -> ${text ? '"' + text.slice(0, 80) + '"' : "no words"}${H.lastMs ? " in " + H.lastMs + " ms" : ""}` }); } catch {}
     busySending = false; H.state = H.active ? "listening" : "idle"; idleSince = now();
     try { listening = false; setFaceState("listening", false); $("#heard").textContent = text; } catch {}
     if (!text) { if (H.oneShot) H.stop(); return; }
@@ -105,6 +116,23 @@
     if (H.oneShot) H.stop();
     try { onHeard(text, 0.9, H.lastLevel || {}); } catch (e) { console.error(e); }
   }
+
+  // ---- the hearing test: record a few seconds no matter what, and say what was in it ----
+  let capture = null;
+  H.capture = async (seconds = 5) => {
+    const was = H.active; if (!was) H.active = true;                 // onAudio only runs while she's "listening"
+    capture = { blocks: [], levels: [] };
+    await new Promise(r => setTimeout(r, seconds * 1000));
+    const c = capture; capture = null; if (!was) H.active = false;
+    const sorted = [...c.levels].sort((a, b) => a - b), at = q => sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))] : 0;
+    return { blocks: c.blocks, rate, quiet: at(0.15), loud: at(0.9), peak: at(1), trigger: trigger(), heard: c.levels.filter(v => v > trigger()).length, total: c.levels.length };
+  };
+  H.transcribe = async (blocks, inRate) => {
+    const t0 = now(), r = await fetch("/api/hear", { method: "POST", headers: { "content-type": "audio/wav" }, body: toWav(blocks, inRate) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || "hearing failed (" + r.status + ")");
+    return { text: (j.text || "").trim(), ms: Math.round(now() - t0) };
+  };
 
   // ---- start / stop ----
   H.start = async ({ oneShot = false } = {}) => {

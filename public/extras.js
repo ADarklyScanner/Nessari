@@ -42,6 +42,7 @@
     { name: "which_room", description: "Which room are you in, going by how it looks?", input_schema: obj() },
     { name: "learn_thing", description: "He's holding up a particular object and telling you its name ('this is Frank', 'this is my good screwdriver'). Remember what it looks like so you recognize that exact thing later. He must hold it in the middle of your view.", input_schema: obj({ name: { type: "string" } }, ["name"]) },
     { name: "remember_place", description: "Remember where you are right now under a name (home, workshop, mom's house), using the phone's location. Later you'll know when you're there again.", input_schema: obj({ name: { type: "string" } }, ["name"]) },
+    { name: "hearing_test", description: "Test your own hearing: records five seconds from your microphone, measures how loud his voice is against the room, and has the phone's own hearing write down what it heard. Use it when he says you're not hearing him, or asks you to test your ears or microphone. Ask him to say a sentence while it runs.", input_schema: obj() },
     { name: "hands", description: "Use your two floating hands. gesture: one of " + (window.Hands?.list || []).join(", ") + ". Or count: show a number 0-10 on your fingers. Or show: false to put your hands away, true to bring them back. Use them like a person would: wave hello, thumbs up, shrug, facepalm, count along.",
       input_schema: obj({ gesture: { type: "string" }, count: { type: "number" }, show: { type: "boolean" } }) },
     { name: "screen", description: "Turn your screen dark (pure black; you keep seeing, hearing and talking, it just saves the display and the battery) or bring your face back. Use when he says 'go dark', 'screen off', 'lights out', 'screen on', 'show your face'.", input_schema: obj({ state: { type: "string", enum: ["dark", "on"] } }, ["state"]) },
@@ -60,6 +61,7 @@
     if (name === "phone_routines") { try { const r = (await api("/api/phone/routines")).routines; return r.length ? "Phone tasks you can do from memory: " + r.map(x => `"${x.goal}" (${x.steps} steps, done ${x.runs} more times since learning)`).join("; ") + "." : "You haven't learned any phone routines yet. You learn one each time you finish a phone task successfully."; } catch (err) { return "FAILED: " + err.message; } }
     if (name === "forget_phone_routine") { try { return (await api("/api/phone/routines?goal=" + encodeURIComponent(input.goal || ""), { method: "DELETE" })).forgotten ? "Forgotten." : "No routine matched that."; } catch (err) { return "FAILED: " + err.message; } }
     if (name === "calibrate_ears") return await calibrateEars();
+    if (name === "hearing_test") return window.hearingTest ? await window.hearingTest() : "FAILED: not loaded.";
     if (name === "screen") return window.Dark ? Dark.set(input.state) : "FAILED: not loaded.";
     if (name === "hands") {
       const Hd = window.Hands; if (!Hd) return "FAILED: not loaded.";
@@ -298,6 +300,7 @@
     [/forget (\w+)'?s? face/i, m => ["forget_face", { name: m[1] }]],
     [/who do you know|list (?:the )?people/i, () => ["list_people", {}]],
     [/calibrate (?:your )?ears/i, () => ["calibrate_ears", {}]],
+    [/\b(?:hearing test|test (?:your|the|my) (?:hearing|ears|mic(?:rophone)?)|can you hear me)\b/i, () => ["hearing_test", {}]],
     [/what do you look like|look at (?:yourself|your(?: own)? face)|(?:can you )?see your(?: own)? face|look in (?:the|a) mirror|describe your(?: own)? face|how do you look/i, () => ["see_my_face", {}]],
     [/\b(?:hide|put away|lose) your hands\b/i, () => ["hands", { show: false }]],
     [/\b(?:show (?:me )?your hands|get your hands out|where are your hands)\b/i, () => ["hands", { show: true, gesture: "jazz_hands" }]],
