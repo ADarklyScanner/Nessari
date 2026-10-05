@@ -2,13 +2,19 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-04 · v0.49 · Two looks, not three
+Face mode and avatar mode are one thing now. For Gus, Sparky and Robot they already were the same picture, so having both was a mode that did nothing.
+- There are two looks: **light mode** (the stick figure) and the **colour body**. "Avatar mode", "colour mode" and "face mode" all mean the colour body.
+- The Colour avatar box in Settings is gone. Light mode on or off is the only switch.
+- Nessari's old drawn face is no longer one of the looks; her face is the one on her robot's screen. The old one is still in the code if you want it back.
+
 ## 2026-10-04 · v0.48 · Every personality has every look
 You pointed out that if the look is one setting, each of them needs all of the looks. They didn't: in colour, Gus, Sparky and Robot were all Nessari's robot with a different light. Now each has its own colour body.
 - **Sparky** is the robot dog from your sheet: brown plated coat, dark floppy ears that lift when he listens or jumps, amber eyes, a dark muzzle and black nose, the black collar with the paw tag, the pale chest plate, blue rings of light at the knees and elbows, black paws with pale toes, and a tail that wags. His tongue is out when he's pleased. He stands up on his hind legs, because all four share one two-legged skeleton; a four-legged dog would need its own skeleton and all its own moves, which I haven't built.
 - **Gus** is an old brass robot: bent aerial, glasses and a moustache on his screen, heavy brows, rivets, a patch plate bolted on his chest, and his cane.
 - **Robot** is a plain slate box: square head, bolts for ears, and a dial on its chest whose needle moves with its voice.
 - **Nessari** is the robot from her model, as before.
-- **The old full face is Nessari's.** The others never had one, so in "face mode" they show their own colour body, and she gets her face back when you switch to her. Switching personality now changes the look at once.
+- Switching personality now changes the look at once.
 
 ## 2026-10-04 · v0.47 · Separate saves, a switch button, and her robot body in colour
 **Each personality has its own save.** You said you wouldn't want to carry on the same conversation with the puppy, and that you had no choice because they all talk from one memory. They did: the conversation was already separate, but her notes about you, what she had asked and been told, and "the last few times you two talked" were one file shared by all four. Now each has its own:

@@ -853,18 +853,17 @@
     addEventListener("resize", () => { if (S.on) { size(); wake(200); } });
   }
   let realPause = null, wantPaused = false;
-  // Three looks. "stick": the hairline figure on black (light mode). "avatar": her robot body in colour, with her
-  // buttons showing. "face": the old full face. The first two are this file's figure; the face is face.js.
+  // Two looks, both this file's figure. "stick": the hairline figure on black (light mode). "avatar": each
+  // personality's own body in colour, with her buttons showing. (There used to be a third, Nessari's old drawn face;
+  // the others had no such face, so for them it was the same as the avatar. It's no longer one of the looks.)
   const SAID = { stick: "You're a stick figure now: a white figure on a black screen, much less work for the phone. Everything else about you is the same.",
-    avatar: "You're in your own body now, in colour.", face: "Your full face is back." };
+    avatar: "You're in your own body now, in colour." };
   S.look = () => !S.on ? "face" : S.skin === "avatar" ? "avatar" : "stick";
-  // what the settings ask for: light mode, or else the colour body (or the old face, if he turned the body off)
-  // (The full face is Nessari's. The others have no face but the one on their own body, so they show that instead.)
-  S.wanted = () => { const s = typeof settings !== "undefined" ? settings : {}; return s.light ? "stick" : s.avatar === false && kindName() === "woman" ? "face" : "avatar"; };
+  // what the settings ask for: light mode, or else the colour body
+  S.wanted = () => typeof settings !== "undefined" && settings.light ? "stick" : "avatar";
   S.show = (look, why = "") => {
-    if (!SAID[look]) look = "face";
-    let noFace = false; if (look === "face" && kindName() !== "woman") { look = "avatar"; noFace = true; }
-    if (look === S.look()) return look === "stick" ? "You're already the stick figure." : look === "avatar" ? (noFace ? "That face is Nessari's. Your face is the one on your own body, which is showing." : "You're already in your colour body.") : "Your full face is already showing.";
+    if (!SAID[look]) look = "avatar";                       // ("face mode" is the colour body: its face is on it)
+    if (look === S.look()) return look === "stick" ? "You're already the stick figure." : "You're already in your colour body.";
     const on = look !== "face"; ensureCanvas();
     S.skin = look === "avatar" ? "avatar" : "stick";
     document.body.classList.toggle("avatar", look === "avatar");
@@ -873,10 +872,10 @@
       wake(700);
     } else run(on);
     try { logEvent("auto", { detail: ({ stick: "light mode: stick figure", avatar: "her robot body, in colour", face: "full face back" })[look] + (why ? " (" + why + ")" : "") }); } catch {}
-    return noFace ? "That face is Nessari's. You're in your own body, in colour." : SAID[look];
+    return SAID[look];
   };
   // (what everything else calls: true is light mode, false is whatever she looks like outside it)
-  S.set = (on, why = "") => S.show(on ? "stick" : S.wanted() === "stick" ? "avatar" : S.wanted(), why);
+  S.set = (on, why = "") => S.show(on ? "stick" : "avatar", why);
   function run(on) {
     S.on = on;
     document.body.classList.toggle("stick", on);

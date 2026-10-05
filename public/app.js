@@ -9,7 +9,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /* ================= settings ================= */
 const DEFAULTS = { brain: "auto", listen: "push", wake: "", voice: "", rate: 1.05, pitch: 1.1, facing: "user", tipStop: true,
-  auto: "normal", chatter: "offline", hearing: "auto", faces: true, tags: true, nfc: false, autoPhoto: false, offListen: true, lockCard: true, hands: true, attend: "name", morning: true, watchAlarm: "off", announce: false, bright: null, lightIdle: true, lightBusy: true, lightTurn: true, agentAllow: {}, rundownAt: "", rundownOnMorning: true, light: false, avatar: true, autoLight: true, lightColor: "white", lightUi: false, react: true, night: true, autoMove: false, track: true, ears: true, qr: true, vision: true, eyeMode: "motion", muted: false, voiceStyle: "normal" };
+  auto: "normal", chatter: "offline", hearing: "auto", faces: true, tags: true, nfc: false, autoPhoto: false, offListen: true, lockCard: true, hands: true, attend: "name", morning: true, watchAlarm: "off", announce: false, bright: null, lightIdle: true, lightBusy: true, lightTurn: true, agentAllow: {}, rundownAt: "", rundownOnMorning: true, light: false, autoLight: true, lightColor: "white", lightUi: false, react: true, night: true, autoMove: false, track: true, ears: true, qr: true, vision: true, eyeMode: "motion", muted: false, voiceStyle: "normal" };
 const hadSettings = localStorage.getItem("robot-settings") !== null;
 let settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("robot-settings") || "{}") };
 if (!hadSettings && window.NessariApp) settings.listen = "always";
@@ -2640,7 +2640,7 @@ function bindSetting(id, key, cast = v => v) {
   else { el.value = settings[key]; el.onchange = el.oninput = () => { settings[key] = cast(el.value); saveSettings(); onSettingChange(key); }; }
 }
 function onSettingChange(key) {
-  if (key === "light" || key === "avatar") window.Stick?.show(Stick.wanted(), "set in Settings");
+  if (key === "light") window.Stick?.show(Stick.wanted(), "set in Settings");
   if (key === "listen") { stopListening(); if (settings.listen === "always") startListening(); }
   if (key === "nfc" && settings.nfc) window.Extras?.startNfc();
   if (key === "hands") window.Hands?.show(settings.hands);
@@ -2652,7 +2652,7 @@ function onSettingChange(key) {
   refreshChips();
 }
 bindSetting("#setBrain", "brain"); bindSetting("#setChatter", "chatter"); bindSetting("#setHearing", "hearing");
-bindSetting("#setFaces", "faces"); bindSetting("#setTags", "tags"); bindSetting("#setNfc", "nfc"); bindSetting("#setHands", "hands"); window.Hands?.show(settings.hands); bindSetting("#setOffListen", "offListen"); bindSetting("#setAutoLight", "autoLight"); bindSetting("#setLight", "light"); bindSetting("#setAvatar", "avatar"); bindSetting("#setAttend", "attend"); bindSetting("#setWatchAlarm", "watchAlarm"); bindSetting("#setRundownAt", "rundownAt"); bindSetting("#setRundownOnMorning", "rundownOnMorning");
+bindSetting("#setFaces", "faces"); bindSetting("#setTags", "tags"); bindSetting("#setNfc", "nfc"); bindSetting("#setHands", "hands"); window.Hands?.show(settings.hands); bindSetting("#setOffListen", "offListen"); bindSetting("#setAutoLight", "autoLight"); bindSetting("#setLight", "light"); bindSetting("#setAttend", "attend"); bindSetting("#setWatchAlarm", "watchAlarm"); bindSetting("#setRundownAt", "rundownAt"); bindSetting("#setRundownOnMorning", "rundownOnMorning");
 for (const c of ["white", "gray", "dim", "purple", "pink", "red", "orange", "yellow", "green", "cyan", "blue"]) $("#setLightColor").append(new Option(c === "dim" ? "dim grey (darkest)" : c, c));
 bindSetting("#setLightColor", "lightColor"); bindSetting("#setLightIdle", "lightIdle"); bindSetting("#setLightBusy", "lightBusy"); bindSetting("#setLightTurn", "lightTurn");
 // sliders show their number

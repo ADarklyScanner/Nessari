@@ -251,7 +251,7 @@ Outside light mode each personality has its own body in colour, drawn on the sam
 | Gus | an old brass robot: bent aerial, glasses, a moustache, rivets, a patch plate, his cane |
 | Robot | a plain slate box: square head, bolts for ears, a dial and vents on its chest |
 
-The robots' faces are on their screens and change with their mood; the lights jump with their voice. Say **"avatar mode"** ("colour mode", "show me your robot body"), **"light mode"** for the stick figure, or **"face mode"** for the old full face. That face is Nessari's: the others show their colour body instead. Settings › **Colour avatar** turns colour off. When the phone is hot she drops to the stick figure and comes back when it has cooled. These are drawn flat (2D), not 3D models on screen.
+The robots' faces are on their screens and change with their mood; the lights jump with their voice. There are two looks: this one and light mode. Say **"avatar mode"** ("colour mode" and "face mode" mean the same) or **"light mode"** for the stick figure, or tick Settings › **Light mode**. When the phone is hot she drops to the stick figure and comes back when it has cooled. These are drawn flat (2D), not 3D models on screen.
 
 ## Light mode (stick figure)
 Say **"light mode"** (or "stick figure") and she becomes a stick-figure woman on a pure black screen, with a small face. She shows the same moods, talking, listening, thinking and gestures, with far less drawing: about 3 frames a second standing still and 12 while moving, against 30 for her full face. Everything else leaves the screen except the chat box and one tiny grey dot in the corner, which brings her buttons back (and hides them again). Her colour can be changed ("make the stick figure purple"). **"Face mode"** brings the face back. Settings > Look and screen has the switch, and one for letting her change to the stick figure by herself while the phone is hot.
@@ -357,7 +357,7 @@ of that manner in front or behind some of the time ("Fine. Timer set…", "On it
 The figure can be changed for any personality, and the voice (which of the phone's voices, pitch, speed) with a
 "Hear it" button. Left alone, a voice is picked to suit the figure: a man's for the old man and the robot where the
 phone has one that can be told apart by name (her app sees the whole list; Chrome only offers one voice per accent).
-Pitch and speed always differ. The full face is the same for all of them.
+Pitch and speed always differ.
 
 **Changing who she is:** "be Gus", "switch to Sparky", "let me talk to the robot", "bring back Nessari",
 "next personality", "who can you be"; or swipe all the way across her face. Whoever she was is kept in
