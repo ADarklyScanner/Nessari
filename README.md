@@ -253,6 +253,9 @@ There are two looks: light mode (a stick figure) and the avatar. Each personalit
 
 The three bodies are drawn flat (2D) on the same skeleton as the stick figures, so they stand, walk, gesture and keep themselves busy the same way; the robots' faces are on their screens and change with their mood. Say **"avatar mode"** ("face mode" and "colour mode" mean the same) or **"light mode"**, or tick Settings › **Light mode**. Switching personality changes the look at once. When the phone is hot, whoever is on drops to the stick figure and gets their avatar back once it has cooled.
 
+## Things she does because of what's going on
+Her figure behaves for the weather she last looked up (she keeps it fresh herself): an umbrella in the rain, a shiver in the cold, catching snowflakes, fanning herself when it's hot, sunglasses on a clear day, leaning into the wind, pointing at the stars on a clear night, jumping at thunder. Around noon and dinner she eats a sandwich; Friday and Saturday night she dances more. She wears a witch's hat the last week of October (and sets down a pumpkin), a Santa hat from mid-December, a party hat at New Year, with fireworks at night. A sound she's sure of gets a move (hands over her ears for a bang, a sway for music, a bow for applause); someone coming into view gets a wave; Darkly's day gets a cheer or a facepalm; a ringing alarm has her jumping and waving. None of it is spoken.
+
 ## Touching her figure, and gravity
 In light mode and in a colour body, each figure has a touch map that follows it as it moves: eyes, nose, ears, aerial, head, shoulders, arms, hands, chest, belly, legs, feet, tail. A tap beside her isn't a touch. Petting (a slow stroke) and poking (a tap) are told apart, and her body answers each: a hand to a poked eye, a high five, a lifted foot, a look round at a tapped shoulder, a squirm when tickled, leaning in when petted. A quick swipe across her is a shove, and she staggers.
 

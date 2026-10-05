@@ -2,6 +2,29 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-04 · v0.53 · More things she does because of what's going on
+You liked the umbrella coming out when the weather says rain. These work the same way: each only happens when there's a reason, and none of it is said out loud.
+
+**The weather** (the last she looked up; she now refreshes it herself about every hour and a half when there's internet, once she knows your town):
+- Cold or snowing: she shivers and hugs herself, breath showing. Snowing: she holds a hand out and watches the flakes.
+- Hot (88°F and up): she fans herself and wipes her brow under a little sun. Clear and warm in the daytime: she puts on sunglasses.
+- Windy (20 mph and up): she leans into it while streaks and a leaf blow past.
+- A clear night: she looks up and points at the stars and the moon.
+- A thunderstorm: a flash, and she jumps and covers her ears. (And the umbrella, as before.)
+
+**The clock and the calendar:**
+- Around noon and dinner time she eats a sandwich (not the robot).
+- Friday and Saturday night she's more likely to dance.
+- The last week of October she sets down a jack-o'-lantern, and wears a witch's hat all day. From mid-December a Santa hat. New Year's Eve and Day a party hat, and fireworks at night (also on the Fourth of July).
+- Lights off in the room but not bedtime: she gets out a lantern and looks around. (Only on a phone whose light sensor her page can read.)
+
+**Things that happen:**
+- A sound she is sure of gets a move instead of a remark: hands over her ears for a bang or an alarm, a sway for music, a bow for applause, a look round for a knock. Sparky sits up and begs when he hears a dog.
+- Someone comes into view: a wave.
+- The internet drops: a shrug (the robots tap their aerial). Back: a thumbs up.
+- Darkly's day up: a cheer. Down: a facepalm. A trade: a thumbs up.
+- An alarm or timer ringing: she jumps and waves until you stop it.
+
 ## 2026-10-04 · v0.52 · A polish pass
 **The bodies.**
 - The robots' legs now come out from under the hip bar instead of starting in mid-air below it. This also cleans up how they sit.

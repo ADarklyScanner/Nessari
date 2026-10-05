@@ -143,6 +143,7 @@
       if (settings.night && typeof nightNow === "function" && nightNow()) return;
       for (let i = 0; i < 40 && (talking || busy); i++) await sleep(1500);      // (not "while she's listening": when she always listens, that's always)
       const line = window.Agent.plain ? Agent.plain(text) : text;
+      try { window.Stick?.news?.(text); } catch {}          // (a good day gets a cheer, a bad one a facepalm)
       transcriptLine("bot", line); logEvent("said", { text: line, brain: "none (Darkly's trader)" });
       await speak(line); window.lastSpokeAt = Date.now();
     } catch (e) { try { logEvent("error", { where: "darkly", detail: "couldn't say the trader's news: " + e.message }); } catch {} }

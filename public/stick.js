@@ -225,6 +225,93 @@
       c.strokeRect(x, y, w, h); c.strokeRect(x + w, y + h * 0.3, u * 0.12, h * 0.4); for (let i = 0; i < n; i++) c.fillRect(x + u * 0.12 + i * (w - u * 0.12) / 4, y + u * 0.12, (w - u * 0.12) / 4 - u * 0.1, h - u * 0.24); },
     notes(c, J, s) { for (let i = 0; i < 3; i++) { const ph = (s / 2.4 + i / 3) % 1; c.globalAlpha = 1 - ph; c.font = `${Math.round(J.u * 0.85)}px system-ui, sans-serif`; c.fillText(i % 2 ? "♪" : "♫", J.head.x + J.hr * (1.2 + ph) + Math.sin(ph * 6) * J.u * 0.2, J.head.y - J.hr * (0.3 + ph * 2.4)); } c.globalAlpha = 1; }
   };
+  // ---------- things she does because of what's going on ----------
+  // Like the umbrella when it's raining. Each of these happens only when the world gives her a reason: the weather
+  // (the last she looked up; she keeps it fresh herself), the hour, the date, the light in the room. None of it is
+  // said out loud. S.now and S.weather can be set to pretend, for testing.
+  let ctxAt = 0, ctxVal = {};
+  const CTX = S.ctx = () => {
+    const t = performance.now(); if (ctxAt && t - ctxAt < 30000 && !S.now && !S.weather) return ctxVal;
+    ctxAt = t;
+    const d = S.now || new Date(), h = d.getHours() + d.getMinutes() / 60, m = d.getMonth() + 1, day = d.getDate(), c = {}, dayTime = h >= 7 && h < 19;
+    let w = S.weather || null; if (!w) try { w = JSON.parse(localStorage.getItem("nessariWeather") || "null"); } catch {}
+    if (w && w.now && (S.weather || Date.now() - w.at < 3 * 3600000)) {
+      const sky = String(w.now.sky || ""), F = v => w.unit === "°C" ? v * 9 / 5 + 32 : v, feels = F(w.now.feels ?? w.now.temp), mph = (w.now.wind || 0) / (w.wind === "km/h" ? 1.609 : 1);
+      c.storm = /thunder/.test(sky); c.snow = /snow/.test(sky); c.rain = c.storm || /rain|drizzle|shower/.test(sky);
+      c.cold = c.snow || feels <= 40; c.hot = feels >= 88; c.windy = mph >= 20;
+      c.sunny = dayTime && /clear|sunny/.test(sky) && feels >= 60; c.starry = (h >= 20 || h < 5) && /clear/.test(sky);
+    }
+    c.halloween = m === 10 && day >= 25; c.xmas = m === 12 && day >= 15 && day <= 26; c.newyear = (m === 12 && day === 31) || (m === 1 && day === 1);
+    c.fireworks = (c.newyear || (m === 7 && day === 4)) && (h >= 20 || h < 1);
+    c.meal = (h >= 11.5 && h < 13.5) || (h >= 17.5 && h < 19.5);
+    c.weekend = (d.getDay() === 5 || d.getDay() === 6) && h >= 18;
+    let lux = null; try { lux = typeof light !== "undefined" ? light : null; } catch {}
+    c.dark = lux != null && lux < 3 && !(h >= 23 || h < 6);       // (the lights are off but it isn't bedtime)
+    c.wear = c.xmas ? "santa" : c.halloween ? "witch" : c.newyear ? "party" : "";
+    return ctxVal = c;
+  };
+  const tint = (c, col) => { if (S.skin === "avatar") c.strokeStyle = c.fillStyle = col; };
+  Object.assign(ACTS, {
+    shiver: { prop: "breath", ms: 90, when: "cold", frames: [[0.3, { la: 38, lf: 140, ra: 38, rf: 140, squat: 0.08 }], ...rep(9, [0.09, { la: 38, lf: 140, ra: 38, rf: 140, squat: 0.08, lean: 2, head: 3 }], [0.09, { la: 40, lf: 138, ra: 36, rf: 142, squat: 0.08, lean: -2, head: -3 }]), [1.2, { la: 38, lf: 140, ra: 38, rf: 140, squat: 0.08 }], [0.3, {}]] },
+    snow: { prop: "snow", ms: 110, when: "snow", frames: [[0.5, { ra: 95, rf: -20, head: -12 }], [3.5, { ra: 100, rf: -25, head: -14 }], [0.5, { ra: 60, rf: 100, head: 6 }], [1.5, { ra: 60, rf: 100, head: 6 }], [0.4, {}]] },
+    fan: { prop: "sun", ms: 100, when: "hot", frames: [[0.3, { ra: 40, rf: 150, head: -6 }], ...wag({ ra: 40, rf: 150 }, 12, 16), [0.4, { ra: 70, rf: 120, head: 8 }], [0.6, { ra: 70, rf: 120, head: 8 }], [0.3, {}]] },
+    shades: { prop: "shades", ms: 160, when: "sunny", frames: [[0.4, { ra: 48, rf: 160 }], [0.5, { ra: 48, rf: 160 }], [0.3, {}], [2.6, { la: 30, lf: 100, ra: 30, rf: 100, lean: -3 }], [0.5, { ra: 140, rf: 20 }], [0.3, {}]] },
+    wind: { prop: "wind", ms: 90, when: "windy", frames: [[0.4, { lean: -9, la: 60, lf: 120, ra: 30, squat: 0.1 }], ...rep(5, [0.3, { lean: -12, la: 60, lf: 125, ra: 36, squat: 0.12, lfl: 0.2 }], [0.3, { lean: -8, la: 58, lf: 118, ra: 28, squat: 0.1 }]), [0.4, {}]] },
+    stargaze: { prop: "stars", ms: 200, when: "starry", frames: [[0.6, { head: -16 }], [2.5, { head: -16 }], [0.5, { head: -16, ra: 150, rf: 5 }], [2.2, { head: -16, ra: 150, rf: 5 }], [0.5, {}]] },
+    thunder: { prop: "bolt", ms: 90, when: "storm", frames: [[1.0, { head: -10 }], [0.1, { la: 100, ra: 100, hop: 0.9 }], [0.3, { la: 50, lf: 160, ra: 50, rf: 160, squat: 0.3 }], [1.6, { la: 50, lf: 160, ra: 50, rf: 160, squat: 0.3 }], [0.5, { head: -8 }], [0.3, {}]] },
+    pumpkin: { prop: "pumpkin", ms: 150, when: "halloween", frames: [[0.5, { la: 50, lf: 60, ra: 50, rf: 60 }], [0.6, { la: 30, lf: 20, ra: 30, rf: 20, squat: 0.5 }], [0.4, {}], [2.5, { la: 28, ra: 28, head: 8 }], [0.5, { la: 150, ra: 150 }], [0.3, {}]] },
+    fireworks: { prop: "fireworks", ms: 100, when: "fireworks", frames: [[0.5, { head: -16 }], [1.6, { head: -16 }], [0.3, { head: -16, la: 150, ra: 150, hop: 0.5 }], [0.3, { head: -16, la: 140, ra: 140 }], [1.6, { head: -16, ra: 150, rf: 5 }], [0.4, {}]] },
+    lunch: { prop: "sandwich", ms: 150, when: "meal", frames: [[0.5, { ra: 45, rf: 120 }], ...rep(4, [0.35, { ra: 46, rf: 158, mouth: 0.8 }], [0.5, { ra: 45, rf: 120, mouth: 0.15 }]), [0.3, {}]] },
+    lantern: { prop: "lantern", ms: 180, when: "dark", frames: [[0.5, { ra: 80, rf: 30 }], [1.4, { ra: 85, rf: 25, headX: 1 }], [1.4, { ra: 85, rf: 25, headX: -1 }], [1.0, { ra: 80, rf: 30 }], [0.4, {}]] },
+    alarm: { hidden: true, frames: [...rep(6, [0.14, { la: 155, ra: 155, hop: 0.7 }], [0.14, { la: 140, ra: 140 }]), [0.2, {}]] }
+  });
+  const rnd = i => ((i * 0.618034) % 1);                   // (the same scatter every frame)
+  Object.assign(PROPS, {
+    breath(c, J, s) { for (let i = 0; i < 3; i++) { const ph = (s * 0.7 + i / 3) % 1; c.globalAlpha = 0.8 * (1 - ph); J.ring(J.head.x + J.hr * (0.7 + ph * 0.9), J.head.y + J.hr * 0.45 - ph * J.u * 0.7, J.u * (0.12 + 0.3 * ph)); } c.globalAlpha = 1; },
+    snow(c, J, s) { const u = J.u, y0 = J.head.y - J.hr - 4 * u; for (let i = 0; i < 18; i++) { const x = J.cx0 + (rnd(i) - 0.5) * 13 * u + Math.sin(s * 1.3 + i) * u * 0.4, y = y0 + ((s * 1.6 * u + i * 97) % (J.ground - y0)); J.dot(x, y, u * 0.09); } },
+    sun(c, J, s) { const u = J.u, x = J.cx0 + u * 3.6, y = J.head.y - J.hr - u * 2.2, r = u * 0.7; c.save(); tint(c, "#ffd23f"); J.ring(x, y, r);
+      for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + s * 0.4; J.line({ x: x + Math.cos(a) * r * 1.35, y: y + Math.sin(a) * r * 1.35 }, { x: x + Math.cos(a) * r * 1.85, y: y + Math.sin(a) * r * 1.85 }); } c.restore();
+      for (const sd of [-1, 1]) { const ph = (s * 0.8 + (sd > 0 ? 0.5 : 0)) % 1; c.globalAlpha = 1 - ph; J.dot(J.head.x + sd * J.hr * 1.05, J.head.y - J.hr * 0.3 + ph * u * 0.9, u * 0.08); } c.globalAlpha = 1; },
+    shades(c, J, s) { if (s < 0.9 || s > 4.4) return; const r = J.hr, y = J.head.y - r * 0.14, w = r * 0.42, h = r * 0.3; c.save(); if (S.skin === "avatar") c.strokeStyle = c.fillStyle = "#0b0b10";      // (dark lenses; on the stick figure, solid ones)
+      for (const sd of [-1, 1]) { c.beginPath(); c.rect(J.head.x + sd * r * 0.42 - w / 2, y - h / 2, w, h); c.fill(); c.stroke(); }
+      if (S.skin === "avatar") { c.strokeStyle = "#8f98a6"; for (const sd of [-1, 1]) J.line({ x: J.head.x + sd * r * 0.42 - w * 0.3, y: y - h * 0.2 }, { x: J.head.x + sd * r * 0.42 - w * 0.05, y: y - h * 0.2 }); c.strokeStyle = "#0b0b10"; }
+      J.line({ x: J.head.x - r * 0.21, y: y - h * 0.3 }, { x: J.head.x + r * 0.21, y: y - h * 0.3 }); for (const sd of [-1, 1]) J.line({ x: J.head.x + sd * r * 0.63, y: y - h * 0.3 }, { x: J.head.x + sd * r * 0.98, y: y - h * 0.5 }); c.restore(); },
+    wind(c, J, s) { const u = J.u, x0 = -2 * u, span = J.LW + 4 * u; c.globalAlpha = 0.7;
+      for (let i = 0; i < 6; i++) { const x = x0 + ((s * (7 + i) * u + rnd(i) * span) % span), y = J.head.y - J.hr + i * u * 1.5, l = u * (1.4 + rnd(i + 3)); c.beginPath(); c.moveTo(x, y); c.lineTo(x + l, y); c.quadraticCurveTo(x + l + u * 0.5, y, x + l + u * 0.35, y - u * 0.3); c.stroke(); }
+      c.globalAlpha = 1; c.save(); tint(c, "#c98a3c"); const lx = x0 + ((s * 6 * u) % span), ly = J.ground - u * 1.2 - Math.abs(Math.sin(s * 3)) * u * 2; c.beginPath(); c.ellipse(lx, ly, u * 0.3, u * 0.14, s * 5, 0, TAU); c.stroke(); c.restore(); },
+    stars(c, J, s) { const u = J.u, top = J.head.y - J.hr - u * 0.6; c.save(); tint(c, "#ffe9a8");
+      for (let i = 0; i < 9; i++) { const x = J.cx0 + (rnd(i) - 0.5) * 12 * u, y = top - rnd(i + 5) * u * 3.2, k = u * (0.1 + 0.12 * Math.abs(Math.sin(s * 1.7 + i * 2))); J.line({ x: x - k, y }, { x: x + k, y }); J.line({ x, y: y - k }, { x, y: y + k }); }
+      const mx = J.cx0 + u * 3.8, my = top - u * 2.4; c.beginPath(); c.arc(mx, my, u * 0.7, 0.6, Math.PI * 1.6); c.stroke(); c.beginPath(); c.arc(mx + u * 0.34, my - u * 0.1, u * 0.56, 0.95, Math.PI * 1.42); c.stroke(); c.restore(); },
+    bolt(c, J, s) { if (s < 1.0 || s > 1.3) return; const u = J.u, x = J.cx0 + u * 3.2, y = J.head.y - J.hr - u * 3.5; c.save(); tint(c, "#fff29a");
+      if (s < 1.08) { c.globalAlpha = 0.16; c.fillRect(0, 0, J.LW, J.LH); c.globalAlpha = 1; }
+      c.lineWidth *= 1.8; J.line({ x, y }, { x: x - u * 0.7, y: y + u * 2.2 }, { x: x + u * 0.2, y: y + u * 2.2 }, { x: x - u * 0.9, y: y + u * 5 }); c.restore(); },
+    pumpkin(c, J, s) { if (s < 0.9) return; const u = J.u * 1.4, x = J.cx + J.u * 2.5, y = J.ground - u * 0.62; c.save(); tint(c, "#f08a1c"); c.fillStyle = "#000";
+      c.beginPath(); c.ellipse(x, y, u * 0.82, u * 0.62, 0, 0, TAU); c.fill(); c.stroke(); c.beginPath(); c.ellipse(x, y, u * 0.4, u * 0.62, 0, 0, TAU); c.stroke(); J.line({ x, y: y - u * 0.62 }, { x: x + u * 0.12, y: y - u * 0.9 });
+      tint(c, "#ffd23f"); c.globalAlpha = 0.75 + 0.25 * Math.sin(s * 9);
+      for (const sd of [-1, 1]) J.line({ x: x + sd * u * 0.34, y: y - u * 0.02 }, { x: x + sd * u * 0.24, y: y - u * 0.26 }, { x: x + sd * u * 0.14, y: y - u * 0.02 }, { x: x + sd * u * 0.34, y: y - u * 0.02 });
+      J.line({ x: x - u * 0.4, y: y + u * 0.18 }, { x: x - u * 0.2, y: y + u * 0.32 }, { x, y: y + u * 0.2 }, { x: x + u * 0.2, y: y + u * 0.32 }, { x: x + u * 0.4, y: y + u * 0.18 }); c.restore(); },
+    fireworks(c, J, s) { const u = J.u, top = J.head.y - J.hr - u * 2.6, cols = ["#ff6b6b", "#6bc5ff", "#ffe066"];
+      for (let b = 0; b < 3; b++) { const t0 = 0.5 + b * 1.25, k = (s - t0) / 1.4; if (k < 0 || k > 1) continue; const x = J.cx0 + (b - 1) * u * 3.2, y = top - (b % 2) * u * 1.2; c.save(); tint(c, cols[b]); c.globalAlpha = 1 - k;
+        for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, r0 = u * (0.3 + 1.4 * k), r1 = u * (0.6 + 2.2 * k); J.line({ x: x + Math.cos(a) * r0, y: y + Math.sin(a) * r0 + k * k * u * 0.6 }, { x: x + Math.cos(a) * r1, y: y + Math.sin(a) * r1 + k * k * u * 0.6 }); } c.restore(); } },
+    sandwich(c, J, s) { const u = J.u * 1.35, x = J.rh.x, y = J.rh.y - u * 0.25, n = Math.min(3, Math.floor(Math.max(0, s - 0.5) / 0.85)); c.save(); tint(c, "#d9a05b");
+      const w = u * (0.7 - n * 0.14); if (w > u * 0.15) { c.strokeRect(x - u * 0.35, y - u * 0.2, w, u * 0.14); c.strokeRect(x - u * 0.35, y + u * 0.02, w, u * 0.14); J.line({ x: x - u * 0.35, y: y - u * 0.02 }, { x: x - u * 0.35 + w, y: y - u * 0.02 }); } c.restore(); },
+    lantern(c, J, s) { const u = J.u, x = J.rh.x, y = J.rh.y + u * 0.75; c.save(); tint(c, "#ffcf6b"); c.globalAlpha = 0.1 + 0.04 * Math.sin(s * 7); c.beginPath(); c.arc(x, y, u * 2.1, 0, TAU); c.fill(); c.globalAlpha = 1;
+      J.line(J.rh, { x, y: y - u * 0.38 }); c.strokeRect(x - u * 0.26, y - u * 0.38, u * 0.52, u * 0.7); J.dot(x, y, u * 0.12); c.restore(); }
+  });
+  // what she has on, for the season: drawn on her head all day, whatever else she's doing
+  const HATS = {
+    santa(c, r, col, ink) { c.beginPath(); c.moveTo(-r * 0.62, 0); c.quadraticCurveTo(-r * 0.25, -r * 1.05, r * 0.8, -r * 0.5); c.quadraticCurveTo(r * 0.3, -r * 0.55, r * 0.62, 0); c.closePath();
+      c.fillStyle = col ? "#c8262c" : "#000"; c.fill(); c.strokeStyle = col ? "#5a0d10" : ink; c.stroke();
+      c.fillStyle = col ? "#f4f4f4" : "#000"; c.strokeStyle = col ? "#9aa0a8" : ink; c.beginPath(); c.rect(-r * 0.72, -r * 0.14, r * 1.44, r * 0.24); c.fill(); c.stroke(); c.beginPath(); c.arc(r * 0.84, -r * 0.46, r * 0.16, 0, TAU); c.fill(); c.stroke(); },
+    witch(c, r, col, ink) { c.fillStyle = col ? "#33204f" : "#000"; c.strokeStyle = col ? "#9a74d6" : ink;
+      c.beginPath(); c.moveTo(-r * 0.5, -r * 0.04); c.quadraticCurveTo(-r * 0.1, -r * 0.9, r * 0.35, -r * 1.35); c.quadraticCurveTo(r * 0.2, -r * 0.7, r * 0.5, -r * 0.04); c.closePath(); c.fill(); c.stroke();
+      c.beginPath(); c.ellipse(0, 0, r * 1.12, r * 0.15, 0, 0, TAU); c.fill(); c.stroke();
+      c.strokeStyle = col ? "#f08a1c" : ink; c.beginPath(); c.moveTo(-r * 0.42, -r * 0.2); c.lineTo(r * 0.44, -r * 0.2); c.stroke(); },
+    party(c, r, col, ink) { c.fillStyle = col ? "#2aa8e0" : "#000"; c.strokeStyle = col ? "#0d4a66" : ink;
+      c.beginPath(); c.moveTo(-r * 0.4, 0); c.lineTo(0, -r * 1.15); c.lineTo(r * 0.4, 0); c.closePath(); c.fill(); c.stroke();
+      c.strokeStyle = col ? "#ffe066" : ink; for (const k of [0.35, 0.68]) { c.beginPath(); c.moveTo(-r * 0.4 * (1 - k), -r * 1.15 * k); c.lineTo(r * 0.4 * (1 - k), -r * 1.15 * k + r * 0.12); c.stroke(); }
+      c.fillStyle = col ? "#ffe066" : "#000"; c.beginPath(); c.arc(0, -r * 1.2, r * 0.12, 0, TAU); c.fill(); c.stroke(); }
+  };
   Object.assign(GEST, Object.fromEntries(Object.entries(ACTS).filter(([k]) => !GEST[k]).map(([k, a]) => [k, a.frames])));
   S.idles = Object.keys(ACTS).filter(k => !ACTS[k].hidden);
   // her face and hand moves, by name, to the nearest thing a stick figure can do
@@ -766,6 +853,8 @@
       else { ctx.moveTo(gx - mw, my - curve * hr * 0.12); ctx.quadraticCurveTo(gx + (st.mood === "smug" || st.mood === "flirty" ? mw * 0.4 : 0), my + curve * hr * 0.42, gx + mw, my - curve * hr * 0.12 * (st.mood === "smug" ? 2.2 : 1)); ctx.stroke(); }
     }
     }
+    { const hat = HATS[S.wear || CTX().wear];              // a hat for the season
+      if (hat) { const bot = AV && !DOG; ctx.save(); ctx.translate(bot ? -hr * 0.6 : 0, bot ? -hr * 0.83 : -hr * 0.9); if (bot) ctx.rotate(-0.16); ctx.lineWidth = Math.max(1, hr * 0.05); ctx.lineJoin = "round"; hat(ctx, hr * (bot ? 0.8 : 1), AV, INK); ctx.restore(); pen(); } }
     ctx.restore();
     ctx.restore();                                         // (out of the turn and the roll: the signs below stay the right way up)
     S.at = fl.to === 0 && fl.from === 0 ? { x: cx, y: ground - u * 5, w: u * 2.8, h: u * 5.6 } : null;
@@ -827,10 +916,14 @@
     const kn = kindName(); if (a.only && a.only !== kn) return 0;
     const h = new Date().getHours(), night = h >= 22 || h < 6, morning = h >= 6 && h < 10, lively = LIVELY.test(name);
     let w = a.small ? 1.5 : 1;
+    const cx = CTX();
+    if (a.when) { if (!cx[a.when] || (a.when === "meal" && kn === "robot")) return 0; w *= a.when === "meal" ? 2.5 : 8; return w; }   // (only with a reason; and then often)
     if (TASTE[kn]) w *= TASTE[kn](name, lively);
     if (night) w *= /^(nap|recharge)$/.test(name) ? 7 : /yawn|read/.test(name) ? 3 : lively ? 0.25 : 1; else if (name === "nap" && kn !== "oldman") w *= 0.3;
     if (morning && /coffee|stretch/.test(name)) w *= 4;
-    if (name === "umbrella") w *= raining() ? 8 : 0.2;
+    if (name === "umbrella") w *= cx.rain || raining() ? 8 : 0.2;
+    if (cx.weekend && /dance|hula|twirl/.test(name)) w *= 3;                                // Friday and Saturday night
+    if (cx.dark && lively) w *= 0.3;
     if (window.Jobs?.musicOn?.()) w *= /dance|hum|sway|hula/.test(name) ? 5 : 0.6;
     if (window.Quick?.reminders?.some(r => r.kind === "timer") && /watch|tap_foot/.test(name)) w *= 4;
     if (st.mood === "sad" || st.mood === "sleepy" || st.mood === "bored") w *= lively ? 0.2 : 1;
@@ -900,7 +993,7 @@
     S.gesture(g); if (gest) gest.idle = true;
     return g;
   };
-  let joltAt = 0, joltN = 0;
+  let joltAt = 0, joltN = 0, ringAt = 0;
   function frame() {
     const t = performance.now();
     if (document.hidden || window.Dark?.on) return next(1500);   // nobody can see her: draw nothing
@@ -938,6 +1031,7 @@
       if (gest) gest.idle = true;
     }
     S.jolt = false; S.joltBig = 0;
+    if (window.Quick?.ringing && (!gest || gest.idle) && !falling && t - ringAt > 2000) { ringAt = t; S.gesture("alarm"); if (gest) gest.idle = true; }
     if (t >= blinkNext) { blinkAt = t; blinkNext = t + 2200 + Math.random() * 3800; wake(260); }
     target();
     let moving = false;
@@ -1060,12 +1154,28 @@
     S.idle(ASKED.find(([re]) => re.test(m[1]))[1]); return said;
   }); };
   let started = false;
+  // Things that happen around her, answered with her body and no words: a sound she's sure of, someone coming
+  // into view, the internet going, Darkly's day.
+  let didAt = 0;
+  const does = (g, gap = 12000) => { const t = performance.now(); if (!S.on || (gest && !gest.idle) || fl.from !== fl.to || t - didAt < gap || !GEST[g]) return false; didAt = t; S.gesture(g); if (gest) gest.idle = true; return true; };
+  S.heard = (what, score = 1, run = 1) => {
+    if (score < 0.7) return;
+    const k = kindName(), once = /knock|doorbell|glass|sneez|bang|slam|thunder|applause|clap|laugh/.test(what);
+    if (run !== (once ? 1 : 3)) return;                    // (a sound that goes on: only once she's heard it a few times running)
+    return does(/bang|slam|glass|thunder|alarm|siren/.test(what) ? "cover" : /music/.test(what) ? "sway" : /dog|bark/.test(what) ? (k === "puppy" ? "beg" : "look_around") : /knock|doorbell/.test(what) ? "look_left"
+      : /applause|clap/.test(what) ? "bow" : /laugh/.test(what) ? "giggle" : /sneez/.test(what) ? "startle" : /ringing|crying|cat|meow/.test(what) ? "look_around" : "");
+  };
+  S.news = text => does(/: up \$|\bup \$/.test(text) ? "cheer" : /: down \$|\bdown \$/.test(text) ? "facepalm" : /bought|sold/.test(text) ? "thumbs_up" : "", 3000);
   S.shaken = () => { S.jolt = true; S.joltBig = Math.max(S.joltBig || 0, 8); wake(600); };
   S.refresh = () => { try { if (started && !autoOn) S.show(S.wanted(), "someone else now"); } catch {} wake(700); };   // (someone else now: draw them, in their own look)
   const start = () => {
     if (!hook()) return setTimeout(start, 200);
     quick();
     started = true;
+    const ears = () => { const V = window.Vision; if (!V?.on) return setTimeout(ears, 2000); V.on("sound", e => { try { S.heard(e.what, e.score, e.run); } catch {} }); V.on("arrive", () => does("wave", 60000)); };
+    ears();
+    addEventListener("offline", () => does(/robot/.test(kindName()) || (S.skin === "avatar" && kindName() !== "puppy") ? "boing" : "shrug", 5000));
+    addEventListener("online", () => does("thumbs_up", 5000));
     S.show(S.wanted(), "set in Settings");
   };
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", () => setTimeout(start, 0)); else setTimeout(start, 0);

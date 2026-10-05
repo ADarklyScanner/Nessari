@@ -164,6 +164,10 @@
       throw new Error(navigator.onLine === false ? "I can't get the weather without internet." : "I couldn't reach the weather service just now.");
     } finally { clearTimeout(timer); }
   };
+  // Her figure behaves for the weather (an umbrella in the rain, a shiver in the cold), so once she's been told where
+  // she is she keeps it fresh herself: one small request when it's over an hour and a half old, only with internet.
+  const freshen = () => { const c = cached(); if (c && navigator.onLine !== false && !document.hidden && now() - c.at > 90 * 60000) P.weather().catch(() => {}); };
+  setInterval(freshen, 20 * 60000); setTimeout(freshen, 45000);
   const rainy = d => d.rain != null && d.rain >= 20 || /rain|drizzle|snow|thunder|shower/.test(d.sky);
   const rainWords = d => d.rain == null ? "" : d.rain < 10 ? ", no rain expected" : `, ${d.rain} percent chance of ${/snow/.test(d.sky) ? "snow" : "rain"}`;
   const where = w => w.place && w.place !== "here" ? ` in ${w.place.split(",")[0]}` : "";
