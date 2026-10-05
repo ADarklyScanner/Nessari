@@ -68,7 +68,8 @@ elif { command -v whisper-server >/dev/null || [ -x "$HOME/whisper.cpp/build/bin
   warn "Offline hearing is installed but not running" "robot-stop; robot"
 else OFFLINE_OK=0; bad "No offline hearing: without internet she can't hear you (typing still works)" "With internet on, run once: robot-hearing-setup"; fi
 if [ -n "$(timeout 20 termux-tts-engines 2>/dev/null | tr -d '[:space:][]')" ]; then ok "Phone's own voice is available (backup when Chrome's voice needs internet)"
-else warn "Couldn't check the phone's own voice" "Needs Termux:API. Also: Settings > General management > Text-to-speech: make sure the voice data is downloaded."; fi
+elif [ -f "$DIR/data/.app" ]; then echo "  (Her voice is the phone's own, through her app. The backup voice through Termux didn't answer; she doesn't need it there.)"
+else warn "Couldn't check the phone's own voice" "Settings > General management > Text-to-speech: make sure the voice data is downloaded."; fi
 [ "$OFFLINE_OK" = 1 ] && echo -e "${G}   She can work with no internet.${N}" || echo -e "${R}   She can NOT fully work without internet yet (see ✘ above).${N}"
 FREE=$(awk '/MemAvailable/ {printf "%d", $2/1024}' /proc/meminfo)
 [ "$FREE" -gt 2500 ] && ok "Free memory: ${FREE} MB" || warn "Free memory is low: ${FREE} MB" "robot-dedicate turns off apps she doesn't need."

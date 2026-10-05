@@ -2069,6 +2069,16 @@ async function speakUp(prompt, note, topic = "idle", kind = "react") {
   // of the event, and answered with forty seconds of word salad about "him" and people called Bob. It gets the
   // event and one plain instruction instead. (The check for repeating herself still runs afterwards.)
   const small = settings.chatter !== "brain" && status.local;
+  // A poke, a drop, the lights, a knock: said at once from her reflexes when it's the small brain that would have
+  // answered (it took a quarter of a minute or more, and the moment had gone).
+  if ((small || !(status.online && (status.hasKey || status.geminiKeyCount > 0))) && window.Talk?.reflex) {
+    const line = Talk.reflex(topic, note.replace(/^(?:reacted|touched): /, ""), personality);
+    if (line) {
+      window.Variety?.record(line, topic); transcriptLine("bot", line); logEvent("said", { text: line, brain: "none (a reflex)" });
+      lastTalk = Date.now(); await speak(line); window.lastSpokeAt = Date.now();
+      return true;
+    }
+  }
   const guide = small ? `\nSay ONE short sentence about it, to him, under 15 words. ${window.Talk?.manner?.(personality)?.short || ""} Talk to him as "you", never about "him". No names you weren't given. Plain words. If it isn't worth a remark, reply [quiet].`
     : window.Variety ? window.Variety.guide(topic, kind) : "";
   await ask(prompt.replace(/\)\s*$/, "") + guide + ")", { quiet: true, auto: true, note, topic });

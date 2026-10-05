@@ -2,6 +2,17 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-04 · v0.46.1 · From the doctor: three look-ups, and reflexes
+Your doctor run showed 21 of the 24 look-ups working on the real services, and three that weren't.
+- **Stock prices** ("I couldn't get a price for AAPL"): the source I'd picked didn't answer. She now asks Yahoo's price feed first and keeps the old one as a second try. Yahoo can also find a ticker from a company's name, so "what's Palantir stock at" works without a list. Not confirmed from here; the doctor will say.
+- **Countries** ("find is not a function"): the service answered in a shape I hadn't allowed for. She now takes it in any of the shapes it might use, and tries a second way of asking.
+- **Synonyms** ("operation was aborted"): the dictionary was asked for two things in the same instant and one timed out. A slow answer now gets one more try, and the doctor's check no longer asks one service twice at once.
+
+**Reflexes.** Your log had her taking 43 seconds to say "Ow! Seriously?", and 12 to say she'd been moved. That is her small brain reading its whole briefing to react to a poke, heating the phone to say two words after the moment had passed. Reactions to being poked, dropped, picked up, tipped over, stood back up, petted, the lights, a face showing up, a knock, a sneeze, a bang now come from a set of short lines in her manner, at once, with no brain at all. Gus: "Ow. My eye." Sparky: "Hey! My eye!" Robot: "Please avoid the eyes." Someone she knows by face gets their name. Anything not on that list still goes to a brain.
+
+- "Before I forget… Ow!" and "Did you ever answer what was bothering me?" were her small brain trying to bring up old notes-to-self written by the big brain. It no longer gets them at all; they wait for the big brain.
+- The doctor's warning "Couldn't check the phone's own voice: needs Termux:API" was wrong for you: in her app, her voice is the phone's own already. It says that now.
+
 ## 2026-10-04 · v0.46 · Built for someone who doesn't chat
 You sent two answers to "how do you design a chatbot for people who don't chat much, especially to bots", and asked for mine and all three as one thing. Here it is as six rules, and each one is now built into her.
 

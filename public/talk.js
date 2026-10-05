@@ -381,4 +381,53 @@ OPEN: one thing worth asking him about next time, or none.)`;
       return true;
     } catch { return false; }
   };
+
+  /* ============================== reflexes ============================== */
+  // Being poked, dropped, picked up, the lights going off, a knock: what she says to those is a few words, and it only
+  // lands if it comes at once. Her small brain took 13 to 43 seconds over "Ow! Seriously?", ran the phone hot doing
+  // it, and sometimes produced nonsense. So when it's the small brain that would answer, these come from here
+  // instead: instantly, in her manner, for nothing. (With the big brain online she still answers them herself.)
+  // Three ways of saying each: gruff (sharp, grumpy), soft (warm, eager), flat (literal, plain).
+  const R = {
+    hurt:    { gruff: ["Ow. Seriously?", "Hey! Watch it.", "That was my face.", "Ow. Rude."], soft: ["Ow! Careful!", "Whoa! Easy!", "Eep! That hurt!"], flat: ["That was unnecessary.", "Impact noted.", "Please don't."] },
+    eye:     { gruff: ["That's my eye.", "Ow. My eye.", "Quit poking."], soft: ["Hey! My eye!", "Eep! Not the eye!"], flat: ["That was my eye.", "Please avoid the eyes."] },
+    fell:    { gruff: ["Great. I'm on my side.", "A little help.", "And down I go."], soft: ["Oops! I fell over!", "Help! I'm down!"], flat: ["I have fallen over.", "Tipped over. A hand, please."] },
+    upright: { gruff: ["About time.", "Thanks. I suppose."], soft: ["Thank you!", "Much better!"], flat: ["Upright again. Thank you."] },
+    upside:  { gruff: ["I'm upside down.", "Turn me over."], soft: ["Whee! Upside down!", "Everything's upside down!"], flat: ["I am upside down."] },
+    moved:   { gruff: ["Where are we going.", "I was comfortable.", "Put me down gently."], soft: ["Whee!", "Ooh, are we going somewhere?", "Up we go!"], flat: ["I'm being moved.", "New position noted."] },
+    down:    { gruff: ["Finally.", "Solid ground."], soft: ["Landed!", "Here's nice!"], flat: ["Set down."] },
+    touch:   { gruff: ["What.", "Yes?", "Hands."], soft: ["Hi!", "That tickles!", "Hello!"], flat: ["Yes?", "I felt that."] },
+    seen:    { gruff: ["Oh. You.", "There you are.", "Look who it is."], soft: ["Hi! You're here!", "There you are!"], flat: ["Hello.", "I see you."] },
+    named:   { gruff: ["Oh. {name}.", "{name}. Hi."], soft: ["{name}! Hi!", "Hi, {name}!"], flat: ["Hello, {name}."] },
+    left:    { gruff: ["Fine. Go.", "Bye, then."], soft: ["Bye! Come back!", "Aw, bye!"], flat: ["Goodbye."] },
+    close:   { gruff: ["Personal space.", "Back up."], soft: ["Hi! You're very close!", "Boop!"], flat: ["You are very close to my camera."] },
+    covered: { gruff: ["I can't see.", "Very funny."], soft: ["Peekaboo!", "Who turned off the world?"], flat: ["My view is blocked."] },
+    dark:    { gruff: ["Who turned out the lights.", "Fine. Dark it is."], soft: ["Ooh, dark!", "Lights out!"], flat: ["The lights went off."] },
+    bright:  { gruff: ["Ugh. Bright.", "Warn me next time."], soft: ["Lights!", "Hello, light!"], flat: ["The lights are on."] },
+    loud:    { gruff: ["What was that.", "Easy."], soft: ["Whoa! What was that?", "Yikes!"], flat: ["That was loud."] },
+    motion:  { gruff: ["Who's there.", "I saw that."], soft: ["Ooh, who's that?", "Hello?"], flat: ["Something moved."] },
+    door:    { gruff: ["Someone's at the door.", "Door."], soft: ["Ooh! Someone's at the door!"], flat: ["Someone is at the door."] },
+    phone:   { gruff: ["Phone's ringing."], soft: ["Your phone's ringing!"], flat: ["A phone is ringing."] },
+    alarm:   { gruff: ["Is that an alarm?"], soft: ["Uh oh! Is that an alarm?"], flat: ["An alarm is sounding."] },
+    glass:   { gruff: ["Something broke."], soft: ["Uh oh! Did something break?"], flat: ["That sounded like glass breaking."] },
+    sneeze:  { gruff: ["Bless you."], soft: ["Bless you!"], flat: ["Bless you."] },
+    clap:    { gruff: ["Thank you. I know."], soft: ["Yay! Thank you!"], flat: ["Thank you."] },
+    thunder: { gruff: ["Thunder."], soft: ["Ooh, thunder!"], flat: ["That was thunder."] },
+    crying:  { gruff: ["Is someone crying?"], soft: ["Oh no, is someone crying?"], flat: ["I hear crying."] }
+  };
+  const WHICH = [[/poked your (?:left |right )?eye|in the eye/, "eye"], [/sudden loud bang|^bang\b|^shout\b/, "loud"], [/impact|hard hit|dropped|free fall|slap|flick/, "hurt"], [/stood you back up/, "upright"], [/fell (?:over|flat)|\btip\b/, "fell"], [/upside/, "upside"],
+    [/set back down|putdown/, "down"], [/picked you up|shook you|\bshake\b|tilt|carried|moved somewhere|scene-new|being held/, "moved"], [/^(.+?) just came into view/, "named"], [/face just appeared|faces just appeared|face-arrive|face-count|you now see/, "seen"], [/walked away|face-left/, "left"],
+    [/REALLY close|right up against|rushing right at|face-close|\bnear\b|loom/, "close"], [/went black|covered|peekaboo/, "covered"], [/lights just went off|^dark\b/, "dark"], [/lights just came on|^bright\b/, "bright"],
+    [/knocked|doorbell/, "door"], [/phone is ringing/, "phone"], [/alarm or siren/, "alarm"], [/glass/, "glass"], [/sneezed/, "sneeze"], [/applause|clapped/, "clap"], [/thunder/, "thunder"], [/crying/, "crying"], [/bang|shouting|slammed|loud/, "loud"],
+    [/saw someone or something move|^motion\b/, "motion"], [/^touch\b|poked|tapped|petting|stroking|pressing|swiped|rubb/, "touch"]];
+  const GROUP = { sharp: "gruff", grumpy: "gruff", warm: "soft", eager: "soft", literal: "flat", plain: "flat" };
+  let lastReflex = "";
+  // -> a line, or "" when this isn't something she has a reflex for (then a brain answers, as before)
+  T.reflex = (topic, what, p) => {
+    const text = `${topic || ""} ${what || ""}`.trim(), hit = WHICH.find(([re]) => re.test(text) || re.test(String(what || ""))); if (!hit) return "";
+    const set = R[hit[1]]?.[GROUP[T.profile(p)] || "flat"]; if (!set) return "";
+    const pool = set.length > 1 ? set.filter(l => l !== lastReflex) : set, line = lastReflex = pool[Math.floor(Math.random() * pool.length)];
+    const name = hit[1] === "named" ? (String(what || "").match(/^(?:reacted: )?(.+?) just came into view/) || [])[1] : "";
+    return line.replace("{name}", name || "you");
+  };
 })();

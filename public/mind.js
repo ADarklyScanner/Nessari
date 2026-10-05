@@ -302,11 +302,11 @@
     // that place fixed") with no idea what it was about. On the small brain it's said once and let go.
     const due = activeLoops().filter(l => l.when === when && nowMs() - (l.saidAt || 0) > 6 * 3600000);
     if (!due.length || !canSpeakUp()) return;
+    if (settings.chatter !== "brain" && status.local) return;         // (the small brain would be the one to say it: it waits for the big one)
     const l = due[0];
     lastSpontaneous = nowMs();
     l.saidAt = nowMs(); l.said = (l.said || 0) + 1;
-    const small = settings.chatter !== "brain" && status.local;
-    if (small || l.said >= 2) world.loops = world.loops.filter(x => x !== l);
+    if (l.said >= 2) world.loops = world.loops.filter(x => x !== l);
     speakUp(`(system: ${when === "next_seen" ? "he's back after being away" : when === "internet_back" ? "your internet is back" : "now is a good moment"}. You had this unfinished business: "${l.text}". Bring it up naturally, briefly ("Oh, before I forget…"). Use close_open_loop if it's resolved.)`, "open loop: " + l.text, "loop", "idle");
     l.when = "anytime";                                               // mentioned once; stays until closed or expired
     saveWorld();
