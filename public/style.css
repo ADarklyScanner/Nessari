@@ -24,7 +24,8 @@ button.ghost{background:transparent}
 #faceBtns button{padding:8px 10px;font-size:.85rem;background:rgba(20,10,30,.6)}
 #chips{top:calc(54px + env(safe-area-inset-top))}
 /* The face fills the whole screen; captions and the mic sit on top of it near the bottom */
-#face{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0}
+#face{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0;
+  touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}   /* a finger moving on her is a touch on her, never the start of a scroll: without this the phone cancels the touch after a few pixels, and nothing can be stroked, pushed or carried */
 #faceView{justify-content:flex-end;padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 #chips,#caption,#faceBar{z-index:1}
 /* the bar under her face: the mic, and a box to type to her without leaving her face */

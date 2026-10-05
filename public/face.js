@@ -941,7 +941,7 @@
   let ballPtr = null;
   canvas.addEventListener("pointerdown", e => {
     canvas.setPointerCapture?.(e.pointerId);
-    if (ballPtr === null && !gest && window.Stick?.ballGrab?.(e.clientX, e.clientY)) { ballPtr = e.pointerId; return; }
+    if (ballPtr === null && !gest && window.Stick?.ballGrab?.(e.clientX, e.clientY, e.pointerType === "touch")) { ballPtr = e.pointerId; return; }
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
     ripples.push({ x: e.clientX, y: e.clientY, life: 0 });
     lookAtScreen(e.clientX, e.clientY);

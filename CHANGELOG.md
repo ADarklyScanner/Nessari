@@ -2,6 +2,20 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-05 · v0.60 · Sparky knows his tricks
+You assumed he'd sit or roll over if told. Now he does. Say the plain words you'd say to a dog (with or without "Sparky", "boy", "please"):
+- **Sit**, **stay**, **lie down** (or "down"), **roll over**, **play dead** (or "bang"), **shake** (or "paw", "give me your paw"), **high five**, **speak** (he barks), **beg**, **spin**, **jump**, **come** (or "come here", "here boy", "heel"), **drop it** (or "leave it", "let go"), **good boy**, **wag your tail**.
+- **Stay means stay.** Throw the ball while he's staying and he sits and watches it go. "Fetch", "go get it" or "okay go" sends him, for the ball that's already out there. On its own he gets up after about ten seconds.
+- **Drop it** makes him let go of the ball if he's carrying it, or let go in a tug of war (it's back in your hand). **Come** brings him to the front and the middle from wherever he is.
+- Lying down, rolling over and playing dead are real: he's on his side on the floor, and rolling over turns him a whole turn about his own length before he gets up.
+- He answers a trick with a bark ("Woof!", "Arf!"), and "speak" with three. These are only for Sparky; a sentence that merely contains one of the words ("sit with me for a minute") is not a trick. The others keep their own "sit".
+
+## 2026-10-05 · v0.59.1 · A finger can hold the ball now (and stroke, push and tickle properly)
+You said the ball is really hard to grab: a flick sort of works, but grab-and-throw and the tug of war weren't possible. The cause wasn't the ball.
+- **The phone was cancelling every moving touch.** Her face canvas never told the browser that a finger moving on it is a touch on her and not the start of a scroll. So after a few pixels of movement the phone took the touch away. A quick flick got through in those few pixels; holding, carrying and tugging never could. Tested here with real touch events instead of a mouse: before, "down, move, cancelled"; now the touch stays for as long as the finger is down.
+- **This was true of every touch that moves, on every character,** not only the ball: stroking, rubbing, tickling, pushing with a swipe. Taps were fine, which is why those seemed to work. They should all behave as intended now.
+- **A finger gets more room round the ball** than a mouse did (a fingertip lands a little off what it's aimed at), without stealing touches that are plainly on his foot.
+
 ## 2026-10-05 · v0.59 · The floor has depth: throw it into the background, tug of war, and everyone can walk back
 You said the screen isn't big enough to throw anything, that he grabs the ball from you instead of letting you throw it, and that a tug of war would suit the moment you're still holding it.
 - **Flick it up the screen and it goes away from you**, into the background: the ball gets smaller and higher as it flies, lands out there and rolls. Sparky runs out after it, getting smaller too, and carries it back to the front. A flick sideways or down stays at the front, as before. Faint floor lines appear while anything is out there, so distance reads as distance.

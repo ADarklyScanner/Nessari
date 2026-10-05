@@ -81,7 +81,7 @@
   // la/ra: upper arm, lf/rf: forearm relative to the upper arm, ll/rl: legs, head: tilt, lean: body, hop: lift, bob: bounce
   // squat: 0 standing .. 1 sitting on the floor; dx: steps to the side; lfl/rfl: a foot lifted; spin: a turn on the
   // spot; roll: head over heels; mouth: held open (a yawn)
-  const REST = { la: 20, lf: 4, ra: 20, rf: 4, ll: 9, rl: 9, head: 0, lean: 0, hop: 0, bob: 0, squat: 0, dx: 0, dz: 0, lfl: 0, rfl: 0, spin: 0, roll: 0, mouth: 0, eyes: 0 };
+  const REST = { la: 20, lf: 4, ra: 20, rf: 4, ll: 9, rl: 9, head: 0, lean: 0, hop: 0, bob: 0, squat: 0, dx: 0, dz: 0, low: 0, lfl: 0, rfl: 0, spin: 0, roll: 0, mouth: 0, eyes: 0 };
   const MOOD_POSE = {
     calm: {}, happy: { la: 22, ra: 22, bob: 0.25 }, excited: { la: 128, lf: 12, ra: 128, rf: 12, bob: 1 },
     smug: { la: 50, lf: -100, ra: 14, head: 7 }, annoyed: { la: 50, lf: -100, ra: 50, rf: -100, head: -5 },
@@ -400,6 +400,21 @@
     dizzy: [...rep(3, [0.32, { lean: 9, head: -11, la: 55, ra: 30, eyes: 1, lfl: 0.15 }], [0.32, { lean: -9, head: 11, la: 30, ra: 55, eyes: 1, rfl: 0.15 }]), [0.3, { squat: 0.15 }], [0.3, {}]],
     boing: [[0.07, { head: 15 }], [0.08, { head: -13 }], [0.08, { head: 10 }], [0.08, { head: -7 }], [0.08, { head: 4 }], [0.2, {}]]
   });
+  // The puppy's tricks, for when he's told. (Lying down is the figure turned on its side and lowered to the floor;
+  // rolling over is that, turning about its own length, which in a flat drawing is getting thinner and wider again.)
+  { const sitp = { ...sat, la: 30, ra: 30 }, lie = { roll: 90, low: 4.6, la: 46, lf: 30, ra: 8, rf: 24, ll: 10, rl: 4 }, up2 = [[0.3, { ...sat, la: 50, ra: 50 }], [0.3, {}]];
+    Object.assign(GEST, {
+      dog_sit: [[0.35, sitp], [4, { ...sitp, head: -7, mouth: 0.6 }], [0.3, {}]],
+      dog_stay: [[0.35, sitp], [10, { ...sitp, head: -5 }], [0.3, { hop: 0.3, mouth: 0.8 }], [0.3, {}]],
+      dog_down: [[0.3, { ...sat, lean: 16 }], [0.3, lie], [4.5, { ...lie, mouth: 0.5 }], ...up2],
+      dog_roll: [[0.3, { ...sat, lean: 16 }], [0.3, lie], [0.25, { ...lie, spin: 90, dx: 0.5 }], [0.25, { ...lie, spin: 180, dx: 1 }], [0.25, { ...lie, spin: 270, dx: 1.5 }], [0.25, { ...lie, spin: 360, dx: 2 }], [0.4, { ...lie, spin: 360, dx: 2, mouth: 0.8 }], [0.3, { ...sat, dx: 2 }], [0.4, { dx: 0, hop: 0.2, mouth: 0.8 }], [0.3, {}]],
+      dog_dead: [[0.15, { la: 130, ra: 130, head: -12, eyes: 1, mouth: 0.8, hop: 0.3 }], [0.3, { ...lie, la: 104, lf: 0, ll: 22, rl: 2, eyes: 1 }], [3.4, { ...lie, la: 104, lf: 0, ll: 22, rl: 2, eyes: 1, mouth: 0.9 }], [0.7, { ...lie, la: 60, head: 12 }], ...up2],
+      dog_paw: [[0.25, { ra: 95, rf: 20, head: 6 }], ...rep(3, [0.2, { ra: 102, rf: 8, head: 6 }], [0.2, { ra: 86, rf: 32, head: 6 }]), [0.5, { ra: 95, rf: 20, mouth: 0.6 }], [0.3, {}]],
+      dog_five: [[0.14, { ra: 150, rf: 8 }], [0.12, { ra: 158, rf: 0, hop: 0.25, mouth: 0.8 }], [0.7, { ra: 150, rf: 8, mouth: 0.6 }], [0.25, {}]],
+      dog_speak: [...rep(3, [0.14, { mouth: 1, head: -10, hop: 0.18, la: 44, ra: 44 }], [0.16, { mouth: 0.1, head: 0, la: 40, ra: 40 }]), [0.3, {}]],
+      dog_jump: [[0.15, { squat: 0.45, la: 50, ra: 50 }], [0.22, { hop: 1.1, la: 124, ra: 124, mouth: 0.8 }], [0.15, { squat: 0.3 }], [0.22, { hop: 0.9, la: 124, ra: 124, mouth: 0.8 }], [0.15, { squat: 0.25 }], [0.25, {}]],
+      dog_good: [...rep(3, [0.17, { la: 150, ra: 150, hop: 0.45, mouth: 1 }], [0.17, { la: 120, ra: 120, mouth: 0.8 }]), ...rep(4, [0.16, { la: 44, ra: 44, hop: 0.2, mouth: 0.55, lean: 4 }], [0.16, { la: 40, ra: 40, mouth: 0.4, lean: -4 }]), [0.3, {}]]
+    }); }
   S.gesture = name => {
     if (!S.on) return;
     const frames = GEST[name]; if (!frames) return;
@@ -528,6 +543,7 @@
     if (Math.abs(cur.tilt) > 0.3) { ctx.translate(cx, ground); ctx.rotate(rad(-cur.tilt * 0.85)); ctx.translate(-cx, -ground); }
     // a turn on the spot (she gets narrower, then wider again) and head over heels (about her middle)
     ctx.save();
+    if (cur.low > 0.01) ctx.translate(0, cur.low * u);        // lying down: turned on its side (roll) it would hang in the air, so it's lowered to the floor
     if (Math.abs(cur.roll) > 0.5 || Math.abs(cur.spin) > 0.5) {
       const c = Math.cos(rad(cur.spin)), py = ground - u * 6;
       ctx.translate(cx, py); ctx.rotate(rad(cur.roll)); ctx.scale(Math.abs(c) < 0.08 ? 0.08 : c, 1); ctx.translate(-cx, -py);
@@ -565,7 +581,7 @@
       ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.quadraticCurveTo(b.x - u * 1.1, b.y + u * 0.1, b.x + Math.sin(a) * u * 2.5, b.y - Math.cos(a) * u * 2.5); ctx.stroke();
     }
     // legs: hip to knee to ankle, the knee wherever it has to be for the foot to stay put; then the foot
-    if (AV) {                                              // its shadow, on the floor (which stays where it is when she leans against a tilt)
+    if (AV && Math.abs(cur.roll) < 20) {                   // its shadow, on the floor (which stays where it is when she leans against a tilt; not while she's head over heels or lying down)
       const k = clamp(1 - lift / (u * 5), 0.35, 1);
       ctx.save(); ctx.translate(cx, ground); ctx.rotate(rad(cur.tilt * 0.85));
       ctx.fillStyle = "rgba(70,84,110,0.3)"; ctx.beginPath(); ctx.ellipse(0, u * 0.12, u * 2.5 * k, u * 0.3 * k, 0, 0, TAU); ctx.fill(); ctx.restore(); ctx.fillStyle = INK;
@@ -1078,6 +1094,7 @@
   const retrieve = () => [{ chase: true }, ...carryHome(), ...pleased()];
   const PLAYS = {
     fetch: retrieve,
+    come: () => [{ go: 0, z: 0, speed: 6.5 }, { pose: { la: 46, ra: 46, hop: 0.25, mouth: 0.8 }, ms: 180 }, { pose: { ...sat, la: 30, ra: 30, head: -6, mouth: 0.7 }, ms: 1400 }],
     bring: () => [{ chase: true }, ...carryHome(), ...[0, 1].map(i => ({ pose: joy[i], ms: 170 })), { pose: { squat: 0.5, la: 60, lf: 110, ra: 60, rf: 110, head: -10, mouth: 0.8 }, ms: 2400 }],   // "throw it?"
     // he won the tug of war: a shake of it, then it's brought to the middle and put down
     won: () => [...rep(4, { pose: { headX: -1, head: 10, hop: 0.15, mouth: 0.8, la: 44, ra: 44 }, ms: 110 }, { pose: { headX: 1, head: -10, mouth: 0.8, la: 44, ra: 44 }, ms: 110 }), ...carryHome(), ...pleased()],
@@ -1095,11 +1112,12 @@
       { go: () => clamp(ball.x, -reach(ball.z), reach(ball.z)), z: atBall, speed: 11, leap: true }, { pose: { squat: 0.55, la: 80, ra: 80 }, ms: 160, on: () => Object.assign(ball, { vx: (Math.random() < 0.5 ? -1 : 1) * between(6, 10), vy: between(3, 6), still: false }) },
       { pose: { la: 104, ra: 104, eyes: 1, head: -6, mouth: 0.8 }, ms: 600, watch: true }, { pose: { head: 8 }, ms: 900, watch: true }, home]; }
   };
-  function startPlay(name) {
+  function startPlay(name, told = false) {
     if (!hasBall() || !canPlay() || !PLAYS[name] || ball.held === "finger" || ball.held === "tug") return false;
+    if (gest && gest.name === "dog_stay" && !told) return false;          // told to stay: he stays, whatever the ball does, until he's told otherwise
     if (gest) endGest();
     let steps = PLAYS[name]();
-    if (!/fetch|bring|won|toss/.test(name) && ball.z > 3) steps = [{ chase: true }, ...carryHome(), ...steps];   // (it's a long way off: he has it back here first)
+    if (!/fetch|bring|won|toss|come/.test(name) && ball.z > 3) steps = [{ chase: true }, ...carryHome(), ...steps];   // (it's a long way off: he has it back here first)
     play = { name, steps, i: -1, t0: 0, pose: null }; slid = false; parked = false; nextStep(performance.now()); wake(1200);
     return true;
   }
@@ -1247,10 +1265,11 @@
     if (!drawn) paintBall(FM, LW, ground, u, AV, INK, THICK);
   }
   // ---- a finger on it (face.js asks, before it treats a touch as a touch on him) ----
-  S.ballGrab = (x, y) => {
+  // (a fingertip is wide and lands a little off what it's aimed at, so a finger gets more room round the ball than a mouse does)
+  S.ballGrab = (x, y, finger = false) => {
     const b = S.ballAt; if (!hasBall() || !b || !bmap || fl.from !== fl.to || ball.held === "finger" || ball.held === "tug") return false;
-    const d = Math.hypot(x - b.x, y - b.y); if (d > Math.max(b.r + 14, 28)) return false;
-    if (d > b.r + 2 && ball.held !== "mouth" && S.zoneAt(x, y)) return false;     // (beside the ball but on his foot: that's his foot)
+    const d = Math.hypot(x - b.x, y - b.y); if (d > (finger ? Math.max(b.r + 26, 44) : Math.max(b.r + 14, 28))) return false;
+    if (d > b.r + (finger ? 14 : 2) && ball.held !== "mouth" && S.zoneAt(x, y)) return false;     // (beside the ball but on his foot: that's his foot)
     const p = bmap.toU(x, y), t = performance.now(), his = ball.held === "mouth" && depth < 0.3 && canPlay();
     play = null; follow = 0; running = false;
     if (his) { Object.assign(ball, { held: "tug", fx: p.x, fy: p.y, trail: [[t, p.x, p.y]] }); tug = { t0: t, dir: Math.sign(offset - p.x) || 1, far: 0, up: 0 }; }   // it's in his mouth: he doesn't just hand it over
@@ -1282,9 +1301,10 @@
   S.throwBall = () => {
     if (!hasBall() || ball.held === "finger" || ball.held === "tug") return false;
     if (play) endPlay();
+    if (!ball.held && (ball.z > 3 || !ball.still)) return startPlay("fetch", true) || true;          // it's already out there (or on its way): he's being sent for it
     const d = Math.random() < 0.5 ? -1 : 1;
     Object.assign(ball, { held: "", x: clamp(offset + d * 1.5, -wallX(), wallX()), y: 4.5, z: 0, vx: d * between(0.5, 3.5), vy: between(9, 12), vz: between(13, 21), still: false, freeAt: performance.now() }); lastPhys = 0; wake(1500);
-    return startPlay("fetch") || true;
+    return startPlay("fetch", true) || true;
   };
 
   let joltAt = 0, joltN = 0, ringAt = 0;
@@ -1437,6 +1457,18 @@
   const ASKED = [[/robot/, "robot_dance"], [/tail/, "chase_tail"], [/cane|fist/, "grumble"], [/recharge/, "recharge"], [/scan/, "scan"], [/beg/, "beg"], [/cartwheel/, "cartwheel"], [/twirl|spin/, "twirl"], [/stretch/, "stretch"], [/nap|sleep/, "nap"], [/sit( down)?|take a seat/, "sit"], [/jumping jacks?/, "jacks"], [/jump rope|skip/, "jump_rope"], [/pace|walk around|go for a walk/, "pace"], [/yawn/, "yawn"], [/dance/, "dance"],
     [/stand on one (leg|foot)|flamingo/, "flamingo"], [/juggl/, "juggle"], [/dribble|bounce (a|the) ball/, "dribble"], [/balloon/, "balloon"], [/hula/, "hula"], [/read/, "read"], [/kick/, "kickball"], [/bubble/, "bubblegum"], [/heart/, "draw_heart"],
     [/yo-?yo/, "yoyo"], [/handstand/, "handstand"], [/skate/, "skate"], [/umbrella/, "umbrella"], [/coffee/, "coffee"], [/cat|kitty/, "cat"], [/plane/, "plane"], [/hum|whistle|sing to yourself/, "hum"]];
+  const trick = g => () => { S.gesture(g); return ""; };
+  const TRICKS = [
+    [/^(?:sit|sit down|sit up|park it)$/, trick("dog_sit")], [/^(?:stay|sit and stay|sit stay|stay there|don'?t move)$/, trick("dog_stay")],
+    [/^(?:(?:lie|lay|get) down|down)$/, trick("dog_down")], [/^roll ?over|^do a roll$/, trick("dog_roll")], [/^(?:play dead|bang|bang bang|dead dog|you'?re dead)$/, trick("dog_dead")],
+    [/^(?:shake|shake hands|shake a paw|paw|(?:give|gimme) (?:me )?(?:your |a )?paw|(?:give|gimme) (?:me )?(?:your |the )?hand)$/, trick("dog_paw")], [/^(?:high five|(?:give|gimme) (?:me )?(?:a )?(?:high )?five|up top)$/, trick("dog_five")],
+    [/^(?:speak|bark|use your voice)$/, () => { S.gesture("dog_speak"); return "Woof! Woof! Woof!"; }], [/^(?:beg|say please|sit pretty)$/, trick("beg")],
+    [/^(?:spin|turn around|twirl|spin around|circle)$/, trick("chase_tail")], [/^(?:jump|hop|jump up)$/, trick("dog_jump")],
+    [/^(?:good (?:boy|girl|dog|puppy|pup)|who'?s a good (?:boy|girl|dog)|well done|that'?s a good (?:boy|girl|dog)|atta ?boy)$/, trick("dog_good")], [/^wag(?: your tail)?$/, trick("pant")],
+    [/^(?:come|come here|here boy|heel|come back|c'?mere)$/, () => { if (gest) endGest(); parked = false; startPlay("come", true); return ""; }],
+    [/^(?:drop it|drop|drop the ball|leave it|let go|give it(?: here| to me| back)?|release)$/, () => { if (tug) { tug = null; Object.assign(ball, { held: "finger", x: ball.fx, y: ball.fy, grabAt: performance.now(), nearAt: 0 }); } else if (ball.held === "mouth") endPlay(); else S.gesture("nod"); return ""; }]
+  ];
+  S.tricks = TRICKS.length;
   const quick = () => { if (!window.Quick) return;
     // the two looks, switched at once (no brain involved)
     Quick.before.push(async (text, low) => {
@@ -1450,8 +1482,16 @@
       return was === to ? (to === "stick" ? "Already in light mode." : "Already showing.") : to === "stick" ? "Light mode." : "Avatar.";
     });
     Quick.before.push(async (text, low) => {
-      if (!hasBall() || !/^(?:(?:go )?fetch|(?:go )?get (?:the|your) ball|(?:let'?s )?play (?:ball|fetch|catch)|where(?:'?s| is) (?:the|your) ball|catch|here boy)$/.test(low)) return null;
+      if (!hasBall() || !/^(?:(?:go )?fetch|(?:go )?get (?:the|your) ball|(?:let'?s )?play (?:ball|fetch|catch)|where(?:'?s| is) (?:the|your) ball|catch|(?:go )?get it|go get (?:it|the ball|your ball)|ok(?:ay)? go|go on)$/.test(low)) return null;
       return S.throwBall() ? "Ball!" : null;
+    });
+    // the puppy's tricks: the plain words you'd say to a dog
+    Quick.before.push(async (text, low) => {
+      if (!hasBall()) return null;
+      const said = low.replace(/^(?:(?:can|could|will|would) you |please |now |ok(?:ay)?,? |and |sparky,? )+/, "").trim(), bare = said.replace(/(?:,? (?:boy|girl|buddy|pup|puppy|sparky|please|for me|now|again))+$/, "").trim();
+      const hit = TRICKS.find(([re]) => re.test(said)) || TRICKS.find(([re]) => re.test(bare)); if (!hit) return null;      // ("good boy" is a thing to say; "sit, boy" is "sit")
+      const out = hit[1](); wake(800);
+      return out || ["Woof!", "Arf!", "Ruff!"][Math.floor(Math.random() * 3)];
     });
     Quick.after.push(async (text, low) => {
     if (!S.on) return null;
