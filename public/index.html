@@ -57,7 +57,7 @@
     <button id="panelBack" class="ghost" aria-label="Back to the settings list" hidden>‹</button>
     <b id="panelTitle">Settings</b>
     <span class="grow"></span>
-    <button id="closePanel" class="ghost">Face</button>
+    <button id="closePanel" class="ghost">Avatar</button>
   </header>
 
   <!-- the list every other page is reached from -->
@@ -266,7 +266,8 @@
   <div class="tab" id="tab-look" hidden>
     <h3>Light mode</h3>
     <div class="group">
-      <label class="check"><span><b>Light mode</b><small>A stick figure on a black screen instead of her full face. Far less work for the phone. Or say "light mode" / "face mode".</small></span><input id="setLight" type="checkbox"></label>
+      <label class="check"><span><b>Light mode</b><small>A stick figure on a black screen instead of her full face. Far less work for the phone. Or say "light mode".</small></span><input id="setLight" type="checkbox"></label>
+      <label class="check"><span><b>Colour avatar</b><small>Outside light mode, her robot body in colour (from the model of her) instead of the old full face. Or say "avatar mode" / "face mode".</small></span><input id="setAvatar" type="checkbox"></label>
       <label class="pick"><span><b>Stick figure colour</b></span><select id="setLightColor"></select></label>
       <label class="check"><span><b>She finds things to do</b><small>Left standing, the stick figure amuses herself: juggles, skips rope, reads, pets a cat that wanders by, naps at night. "Do something" asks for one, or name it: "juggle", "do a handstand". Tap her and she reacts.</small></span><input id="setLightIdle" type="checkbox"></label>
       <label class="check"><span><b>All the time</b><small>A few seconds' pause between things. Off: one thing every half minute or so. Either way she slows down on a warm phone and nearly stops on a hot one.</small></span><input id="setLightBusy" type="checkbox"></label>
@@ -362,6 +363,7 @@
 <script src="day.js"></script>
 <script src="find.js"></script>
 <script src="picks.js"></script>
+<script src="who.js"></script>
 <script src="pad.js"></script>
 <script type="module" src="vision.js"></script>
 </body>

@@ -16,7 +16,11 @@
   const G = typeof window !== "undefined" ? window : globalThis;
   const T = G.Talk = { state: { lastAt: 0, diary: [], asked: [], open: "" }, turns: [], loaded: false };
   const now = () => Date.now();
-  const FILE = "talk.json";
+  // Each personality has its own (talk/<name>.json), so one doesn't pick up where another left off. Nessari keeps
+  // talk.json, where it always was.
+  let slug = "";
+  const fileOf = s => !s || s === "nessari" ? "talk.json" : `talk/${s}.json`;
+  const blank = () => ({ lastAt: 0, diary: [], asked: [], open: "" });
 
   /* ============================== how she talks ============================== */
   // Six manners. Which one a personality has comes from its trait sliders, so one built from scratch gets one too.
@@ -206,12 +210,23 @@ OPEN: one thing worth asking him about next time, or none.)`;
 
   /* ============================== keeping it ============================== */
   let saveTimer = null;
-  const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => writeFile(FILE, JSON.stringify(T.state)).catch(() => {}), 1500); };
-  T.load = async () => {
-    try { const j = JSON.parse(await readFile(FILE)); if (j && typeof j === "object") T.state = { lastAt: 0, diary: [], asked: [], open: "", ...j }; } catch {}
+  const put = () => { saveTimer = null; return writeFile(fileOf(slug), JSON.stringify(T.state)).catch(() => {}); };
+  const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(put, 1500); };
+  // Whose is loaded. Called when her page starts and every time the personality changes: what's waiting to be
+  // written goes to the one that's leaving first.
+  T.use = async s => {
+    s = String(s || "");
+    if (T.loaded && s === slug) return;
+    if (saveTimer) { clearTimeout(saveTimer); await put(); }
+    slug = s; T.state = blank(); T.turns = [];
+    try { const j = JSON.parse(await readFile(fileOf(slug))); if (j && typeof j === "object") T.state = { ...blank(), ...j }; } catch {}
     T.loaded = true;
   };
-  T.load();
+  T.load = () => T.use(slug);
+  try { if (typeof convSlug !== "undefined" && convSlug) T.use(convSlug); } catch {}      // (her page got there first)
+  T.whose = () => slug;
+  T.fileOf = fileOf;
+  T.reset = async () => { clearTimeout(saveTimer); T.state = blank(); T.turns = []; await put(); };
   T.touch = () => { T.state.lastAt = now(); save(); };     // (a timer or a sum counts as him being around, not as a conversation)
 
   let noteTimer = null, noteAbort = null, postponed = 0;
@@ -249,7 +264,7 @@ OPEN: one thing worth asking him about next time, or none.)`;
     const text = n.talked || (T.topics(turns.map(t => t.u)).length ? "you talked about " + T.topics(turns.map(t => t.u)).join(", ") + "." : "");
     if (text) { T.state.diary.push({ at: T.state.lastAt || now(), text }); T.state.diary = T.state.diary.slice(-30); }
     if (n.open) T.state.open = n.open;
-    for (const f of n.facts) { const line = `- ${new Date().toISOString().slice(0, 10)}: ${f}\n`; try { await writeFile("memory.md", line, true); memory += line; } catch {} }
+    for (const f of n.facts) { const line = `- ${new Date().toISOString().slice(0, 10)}: ${f}\n`; try { await writeFile(memFile(), line, true); memory += line; } catch {} }
     T.turns = []; save();
     logEvent("auto", { where: "notes", detail: `after the conversation: ${text || "(nothing to note)"}${n.facts.length ? " | learned: " + n.facts.join(" ") : ""}${n.open ? " | to ask: " + n.open : ""}` });
     // her standing notes changed: read them, and the conversation so far, ahead of the next thing he says
@@ -269,7 +284,7 @@ OPEN: one thing worth asking him about next time, or none.)`;
       const want = words(m[1]).map(stem); if (!want.length) return null;
       const all = String(memory || "").split("\n"), hit = all.filter(l => /^- /.test(l) && want.every(w => words(l).map(stem).includes(w)));
       if (!hit.length) return null;                       // (not one of her notes: maybe a face, a list, a reminder)
-      memory = all.filter(l => !hit.includes(l)).join("\n"); await writeFile("memory.md", memory).catch(() => {});
+      memory = all.filter(l => !hit.includes(l)).join("\n"); await writeFile(memFile(), memory).catch(() => {});
       return hit.length === 1 ? `Gone: ${hit[0].replace(/^- (?:[\d-]+:\s*)?/, "")}` : `Took out ${hit.length} notes about ${m[1]}.`;
     }
     return null;
@@ -363,7 +378,7 @@ OPEN: one thing worth asking him about next time, or none.)`;
       const manner = T.profile(typeof personality === "undefined" ? null : personality);
       if (!pick) return NEITHER[manner] || NEITHER.plain;
       const other = pick === w.a ? w.b : w.a, line = `- ${new Date().toISOString().slice(0, 10)}: He picked ${pick} over ${other}.\n`;
-      try { await writeFile("memory.md", line, true); memory += line; } catch {}
+      try { await writeFile(memFile(), line, true); memory += line; } catch {}
       const pool = TOOK[manner] || TOOK.plain;
       return pool[Math.floor(Math.random() * pool.length)].replace("{X}", capFirst(pick));
     });

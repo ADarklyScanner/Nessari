@@ -108,7 +108,7 @@
   // In light mode a tap on empty screen (not on her, not on a button) brings up the menu; another tap puts it away.
   document.addEventListener("click", e => {
     if (!document.body.classList.contains("stick") || settings.picks === false) return;
-    if (e.target.closest("button, input, textarea, select, a, label, #panel, #agentCard, #picks, #caption")) return;
+    if (e.target.closest("button, input, textarea, select, a, label, #panel, #agentCard, #picks, #caption, #whoPop")) return;
     if (document.body.classList.contains("panel-open") || window.Dark?.on || window.Watch?.on || window.Quick?.ringing) return;
     const at = window.Stick?.at; if (at && Math.abs(e.clientX - at.x) <= at.w && Math.abs(e.clientY - at.y) <= at.h) return;   // (that tap was for her)
     if (P.now.length) P.hide(); else P.show(P.menu(0), 30000);

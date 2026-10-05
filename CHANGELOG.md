@@ -2,6 +2,27 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-04 · v0.47 · Separate saves, a switch button, and her robot body in colour
+**Each personality has its own save.** You said you wouldn't want to carry on the same conversation with the puppy, and that you had no choice because they all talk from one memory. They did: the conversation was already separate, but her notes about you, what she had asked and been told, and "the last few times you two talked" were one file shared by all four. Now each has its own:
+- what was said, its notes about you, what it has asked and what you answered, its last few talks, and anything it meant to bring up later.
+- Nessari keeps everything that was there. Gus, Sparky and Robot start with nothing and learn you on their own.
+- Shared by all of them, because they're about the house and not about a conversation: lists, timers, alarms, reminders, the people she knows by face, where things are, and the settings.
+
+**A switch button under the mute button.** It shows who's on. Tap it and all of them pop up, each with where its save left off ("2 h ago · last thing it said"). Tap one to switch. ↺ beside one starts that one's save over; what was in it is put away in `old-saves`, not thrown out, and the others aren't touched.
+
+**Her robot body, in colour.** Outside light mode she is now the robot from your model: steel body, wide head with the dark screen for a face, square eyes, the aerial with its light, ear rings, the badge and three bars on her chest, gripper hands. Her face is on the screen and changes with her mood (arches when pleased, slanted when angry or sad, a question mark when puzzled or thinking); the bars jump with her voice. She stands, walks, waves, sits and does everything the stick figure does, because it's the same skeleton drawn differently. Each personality lights it its own colour: Nessari blue, Gus amber, Sparky green, Robot white.
+- Say "avatar mode" (or "colour mode", "show me your robot body"), "light mode" for the stick figure, "face mode" for the old face. Settings › Colour avatar turns it off.
+- When the phone gets hot she drops to the stick figure and comes back when it has cooled.
+- Honest note: this is drawn flat, to the proportions and look of your model and sheets. It is not the 3D file itself spinning on screen. The .glb you sent has no joints or animation in it (the parts are separate blocks with nothing to bend them), so it couldn't walk or wave as it is; and a 3D engine is a lot of work for a phone that already runs hot. If you want true 3D later, the model needs a skeleton first.
+
+**"Face" is now "Avatar"** (the button that takes you back from Settings).
+
+**The three look-ups your last doctor run still showed failing** each got a different source, since retrying the old ones didn't help:
+- Stock prices: CNBC's quote feed first, then Yahoo, then the old one. If all three fail, the doctor now says what each one answered, so the next run tells me why.
+- Countries: the World Bank (capital, population, region). It no longer gives language and money.
+- Synonyms: Datamuse. Also new from it: "what rhymes with cat". Definitions fall back to it when the dictionary is slow.
+- Not confirmed from here, same as before. The doctor's Look-ups line will say.
+
 ## 2026-10-04 · v0.46.1 · From the doctor: three look-ups, and reflexes
 Your doctor run showed 21 of the 24 look-ups working on the real services, and three that weren't.
 - **Stock prices** ("I couldn't get a price for AAPL"): the source I'd picked didn't answer. She now asks Yahoo's price feed first and keeps the old one as a second try. Yahoo can also find a ticker from a company's name, so "what's Palantir stock at" works without a list. Not confirmed from here; the doctor will say.

@@ -368,7 +368,7 @@
   async function findNotes(query) {
     const words = query.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(w => w.length > 1 && !STOP.has(w));
     if (!words.length) return [];
-    const files = [["memory.md", "my memory"]];
+    const files = [[window.memFile ? memFile() : "memory.md", "my memory"]];
     try { for (const it of (await api("/api/files?path=notes")).items || []) if (!it.dir && it.name.endsWith(".md")) files.push(["notes/" + it.name, /-list\.md$/.test(it.name) ? "your " + it.name.replace(/-list\.md$/, "").replace(/-/g, " ") + " list" : "your note \"" + it.name.replace(/\.md$/, "").replace(/-/g, " ") + "\""]); } catch {}
     const hits = [];
     for (const [path, where] of files) {

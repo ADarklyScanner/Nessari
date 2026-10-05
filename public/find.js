@@ -65,6 +65,7 @@
     if ((m = low.match(/^(?:how do you spell|spell(?: the word)?) ([a-z' -]{2,30})$/))) return `${m[1]}: ${m[1].replace(/[^a-z]/g, "").toUpperCase().split("").join(", ")}.`;
     if ((m = low.match(/^(?:define|definition of|meaning of|what(?:'s| is) the (?:meaning|definition) of) (?:the word )?([a-z' -]{2,30})$/)) || (m = low.match(/^what does (?:the word )?([a-z'-]{2,30}) mean$/))) return say("define", m[1]);
     if ((m = low.match(/^(?:what(?:'s| is) )?(?:another|a different|a better) word for ([a-z' -]{2,30})$/)) || (m = low.match(/^(?:synonyms?|other words) (?:for|of) ([a-z' -]{2,30})$/))) return say("synonyms", m[1]);
+    if ((m = low.match(/^(?:what|which words?) rhymes? with ([a-z'-]{2,24})$/)) || (m = low.match(/^(?:a |give me a )?(?:rhymes?|word that rhymes) (?:for|with) ([a-z'-]{2,24})$/))) return say("rhymes", m[1]);
     if ((m = low.match(new RegExp(`^(?:how do (?:you|i) say|what(?:'s| is)) (.{1,120}?) in (${LANG})$`))) || (m = low.match(new RegExp(`^(?:translate|say) (.{1,120}?) (?:to|into|in) (${LANG})$`)))) return say("translate", `${m[1].replace(/^["']|["']$/g, "")}|${m[2]}`);
     // money
     if ((m = low.match(new RegExp(`^(?:how much is |what(?:'s| is) |convert )?(?:a |an |one )?\\$?([\\d,.]+)? ?(${MONEY}) (?:in|to|into|worth in) (${MONEY})$`)))) return say("money", `${(m[1] || "1").replace(/,/g, "")}|${m[2]}|${m[3]}`);

@@ -59,18 +59,29 @@ function gameLine(e) {
 const DO = {
   async define(q) {
     const w = need(q, "Define what?").split(/\s+/)[0].replace(/[^a-z'-]/gi, "");
-    const j = await get(`https://api.dictionaryapi.dev/api/v2/entries/en/${enc(w)}`);
-    const ms = (j?.[0]?.meanings || []).filter(m => m.definitions?.[0]?.definition); if (!ms.length) throw new Error(`I couldn't find "${w}" in the dictionary.`);
+    const j = await get(`https://api.dictionaryapi.dev/api/v2/entries/en/${enc(w)}`, { ms: 6000, once: true }).catch(() => undefined);
+    const ms = (j?.[0]?.meanings || []).filter(m => m.definitions?.[0]?.definition);
+    if (!ms.length) {                                      // (that dictionary is slow some days: a second one)
+      const d = await get(`https://api.datamuse.com/words?sp=${enc(w)}&md=d&max=1`), defs = (d?.[0]?.word || "").toLowerCase() === w.toLowerCase() ? d[0].defs || [] : [];
+      if (!defs.length) throw new Error(`I couldn't find "${w}" in the dictionary.`);
+      const part = { n: "noun", v: "verb", adj: "adjective", adv: "adverb" }, say = x => { const [pos, def] = String(x).split("\t"); return `${part[pos] ? (/^a/.test(part[pos]) ? "as an " : "as a ") + part[pos] + ", " : ""}${String(def || pos).replace(/\.$/, "")}`; };
+      return { text: `${cap(w)}: ${say(defs[0])}.${defs[1] ? " Also, " + say(defs[1]) + "." : ""}`, source: "Datamuse" };
+    }
     const line = m => `${m.partOfSpeech ? (/^[aeiou]/i.test(m.partOfSpeech) ? "as an " : "as a ") + m.partOfSpeech + ", " : ""}${String(m.definitions[0].definition).replace(/\.$/, "")}`;
     const ex = ms.map(m => m.definitions.find(d => d.example)?.example).find(Boolean), syn = [...new Set(ms.flatMap(m => [...(m.synonyms || []), ...m.definitions.flatMap(d => d.synonyms || [])]))].slice(0, 5);
     return { text: `${cap(w)}: ${line(ms[0])}.${ms[1] ? " Also, " + line(ms[1]) + "." : ""}`, more: [ex ? `For example: ${ex}` : "", syn.length ? `Similar words: ${andList(syn)}.` : ""].filter(Boolean).join(" ") || "", source: "the Free Dictionary" };
   },
   async synonyms(q) {
-    const w = need(q, "Another word for what?").split(/\s+/)[0].replace(/[^a-z'-]/gi, "");
-    const j = await get(`https://api.dictionaryapi.dev/api/v2/entries/en/${enc(w)}`);
-    const syn = [...new Set((j?.[0]?.meanings || []).flatMap(m => [...(m.synonyms || []), ...(m.definitions || []).flatMap(d => d.synonyms || [])]))].slice(0, 7);
+    const w = need(q, "Another word for what?").replace(/[^a-z' -]/gi, "").trim();
+    const j = await get(`https://api.datamuse.com/words?rel_syn=${enc(w)}&max=8`), syn = (Array.isArray(j) ? j : []).map(x => x.word).filter(Boolean).slice(0, 7);
     if (!syn.length) throw new Error(`I don't have other words for "${w}".`);
-    return { text: `Other words for ${w}: ${andList(syn)}.`, source: "the Free Dictionary" };
+    return { text: `Other words for ${w}: ${andList(syn)}.`, source: "Datamuse" };
+  },
+  async rhymes(q) {
+    const w = need(q, "Rhymes with what?").split(/\s+/).pop().replace(/[^a-z'-]/gi, "");
+    const j = await get(`https://api.datamuse.com/words?rel_rhy=${enc(w)}&max=10`), r = (Array.isArray(j) ? j : []).map(x => x.word).filter(x => x && !/ /.test(x) && x.toLowerCase() !== w.toLowerCase()).slice(0, 8);
+    if (!r.length) throw new Error(`Nothing rhymes with ${w} that I can find.`);
+    return { text: `Rhymes with ${w}: ${andList(r)}.`, source: "Datamuse" };
   },
   // "100|usd|eur"
   async money(q) {
@@ -87,27 +98,37 @@ const DO = {
     const ch = Number(c.usd_24h_change);
     return { text: `${cap(id.replace(/-\d+$/, "").replace(/-/g, " "))} is at ${usd(c.usd)}${isFinite(ch) ? `, ${ch >= 0 ? "up" : "down"} ${Math.abs(ch).toFixed(1)} percent in the last day` : ""}.`, source: "CoinGecko" };
   },
-  // Yahoo's chart feed first (any ticker, and it can find a ticker from a company's name); Stooq's as a second source.
+  // Three sources in turn (they come and go): CNBC's quote feed, Yahoo's chart feed, Stooq's. If none answers, why
+  // each didn't is kept, so the doctor's check shows it.
   async stock(q) {
     const w = need(q, "Which stock?").toLowerCase().replace(/\b(?:stock|shares?|inc|corp|company)\b/g, "").replace(/[^a-z0-9&' .-]/g, "").trim();
-    const BROWSER = { "user-agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36" };
+    const BROWSER = { "user-agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36", accept: "application/json,text/plain,*/*" };
     let sym = TICKERS[w] || (/^[a-z.]{1,5}$/.test(w) ? w.toUpperCase() : ""), name = TICKERS[w] ? cap(w) : "";
     if (!sym) {
       const f = await get(`https://query2.finance.yahoo.com/v1/finance/search?q=${enc(w)}&quotesCount=3&newsCount=0`, { headers: BROWSER, once: true }).catch(() => null);
       const hit = (f?.quotes || []).find(x => x.symbol && /EQUITY|ETF|INDEX/i.test(x.quoteType || "EQUITY")); if (hit) { sym = String(hit.symbol).toUpperCase(); name = hit.shortname || hit.longname || cap(w); }
     }
     if (!sym) throw new Error(`I don't know the ticker for ${w}. Say its symbol, like A A P L.`);
-    const said = `${name ? name + ", " : ""}${sym.replace(/[^A-Z]/g, "").split("").join(" ")}`;
-    const y = await get(`https://query1.finance.yahoo.com/v8/finance/chart/${enc(sym)}?interval=1d&range=1d`, { headers: BROWSER, once: true }).catch(() => null), m = y?.chart?.result?.[0]?.meta;
-    if (m?.regularMarketPrice) {
-      const prev = Number(m.chartPreviousClose ?? m.previousClose), ch = prev ? (m.regularMarketPrice - prev) / prev * 100 : NaN;
-      return { text: `${said}: ${usd(m.regularMarketPrice)}${isFinite(ch) && Math.abs(ch) >= 0.05 ? `, ${ch >= 0 ? "up" : "down"} ${Math.abs(ch).toFixed(1)} percent on the day` : ""}.`, source: "Yahoo Finance" };
-    }
-    const csv = await get(`https://stooq.com/q/l/?s=${enc(sym.toLowerCase())}.us&f=sd2t2ohlcv&h&e=csv`, { text: true, once: true }).catch(() => "");
-    const row = String(csv || "").trim().split(/\r?\n/)[1]?.split(","), close = Number(row?.[6]), open = Number(row?.[3]);
-    if (!isFinite(close) || !close) throw new Error(`I couldn't get a price for ${sym}.`);
-    const ch = open ? (close - open) / open * 100 : NaN;
-    return { text: `${said}: ${usd(close)}${isFinite(ch) && Math.abs(ch) >= 0.05 ? `, ${ch >= 0 ? "up" : "down"} ${Math.abs(ch).toFixed(1)} percent since the open` : ""}. That's the last price from ${row[1]}, a little delayed.`, source: "Stooq" };
+    const said = `${name ? name + ", " : ""}${sym.replace(/[^A-Z]/g, "").split("").join(" ")}`, why = [];
+    const line = (price, pct, tail) => `${said}: ${usd(price)}${isFinite(pct) && Math.abs(pct) >= 0.05 ? `, ${pct >= 0 ? "up" : "down"} ${Math.abs(pct).toFixed(1)} percent ${tail}` : ""}.`;
+    try {
+      const c = await get(`https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=${enc(sym)}&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json&events=1`, { headers: BROWSER, once: true });
+      const fq = c?.FormattedQuoteResult?.FormattedQuote, x = Array.isArray(fq) ? fq[0] : fq, last = Number(String(x?.last ?? "").replace(/[^0-9.-]/g, ""));
+      if (last) return { text: line(last, Number(String(x.change_pct ?? "").replace(/[^0-9.+-]/g, "")), "on the day"), source: "CNBC" };
+      why.push("cnbc: " + (c ? "no price in " + JSON.stringify(c).slice(0, 60) : "nothing"));
+    } catch (e) { why.push("cnbc: " + e.message); }
+    try {
+      const y = await get(`https://query1.finance.yahoo.com/v8/finance/chart/${enc(sym)}?interval=1d&range=1d`, { headers: BROWSER, once: true }), m = y?.chart?.result?.[0]?.meta;
+      if (m?.regularMarketPrice) { const prev = Number(m.chartPreviousClose ?? m.previousClose); return { text: line(m.regularMarketPrice, prev ? (m.regularMarketPrice - prev) / prev * 100 : NaN, "on the day"), source: "Yahoo Finance" }; }
+      why.push("yahoo: " + (y ? "no price" : "nothing"));
+    } catch (e) { why.push("yahoo: " + e.message); }
+    try {
+      const csv = await get(`https://stooq.com/q/l/?s=${enc(sym.toLowerCase())}.us&f=sd2t2ohlcv&h&e=csv`, { text: true, once: true });
+      const row = String(csv || "").trim().split(/\r?\n/)[1]?.split(","), close = Number(row?.[6]), open = Number(row?.[3]);
+      if (isFinite(close) && close) return { text: line(close, open ? (close - open) / open * 100 : NaN, "since the open") + ` That's the last price from ${row[1]}, a little delayed.`, source: "Stooq" };
+      why.push("stooq: " + String(csv || "nothing").trim().split(/\r?\n/).slice(0, 2).join(" / ").slice(0, 60));
+    } catch (e) { why.push("stooq: " + e.message); }
+    const err = new Error(`I couldn't get a price for ${sym}.`); err.detail = "stock " + sym + ": " + why.join("; "); throw err;
   },
   // "nfl" or "nfl|raiders" or "|raiders" (every league is tried for the team)
   async scores(q) {
@@ -209,12 +230,15 @@ const DO = {
     return { text: `In ${cap(lang.trim())}: ${out}`, source: "MyMemory" };
   },
   async country(q) {
-    const name = need(q, "Which country?"), j = await get(`https://restcountries.com/v3.1/name/${enc(name)}?fields=name,capital,population,currencies,languages,region`).catch(() => null) || await get(`https://restcountries.com/v3.1/name/${enc(name)}`).catch(() => null);
-    const list = Array.isArray(j) ? j : Array.isArray(j?.data) ? j.data : j?.name ? [j] : [], c = list.find(x => String(x.name?.common).toLowerCase() === name.toLowerCase()) || list[0];
-    if (!c?.name) throw new Error(`I couldn't find a country called ${name}.`);
-    const pop = c.population >= 1e9 ? (c.population / 1e9).toFixed(1) + " billion" : c.population >= 1e6 ? Math.round(c.population / 1e6) + " million" : Number(c.population).toLocaleString("en-US");
-    const cur = Object.values(c.currencies || {}).map(x => x.name).filter(Boolean), lang = Object.values(c.languages || {});
-    return { text: `${c.name.common}: the capital is ${c.capital?.[0] || "not set"}, about ${pop} people live there${lang.length ? `, they speak ${andList(lang.slice(0, 3))}` : ""}${cur.length ? `, and the money is the ${cur[0]}` : ""}.`, source: "REST Countries" };
+    const name = need(q, "Which country?").toLowerCase().replace(/^the /, "").trim();
+    const j = await get("https://api.worldbank.org/v2/country?format=json&per_page=400"), list = (Array.isArray(j) && Array.isArray(j[1]) ? j[1] : []).filter(c => c.capitalCity);
+    const AKA = { usa: "united states", us: "united states", america: "united states", uk: "united kingdom", britain: "united kingdom", england: "united kingdom", russia: "russian federation", "south korea": "korea, rep.", korea: "korea, rep.", "north korea": "korea, dem. people's rep.", egypt: "egypt, arab rep.", iran: "iran, islamic rep.", turkey: "turkiye", vietnam: "viet nam", venezuela: "venezuela, rb", syria: "syrian arab republic", bahamas: "bahamas, the", laos: "lao pdr" };
+    const want = AKA[name] || name, c = list.find(x => String(x.name).toLowerCase() === want) || list.find(x => String(x.name).toLowerCase().startsWith(want + ",")) || list.find(x => String(x.name).toLowerCase().includes(want));
+    if (!c) { const err = new Error(`I couldn't find a country called ${name}.`); if (!list.length) err.detail = "country: the list came back as " + JSON.stringify(j).slice(0, 80); throw err; }
+    const p = await get(`https://api.worldbank.org/v2/country/${enc(c.id)}/indicator/SP.POP.TOTL?format=json&mrnev=1`).catch(() => null), n = Number(p?.[1]?.[0]?.value);
+    const pop = !n ? "" : n >= 1e9 ? (n / 1e9).toFixed(1) + " billion" : n >= 1e6 ? Math.round(n / 1e6) + " million" : Math.round(n).toLocaleString("en-US");
+    const nice = AKA[name] && name.length > 3 ? name.replace(/\b[a-z]/g, x => x.toUpperCase()) : String(c.name).replace(/^(.+?), (?:Rep\.|The|RB|Arab Rep\.|Islamic Rep\.)$/i, "$1");
+    return { text: `${nice}: the capital is ${c.capitalCity}${pop ? `, and about ${pop} people live there` : ""}. It's in ${String(c.region?.value || "").replace(/ \(.*$/, "").replace(/&/g, "and") || "the world"}.`, source: "the World Bank" };
   },
   // a quiz question: the page asks it and checks his answer
   async trivia() {
@@ -226,7 +250,7 @@ const DO = {
 
 // what each one is, for her online brain's tool
 export const KINDS = {
-  define: "a word's meaning (query: the word)", synonyms: "other words for a word (query: the word)", money: "currency conversion (query: amount|from|to, e.g. 100|usd|eur)",
+  define: "a word's meaning (query: the word)", synonyms: "other words for a word (query: the word)", rhymes: "words that rhyme with a word (query: the word)", money: "currency conversion (query: amount|from|to, e.g. 100|usd|eur)",
   crypto: "a coin's price (query: bitcoin, ethereum, ...)", stock: "a US stock's last price (query: ticker or company name)", scores: "sports scores and schedules (query: league, or league|team, or |team)",
   quakes: "recent earthquakes near him (no query)", joke: "a joke (no query)", fact: "a random fact (no query)", quote: "a quotation (no query)", onthisday: "what happened on this date in history (no query)",
   holiday: "the next US public holiday (no query)", sun: "sunrise and sunset where he lives (no query)", air: "air quality where he lives (no query)", alerts: "active weather alerts where he lives (no query)",
@@ -234,13 +258,13 @@ export const KINDS = {
   show: "when a TV show's next episode airs (query: the show)", space: "who is in space right now (no query)", translate: "translate English into another language (query: text|language)", country: "a country's capital, population, language and money (query: the country)"
 };
 // Try every one once (the doctor does this, and "check your look-ups"), so a service that has changed or gone shows up.
-const SAMPLES = { define: "hello", money: "1|usd|eur", crypto: "bitcoin", stock: "aapl", scores: "nfl", quakes: "", joke: "", fact: "", quote: "", onthisday: "", holiday: "", sun: "", air: "", alerts: "", timein: "tokyo", recipe: "pancakes", drink: "margarita", lottery: "powerball", show: "the simpsons", space: "", translate: "hello|spanish", country: "japan", trivia: "", synonyms: "happy" };
+const SAMPLES = { define: "hello", money: "1|usd|eur", crypto: "bitcoin", stock: "aapl", scores: "nfl", quakes: "", joke: "", fact: "", quote: "", onthisday: "", holiday: "", sun: "", air: "", alerts: "", timein: "tokyo", recipe: "pancakes", drink: "margarita", lottery: "powerball", show: "the simpsons", space: "", translate: "hello|spanish", country: "japan", trivia: "", synonyms: "happy", rhymes: "cat" };
 export async function check(ctx = {}) {
   const ok = [], bad = [], skipped = [];
   const one = async ([kind, q]) => {
     if (/^(?:sun|air|alerts)$/.test(kind) && !ctx?.place?.lat) return skipped.push(kind);
     try { const r = await find(kind, q, ctx); if (r?.text) ok.push(kind); else bad.push({ kind, why: "nothing came back" }); }
-    catch (e) { if (kind === "scores" && /no games on the board/.test(e.message)) ok.push(kind); else bad.push({ kind, why: (e.detail || e.message).slice(0, 90) }); }
+    catch (e) { if (kind === "scores" && /no games on the board/.test(e.message)) ok.push(kind); else bad.push({ kind, why: (e.detail || e.message).slice(0, 260) }); }
   };
   const all = Object.entries(SAMPLES); for (let i = 0; i < all.length; i += 6) await Promise.all(all.slice(i, i + 6).map(one));   // (six at a time: two that use the same service don't land on it together)
   return { ok: ok.sort(), bad: bad.sort((a, b) => a.kind.localeCompare(b.kind)), skipped };

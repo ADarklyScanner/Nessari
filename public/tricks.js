@@ -757,6 +757,7 @@
       out.set(r.subarray(ears.ringPos)); out.set(r.subarray(0, ears.ringPos), r.length - ears.ringPos);
       return { data: out, rate: ears.ctx.sampleRate };
     },
+    hello: n => { const h = HELLO[n] || [`${n} here.`]; return h[Math.floor(Math.random() * h.length)]; },
     loadCustom, loadStats, bump, diary, earsStart, earsStop, scanTick, colorNow, colorName, hsv, cyclePersona, becomePersona, checkChangelog,
     renderTrickButtons, summary: () => Object.keys(all()).join(", ")
   };

@@ -39,6 +39,14 @@
   // (S.kind, when set, wins: for trying one out. Otherwise it's whoever the personality says.)
   const kindName = () => { let k = S.kind; if (!k) { try { k = typeof figureOf === "function" ? figureOf() : ""; } catch { k = ""; } } return KINDS[k] ? k : "woman"; };
   S.who = kindName;
+  // ---------- two ways of drawing it ----------
+  // "stick": hairlines on black (light mode). "avatar": her robot body in colour, drawn to the proportions of the 3D
+  // model he made of her: steel body, dark face screen, glowing eyes, chest bars and aerial. Same skeleton and the
+  // same moves; only the drawing differs. Each personality lights it its own colour and moves it its own way.
+  S.skin = "stick";
+  const GLOW = { woman: [79, 180, 255], oldman: [255, 176, 64], puppy: [110, 235, 130], robot: [205, 238, 255] };
+  const AVK = {}; for (const k in KINDS) AVK[k] = { ...KINDS[k], head: 1, spine: 4.0, size: Math.max(0.9, KINDS[k].size) };
+  const STEEL = { edge: "#0d0f13", dark: "#2a2f37", mid: "#434a55", lite: "#77808c", shine: "#b4bcc8", screen: "#05070b" };
   const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
   let cv = null, ctx = null, W = 0, H = 0, dpr = 1, timer = null;
 
@@ -311,15 +319,29 @@
     S.frames++; lastDraw = t;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
-    const kn = kindName(), K = KINDS[kn];
+    const who = kindName(), AV = S.skin === "avatar", kn = AV ? "avatar" : who, K = AV ? AVK[who] : KINDS[who];
     const f = floorNow(t), LW = f.LW, LH = f.LH, u = f.u * K.size;  // everything below is drawn as if her floor were at the bottom
     ctx.translate(W / 2, H / 2); ctx.rotate(rad(f.rot)); ctx.translate(-LW / 2, -LH / 2);
     const bounce = cur.bob ? Math.abs(Math.sin(t / 260)) * cur.bob * u * 0.35 : 0;
-    const breathe = kn === "robot" ? 0 : Math.sin(t / 1700) * u * 0.05;
+    const breathe = kn === "robot" || AV ? 0 : Math.sin(t / 1700) * u * 0.05;
     const cx = LW / 2 + cur.dx * u, ground = LH * f.gf;
     const INK = ink(), THICK = Math.max(1, u * 0.04);      // hairlines
     ctx.strokeStyle = ctx.fillStyle = INK; ctx.lineWidth = THICK; ctx.lineCap = ctx.lineJoin = "round";
     const line = (...p) => { ctx.beginPath(); ctx.moveTo(p[0].x, p[0].y); for (let i = 1; i < p.length; i++) ctx.lineTo(p[i].x, p[i].y); ctx.stroke(); };
+    // the colour body's parts: a steel limb, a joint, a box with rounded corners, and its light
+    const GL = GLOW[who], glow = a => `rgba(${GL[0]},${GL[1]},${GL[2]},${a})`;
+    const pen = () => { ctx.strokeStyle = ctx.fillStyle = INK; ctx.lineWidth = THICK; };
+    const limb = (a, b, w) => {
+      const dx = b.x - a.x, dy = b.y - a.y, n = Math.hypot(dx, dy) || 1, ox = -dy / n * w * 0.22, oy = dx / n * w * 0.22;
+      for (const [c, lw, sx, sy] of [[STEEL.edge, w + u * 0.1, 0, 0], [STEEL.mid, w, 0, 0], [STEEL.shine, w * 0.22, ox, oy]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(a.x + sx, a.y + sy); ctx.lineTo(b.x + sx, b.y + sy); ctx.stroke(); }
+      pen();
+    };
+    const joint = (p, r) => { ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fillStyle = STEEL.lite; ctx.fill(); ctx.strokeStyle = STEEL.edge; ctx.lineWidth = u * 0.07; ctx.stroke(); ctx.beginPath(); ctx.arc(p.x - r * 0.28, p.y - r * 0.28, r * 0.32, 0, TAU); ctx.fillStyle = STEEL.shine; ctx.fill(); pen(); };
+    const rbox = (x, y, w, h, r, fill, edge) => {
+      ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+      ctx.fillStyle = fill; ctx.fill(); if (edge) { ctx.strokeStyle = edge; ctx.lineWidth = u * 0.07; ctx.stroke(); }
+    };
+    const lamp = (x, y, w, h, a = 1) => { rbox(x - w * 0.3, y - h * 0.7, w * 1.6, h * 2.4, h * 0.6, glow(0.14 * a)); rbox(x, y, w, h, Math.min(w, h) * 0.25, glow(a)); };
     // On a tilted floor she stands the way a person does: feet where they are, the rest of her straight up and down.
     if (Math.abs(cur.tilt) > 0.3) { ctx.translate(cx, ground); ctx.rotate(rad(-cur.tilt * 0.85)); ctx.translate(-cx, -ground); }
     // a turn on the spot (she gets narrower, then wider again) and head over heels (about her middle)
@@ -341,7 +363,8 @@
     const arm = (from, side, a, b, len1, len2) => {
       const a1 = rad(a) * side - lean, j = { x: from.x + Math.sin(a1) * len1, y: from.y + Math.cos(a1) * len1 };
       const a2 = a1 + rad(b) * side, e = { x: j.x + Math.sin(a2) * len2, y: j.y + Math.cos(a2) * len2 };
-      line(from, j, e);
+      if (AV) { limb(from, j, u * 0.44); limb(j, e, u * 0.38); joint(from, u * 0.4); joint(j, u * 0.27); }
+      else line(from, j, e);
       if (kn === "robot") { ctx.beginPath(); ctx.rect(j.x - u * 0.11, j.y - u * 0.11, u * 0.22, u * 0.22); blank(); }   // (an elbow joint)
       e.dx = Math.sin(a2); e.dy = Math.cos(a2); return e;                                  // (which way the forearm points, for what's in the hand)
     };
@@ -355,6 +378,7 @@
       ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.quadraticCurveTo(b.x - u * 1.1, b.y + u * 0.1, b.x + Math.sin(a) * u * 2.5, b.y - Math.cos(a) * u * 2.5); ctx.stroke();
     }
     // legs: hip to knee to ankle, the knee wherever it has to be for the foot to stay put; then the foot
+    if (AV) { const k = clamp(1 - lift / (u * 5), 0.35, 1); ctx.fillStyle = "rgba(70,84,110,0.3)"; ctx.beginPath(); ctx.ellipse(cx, ground + u * 0.12, u * 2.5 * k, u * 0.3 * k, 0, 0, TAU); ctx.fill(); ctx.fillStyle = INK; }   // its shadow on the floor
     const ank = [], tops = [];
     for (const ft of feet) {
       const h = { x: cx + ft.side * u * 0.55, y: hip.y + u * 0.75 }, vx = ft.x - h.x, vy = ft.y - h.y, n = Math.hypot(vx, vy) || 0.001, d = Math.min(n, LEG * 2 * 0.999);
@@ -364,14 +388,36 @@
       const knee = { x: (h.x + ax) / 2 + px * bend * out, y: (h.y + ay) / 2 + py * bend * out };
       ank.push({ x: ax, y: ay }); tops.push(h);
       const air = (ft.side < 0 ? cur.lfl : cur.rfl) > 0.12 || cur.hop > 0.3;   // off the floor: toes hang (not on a skateboard)
-      if (kn === "robot") {                                // a block for a foot, a square for a knee
+      if (AV) {                                            // steel legs, a round knee, a block of a foot
+        limb(h, knee, u * 0.52); limb(knee, { x: ax, y: ay - u * 0.5 }, u * 0.46); joint(knee, u * 0.3); joint({ x: ax, y: ay - u * 0.5 }, u * 0.22);
+        rbox(Math.min(ax - ft.side * u * 0.42, ax + ft.side * u * 0.95), ay - u * 0.5 + (air ? u * 0.12 : 0), u * 1.37, u * 0.5, u * 0.2, STEEL.lite, STEEL.edge);
+        rbox(Math.min(ax - ft.side * u * 0.28, ax + ft.side * u * 0.8), ay - u * 0.43 + (air ? u * 0.12 : 0), u * 1.08, u * 0.1, u * 0.05, STEEL.shine); pen();
+      } else if (kn === "robot") {                         // a block for a foot, a square for a knee
         line(h, knee, { x: ax, y: ay });
         ctx.beginPath(); ctx.rect(knee.x - u * 0.11, knee.y - u * 0.11, u * 0.22, u * 0.22); blank();
         ctx.beginPath(); ctx.rect(Math.min(ax - ft.side * u * 0.18, ax + ft.side * u * 0.66), ay - u * 0.26, u * 0.84, u * 0.26); blank();
       } else line(h, knee, { x: ax, y: ay }, { x: ax + ft.side * u * (air ? 0.42 : 0.62), y: ay + (air ? u * 0.3 : 0) });
     }
     const top = u * (K.spine - 0.5);                       // how far up the spine the shoulders are
-    if (kn === "woman") {                                  // a dress from the waist to just past the hips, her legs coming out of its hem
+    if (AV) {                                              // hips, then the chest: a steel box with a dark panel and three bars of light
+      ctx.save(); ctx.translate(hip.x, hip.y); ctx.rotate(lean);          // (in here: across is x, up the spine is -y)
+      const th = top + u * 0.5;
+      rbox(-u * 1.2, -th, u * 2.4, th - u * 0.75, u * 0.3, STEEL.mid, STEEL.edge);
+      rbox(-u * 1.07, -th + u * 0.14, u * 0.2, th - u * 1.05, u * 0.1, STEEL.lite);
+      rbox(u * 0.92, -th + u * 0.2, u * 0.12, th - u * 1.2, u * 0.06, STEEL.dark);
+      joint({ x: 0, y: -u * 0.5 }, u * 0.3);                              // (its waist: a ball, like its neck)
+      rbox(-u * 1.3, -u * 0.3, u * 2.6, u * 0.62, u * 0.2, STEEL.lite, STEEL.edge);
+      rbox(-u * 1.16, -u * 0.24, u * 2.32, u * 0.1, u * 0.05, STEEL.shine);
+      // the badge on its chest: a light and three bars (they jump with her voice, and run while she thinks)
+      const bx = -u * 0.72, by = -th + u * 0.62, lit = st.talking || st.listening;
+      ctx.beginPath(); ctx.arc(bx + u * 0.17, by, u * 0.3, 0, TAU); ctx.fillStyle = glow(lit ? 0.22 : 0.12); ctx.fill();
+      ctx.beginPath(); ctx.arc(bx + u * 0.17, by, u * 0.17, 0, TAU); ctx.fillStyle = glow(lit ? 1 : 0.8); ctx.fill();
+      [0.78, 0.62, 0.46].forEach((w, i) => {
+        const a = st.talking ? clamp(0.45 + st.kick * (1 - i * 0.22) + 0.18 * Math.sin(t / 90 + i * 2), 0.3, 1) : st.thinking ? (Math.floor(t / 280) % 3 === i ? 1 : 0.3) : 0.85;
+        lamp(bx, by + u * (0.4 + i * 0.3), u * w, u * 0.13, a);
+      });
+      ctx.restore(); pen();
+    } else if (kn === "woman") {                           // a dress from the waist to just past the hips, her legs coming out of its hem
       const waist = at(u * 2.3, 0);
       line(neck, waist); poly(waist, at(-u * 0.75, -u * 1.75), at(-u * 0.75, u * 1.75));
     } else if (kn === "robot") {                           // a box, with a dial and three vents
@@ -383,15 +429,23 @@
       line(neck, { x: (tops[0].x + tops[1].x) / 2, y: tops[0].y }); line(tops[0], tops[1]);
       if (kn === "puppy") { const c = u * (K.spine - 0.12); line(at(c, -u * 0.36), at(c, u * 0.36)); const tag = at(c - u * 0.3, 0); ctx.beginPath(); ctx.arc(tag.x, tag.y, u * 0.13, 0, TAU); blank(); }   // a collar and its tag
     }
-    const sh = { x: neck.x - up.x * u * 0.5, y: neck.y - up.y * u * 0.5 }, shw = u * (kn === "robot" ? 1.0 : kn === "oldman" ? 0.5 : 0.4);
+    const sh = { x: neck.x - up.x * u * 0.5, y: neck.y - up.y * u * 0.5 }, shw = u * (AV ? 1.52 : kn === "robot" ? 1.0 : kn === "oldman" ? 0.5 : 0.4);
     const hand = p => {
-      if (kn === "robot") {                                // a clamp, open the way the forearm points
+      if (AV) {                                            // a wrist ball and a two-pronged gripper, open the way the forearm points
+        const px = -p.dy, py = p.dx, w = u * 0.3, l = u * 0.52;
+        for (const [c, lw] of [[STEEL.edge, u * 0.3], [STEEL.lite, u * 0.19]]) {
+          ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.lineCap = "round";
+          for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.quadraticCurveTo(p.x + px * w * 1.5 * sd + p.dx * l * 0.35, p.y + py * w * 1.5 * sd + p.dy * l * 0.35, p.x + px * w * 0.55 * sd + p.dx * l, p.y + py * w * 0.55 * sd + p.dy * l); ctx.stroke(); }
+        }
+        joint(p, u * 0.25);
+      }
+      else if (kn === "robot") {                                // a clamp, open the way the forearm points
         const px = -p.dy, py = p.dx, w = u * 0.2, l = u * 0.34;
         line({ x: p.x - px * w + p.dx * l, y: p.y - py * w + p.dy * l }, { x: p.x - px * w, y: p.y - py * w }, { x: p.x + px * w, y: p.y + py * w }, { x: p.x + px * w + p.dx * l, y: p.y + py * w + p.dy * l });
       } else { ctx.beginPath(); ctx.arc(p.x, p.y, u * (kn === "puppy" ? 0.24 : 0.19), 0, TAU); blank(); }
     };
     const shL = { x: sh.x - across.x * shw, y: sh.y - across.y * shw }, shR = { x: sh.x + across.x * shw, y: sh.y + across.y * shw };
-    if (kn !== "robot") line(shL, shR);
+    if (kn !== "robot" && !AV) line(shL, shR);
     const lh = arm(shL, -1, cur.la, cur.lf, u * 2.1, u * 1.85);
     const rh = arm(shR, 1, cur.ra, cur.rf, u * 2.1, u * 1.85);
     // fingers held up when counting
@@ -421,8 +475,50 @@
       ctx.stroke();
     }
     // head (from here on, drawn around its own middle and turned with its tilt)
+    if (AV) joint(neck, u * 0.42);
     ctx.save(); ctx.translate(head.x, head.y); ctx.rotate(tilt);
-    if (kn === "robot") {                                  // a box with an aerial and two bolts for ears
+    if (AV) {                                              // a wide steel head: an aerial with a light, a disc for each ear, and a dark screen for a face
+      const hw = hr * 1.2, hh = hr * 0.83, on = st.talking || st.listening || (st.thinking && Math.floor(t / 350) % 2);
+      ctx.strokeStyle = STEEL.edge; ctx.lineWidth = u * 0.2; ctx.beginPath(); ctx.moveTo(0, -hh); ctx.lineTo(0, -hh - hr * 0.42); ctx.stroke();
+      ctx.strokeStyle = STEEL.lite; ctx.lineWidth = u * 0.1; ctx.beginPath(); ctx.moveTo(0, -hh); ctx.lineTo(0, -hh - hr * 0.42); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, -hh - hr * 0.58, hr * 0.38, 0, TAU); ctx.fillStyle = glow(on ? 0.26 : 0.12); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, -hh - hr * 0.58, hr * 0.2, 0, TAU); ctx.fillStyle = glow(on ? 1 : 0.7); ctx.fill();
+      for (const sd of [-1, 1]) {
+        const x = sd * (hw + hr * 0.02);
+        ctx.beginPath(); ctx.arc(x, 0, hr * 0.36, 0, TAU); ctx.fillStyle = STEEL.lite; ctx.fill(); ctx.strokeStyle = STEEL.edge; ctx.lineWidth = u * 0.07; ctx.stroke();
+        ctx.beginPath(); ctx.arc(x, 0, hr * 0.25, 0, TAU); ctx.fillStyle = glow(st.listening ? 1 : 0.6); ctx.fill();
+        ctx.beginPath(); ctx.arc(x, 0, hr * 0.15, 0, TAU); ctx.fillStyle = STEEL.dark; ctx.fill();
+      }
+      rbox(-hw, -hh, hw * 2, hh * 2, hr * 0.3, STEEL.lite, STEEL.edge);
+      rbox(-hw + hr * 0.14, -hh + hr * 0.035, hw * 2 - hr * 0.28, hr * 0.06, hr * 0.03, STEEL.shine);
+      rbox(-hw + hr * 0.12, -hh + hr * 0.12, hw * 2 - hr * 0.24, hh * 2 - hr * 0.24, hr * 0.22, STEEL.screen, STEEL.edge);
+      // its face is on the screen: square eyes that follow you and change shape with its mood, and a bar of a mouth
+      const gx = cur.headX * hr * 0.2, gy = cur.eyeY * hr * 0.1, ox = (cur.eyeX - cur.headX * 0.5) * hr * 0.12, m = st.mood;
+      const shut = t - blinkAt < 130 || m === "sleepy" || cur.mouth > 0.6 || cur.eyes > 0.5;
+      const ex = hr * 0.52, ey = -hr * 0.18 + gy, es = hr * 0.32 * (m === "excited" ? 1.25 : 1);
+      for (const s of [-1, 1]) {
+        const x = gx + ox + s * ex, big = m === "confused" ? (s > 0 ? 1.25 : 0.75) : 1, e = es * big;
+        if (shut) lamp(x - e * 0.6, ey - e * 0.08, e * 1.2, e * 0.16);
+        else if ((m === "confused" || st.thinking) && s > 0) { ctx.font = `bold ${Math.round(es * 1.9)}px system-ui, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = glow(1); ctx.fillText("?", x, ey + es * 0.08); ctx.textBaseline = "alphabetic"; }
+        else if (/happy|excited|flirty/.test(m) && !(m === "flirty" && s < 0)) {     // pleased: two arches
+          ctx.lineCap = "round"; ctx.strokeStyle = glow(0.16); ctx.lineWidth = e * 0.7; ctx.beginPath(); ctx.arc(x, ey + e * 0.25, e * 0.5, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+          ctx.strokeStyle = glow(1); ctx.lineWidth = e * 0.3; ctx.beginPath(); ctx.arc(x, ey + e * 0.25, e * 0.5, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+        } else {
+          const cut = { angry: 0.55, annoyed: 0.38, suspicious: 0.3 }[m] || 0, droop = m === "sad" ? 0.45 : 0, lid = m === "bored" ? 0.45 : m === "smug" && s > 0 ? 0.4 : m === "suspicious" ? 0.25 : 0;
+          const L = x - e / 2, R = x + e / 2, T = ey - e / 2 + e * lid, B = ey + e / 2, inner = s < 0 ? R : L, outer = s < 0 ? L : R;
+          rbox(L - e * 0.3, T - e * 0.3, e * 1.6, B - T + e * 0.6, e * 0.3, glow(0.14));
+          ctx.beginPath(); ctx.moveTo(outer, T + e * droop); ctx.lineTo(inner, T + e * cut); ctx.lineTo(inner, B); ctx.lineTo(outer, B); ctx.closePath(); ctx.fillStyle = glow(1); ctx.fill();
+        }
+      }
+      const open = Math.max(st.talking ? 0.25 + 0.75 * st.kick : 0, cur.mouth), mw = hr * 0.4, my = hr * 0.36;
+      const curve = { happy: 0.5, excited: 0.7, smug: 0.3, flirty: 0.4, calm: 0, annoyed: -0.2, angry: -0.45, sad: -0.5, sleepy: 0, confused: 0, bored: 0, suspicious: -0.12 }[m] ?? 0;
+      if (open > 0.05) lamp(gx - mw * (0.7 + 0.3 * open), my - hr * 0.16 * open, mw * (1.4 + 0.6 * open), hr * (0.08 + 0.32 * open));
+      else {
+        ctx.lineCap = "round";
+        for (const [a, lw] of [[0.16, hr * 0.2], [1, hr * 0.085]]) { ctx.strokeStyle = glow(a); ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(gx - mw, my - curve * hr * 0.1); ctx.quadraticCurveTo(gx + (m === "smug" || m === "flirty" ? mw * 0.4 : 0), my + curve * hr * 0.36, gx + mw, my - curve * hr * 0.1); ctx.stroke(); }
+      }
+      pen();
+    } else if (kn === "robot") {                           // a box with an aerial and two bolts for ears
       const a = hr * 0.92, r = hr * 0.22;
       line({ x: 0, y: -a }, { x: 0, y: -a - hr * 0.5 });
       ctx.beginPath(); ctx.arc(0, -a - hr * 0.63, hr * 0.13, 0, TAU);
@@ -442,6 +538,7 @@
       ctx.beginPath(); ctx.arc(0, 0, hr, 0, TAU); blank();
       if (kn === "oldman") for (const sd of [-1, 1]) for (const a of [1.7, 1.95, 2.2]) line({ x: sd * Math.sin(a) * hr, y: -Math.cos(a) * hr }, { x: sd * Math.sin(a) * hr * 1.24, y: -Math.cos(a) * hr * 1.24 });   // what's left of his hair
     }
+    if (!AV) {
     const gx = cur.headX * hr * 0.28, gy = cur.eyeY * hr * 0.12, ox = (cur.eyeX - cur.headX * 0.5) * hr * 0.13;   // ox: the eyes, on top of where the head is turned
     const blink = t - blinkAt < 130 || st.mood === "sleepy" || cur.mouth > 0.6 || cur.eyes > 0.5;
     const ex = hr * 0.38, ey = -hr * 0.12 + gy, er = hr * (kn === "puppy" ? 0.125 : 0.1), FINE = Math.max(0.9, u * 0.035);
@@ -485,6 +582,7 @@
       ctx.beginPath();
       if (open > 0.05) { ctx.ellipse(gx, my, mw * (0.55 + 0.2 * open), hr * 0.3 * open, 0, 0, TAU); ctx.fill(); }
       else { ctx.moveTo(gx - mw, my - curve * hr * 0.12); ctx.quadraticCurveTo(gx + (st.mood === "smug" || st.mood === "flirty" ? mw * 0.4 : 0), my + curve * hr * 0.42, gx + mw, my - curve * hr * 0.12 * (st.mood === "smug" ? 2.2 : 1)); ctx.stroke(); }
+    }
     }
     ctx.restore();
     ctx.restore();                                         // (out of the turn and the roll: the signs below stay the right way up)
@@ -633,17 +731,37 @@
     ctx = cv.getContext("2d", { alpha: false });
     // the one thing left on screen besides her and the chat box: a tiny grey dot that brings the rest back (and hides it again)
     const dot = document.createElement("button"); dot.id = "stickDot"; dot.setAttribute("aria-label", "Show or hide her buttons");
-    dot.onclick = () => { const show = !document.body.classList.contains("stick-ui"); document.body.classList.toggle("stick-ui", show); settings.lightUi = show; saveSettings(); };
+    dot.onclick = () => { if (S.skin === "avatar") return; const show = !document.body.classList.contains("stick-ui"); document.body.classList.toggle("stick-ui", show); settings.lightUi = show; saveSettings(); };
     face.parentNode.appendChild(dot);
     addEventListener("resize", () => { if (S.on) { size(); wake(200); } });
   }
   let realPause = null, wantPaused = false;
-  S.set = (on, why = "") => {
-    on = !!on;
-    if (on === S.on) return on ? "You're already the stick figure." : "Your full face is already showing.";
-    ensureCanvas(); S.on = on;
+  // Three looks. "stick": the hairline figure on black (light mode). "avatar": her robot body in colour, with her
+  // buttons showing. "face": the old full face. The first two are this file's figure; the face is face.js.
+  const SAID = { stick: "You're a stick figure now: a white figure on a black screen, much less work for the phone. Everything else about you is the same.",
+    avatar: "You're in your robot body now, in colour: steel, with your face on its screen.", face: "Your full face is back." };
+  S.look = () => !S.on ? "face" : S.skin === "avatar" ? "avatar" : "stick";
+  // what the settings ask for: light mode, or else the colour body (or the old face, if he turned the body off)
+  S.wanted = () => { const s = typeof settings !== "undefined" ? settings : {}; return s.light ? "stick" : s.avatar === false ? "face" : "avatar"; };
+  S.show = (look, why = "") => {
+    if (!SAID[look]) look = "face";
+    if (look === S.look()) return look === "stick" ? "You're already the stick figure." : look === "avatar" ? "You're already in your robot body." : "Your full face is already showing.";
+    const on = look !== "face"; ensureCanvas();
+    S.skin = look === "avatar" ? "avatar" : "stick";
+    document.body.classList.toggle("avatar", look === "avatar");
+    if (on === S.on) {                                      // from one figure to the other: the same engine, drawn differently
+      document.body.classList.toggle("stick-ui", look === "avatar" || (typeof settings !== "undefined" && !!settings.lightUi));
+      wake(700);
+    } else run(on);
+    try { logEvent("auto", { detail: ({ stick: "light mode: stick figure", avatar: "her robot body, in colour", face: "full face back" })[look] + (why ? " (" + why + ")" : "") }); } catch {}
+    return SAID[look];
+  };
+  // (what everything else calls: true is light mode, false is whatever she looks like outside it)
+  S.set = (on, why = "") => S.show(on ? "stick" : S.wanted() === "stick" ? "avatar" : S.wanted(), why);
+  function run(on) {
+    S.on = on;
     document.body.classList.toggle("stick", on);
-    document.body.classList.toggle("stick-ui", on && typeof settings !== "undefined" && !!settings.lightUi);
+    document.body.classList.toggle("stick-ui", on && (S.skin === "avatar" || (typeof settings !== "undefined" && !!settings.lightUi)));
     cv.style.display = on ? "block" : "none";
     if (on) {
       size();
@@ -651,15 +769,13 @@
       realPause?.(true);                                    // the full face stops drawing altogether
       Object.assign(cur, REST, { headX: 0, tilt: 0 }); lastBusy = performance.now(); wake(600);
     } else { clearTimeout(timer); timer = null; realPause?.(wantPaused); window.Face?.poke?.(); }
-    try { logEvent("auto", { detail: (on ? "light mode: stick figure" : "full face back") + (why ? " (" + why + ")" : "") }); } catch {}
-    return on ? "You're a stick figure now: a white figure on a black screen, much less work for the phone. Everything else about you is the same." : "Your full face is back.";
-  };
+  }
   // her power care calls this: stick figure while the phone is hot, her face again once it has cooled
   let autoOn = false;
   S.auto = hot => {
     const allowed = typeof settings === "undefined" || settings.autoLight !== false;
-    if (hot && allowed && !S.on) { autoOn = true; S.set(true, "the phone is hot"); }
-    else if (!hot && autoOn) { autoOn = false; if (S.on && !(typeof settings !== "undefined" && settings.light)) S.set(false, "the phone has cooled"); }
+    if (hot && allowed && S.look() !== "stick") { autoOn = true; S.show("stick", "the phone is hot"); }
+    else if (!hot && autoOn) { autoOn = false; if (S.wanted() !== "stick") S.show(S.wanted(), "the phone has cooled"); }
   };
 
   // ---------- listening in on the face and the hands ----------
@@ -700,7 +816,7 @@
   const start = () => {
     if (!hook()) return setTimeout(start, 200);
     quick();
-    if (typeof settings !== "undefined" && settings.light) S.set(true, "set in Settings");
+    if (S.wanted() !== "face") S.show(S.wanted(), "set in Settings");
   };
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", () => setTimeout(start, 0)); else setTimeout(start, 0);
 })();

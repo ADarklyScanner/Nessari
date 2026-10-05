@@ -9,7 +9,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /* ================= settings ================= */
 const DEFAULTS = { brain: "auto", listen: "push", wake: "", voice: "", rate: 1.05, pitch: 1.1, facing: "user", tipStop: true,
-  auto: "normal", chatter: "offline", hearing: "auto", faces: true, tags: true, nfc: false, autoPhoto: false, offListen: true, lockCard: true, hands: true, attend: "name", morning: true, watchAlarm: "off", announce: false, bright: null, lightIdle: true, lightBusy: true, lightTurn: true, agentAllow: {}, rundownAt: "", rundownOnMorning: true, light: false, autoLight: true, lightColor: "white", lightUi: false, react: true, night: true, autoMove: false, track: true, ears: true, qr: true, vision: true, eyeMode: "motion", muted: false, voiceStyle: "normal" };
+  auto: "normal", chatter: "offline", hearing: "auto", faces: true, tags: true, nfc: false, autoPhoto: false, offListen: true, lockCard: true, hands: true, attend: "name", morning: true, watchAlarm: "off", announce: false, bright: null, lightIdle: true, lightBusy: true, lightTurn: true, agentAllow: {}, rundownAt: "", rundownOnMorning: true, light: false, avatar: true, autoLight: true, lightColor: "white", lightUi: false, react: true, night: true, autoMove: false, track: true, ears: true, qr: true, vision: true, eyeMode: "motion", muted: false, voiceStyle: "normal" };
 const hadSettings = localStorage.getItem("robot-settings") !== null;
 let settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("robot-settings") || "{}") };
 if (!hadSettings && window.NessariApp) settings.listen = "always";
@@ -62,8 +62,8 @@ let mood = "calm";
 async function loadRobotFiles() {
   try { body = JSON.parse(await readFile("body.json")); } catch (e) { logEvent("error", { where: "body.json", detail: e.message }); }
   try { persona = await readFile("persona.md"); } catch { persona = "You are Nessari, a small sarcastic robot."; }
-  try { memory = await readFile("memory.md"); } catch { memory = ""; }
   await loadPersonality();
+  await loadMemory();
   renderBody();
 }
 const saveBody = () => writeFile("body.json", JSON.stringify(body, null, 2));
@@ -738,7 +738,8 @@ function bodyReport() {
   const nothingYet = !link.connected && !t.installed && !body.parts.some(p => p.installed);
   if (nothingYet) {
     // Her body, for now, is what's on the screen. In light mode that's a whole figure that stands, walks and gestures.
-    const fig = { woman: "a stick-figure woman", oldman: "a stick-figure old man with a cane", puppy: "a stick-figure puppy", robot: "a stick-figure box robot" }[window.Stick?.on ? figureOf() : ""];
+    const fig = window.Stick?.look?.() === "avatar" ? "a steel robot in colour, with a wide head, an aerial with a light on it, and your face (two square eyes and a bar of a mouth) on the dark screen at its front"
+      : { woman: "a stick-figure woman", oldman: "a stick-figure old man with a cane", puppy: "a stick-figure puppy", robot: "a stick-figure box robot" }[window.Stick?.on ? figureOf() : ""];
     return (fig ? `Your body is on the phone's screen: ${fig}. It stands, walks about the screen, gestures and keeps itself busy, and it falls to whichever edge of the phone is down. It can't touch anything in the room. `
       : "Your body for now is the phone: a face on its screen. ")
       + "Tracks, arms and a body board to move things in the room haven't been built, and it'll be a while. Don't bring this up on your own; only mention it if he asks you to move or do something physical.";
@@ -1136,7 +1137,7 @@ async function runToolInner(name, input) {
       const needle = String(input.text).toLowerCase(), lines = memory.split("\n");
       const kept = lines.filter(l => !(l.startsWith("- ") && l.toLowerCase().includes(needle)));
       if (kept.length === lines.length) return `FAILED: nothing in memory mentions "${input.text}".`;
-      memory = kept.join("\n"); await writeFile("memory.md", memory);
+      memory = kept.join("\n"); await writeFile(memFile(), memory);
       return `Forgot ${lines.length - kept.length} line(s).`;
     }
     if (name === "play_song") return await playSong(input);
@@ -1201,7 +1202,7 @@ async function runToolInner(name, input) {
     }
     if (name === "remember") {
       const line = `- ${new Date().toISOString().slice(0, 10)}: ${input.note}\n`;
-      await writeFile("memory.md", line, true); memory += line; return "Remembered.";
+      await writeFile(memFile(), line, true); memory += line; return "Remembered.";
     }
     return "Unknown tool " + name;
   } catch (e) { return "FAILED: " + e.message; }
@@ -1271,10 +1272,20 @@ function recentHistory(n) {
   while (h.length && h[0].role !== "user") h.shift();       // must start with something you said
   return h;
 }
-// Each personality keeps its own conversation: data/conversations/<name>.json
+// Each personality has its own save, so they don't carry on each other's conversations:
+//   what was said             data/conversations/<name>.json
+//   its notes about him       data/memories/<name>.md      (Nessari keeps memory.md, where the notes always were)
+//   what it asked, was told,
+//   and its last few talks    data/talk/<name>.json        (Nessari keeps talk.json)
+// Shared by all of them, because they're about the house and not about a conversation: lists, timers, alarms,
+// the people she knows by face, where things are, and the phone's settings.
 const slugOf = n => String(n || "default").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "default";
 let convSlug = null;                         // whose conversation is loaded right now
 const convPath = s => `conversations/${s}.json`;
+const memPath = s => !s || s === "nessari" ? "memory.md" : `memories/${s}.md`;
+const memFile = () => memPath(convSlug || slugOf(personality?.name));
+window.memFile = memFile; window.saveSlug = () => convSlug || slugOf(personality?.name);
+async function loadMemory() { try { memory = await readFile(memFile()); } catch { memory = ""; } }
 function saveConversation() {
   if (!convSlug) return;
   writeFile(convPath(convSlug), JSON.stringify(history.slice(-60))).catch(() => {});
@@ -1316,9 +1327,18 @@ function scrubEventTalk() {
   if (removed) { history = out; try { lastLocalExact = null; } catch {} saveConversation(); logEvent("auto", { detail: `took ${removed / 2} of her old remarks about the battery and sounds out of her chat history` }); }
 }
 window.liveHistory = () => history.filter(m => !m.old);
+// Starting the save that's loaded over (who.js puts a copy away first).
+async function clearSave() {
+  history = []; saveConversation(); try { lastLocalExact = null; } catch {}
+  memory = ""; await writeFile(memFile(), "").catch(() => {});
+  try { await Talk.reset(); } catch {}
+  $("#transcript").innerHTML = "";
+}
 async function loadConversation() {
   convSlug = slugOf(personality?.name);
   history = [];
+  await loadMemory();
+  try { await window.Talk?.use?.(convSlug); } catch {}
   try { const h = JSON.parse(await readFile(convPath(convSlug))); if (Array.isArray(h)) history = h; }
   catch {                                     // first time: bring over the old single conversation file
     try { const h = JSON.parse(await readFile("conversation.json")); if (Array.isArray(h) && h.length) { history = h; saveConversation(); await writeFile("conversation.json", "[]"); } } catch {}
@@ -1338,7 +1358,8 @@ async function switchConversationIfNeeded() {
   if (s === convSlug) return;
   saveConversation();                         // keep the old one
   await loadConversation();
-  transcriptLine("act", `Switched to ${personality.name}'s conversation`);
+  try { lastLocalExact = null; } catch {}
+  transcriptLine("act", `Switched to ${personality.name}'s save`);
 }
 
 function takeMood(text) {
@@ -2591,7 +2612,7 @@ async function openFile(p) {
 $("#fileSave").onclick = async () => {
   if (curFile.endsWith(".json")) { try { JSON.parse($("#fileText").value); } catch (e) { return alert("That's not valid JSON: " + e.message); } }
   await writeFile(curFile, $("#fileText").value);
-  if (["body.json", "persona.md", "memory.md"].includes(curFile)) await loadRobotFiles();
+  if (["body.json", "persona.md", "memory.md"].includes(curFile) || curFile === memFile()) await loadRobotFiles();
   $("#fileSave").textContent = "Saved ✓"; setTimeout(() => $("#fileSave").textContent = "Save", 1200);
 };
 $("#fileClose").onclick = () => openDir(curDir);
@@ -2616,7 +2637,7 @@ function bindSetting(id, key, cast = v => v) {
   else { el.value = settings[key]; el.onchange = el.oninput = () => { settings[key] = cast(el.value); saveSettings(); onSettingChange(key); }; }
 }
 function onSettingChange(key) {
-  if (key === "light") window.Stick?.set(settings.light, "set in Settings");
+  if (key === "light" || key === "avatar") window.Stick?.show(Stick.wanted(), "set in Settings");
   if (key === "listen") { stopListening(); if (settings.listen === "always") startListening(); }
   if (key === "nfc" && settings.nfc) window.Extras?.startNfc();
   if (key === "hands") window.Hands?.show(settings.hands);
@@ -2628,7 +2649,7 @@ function onSettingChange(key) {
   refreshChips();
 }
 bindSetting("#setBrain", "brain"); bindSetting("#setChatter", "chatter"); bindSetting("#setHearing", "hearing");
-bindSetting("#setFaces", "faces"); bindSetting("#setTags", "tags"); bindSetting("#setNfc", "nfc"); bindSetting("#setHands", "hands"); window.Hands?.show(settings.hands); bindSetting("#setOffListen", "offListen"); bindSetting("#setAutoLight", "autoLight"); bindSetting("#setLight", "light"); bindSetting("#setAttend", "attend"); bindSetting("#setWatchAlarm", "watchAlarm"); bindSetting("#setRundownAt", "rundownAt"); bindSetting("#setRundownOnMorning", "rundownOnMorning");
+bindSetting("#setFaces", "faces"); bindSetting("#setTags", "tags"); bindSetting("#setNfc", "nfc"); bindSetting("#setHands", "hands"); window.Hands?.show(settings.hands); bindSetting("#setOffListen", "offListen"); bindSetting("#setAutoLight", "autoLight"); bindSetting("#setLight", "light"); bindSetting("#setAvatar", "avatar"); bindSetting("#setAttend", "attend"); bindSetting("#setWatchAlarm", "watchAlarm"); bindSetting("#setRundownAt", "rundownAt"); bindSetting("#setRundownOnMorning", "rundownOnMorning");
 for (const c of ["white", "gray", "dim", "purple", "pink", "red", "orange", "yellow", "green", "cyan", "blue"]) $("#setLightColor").append(new Option(c === "dim" ? "dim grey (darkest)" : c, c));
 bindSetting("#setLightColor", "lightColor"); bindSetting("#setLightIdle", "lightIdle"); bindSetting("#setLightBusy", "lightBusy"); bindSetting("#setLightTurn", "lightTurn");
 // sliders show their number

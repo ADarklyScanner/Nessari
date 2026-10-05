@@ -149,6 +149,9 @@ input[type=range]{width:100%}
 #stickDot{display:none;position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;z-index:2;width:16px;height:16px;padding:0;border-radius:50%;border:0;background:#2b2b2b;min-width:0;min-height:0}
 #stickDot::after{content:"";position:absolute;inset:-14px}                      /* small to look at, easy to hit */
 body.stick #stickDot{display:block}
+/* her colour body (also stick.js): the same figure in steel, with her buttons showing as they do around her face */
+body.avatar #stickDot{display:none}
+body.stick.stick-ui.avatar #faceBtns{right:10px}
 body.stick:not(.stick-ui) #chips,body.stick:not(.stick-ui) #faceBtns,body.stick:not(.stick-ui) #muteBtn,body.stick:not(.stick-ui) #micBtn{display:none}
 body.stick.stick-ui #faceBtns{right:40px}
 body.stick #faceView,body.stick{background:#000}
@@ -180,3 +183,23 @@ body.stick #agentChip{background:#0a0a0a;border-color:#333;color:#888}
 #picks button{padding:7px 12px;font-size:.88rem;border-radius:999px;background:#1a1028;border:1px solid var(--line,#3a2a55);color:#e8dcff;min-width:44px}
 body.typing #picks{display:none}
 body.stick:not(.stick-ui) #picks button{background:#070707;border-color:#262626;color:#9a9a9a}
+
+/* who's who: the button under the mute button, and the list it pops up */
+#whoBtn{position:absolute;top:calc(98px + env(safe-area-inset-top));right:10px;z-index:1;padding:6px 12px;font-size:1.1rem;background:rgba(20,10,30,.6)}
+#whoPop{position:absolute;top:calc(142px + env(safe-area-inset-top));right:10px;z-index:5;width:min(330px,88vw);max-height:66vh;overflow:auto;padding:6px;border-radius:14px;background:#120a1c;border:1px solid var(--line,#3a2a55);box-shadow:0 8px 30px rgba(0,0,0,.6)}
+#whoPop[hidden]{display:none}
+.who-row{display:flex;align-items:stretch;gap:4px;margin-bottom:4px}
+.who-pick{flex:1;display:flex;align-items:center;gap:10px;text-align:left;padding:9px 10px;border-radius:10px;background:transparent;border:1px solid transparent;color:inherit;min-width:0}
+.who-row.now .who-pick{border-color:var(--line,#3a2a55);background:rgba(255,255,255,.05)}
+.who-ic{font-size:1.5rem;flex:none}
+.who-tx{display:flex;flex-direction:column;min-width:0}
+.who-tx b{font-size:.95rem}
+.who-tx small{opacity:.65;font-size:.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who-new{flex:none;width:40px;padding:0;border-radius:10px;background:transparent;border:1px solid transparent;color:inherit;opacity:.55;font-size:1.05rem;min-width:0}
+.who-new[hidden]{display:none}
+.who-foot{display:block;padding:4px 8px 6px;opacity:.5;font-size:.72rem}
+body.stick:not(.stick-ui) #whoBtn,body.stick:not(.stick-ui) #whoPop{display:none}
+body.stick #whoBtn{background:#070707;border-color:#262626}
+body.stick #whoPop{background:#060606;border-color:#262626;color:#bdbdbd}
+body.stick .who-row.now .who-pick{border-color:#2e2e2e;background:#0d0d0d}
+body.typing #whoBtn,body.panel-open #whoBtn,body.panel-open #whoPop{display:none}

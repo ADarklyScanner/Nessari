@@ -241,6 +241,11 @@ and cost nothing. The ones marked (net) need internet.
   stick figure. `public/pad.js`.
 - **Room watch**: "watch the room" ... "I'm back". `public/watch.js`.
 
+## Her robot body (colour avatar)
+Outside light mode she is the robot from the model made of her, in colour: a steel body, a wide head with a dark screen for a face, square eyes, an aerial with a light, ear rings, a badge and three bars on her chest, gripper hands. Her face is on the screen and changes with her mood; the bars jump with her voice. It is the same skeleton as the stick figure drawn differently, so it stands, walks, gestures and keeps itself busy the same way. Each personality lights it its own colour (Nessari blue, Gus amber, Sparky green, Robot white) and moves it its own way.
+
+Say **"avatar mode"** ("colour mode", "show me your robot body"), **"light mode"** for the stick figure, or **"face mode"** for the old full face. Settings › **Colour avatar** turns it off. When the phone is hot she drops to the stick figure and comes back when it has cooled. It is drawn flat (2D), not a 3D model on screen.
+
 ## Light mode (stick figure)
 Say **"light mode"** (or "stick figure") and she becomes a stick-figure woman on a pure black screen, with a small face. She shows the same moods, talking, listening, thinking and gestures, with far less drawing: about 3 frames a second standing still and 12 while moving, against 30 for her full face. Everything else leaves the screen except the chat box and one tiny grey dot in the corner, which brings her buttons back (and hides them again). Her colour can be changed ("make the stick figure purple"). **"Face mode"** brings the face back. Settings > Look and screen has the switch, and one for letting her change to the stick figure by herself while the phone is hot.
 
@@ -322,6 +327,10 @@ curiosity, drama, swearing, reply length), how she feels about her body, how she
 likes, dislikes, and free-form notes. The bottom of the tab shows exactly what she'll be told.
 
 You can also just tell her: "be more sarcastic", "stop swearing", "your name is Bolt now". She changes it herself.
+
+**Each personality has its own save.** What was said, its notes about you, what it has asked and been told, and anything it meant to bring up later belong to that personality alone, so one never carries on another's conversation. Lists, timers, alarms, the people she knows by face, where things are and the settings are shared.
+
+**Switching.** The button under the mute button shows who's on; tap it and all of them pop up with where each one's save left off, tap one to switch. ↺ starts that one's save over (the old one is put away in `data/old-saves`). Also: "be Gus", "next personality", a swipe all the way across her, or L1/R1 on a controller.
 
 **Each personality has its own stick figure and voice** (Figure and voice, in the builder):
 
@@ -408,7 +417,9 @@ Part types:
 
 Everything that belongs to her is in `~/robot/data`:
 - `persona.md`: her personality
-- `memory.md`: what she's remembered
+- `memory.md`: what Nessari has remembered; `memories/<name>.md` for each other personality
+- `conversations/<name>.json`, `talk.json` and `talk/<name>.json`: each personality's conversation and what it has asked
+- `old-saves/`: saves that were started over
 - `body.json`: her parts
 - `config.json`: model settings
 - `logs/`: everything she heard, said and did

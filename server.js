@@ -927,7 +927,7 @@ const server = http.createServer(async (req, res) => {
       if (st.isDirectory()) {
         const items = fs.readdirSync(target, { withFileTypes: true })
           .filter(d => !d.name.startsWith("."))
-          .map(d => ({ name: d.name, dir: d.isDirectory(), size: d.isDirectory() ? 0 : fs.statSync(path.join(target, d.name)).size }))
+          .map(d => { const s = fs.statSync(path.join(target, d.name)); return { name: d.name, dir: d.isDirectory(), size: d.isDirectory() ? 0 : s.size, at: Math.round(s.mtimeMs) }; })
           .sort((a, b) => (b.dir - a.dir) || a.name.localeCompare(b.name));
         return send(res, 200, { path: path.relative(DATA, target), items });
       }

@@ -286,7 +286,7 @@
   // when: "next_seen" (he comes back), "internet_back", "charger", "anytime"
   function addLoop(text, when = "anytime", hours = 24, source = "her") {
     if (world.loops.some(l => l.text === text)) return "Already on your list.";
-    world.loops.push({ text: String(text).slice(0, 200), when, until: nowMs() + hours * 3600000, t: nowMs(), source });
+    world.loops.push({ text: String(text).slice(0, 200), when, until: nowMs() + hours * 3600000, t: nowMs(), source, who: window.saveSlug?.() || "" });
     world.loops = world.loops.slice(-12); saveWorld();
     return `Remembered for later (${when}): ${text}`;
   }
@@ -295,7 +295,9 @@
     world.loops = world.loops.filter(l => !l.text.toLowerCase().includes(k)); saveWorld();
     return n !== world.loops.length ? "Done, crossed off." : "No open loop matched.";
   }
-  function activeLoops() { world.loops = world.loops.filter(l => l.until > nowMs()); return world.loops; }
+  // (Unfinished business belongs to whoever had it: the puppy doesn't bring up what Nessari meant to say.)
+  function dropLoops(who) { world.loops = world.loops.filter(l => l.who !== who); saveWorld(); }
+  function activeLoops() { world.loops = world.loops.filter(l => l.until > nowMs()); const me = window.saveSlug?.() || ""; return world.loops.filter(l => !l.who || l.who === me); }
   function triggerLoops(when) {
     // Something she meant to bring up is brought up twice at most, hours apart, then dropped. It used to stay until
     // it was crossed off, which only the online brain can do, so the small one kept coming back to it ("we still need
@@ -474,7 +476,7 @@ How you think and talk:
   }, 6000);
   setTimeout(() => consolidate().catch(() => {}), 20000);
 
-  window.Mind = {
+  window.Mind = { dropLoops,
     whereIs, noteWhere,
     S, perceive, touch, event, moodImpulse, onUserSpeaking, onUserSaid, onSheSaid, onAction, context, RULES,
     distracted, glance, presenceScore, loadWorld, activeLoops, triggerLoops, addLoop, isSleeping: () => sleepMode, wake,
