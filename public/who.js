@@ -19,12 +19,12 @@
   // Everyone she can be: the four she came with, any he made himself, and for each the newest version of it
   // (how he last left it, not how it came).
   W.cast = async () => {
-    const out = new Map(), me = slugOf(personality.name);
+    const out = new Map(), me = saveKeyOf(personality);    // (keyed by save: a renamed personality is still one row)
     for (const p of Object.values(PRESETS)) out.set(slugOf(p.name), { slug: slugOf(p.name), name: p.name, figure: figureOf(p) });
     try {
       for (const it of (await api("/api/files?path=personalities")).items || []) {
         if (it.dir || !/\.json$/.test(it.name)) continue;
-        try { const p = JSON.parse(await readFile("personalities/" + it.name)); if (p?.name && slugOf(p.name) + ".json" === it.name) out.set(slugOf(p.name), { slug: slugOf(p.name), name: p.name, figure: figureOf(p) }); } catch {}
+        try { const p = JSON.parse(await readFile("personalities/" + it.name)); if (p?.name && slugOf(p.name) + ".json" === it.name) out.set(saveKeyOf(p), { slug: saveKeyOf(p), name: p.name, figure: figureOf(p) }); } catch {}
       }
     } catch {}
     out.set(me, { slug: me, name: personality.name, figure: figureOf(personality), now: true });
@@ -76,19 +76,17 @@
       const tx = document.createElement("span"); tx.className = "who-tx";
       const b = document.createElement("b"); b.textContent = r.name + (r.now ? " · on now" : "");
       const sm = document.createElement("small");
-      sm.textContent = r.last ? `${r.at ? ago(r.at) + " · " : ""}“${r.last.length > 64 ? r.last.slice(0, 62).trim() + "…" : r.last}”` : "new save · nothing said yet";
+      sm.textContent = r.last ? `${r.at ? ago(r.at) + " · " : ""}“${r.last.length > 64 ? r.last.slice(0, 62).trim() + "…" : r.last}”` : "new";
       tx.append(b, sm); go.append(ic, tx); go.onclick = () => W.pick(r);
       const again = document.createElement("button"); again.className = "who-new"; again.textContent = "↺"; again.dataset.over = r.slug;
       again.setAttribute("aria-label", `Start ${r.name}'s save over`); again.hidden = !r.last && !r.said;
       again.onclick = async e => {
         e.stopPropagation();
-        if (!confirm(`Start ${r.name} over?\n\n${r.name}'s conversation and notes about you are put away (in old-saves) and ${r.name} starts fresh. The others aren't touched.`)) return;
+        if (!confirm(`Start ${r.name} over?`)) return;
         await W.startOver(r); W.show();
       };
       row.append(go, again); pop.append(row);
     }
-    const foot = document.createElement("small"); foot.className = "who-foot"; foot.textContent = "Each one keeps its own conversation and its own notes about you.";
-    pop.append(foot);
     pop.hidden = false; W.open = true;
   };
 
@@ -101,6 +99,18 @@
     document.addEventListener("click", e => { if (W.open && !e.target.closest("#whoPop, #whoBtn")) W.close(); }, true);
     W.mark();
   }
+  // by voice: "switch" / "who's there" brings up the list; "start over" asks first, with buttons
+  const voice = () => { const q = window.Quick; if (!q) return setTimeout(voice, 400); q.before.push(async (text, low) => {
+    if (/^(?:switch|switch (?:personality|character|who you are)|who(?:'s| is) (?:there|in there)|show (?:me )?(?:the |your )?(?:saves|characters|personalities|list|others))$/.test(low)) { await W.show(); return "Tap one."; }
+    if (/^(?:start over|start (?:this|your|the) save over|new save|wipe (?:this|your) save|forget everything)$/.test(low)) {
+      const me = (await W.cast()).find(r => r.now); if (!me) return null;
+      if (settings.picks === false || !window.Picks) { const yes = confirm(`Start ${me.name} over?`); if (yes) await W.startOver(me); return yes ? "Done." : "Okay."; }
+      window.Picks?.show([{ label: "Start over", run: async () => { window.Picks?.hide(); await W.startOver(me); } }, { label: "Cancel", run: () => window.Picks?.hide() }], 20000);
+      return `Start ${me.name} over?`;
+    }
+    return null;
+  }); };
+  voice();
   const wait = () => { if (typeof personality === "undefined" || !personality || !window.Tricks) return setTimeout(wait, 300); build(); };
   wait();
   setInterval(() => { if (btn && !W.open) W.mark(); }, 4000);          // (she can also be switched by voice, a swipe or the controller)

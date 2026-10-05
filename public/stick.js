@@ -259,7 +259,7 @@
       else if (steep >= 26) Object.assign(goal, { la: ph ? 152 : 58, ra: ph ? 58 : 152, [ph ? "lfl" : "rfl"]: 0.5, lean: -dn * 8, squat: 0.16, head: -dn * 6, mouth: 0.5 });
       else if (steep >= 16) Object.assign(goal, { la: 74 + (ph ? 10 : -10), ra: 74 + (ph ? -10 : 10), ll: 17, rl: 17, squat: 0.1, lean: -dn * 3 });
       else if (steep >= 9) Object.assign(goal, { la: 42, ra: 42, ll: 13, rl: 13 });
-      else if (offset) { const ph2 = Math.floor(performance.now() / 240) % 2; Object.assign(goal, { headX: -Math.sign(offset), [ph2 ? "lfl" : "rfl"]: 0.45, la: ph2 ? 28 : 2, ra: ph2 ? 2 : 28 }); }   // walking back
+      else if (offset && slid) { const ph2 = Math.floor(performance.now() / 240) % 2; Object.assign(goal, { headX: -Math.sign(offset), [ph2 ? "lfl" : "rfl"]: 0.45, la: ph2 ? 28 : 2, ra: ph2 ? 2 : 28 }); }   // walking back
     }
     goal.dx = (goal.dx || 0) + offset;
     // Her gaze drifts all the time. The figure follows it in half steps and at most once every four seconds,
@@ -275,7 +275,7 @@
     goal.eyeX = eyeGoal.x; goal.eyeY = eyeGoal.y;
     goal.tilt = tiltNow;                                    // she leans against the tilt of the phone, to stay upright
   }
-  let steer = 0, offset = 0, atWall = false;
+  let steer = 0, offset = 0, atWall = false, slid = false;     // slid: she's away from the middle because she slipped there (not because she was walked there)
   S.steer = x => { steer = Math.abs(x) < 0.25 ? 0 : clamp(x, -1, 1); if (steer) wake(500); };
   const endGest = () => { gest = null; for (const k of ["spin", "roll"]) cur[k] = ((cur[k] + 180) % 360 + 360) % 360 - 180; };   // (a full turn, or two, ends where it began)
   // what her body does when it's touched (see S.touched). _l and _r are sides of the screen.
@@ -382,7 +382,7 @@
     const bounce = cur.bob ? Math.abs(Math.sin(t / 260)) * cur.bob * u * 0.35 : 0;
     const breathe = kn === "robot" || AV ? 0 : Math.sin(t / 1700) * u * 0.05;
     const cx = LW / 2 + cur.dx * u, ground = LH * f.gf;
-    const INK = ink(), THICK = Math.max(1, u * 0.04);      // hairlines
+    const INK = ink(), THICK = Math.max(1, u * (AV ? 0.085 : 0.04));      // hairlines (bolder beside a colour body, so what it's holding can be seen)
     ctx.strokeStyle = ctx.fillStyle = INK; ctx.lineWidth = THICK; ctx.lineCap = ctx.lineJoin = "round";
     const line = (...p) => { ctx.beginPath(); ctx.moveTo(p[0].x, p[0].y); for (let i = 1; i < p.length; i++) ctx.lineTo(p[i].x, p[i].y); ctx.stroke(); };
     // Her touch map. As each part is drawn, where it ended up on the screen is noted (through whatever turn, lean,
@@ -472,12 +472,14 @@
       if (DOG) {                                           // plated hind legs, a ring of light at the knee, a black paw with pale toes
         const off = air ? u * 0.12 : 0;
         limb(h, knee, u * 0.84); limb(knee, { x: ax, y: ay - u * 0.5 }, u * 0.64); joint(h, u * 0.52); ring(knee, u * 0.34);
-        rbox(Math.min(ax - ft.side * u * 0.45, ax + ft.side * u * 1.0), ay - u * 0.58 + off, u * 1.45, u * 0.58, u * 0.27, INKY, STEEL.edge);
-        rbox(Math.min(ax + ft.side * u * 0.5, ax + ft.side * u * 0.96), ay - u * 0.36 + off, u * 0.46, u * 0.3, u * 0.12, CREAM); pen();
+        ctx.save(); ctx.translate(ax, ay); if (!air) ctx.rotate(rad(cur.tilt * 0.85));       // (a foot on the floor lies flat on it, slope or not)
+        rbox(Math.min(-ft.side * u * 0.45, ft.side * u * 1.0), -u * 0.58 + off, u * 1.45, u * 0.58, u * 0.27, INKY, STEEL.edge);
+        rbox(Math.min(ft.side * u * 0.5, ft.side * u * 0.96), -u * 0.36 + off, u * 0.46, u * 0.3, u * 0.12, CREAM); ctx.restore(); pen();
       } else if (AV) {                                     // steel legs, a round knee, a block of a foot
         limb(h, knee, u * 0.52); limb(knee, { x: ax, y: ay - u * 0.5 }, u * 0.46); joint(knee, u * 0.3); joint({ x: ax, y: ay - u * 0.5 }, u * 0.22);
-        rbox(Math.min(ax - ft.side * u * 0.42, ax + ft.side * u * 0.95), ay - u * 0.5 + (air ? u * 0.12 : 0), u * 1.37, u * 0.5, u * 0.2, STEEL.lite, STEEL.edge);
-        rbox(Math.min(ax - ft.side * u * 0.28, ax + ft.side * u * 0.8), ay - u * 0.43 + (air ? u * 0.12 : 0), u * 1.08, u * 0.1, u * 0.05, STEEL.shine); pen();
+        ctx.save(); ctx.translate(ax, ay); if (!air) ctx.rotate(rad(cur.tilt * 0.85));       // (a foot on the floor lies flat on it, slope or not)
+        rbox(Math.min(-ft.side * u * 0.42, ft.side * u * 0.95), -u * 0.5 + (air ? u * 0.12 : 0), u * 1.37, u * 0.5, u * 0.2, STEEL.lite, STEEL.edge);
+        rbox(Math.min(-ft.side * u * 0.28, ft.side * u * 0.8), -u * 0.43 + (air ? u * 0.12 : 0), u * 1.08, u * 0.1, u * 0.05, STEEL.shine); ctx.restore(); pen();
       } else if (kn === "robot") {                         // a block for a foot, a square for a knee
         line(h, knee, { x: ax, y: ay });
         ctx.beginPath(); ctx.rect(knee.x - u * 0.11, knee.y - u * 0.11, u * 0.22, u * 0.22); blank();
@@ -501,12 +503,12 @@
     } else if (AV) {                                       // hips, then the chest: a steel box with a dark panel and three bars of light
       ctx.save(); ctx.translate(hip.x, hip.y); ctx.rotate(lean);          // (in here: across is x, up the spine is -y)
       const th = top + u * 0.5;
-      rbox(-u * 1.2, -th, u * 2.4, th - u * 0.75, u * 0.3, STEEL.mid, STEEL.edge);
-      rbox(-u * 1.07, -th + u * 0.14, u * 0.2, th - u * 1.05, u * 0.1, STEEL.lite);
-      rbox(u * 0.92, -th + u * 0.2, u * 0.12, th - u * 1.2, u * 0.06, STEEL.dark);
-      joint({ x: 0, y: -u * 0.5 }, u * 0.3);                              // (its waist: a ball, like its neck)
-      rbox(-u * 1.3, -u * 0.3, u * 2.6, u * 0.62, u * 0.2, STEEL.lite, STEEL.edge);
-      rbox(-u * 1.16, -u * 0.24, u * 2.32, u * 0.1, u * 0.05, STEEL.shine);
+      rbox(-u * 1.2, -th, u * 2.4, th - u * 0.4, u * 0.3, STEEL.mid, STEEL.edge);
+      rbox(-u * 1.07, -th + u * 0.14, u * 0.2, th - u * 0.7, u * 0.1, STEEL.lite);
+      rbox(u * 0.92, -th + u * 0.2, u * 0.12, th - u * 0.85, u * 0.06, STEEL.dark);
+      joint({ x: 0, y: -u * 0.12 }, u * 0.3);                             // (its waist: a ball, like its neck)
+      rbox(-u * 1.3, u * 0.22, u * 2.6, u * 0.74, u * 0.22, STEEL.lite, STEEL.edge);   // (its hips: the legs come out from under this bar)
+      rbox(-u * 1.16, u * 0.29, u * 2.32, u * 0.1, u * 0.05, STEEL.shine);
       if (OLD) {                                           // a patch plate bolted over an old dent, and rivets
         ctx.save(); ctx.translate(u * 0.42, -th + u * 2.3); ctx.rotate(0.14); rbox(-u * 0.5, -u * 0.38, u * 1.0, u * 0.76, u * 0.08, STEEL.lite, STEEL.edge);
         for (const [x, y] of [[-0.36, -0.25], [0.36, -0.25], [-0.36, 0.25], [0.36, 0.25]]) { ctx.beginPath(); ctx.arc(u * x, u * y, u * 0.06, 0, TAU); ctx.fillStyle = STEEL.dark; ctx.fill(); }
@@ -683,13 +685,13 @@
           ctx.beginPath(); ctx.moveTo(outer, T + e * droop); ctx.lineTo(inner, T + e * cut); ctx.lineTo(inner, B); ctx.lineTo(outer, B); ctx.closePath(); ctx.fillStyle = glow(1); ctx.fill();
         }
       }
-      const open = Math.max(st.talking ? 0.25 + 0.75 * st.kick : 0, cur.mouth), mw = hr * 0.4, my = hr * (OLD ? 0.46 : 0.36);
+      const open = Math.max(st.talking ? 0.25 + 0.75 * st.kick : 0, cur.mouth), mw = hr * (OLD ? 0.26 : 0.4), my = hr * (OLD ? 0.5 : 0.36);
       if (OLD) {
         ctx.strokeStyle = STEEL.shine; ctx.lineWidth = hr * 0.045;
         for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(gx + s * ex, ey, es * 0.92, 0, TAU); ctx.stroke(); }
         ctx.beginPath(); ctx.moveTo(gx - ex + es * 0.92, ey); ctx.lineTo(gx + ex - es * 0.92, ey); ctx.stroke();
-        ctx.lineCap = "round"; ctx.strokeStyle = glow(0.9); ctx.lineWidth = hr * 0.12;
-        for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(gx, hr * 0.27); ctx.quadraticCurveTo(gx + s * mw * 0.6, hr * 0.2, gx + s * mw * 1.15, hr * 0.38); ctx.stroke(); }
+        ctx.lineCap = "round"; ctx.strokeStyle = glow(0.95); ctx.lineWidth = hr * 0.15;                     // a walrus moustache: out from the middle and drooping
+        for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(gx + s * hr * 0.05, hr * 0.2); ctx.quadraticCurveTo(gx + s * mw * 0.9, hr * 0.14, gx + s * mw * 1.5, hr * 0.5); ctx.stroke(); }
       }
       const curve = { happy: 0.5, excited: 0.7, smug: 0.3, flirty: 0.4, calm: 0, annoyed: -0.2, angry: -0.45, sad: -0.5, sleepy: 0, confused: 0, bored: 0, suspicious: -0.12 }[m] ?? 0;
       if (open > 0.05) lamp(gx - mw * (0.7 + 0.3 * open), my - hr * 0.16 * open, mw * (1.4 + 0.6 * open), hr * (0.08 + 0.32 * open));
@@ -906,18 +908,18 @@
     const falling = fl.from !== fl.to;
     if (gest && gest.idle && (st.talking || st.thinking)) endGest();      // she drops what she was doing when there's something to say
     if (steer && gest && gest.idle) endGest();                             // being walked somewhere: she stops what she was doing
-    if (steer && !gest && !falling) { const f0 = frameOf(fl.to), lim = Math.max(0, f0.LW / (2 * f0.u) - 1.8); offset = clamp(offset + steer * 0.2, -lim, lim); activeUntil = Math.max(activeUntil, t + 300); lastBusy = t; }
+    if (steer && !gest && !falling) { slid = false; const f0 = frameOf(fl.to), lim = Math.max(0, f0.LW / (2 * f0.u) - 1.8); offset = clamp(offset + steer * 0.2, -lim, lim); activeUntil = Math.max(activeUntil, t + 300); lastBusy = t; }
     else if (!falling && !steer && Math.abs(tiltNow) >= 16) {                          // downhill she goes
       if (gest && gest.idle) endGest();
       const f0 = frameOf(fl.to), lim = Math.max(0, f0.LW / (2 * f0.u) - 1.8), a = Math.abs(tiltNow), was = atWall;
-      offset = clamp(offset + Math.sign(tiltNow) * (a >= 38 ? 0.5 : a >= 26 ? 0.2 : 0.045), -lim, lim);
+      offset = clamp(offset + Math.sign(tiltNow) * (a >= 38 ? 0.5 : a >= 26 ? 0.2 : 0.045), -lim, lim); slid = true;
       atWall = Math.abs(offset) >= lim - 0.01 && Math.sign(offset) === Math.sign(tiltNow);
       if (atWall && !was && a >= 26 && !gest) { S.gesture("thud"); if (gest) gest.idle = true; }
       if (!atWall) activeUntil = Math.max(activeUntil, t + 300);
       lastBusy = t;
     }
     else if (gest && offset) offset = Math.abs(offset) < 0.05 ? 0 : offset * 0.7;     // (her own pastimes happen in the middle, where their props are)
-    else if (offset && !steer && !falling) { offset = Math.abs(offset) < 0.14 ? 0 : offset - Math.sign(offset) * 0.14; activeUntil = Math.max(activeUntil, t + 300); lastBusy = t; }   // level again: back to the middle, a step at a time
+    else if (offset && slid && !steer && !falling) { offset = Math.abs(offset) < 0.14 ? 0 : offset - Math.sign(offset) * 0.14; if (!offset) slid = false; activeUntil = Math.max(activeUntil, t + 300); lastBusy = t; }   // level again: back to the middle, a step at a time
     if (Math.abs(tiltNow) < 16) atWall = false;
     if (gest && t >= gest.until) { if (++gest.i >= gest.frames.length) endGest(); else gest.until = t + gest.frames[gest.i][0] * 1000 * (gest.slow || 1); }
     // Left standing, she finds something to do: a few seconds' pause, then the next thing. A warm phone gets longer
@@ -1037,7 +1039,19 @@
   const ASKED = [[/robot/, "robot_dance"], [/tail/, "chase_tail"], [/cane|fist/, "grumble"], [/recharge/, "recharge"], [/scan/, "scan"], [/beg/, "beg"], [/cartwheel/, "cartwheel"], [/twirl|spin/, "twirl"], [/stretch/, "stretch"], [/nap|sleep/, "nap"], [/sit( down)?|take a seat/, "sit"], [/jumping jacks?/, "jacks"], [/jump rope|skip/, "jump_rope"], [/pace|walk around|go for a walk/, "pace"], [/yawn/, "yawn"], [/dance/, "dance"],
     [/stand on one (leg|foot)|flamingo/, "flamingo"], [/juggl/, "juggle"], [/dribble|bounce (a|the) ball/, "dribble"], [/balloon/, "balloon"], [/hula/, "hula"], [/read/, "read"], [/kick/, "kickball"], [/bubble/, "bubblegum"], [/heart/, "draw_heart"],
     [/yo-?yo/, "yoyo"], [/handstand/, "handstand"], [/skate/, "skate"], [/umbrella/, "umbrella"], [/coffee/, "coffee"], [/cat|kitty/, "cat"], [/plane/, "plane"], [/hum|whistle|sing to yourself/, "hum"]];
-  const quick = () => { if (!window.Quick) return; Quick.after.push(async (text, low) => {
+  const quick = () => { if (!window.Quick) return;
+    // the two looks, switched at once (no brain involved)
+    Quick.before.push(async (text, low) => {
+      if (window.Dark?.on) return null;                    // ("show your face" with the screen dark means: screen on)
+      const pre = "(?:(?:go|switch|change)(?: back)? (?:to|into) |be (?:in )?|use |turn on |show (?:me )?|bring back )(?:your |the )?";
+      const to = new RegExp("^(?:" + pre + ")?(?:light mode|stick(?: figure| man)? mode|stick figure)$").test(low) ? "stick"
+        : /^(?:avatar(?: mode)?|(?:face|colou?r(?:ed)?|body|robot) mode)$/.test(low) || new RegExp("^" + pre + "(?:avatar|face|colou?r(?:ed)? body|robot body)(?: mode)?$").test(low) ? "avatar" : "";
+      if (!to) return null;
+      settings.light = to === "stick"; saveSettings(); const box = document.querySelector("#setLight"); if (box) box.checked = settings.light;
+      const was = S.look(); S.show(to, "asked");
+      return was === to ? (to === "stick" ? "Already in light mode." : "Already showing.") : to === "stick" ? "Light mode." : "Avatar.";
+    });
+    Quick.after.push(async (text, low) => {
     if (!S.on) return null;
     const said = ["Watch.", "Fine.", "Here goes.", "Like this?"][Math.floor(Math.random() * 4)];
     if (/^(?:do something|show me something|entertain me|do a trick|what can you do with your body|amuse me)$/.test(low)) { S.idle(); return said; }

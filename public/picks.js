@@ -59,7 +59,7 @@
     [/powerball|mega/, /./, a => [/Mega/.test(a) ? ["Powerball", "powerball numbers"] : ["Mega Millions", "mega millions numbers"]]],
     [/what can you (?:do|look up)/, /./, () => P.menu(1)]
   ];
-  const pair = l => l.map(([label, say]) => ({ label, say }));
+  const pair = l => l.map(x => Array.isArray(x) ? { label: x[0], say: x[1] } : x);
   // her own question, turned into its answers
   function forQuestion(reply) {
     const lastS = String(reply).replace(/\[[^\]]*\]/g, "").trim().split(/(?<=[.!?…])\s+/).pop() || "";
@@ -101,7 +101,7 @@
       : h < 22 ? [["Scores", "nfl scores"], ["Tomorrow", "what's the weather tomorrow"], darkly && wd ? ["Darkly today", "how did darkly do today"] : ["Quiz me", "quiz me"]]
       : [["Tomorrow", "what's the weather tomorrow"], ["Alarm for 7", "wake me up at 7 am"], ["Go dark", "go dark"]];
     const pages = [now, [["Timer 10 min", "set a timer for 10 minutes"], ["My reminders", "what are my reminders"], ["My lists", "what lists do i have"]], [["Quiz me", "quiz me"], ["A fact", "tell me a fact"], ["Dad joke", "tell me a dad joke"]],
-      [["Do something", "do something"], ["Who can you be", "who can you be"], ["What can you look up", "what can you look up"]]];
+      [["Do something", "do something"], { label: "Switch", run: () => { P.hide(); window.Who?.show(); } }, settings.light ? ["Avatar", "avatar mode"] : ["Light mode", "light mode"]]];
     const i = ((page % pages.length) + pages.length) % pages.length, usual = i === 0 ? P.usuals().filter(u => !now.some(([, s]) => norm(s) === norm(u.say))) : [];
     return [...usual, ...pair(pages[i])].slice(0, 4).concat([{ label: "More", run: () => P.show(P.menu(i + 1), 30000) }]);
   };

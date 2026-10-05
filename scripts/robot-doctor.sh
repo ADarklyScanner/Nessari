@@ -162,6 +162,20 @@ else
   echo "  (her own app isn't installed; robot-app installs it, so she doesn't need Chrome)"
 fi
 
+# --- saves: each personality's own conversation and notes ---
+if command -v node >/dev/null 2>&1 && [ -d "$DIR/data" ]; then
+  SAVES=$(cd "$DIR/data" && node -e '
+    const fs = require("fs"), rd = f => { try { return fs.readFileSync(f, "utf8"); } catch { return ""; } };
+    let who = ""; try { const p = JSON.parse(rd("personality.json")); who = p.save || String(p.name || "").toLowerCase().replace(/[^a-z0-9]+/g, "-"); } catch {}
+    const keys = new Set(["nessari"]); try { for (const f of fs.readdirSync("conversations")) if (f.endsWith(".json")) keys.add(f.slice(0, -5)); } catch {}
+    for (const k of keys) {
+      let said = 0; try { said = JSON.parse(rd("conversations/" + k + ".json") || "[]").filter(m => !m.auto).length; } catch {}
+      const notes = rd(k === "nessari" ? "memory.md" : "memories/" + k + ".md").split("\n").filter(l => l.trim().startsWith("- ")).length;
+      console.log("  " + k + (k === who ? " (on now)" : "") + ": " + said + " lines said, " + notes + " notes");
+    }' 2>/dev/null)
+  if [ -n "$SAVES" ]; then echo "-- Saves --"; echo "$SAVES"; fi
+fi
+
 # --- recent errors ---
 LOG="$DIR/data/logs/robot-log.jsonl"
 # what her ears have been doing lately (for when she won't listen)

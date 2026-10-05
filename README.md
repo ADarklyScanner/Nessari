@@ -342,7 +342,7 @@ You can also just tell her: "be more sarcastic", "stop swearing", "your name is 
 
 **Each personality has its own save.** What was said, its notes about you, what it has asked and been told, and anything it meant to bring up later belong to that personality alone, so one never carries on another's conversation. Lists, timers, alarms, the people she knows by face, where things are and the settings are shared.
 
-**Switching.** The button under the mute button shows who's on; tap it and all of them pop up with where each one's save left off, tap one to switch. ↺ starts that one's save over (the old one is put away in `data/old-saves`). Also: "be Gus", "next personality", a swipe all the way across her, or L1/R1 on a controller.
+**Switching.** The button under the mute button shows who's on; tap it and all of them pop up with where each one's save left off, tap one to switch. ↺ starts that one's save over (the old one is put away in `data/old-saves`). Also: "be Gus", "next personality", a swipe all the way across her, or L1/R1 on a controller. By voice: "switch" brings up the list, and "start over" asks first. Renaming a personality keeps its save.
 
 **Each personality has its own stick figure and voice** (Figure and voice, in the builder):
 

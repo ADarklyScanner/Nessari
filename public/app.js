@@ -832,7 +832,7 @@ function setTimer(seconds, label = "timer") {
 function showUnlockHint() {
   if (Abilities.isUnlocked()) return;
   if (window.NessariApp) { try { Abilities.unlock(); } catch {} return; }     // her own app may play sound without being touched first
-  $("#heard").textContent = "tap my face once to wake up my speaker";
+  $("#heard").textContent = "tap once for sound";
 }
 window.addEventListener("abilities-unlocked", () => { if (/wake up my speaker/.test($("#heard").textContent)) $("#heard").textContent = ""; });
 setTimeout(showUnlockHint, 3000);
@@ -1286,8 +1286,12 @@ const slugOf = n => String(n || "default").toLowerCase().replace(/[^a-z0-9]+/g, 
 let convSlug = null;                         // whose conversation is loaded right now
 const convPath = s => `conversations/${s}.json`;
 const memPath = s => !s || s === "nessari" ? "memory.md" : `memories/${s}.md`;
-const memFile = () => memPath(convSlug || slugOf(personality?.name));
-window.memFile = memFile; window.saveSlug = () => convSlug || slugOf(personality?.name);
+// Which save a personality uses. It's fixed the first time the personality is loaded, so renaming her ("your name is
+// Bolt now") keeps her conversation and her notes instead of starting an empty save under the new name.
+const saveKeyOf = p => (p && p.save) || slugOf(p?.name);
+const memFile = () => memPath(convSlug || saveKeyOf(personality));
+window.memFile = memFile; window.saveSlug = () => convSlug || saveKeyOf(personality); window.saveKeyOf = saveKeyOf;
+let nameSlug = "";
 async function loadMemory() { try { memory = await readFile(memFile()); } catch { memory = ""; } }
 function saveConversation() {
   if (!convSlug) return;
@@ -1338,7 +1342,8 @@ async function clearSave() {
   $("#transcript").innerHTML = "";
 }
 async function loadConversation() {
-  convSlug = slugOf(personality?.name);
+  if (personality && !personality.save) personality.save = slugOf(personality.name);
+  convSlug = saveKeyOf(personality); nameSlug = slugOf(personality?.name);
   history = [];
   await loadMemory();
   try { await window.Talk?.use?.(convSlug); } catch {}
@@ -1357,12 +1362,17 @@ async function loadConversation() {
 }
 // Called after the personality changes: if it's now someone else, swap conversations.
 async function switchConversationIfNeeded() {
-  const s = slugOf(personality?.name);
+  if (personality && !personality.save) personality.save = slugOf(personality.name);
+  const s = saveKeyOf(personality), ns = slugOf(personality?.name);
+  // renamed, not switched: the copy kept under her old name is the same personality, so it goes
+  if (s === convSlug && nameSlug && ns !== nameSlug) { try { deleteFile(`personalities/${nameSlug}.json`).catch(() => {}); } catch {} try { window.Who?.mark?.(); nameBoxes(); } catch {} }
+  nameSlug = ns;
   if (s === convSlug) return;
   saveConversation();                         // keep the old one
   await loadConversation();
   try { lastLocalExact = null; } catch {}
   transcriptLine("act", `Switched to ${personality.name}'s save`);
+  try { window.Who?.mark?.(); } catch {}
 }
 
 function takeMood(text) {
@@ -1971,7 +1981,7 @@ async function renderVersions() {
 }
 
 async function restoreVersion(n, ask = true, dir = P_ARCHIVE) {
-  if (ask && !confirm("Make her this personality? The one she has now is kept in the automatic backups.")) return;
+  if (ask && !confirm("Make her this personality?")) return;
   try { personality = JSON.parse(await readFile(dir + "/" + n)); }
   catch (e) { return alert("Can't open: " + e.message); }
   await savePersonality();
@@ -2012,7 +2022,7 @@ function renderPersonaVoice() {
 }
 function notePersonaVoice() {
   const pv = personaVoice(), g = pv.v ? voiceGender(pv.v) : "";
-  $("#pVoiceNote").textContent = pv.chosen ? "" : pv.v ? `Picked: ${pv.v.name}${g ? " (a " + (g === "male" ? "man's" : "woman's") + " voice)" : ""}.` : "Using the phone's usual voice, with this pitch and speed.";
+  $("#pVoiceNote").textContent = pv.chosen ? "" : pv.v ? `Picked: ${pv.v.name}${g ? " (a " + (g === "male" ? "man's" : "woman's") + " voice)" : ""}.` : "The phone's usual voice.";
 }
 function readPersonaForm() {
   for (const [id, k] of Object.entries(P_FIELDS)) personality[k] = $("#" + id).value.trim();
@@ -2043,7 +2053,7 @@ function previewPersona() { readPersonaForm(); $("#pPreview").textContent = buil
     renderVersions();
   };
   $("#pClearBackups").onclick = async () => {
-    const names = await listVersions(); if (!names.length || !confirm(`Delete all ${names.length} automatic backups? Saved copies are not touched.`)) return;
+    const names = await listVersions(); if (!names.length || !confirm(`Delete all ${names.length} automatic backups?`)) return;
     for (const n of names) await deleteFile(P_ARCHIVE + "/" + n).catch(() => {});
     renderVersions();
   };
@@ -2368,7 +2378,7 @@ if (inApp) {
   $("#setQuietBeep").checked = ls("nessariBeep") !== "1"; $("#setQuietBeep").onchange = e => ls("nessariBeep", e.target.checked ? null : "1");
   $("#btnBattery").onclick = () => window.NessariApp.askBattery();
   $("#btnAppSettings").onclick = () => window.NessariApp.openSettings();
-  $("#appHint").textContent = `Her app ${i.version} on ${i.phone || "this phone"}. With the screen off she still hears you and answers to her name; press the power button and her face is right there, over the lock screen.`;
+  $("#appHint").textContent = `Her app ${i.version} on ${i.phone || "this phone"}.`;
   logEvent("auto", { where: "ears", detail: `running in her own app ${i.version} (Android ${i.sdk}, ${i.phone}); speech services on this phone: ${(i.recognizers || []).join(", ") || "none"}; microphone ${i.mic}, camera ${i.cam}` });
   { const o = $("#setHearing").options; o[0].textContent = "Automatic: her own hearing (no beeps, nothing lost at the start)"; o[1].textContent = "Always her own hearing"; o[2].textContent = "The phone's speech service (beeps each time it starts and stops)"; }
   $("#setLockCard").closest("label").hidden = true;      // her real face shows on the lock screen; the card was the browser's stand-in
@@ -2692,7 +2702,7 @@ $("#btnTestHearing").onclick = async () => { $("#btnTestHearing").disabled = tru
 $("#btnFull").onclick = () => document.documentElement.requestFullscreen?.().catch(() => {});
 $("#btnTestVoice").onclick = () => speak("Testing. One two. Yes, I can hear myself, unfortunately.");
 $("#btnForget").onclick = () => {
-  if (!confirm("Clear the conversation? Her memory notes and personality stay.")) return;
+  if (!confirm("Clear the conversation?")) return;
   history = []; saveConversation(); $("#transcript").innerHTML = "";
 };
 
@@ -2829,5 +2839,5 @@ $("#setRemote").onchange = async () => {
   setTimeout(() => Tricks.earsStart(), 3000);
   logEvent("boot", { detail: "face page opened" });
   if (settings.listen === "always") startListening();
-  $("#said").textContent = "Tap the mic and talk to me.";
+  $("#said").textContent = "";
 })();

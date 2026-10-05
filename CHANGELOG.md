@@ -2,6 +2,26 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-04 · v0.52 · A polish pass
+**The bodies.**
+- The robots' legs now come out from under the hip bar instead of starting in mid-air below it. This also cleans up how they sit.
+- Feet lie flat on the floor when the phone is tilted (they used to tilt with the body).
+- Gus's moustache reads as a moustache now, not a mouth.
+- Whatever a colour body is holding (umbrella, ball, book) is drawn bolder, so it can be seen next to the body.
+
+**The screens.** The explanation text is gone, as you asked: the small print under each setting, the subtitles under each Settings menu item, the paragraphs of instructions, the hint on first load, and the commentary inside drop-downs ("Rarely" instead of "Rarely (every 15 to 30 minutes)"). Confirmation questions are one line. It's all still in the README.
+- The switch button now shows who's on the moment you switch, not a few seconds later.
+
+**Commands.**
+- "Light mode" and "avatar mode" (or "face mode", "stick figure", "show me your avatar") now switch at once. They used to wait for a brain to word the answer.
+- "Switch" (or "who's there") brings up the list of personalities.
+- "Start over" asks first, with two buttons, then puts that personality's save away and starts it fresh.
+- The tap menu's last page has Switch and the other look.
+
+**Saves.**
+- Renaming a personality ("your name is Bolt now", or the Name box) keeps its conversation and notes. Before, a new name started an empty save.
+- `robot-doctor` has a Saves section: each personality, how much has been said, how many notes.
+
 ## 2026-10-04 · v0.51 · Touching the figure, and gravity
 **Touch.** In light mode and in the colour bodies, a tap was still being read against her old face's layout, which is why almost anywhere came out as "ow, my eye". Each body now has its own touch map, and it follows the body: wherever she is standing, leaning or sitting, a finger lands on what it looks like it lands on.
 - Parts: eyes, nose (the dog), mouth, ears, aerial (the robots), top of the head, head, shoulders, arms, hands, chest, belly, legs, feet, tail (the dog).

@@ -259,15 +259,15 @@
     const list = document.querySelector("#agentAllow"); list.innerHTML = ""; list.hidden = !s.configured;
     {                                                      // her saying what the trader did
       const l = document.createElement("label"); l.className = "check";
-      l.innerHTML = `<span><b>Say what the trader does</b><small>When Darkly's auto-trader buys or sells, she says so, and after the market closes she gives the day's result in one line. She only reads its numbers; she can't trade. "How did Darkly do today" asks any time.</small></span><input type="checkbox">`;
+      l.innerHTML = `<span><b>Say what the trader does</b></span><input type="checkbox">`;
       const c = l.querySelector("input"); c.checked = s.trades !== false;
       c.onchange = async () => { try { A.status = await api("/api/darkly/trades", { method: "POST", body: JSON.stringify({ on: c.checked }) }); } catch {} };
       list.appendChild(l);
     }
     for (const a of (s.actions || []).filter(a => a.effect === "write")) {
       const l = document.createElement("label"); l.className = "check";
-      l.innerHTML = `<span><b></b><small></small></span><input type="checkbox">`;
-      l.querySelector("b").textContent = "Always allow: " + a.id.replace(/^robot\./, "").replace(/_/g, " "); l.querySelector("small").textContent = a.description;
+      l.innerHTML = `<span><b></b></span><input type="checkbox">`;
+      l.querySelector("b").textContent = "Always allow: " + a.id.replace(/^robot\./, "").replace(/_/g, " ");
       const c = l.querySelector("input"); c.checked = allowed(a.id);
       c.onchange = () => { settings.agentAllow = { ...(settings.agentAllow || {}), [a.id]: c.checked }; saveSettings(); };
       list.appendChild(l);
