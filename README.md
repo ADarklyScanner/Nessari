@@ -250,7 +250,7 @@ There are two looks: light mode (a stick figure) and the avatar. Each personalit
 |---|---|
 | Nessari | her full face |
 | Robot | the robot from the 3D model made for it: gunmetal, a wide head with a dark screen for a face, square eyes, an aerial with a blue light, ear rings, a badge and three bars on its chest, gripper hands |
-| Sparky | a robot dog, from the sheet drawn of his dog: brown plated coat, dark floppy ears, amber eyes, a black collar with a paw tag, a pale chest plate, blue rings at the joints, a wagging tail. He stands on his hind legs |
+| Sparky | a robot dog, from the sheet drawn of his dog: brown plated coat, dark floppy ears, amber eyes, a black collar with a paw tag, a pale chest plate, blue rings at the joints, a wagging tail. He stands on his hind legs. He always has a tennis ball: drag it, flick it to throw it and he fetches; he plays with it by himself too ("fetch" throws one in) |
 | Gus | an old brass robot: bent aerial, glasses, a moustache, rivets, a patch plate, his cane |
 
 The three bodies are drawn flat (2D) on the same skeleton as the stick figures, so they stand, walk, gesture and keep themselves busy the same way; the robots' faces are on their screens and change with their mood. Say **"avatar mode"** ("face mode" and "colour mode" mean the same) or **"light mode"**, or tick Settings › **Light mode**. Switching personality changes the look at once. When the phone is hot, whoever is on drops to the stick figure and gets their avatar back once it has cooled.

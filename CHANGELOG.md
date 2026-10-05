@@ -2,6 +2,16 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-05 · v0.58 · Sparky has a ball
+Just the ball, nothing else added.
+- **It's always there.** A tennis ball on his floor, in his colour body and in light mode. It has weight: it bounces off the floor and the edges of the screen, rolls downhill when the phone is tipped, and jumps when the phone is knocked.
+- **Yours to move.** Put a finger on it and it goes where the finger goes; he shuffles along under it and watches. Lift the finger and it drops. Flick and it's thrown the way you flicked.
+- **Fetch.** Thrown, or dropped away from him, he runs after it, picks it up (or jumps and catches it on the way down), carries it back to the middle in his mouth and puts it down. Saying "fetch", "play ball" or "get the ball" throws one in from the side.
+- **On his own**, some of what he finds to do is the ball: a nudge and a chase, a kick, a toss and catch, a pounce that squirts it away, bringing it over and begging for a throw.
+- A finger on the ball is not a touch on him, so carrying it past his face doesn't poke him in the eye. Touching him still works as before.
+- He drops the game when he has something to say. The ball games are skipped when the phone is hot or nobody's about, like his other lively pastimes. While the ball is moving the figure is drawn 25 times a second instead of 12 (12 on a hot phone); lying still it costs nothing.
+- Only Sparky. Nessari, Gus and Robot are unchanged.
+
 ## 2026-10-05 · v0.57 · Four more pages in her books: performance, the market comparison, backtests, AI spend
 You said yes to changing the agent, so it now serves four more plain read pages and she copies them like the rest. (The agent side is a separate change on its `main` branch; until that copy is running, she just says she has no copy of these yet and everything else carries on.)
 - **"How is the trader performing"** (or "what's the win rate", "is the trader making money"): closed trades, won and lost, the total, the average trade, the worst drop. Below 30 closed trades she adds the agent's own warning that it's mostly luck at that size.

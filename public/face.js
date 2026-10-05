@@ -936,8 +936,12 @@
 
   const ptrs = new Map();                   // active fingers
   let gest = null, taps = [];
+  // The puppy's ball (stick.js): a finger that lands on it has the ball, not him. It's carried about and thrown
+  // without any of it counting as a touch on his body.
+  let ballPtr = null;
   canvas.addEventListener("pointerdown", e => {
     canvas.setPointerCapture?.(e.pointerId);
+    if (ballPtr === null && !gest && window.Stick?.ballGrab?.(e.clientX, e.clientY)) { ballPtr = e.pointerId; return; }
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
     ripples.push({ x: e.clientX, y: e.clientY, life: 0 });
     lookAtScreen(e.clientX, e.clientY);
@@ -954,6 +958,7 @@
     if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; gest.pinch0 = Math.hypot(a.x - b.x, a.y - b.y); }
   });
   canvas.addEventListener("pointermove", e => {
+    if (e.pointerId === ballPtr) { window.Stick?.ballDrag?.(e.clientX, e.clientY); return; }
     const p = ptrs.get(e.pointerId); if (!p || !gest) return;
     const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
     if (ptrs.size >= 2) { const [a, b] = [...ptrs.values()]; gest.pinch1 = Math.hypot(a.x - b.x, a.y - b.y); return; }
@@ -980,6 +985,7 @@
     if (gest.live && trans) trans.until = nowMs() + 500;
   });
   const end = e => {
+    if (e.pointerId === ballPtr) { ballPtr = null; window.Stick?.ballDrop?.(); return; }
     ptrs.delete(e.pointerId);
     if (!gest || ptrs.size > 0) return;      // wait until every finger is up
     clearTimeout(gest.timer);
