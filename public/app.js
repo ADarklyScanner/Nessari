@@ -970,9 +970,21 @@ function hwReport(full = false) {
 
 function sensorReport(full = false) {
   const f = n => n == null ? "?" : Number(n).toFixed(1);
+  // What rides along with every message is only what bears on a conversation: which way up she is, whether the room
+  // is dark, whether she can see, whether there's internet, the time. Memory, storage, processor load, temperature
+  // and raw sensor numbers were in here too, and whatever is in here is what she talks about ("56 degrees with load
+  // through the roof"). All of that is still in the full report, which she reads when he asks about it.
+  if (!full) return [
+    battery && !battery.charging && battery.level <= 0.05 ? "Phone battery nearly empty" : "",
+    tipped ? "You are TIPPED OVER" : orient && pose && pose !== "unknown" ? `Pose: ${pose === "flat" ? "lying flat (resting)" : pose}` : "",
+    light != null ? `The room is ${light < 3 ? "dark" : light < 40 ? "dim" : "lit"}` : "",
+    `Camera ${camStream ? "on" : "off"}`,
+    `Internet ${status.online ? "yes" : "no"}`,
+    `Time ${new Date().toLocaleString()}`
+  ].filter(Boolean).join("\n");
   return [
     hwReport(full),
-    !battery ? "" : full ? `Phone battery ${Math.round(battery.level * 100)}%${battery.charging ? " (charging)" : ""}` : !battery.charging && battery.level <= 0.05 ? "Phone battery nearly empty" : "",
+    battery ? `Phone battery ${Math.round(battery.level * 100)}%${battery.charging ? " (charging)" : ""}` : "",
     orient ? `Compass ${f(orient.compass)}°, tilt front/back ${f(orient.tiltFrontBack)}°, side ${f(orient.tiltSide)}°${tipped ? " — TIPPED OVER" : ""}, pose: ${pose === "flat" ? "lying flat (resting)" : pose}` : "Orientation unknown",
     motion ? `Accel x${f(motion.x)} y${f(motion.y)} z${f(motion.z)}` : "",
     light != null ? `Light ${f(light)} lux` : "",
@@ -1818,6 +1830,8 @@ const PRESETS = {
 };
 
 let personality = null;
+// the boxes he types in say who he's typing to ("Type to Gus")
+function nameBoxes() { const n = personality?.name || "her"; try { $("#faceBox").placeholder = "Type to " + n; $("#faceBox").setAttribute("aria-label", "Type to " + n); if (!attached) $("#typeBox").placeholder = `Type to ${n} instead of talking`; } catch {} }
 
 function band(t, v) {
   const min = t.min ?? 0, max = t.max ?? 10, n = t.say.length;
@@ -1870,7 +1884,7 @@ async function loadPersonality() {
   }
   personality.traits = { ...PRESETS["Nessari"].traits, ...(personality.traits || {}) };
   persona = buildPersona(personality);       // always rebuilt, so personality wording improvements arrive with updates
-  window.Stick?.refresh?.();
+  window.Stick?.refresh?.(); nameBoxes();
 }
 
 const P_SAVED = "personality-saved", P_KEEP = 5;      // copies he saved by name; and how many automatic backups are kept
@@ -1890,7 +1904,7 @@ async function savePersonality() {
   await writeFile("personality.json", json);
   await writeFile("persona.md", persona);
   logEvent("persona", { detail: "personality saved: " + personality.name + " (" + FIGURES[figureOf()].toLowerCase() + " figure)" });
-  window.Stick?.refresh?.();
+  window.Stick?.refresh?.(); nameBoxes();
   if (convSlug) await switchConversationIfNeeded();
   if (!$("#tab-persona").hidden) renderVersions();
 }
@@ -2380,7 +2394,7 @@ async function attachPicture(file) {
     $("#typeBox").placeholder = "Say something about it (or just Send)"; $("#typeBox").focus();
   } catch (e) { transcriptLine("act", "Couldn't open that picture: " + e.message); }
 }
-function clearPicture() { attached = null; $("#picPreview").hidden = true; $("#typeBox").placeholder = "Type to her instead of talking"; }
+function clearPicture() { attached = null; $("#picPreview").hidden = true; $("#typeBox").placeholder = `Type to ${personality?.name || "her"} instead of talking`; }
 $("#picBtn").onclick = () => $("#picFile").click();
 $("#picFile").onchange = e => { const f = e.target.files[0]; e.target.value = ""; attachPicture(f); };
 $("#picClear").onclick = clearPicture;

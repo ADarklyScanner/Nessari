@@ -9,6 +9,8 @@ You told me the two things: a random sound heard wrong, usually as a dog or musi
 - **Her old remarks about both are taken out of what she re-reads**, so she doesn't copy herself.
 - One of her seven "speak up" ideas was "check your sensors and comment". That one is gone too.
 - **"body: none" now reads "body: screen"**, and isn't shown in red. With nothing plugged in, the figure on the screen is her body. She's told so too: in light mode she knows she's a stick figure (a woman, an old man with a cane, a puppy or a box robot) that stands, walks and falls to whichever edge is down, and that it can't touch anything in the room. Before, she was told she was "just a head".
+- **v0.44.2, from your photo ("56 degrees with load through the roof"):** besides temperature, the phone's processor load, memory, storage and raw sensor numbers were handed to her with every message too. None of them are now. All she gets with a message is which way up she is, whether the room is dark, whether her camera and the internet are on, and the time. "Read your sensors" still reads all of it out when you ask.
+- The box you type in says who you're typing to ("Type to Robot"), not "Type to her".
 - Checked here: what she's told at 42% and at 4%, the list of sounds, and the clean-up. I could not play real room noise at her, so the sound part is checked by its rules, not by ear.
 
 ## 2026-10-04 · v0.43 · They talk differently now, and about more than two things
