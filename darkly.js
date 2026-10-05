@@ -23,6 +23,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import { makeBooks, nyNow, money, andList, tradeLine, filledOn, dayLine } from "./books.js";
+export { nyNow, tradeLine, dayLine };
 
 const FILE = process.env.ROBOT_DARKLY_FILE || path.join(os.homedir(), ".robot-darkly");
 export const DEVICE_ID = "nessari";
@@ -83,6 +85,18 @@ async function call(pathname, { method = "GET", body, ms = 15000, headers = {} }
     return j;
   } catch (e) { throw new Error(e.name === "AbortError" ? "Darkly Agent took too long to answer." : /fetch failed|ENOTFOUND|ECONN|EAI_AGAIN/i.test(String(e.message) + String(e.cause?.code || "")) ? "Couldn't reach Darkly Agent (no internet, or the address is wrong)." : e.message); }
   finally { clearTimeout(t); }
+}
+
+// A plain GET that hands back the response itself: for the history files, which are streamed to disk.
+async function raw(pathname, { ms = 120000 } = {}) {
+  const c = conf(); if (!c) throw new Error("Darkly Agent isn't connected on this phone.");
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms), stop = () => { clearTimeout(t); try { ctl.abort(); } catch {} };
+  try {
+    const res = await fetch(c.url + pathname, { signal: ctl.signal, headers: { "x-agent-passcode": c.passcode } });
+    if (res.status === 401) throw new Error("Darkly Agent refused the passcode.");
+    if (!res.ok) throw new Error("Darkly Agent answered " + res.status);
+    return { res, stop };
+  } catch (e) { stop(); throw new Error(e.name === "AbortError" ? "Darkly Agent took too long to answer." : /fetch failed|ENOTFOUND|ECONN|EAI_AGAIN/i.test(String(e.message) + String(e.cause?.code || "")) ? "Couldn't reach Darkly Agent (no internet, or the address is wrong)." : e.message); }
 }
 
 export async function register() {
@@ -162,21 +176,6 @@ function newsState() {
 // (written whole-or-not-at-all, and only when something in it changed: most market checks find nothing new)
 let lastNewsJson = null;
 const saveNews = () => { try { const j = JSON.stringify(news); if (j === lastNewsJson) return; (deps.writeAtomic || fs.writeFileSync)(newsFile(), j); lastNewsJson = j; } catch {} };
-// New York's clock, whatever this phone's is set to
-export function nyNow(d = new Date()) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "2-digit", minute: "2-digit", year: "numeric", month: "2-digit", day: "2-digit", hourCycle: "h23" }).formatToParts(d).map(x => [x.type, x.value]));
-  return { day: `${p.year}-${p.month}-${p.day}`, weekday: !/Sat|Sun/.test(p.weekday), mins: Number(p.hour) * 60 + Number(p.minute) };
-}
-const money = n => { const a = Math.abs(Number(n) || 0); return "$" + (a >= 1000 ? Math.round(a).toLocaleString("en-US") : a.toFixed(2)); };
-const shares = q => Number(q) === 1 ? "1 share" : `${+Number(q).toFixed(4)} shares`;
-const andList = l => l.length < 2 ? l.join("") : l.slice(0, -1).join(", ") + " and " + l[l.length - 1];
-export const tradeLine = o => `${o.side === "sell" ? "sold" : "bought"} ${shares(o.filledQty || o.qty || 0)} of ${o.symbol}${o.filledAvgPrice ? " at " + money(o.filledAvgPrice) : ""}`;
-const filledOn = (d, day) => (d.orders || []).filter(o => o.status === "filled" && o.filledAt && nyNow(new Date(o.filledAt)).day === day);
-export function dayLine(d, day = nyNow().day) {
-  const a = d.account || {}, pnl = Number(a.dayPnl) || 0, n = filledOn(d, day).length, pos = d.positions || [];
-  return `Darkly's day${d.mode === "PAPER" ? ", on paper" : ""}: ${Math.abs(pnl) < 0.005 ? "flat" : (pnl > 0 ? "up " : "down ") + money(pnl) + (a.dayPnlPercent ? `, ${Math.abs(a.dayPnlPercent)} percent` : "")}. `
-    + `${n ? (n === 1 ? "One trade" : n + " trades") : "No trades"} today. ${pos.length ? "Holding " + andList(pos.slice(0, 6).map(p => p.symbol)) + (pos.length > 6 ? " and " + (pos.length - 6) + " more" : "") : "Holding nothing"}. Account at ${money(a.equity)}.`;
-}
 // What's new since last time: -> the sentences to say (and the state is brought up to date).
 export function newsFrom(s, d, ny, closeDue = false) {
   const out = [], filled = (d.orders || []).filter(o => o.status === "filled" && o.id);
@@ -202,6 +201,7 @@ async function newsTick(force = false) {
   const ny = nyNow(), open = ny.weekday && ny.mins >= 570 && ny.mins <= 965, closeDue = ny.weekday && ny.mins >= 968 && ny.mins < 1140 && s.closeDay !== ny.day;   // 9:30 to 4:05; the day's line between 4:08 and 7
   if (!force && !open && !closeDue) return 0;
   const d = await call("/trading-data", { ms: 25000 });
+  books?.filed("trading", d);
   const lines = newsFrom(s, d, ny, closeDue || force === "close");
   saveNews();
   lines.forEach((l, i) => tell(l, i === lines.length - 1 && /Darkly's day/.test(l) ? "day" : "trade"));
@@ -211,14 +211,21 @@ const freshNews = () => { const now = Date.now(); const out = st.news.filter(n =
 
 const loop = async () => { let wait = 60000; try { wait = await poll(); } catch {} timer = setTimeout(loop, wait); };
 const kick = (ms = 100) => { clearTimeout(timer); timer = setTimeout(loop, ms); };
+// Her books (books.js): the agent's numbers, copied to this phone every so often and answered from there.
+let books = null;
+const BOOKS_TICK = (Number(process.env.ROBOT_BOOKS_TICK) || 300) * 1000;
+const booksOn = () => newsState().books !== false;
+const booksTick = () => { if (books && conf() && booksOn()) books.sync().catch(e => deps.log({ kind: "error", where: "books", detail: e.message })); };
 export function init(d) {
   deps = { ...deps, ...d }; kick(4000);
+  if (deps.dataDir) books = makeBooks({ dir: path.join(deps.dataDir, "books"), call, raw, log: deps.log, writeAtomic: deps.writeAtomic });
   setInterval(() => newsTick().catch(e => { if (e.message !== st.newsError) deps.log({ kind: "error", where: "darkly", detail: "trader news: " + e.message }); st.newsError = e.message; }), NEWS_EVERY).unref?.();
+  setTimeout(booksTick, 20000).unref?.(); setInterval(booksTick, BOOKS_TICK).unref?.();
 }
 
 export function status() {
   const c = conf();
-  return { configured: !!c, host: c ? new URL(c.url).host : "", connected: !!c && st.ok, trades: newsState().on, lastOk: st.lastOk, lastError: st.lastError, asked: st.asked, done: st.done, actions: ACTIONS.map(a => ({ id: a.id, effect: a.effect, description: a.description, alwaysConfirm: !!a.alwaysConfirm })) };
+  return { configured: !!c, host: c ? new URL(c.url).host : "", connected: !!c && st.ok, trades: newsState().on, books: booksOn(), booksAt: books?.index().syncedAt || 0, lastOk: st.lastOk, lastError: st.lastError, asked: st.asked, done: st.done, actions: ACTIONS.map(a => ({ id: a.id, effect: a.effect, description: a.description, alwaysConfirm: !!a.alwaysConfirm })) };
 }
 
 // The routes her page uses (all of them only from this phone: the server refuses outside callers before this).
@@ -250,10 +257,27 @@ export async function handle(p, req, res, { send, readBody, url }) {
   if (p === "/api/darkly/trading" && req.method === "GET") {
     try {
       if (url.searchParams.get("check")) return send(res, 200, { queued: await newsTick(url.searchParams.get("check") === "close" ? "close" : true) });
-      const d = await call("/trading-data", { ms: 25000 }), pos = d.positions || [];
-      return send(res, 200, { day: dayLine(d), mode: d.mode, equity: d.account?.equity ?? null, positions: pos.length,
+      // (fresh from the agent when it can be reached; otherwise her own copy, and `at` says how old that is)
+      const r = books ? await books.say("trader") : { empty: true, error: "" }, d = books?.read("trading");
+      if (r.empty || !d) return send(res, 400, { error: r.error || "Darkly Agent isn't connected on this phone." });
+      const pos = d.positions || [];
+      return send(res, 200, { day: r.text, at: r.at, stale: r.error || "", mode: d.mode, equity: d.account?.equity ?? null, positions: pos.length,
         morning: `Darkly is holding ${pos.length ? andList(pos.slice(0, 5).map(x => x.symbol)) + (pos.length > 5 ? " and " + (pos.length - 5) + " more" : "") : "nothing"}, with the account at ${money(d.account?.equity)}.` });
     } catch (e) { return send(res, 400, { error: e.message }); }
+  }
+  // her books: one answer from them ("what=overview"), how they stand, bringing them up to date now, and the switch
+  if (p === "/api/darkly/books" && req.method === "GET") {
+    if (!books) return send(res, 400, { error: "She has nowhere to keep them." });
+    const what = url.searchParams.get("what");
+    if (!what) return send(res, 200, { on: booksOn(), configured: !!conf(), ...books.status() });
+    try { return send(res, 200, { configured: !!conf(), ...(await books.say(what, { fresh: !!conf() && booksOn() && url.searchParams.get("fresh") !== "0" })) }); }
+    catch (e) { return send(res, 400, { error: e.message }); }
+  }
+  if (p === "/api/darkly/books" && req.method === "POST") {
+    const b = await readBody(req, 1024); let done = null;
+    if (typeof b.on === "boolean") { newsState().books = b.on; saveNews(); }
+    if (b.sync && books && conf()) done = await books.sync({ force: true }).catch(e => ({ got: [], failed: [], error: e.message }));
+    return send(res, 200, { on: booksOn(), configured: !!conf(), done, ...(books ? books.status() : {}) });
   }
   if (p === "/api/darkly/trades" && req.method === "POST") { const b = await readBody(req, 1024); newsState().on = !!b.on; saveNews(); return send(res, 200, status()); }
   if (p === "/api/darkly/result" && req.method === "POST") {

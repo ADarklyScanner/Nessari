@@ -29,7 +29,7 @@
     try { const r = await within(Phone.weather("", 6000), 7000); parts.push(Phone.weatherDay(r.w, 0)); } catch {}        // (no town set, or no internet: left out)
     const mine = D.todays();
     parts.push(mine.length ? `On your reminders today: ${andList(mine.slice(0, 4))}${mine.length > 4 ? ", and " + (mine.length - 4) + " more" : ""}.` : "Nothing on your reminders today.");
-    if (window.Agent?.status?.configured) try { const t = await within(api("/api/darkly/trading"), 9000); if (t.morning) parts.push(t.morning); } catch {}
+    if (window.Agent?.status?.configured) try { const t = await within(api("/api/darkly/trading"), 9000); if (t.morning && Date.now() - (t.at || Date.now()) < 18 * 3600000) parts.push(t.morning); } catch {}
     return parts.join(" ");
   };
   const done = () => { settings.morningDay = today(); saveSettings(); };

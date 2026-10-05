@@ -350,7 +350,7 @@
   }
   const everyWords = r => { const n = everyMin(r); return n ? (n % 60 ? `every ${n} minutes` : n === 60 ? "every hour" : `every ${n / 60} hours`) : r.repeat === "daily" ? "every day" : r.repeat === "weekdays" ? "every weekday" : r.repeat ? "every " + r.repeat : ""; };
   Q.everyWords = everyWords;
-  const describe = r => r.kind === "darkly" ? `asking Darkly "${r.label}" ${everyWords(r) || Q.whenWords(r.at)}${r.repeat ? ", next " + Q.whenWords(r.at) : ""}` : `${r.kind === "timer" ? (r.label && r.label !== "timer" ? r.label + " timer" : "a timer") + ", " + Q.span((r.at - Date.now()) / 1000) + " left" : (r.kind === "alarm" ? "an alarm" : `"${r.label}"`) + " " + Q.whenWords(r.at) + (r.repeat ? `, ${r.repeat === "daily" ? "every day" : r.repeat === "weekdays" ? "every weekday" : "every " + r.repeat}` : "")}`;
+  const describe = r => r.kind === "darkly" ? `${r.label === window.Agent?.STATUS_Q ? "checking on Darkly" : `asking Darkly "${r.label}"`} ${everyWords(r) || Q.whenWords(r.at)}${r.repeat ? ", next " + Q.whenWords(r.at) : ""}` : `${r.kind === "timer" ? (r.label && r.label !== "timer" ? r.label + " timer" : "a timer") + ", " + Q.span((r.at - Date.now()) / 1000) + " left" : (r.kind === "alarm" ? "an alarm" : `"${r.label}"`) + " " + Q.whenWords(r.at) + (r.repeat ? `, ${r.repeat === "daily" ? "every day" : r.repeat === "weekdays" ? "every weekday" : "every " + r.repeat}` : "")}`;
 
   // the list on the Settings > Reminders page
   function renderReminders() {

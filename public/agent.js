@@ -162,12 +162,68 @@
     return `Yes, I'm linked to Darkly Agent${nick() && !/^\d/.test(nick()) ? ", the one at " + nick() : ""}. Say "ask Darkly" and what you want, and I'll pass it on and read you the answer. It can ask me for things too, and I check with you before I do anything that changes something.`;
   };
   // one line for her brains, so they don't deny knowing it
-  A.line = () => A.status?.configured ? `You're linked to Darkly Agent${nick() ? ` (he may also call it "${nick()}")` : ""}, his own assistant app that runs his trading, leads and schedules. When he says "ask Darkly ...", that is passed on for you and the answer comes back, and for a couple of minutes afterwards his replies go to it too. You can't message it on your own, and you don't know what it knows. If he wants something from it now, he says "ask Darkly" and then what he wants. If he wants it checked regularly, he can set a schedule by saying it, for example "every two hours ask Darkly what's going on" or "every weekday at 9 ask Darkly for today's plan"; you then ask it those exact words at those times and tell him what it says. "What did Darkly say" repeats the last report, "stop asking Darkly" ends the schedules. If he asks you to keep an eye on Darkly, tell him those phrases. It can ask you to do things, and you check with him first.` : "";
-  // "how did Darkly do today", "any trades today": the trader's own numbers, read straight off, no brain and no AI call
+  A.line = () => A.status?.configured ? `You're linked to Darkly Agent${nick() ? ` (he may also call it "${nick()}")` : ""}, his own assistant app that runs his trading, leads and schedules. You keep a copy of its numbers on this phone, but you can't see it from here. These phrases are answered for you straight from that copy, with or without internet: "what's going on", "what am I holding", "is the trader running", "what's waiting on me", "how are the leads", "how did the week go", "when should I drive". If he asks for those in other words, tell him the phrase; never make numbers up. For anything else he says "ask Darkly" and what he wants. You can't message it on your own. For regular checks he says "check on Darkly every hour" or "every weekday at 9 ask Darkly for the plan"; "stop asking Darkly" ends them. It can ask you to do things, and you check with him first.` : "";
+  // ---- her books: Darkly's numbers, read from the copy she keeps on this phone (books.js, on her own server) ----
+  // No brain, no key, nothing sent to Darkly's chat. When the agent can be reached the page she needs is fetched
+  // fresh first; when it can't, she answers from the copy and says how old it is.
+  const NOT_LINKED = "Darkly Agent isn't connected on this phone. Settings, Phone, Darkly Agent.";
+  const dayOf = (at, now) => Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 86400000);
+  // "today at 2:40 PM", "yesterday at 6 PM", "on Friday at 3 PM", "on Friday, October 2nd"
+  const whenWas = (at, now = Date.now()) => { const d = dayOf(at, now); return d <= 0 ? `today at ${Quick.clock(at)}` : d === 1 ? `yesterday at ${Quick.clock(at)}` : d < 7 ? `on ${new Date(at).toLocaleDateString("en-US", { weekday: "long" })} at ${Quick.clock(at)}` : `on ${Quick.dateWords(at)}`; };
+  const old = (at, now = Date.now()) => at && now - at > 15 * 60000;
+  const stale = (at, now = Date.now()) => old(at, now) ? `My last copy is from ${whenWas(at, now).replace(/^today at /, "")}. ` : "";
+  async function book(what, { fresh = true } = {}) {
+    if (!A.status?.configured) return NOT_LINKED;
+    let r; try { r = await api(`/api/darkly/books?what=${what}${fresh ? "" : "&fresh=0"}`); } catch (e) { return "I couldn't open my books: " + e.message; }
+    if (r.empty) return `I don't have a copy of that yet${r.error ? ", and I can't reach Darkly right now" : ""}.`;
+    if (what === "driver") return stale(r.at) + driving(r.driver || {});
+    return stale(r.at) + (r.text || "There's nothing in my copy about that.");
+  }
+  A.book = book;
+  // the driving week, from the stretches in her copy (said in this phone's own clock)
+  function driving(v, now = Date.now(), off = false) {
+    const bl = (v.blocks || []).map(b => ({ ...b, s: Date.parse(b.coreStartIso || b.startIso), e: Date.parse(b.coreEndIso || b.endIso), S: Date.parse(b.startIso), E: Date.parse(b.endIso) })).filter(b => b.E > now).sort((x, y) => x.S - y.S);
+    const days = (v.daysOff || []).length ? ` Slowest ${v.daysOff.length > 1 ? "days" : "day"} this week: ${v.daysOff.join(" and ")}.` : "";
+    if (off) return days.trim() || "My copy doesn't say which days are slowest.";
+    if (!bl.length) return "My copy of the driving week has run out. I need internet to get the new one.";
+    const dayWord = t => { const d = -dayOf(t, now); return d <= 0 ? "today" : d === 1 ? "tomorrow" : new Date(t).toLocaleDateString("en-US", { weekday: "long" }); };
+    const one = b => `${dayWord(b.s)} from ${Quick.clock(b.s)} to ${Quick.clock(b.e)}${b.rating ? ", rated " + String(b.rating).toLowerCase() : ""}`;
+    const cur = bl.find(b => b.S <= now), next = bl.filter(b => b.S > now);
+    return (cur ? `Good time to drive: this is one of the week's best stretches, until ${Quick.clock(cur.E)}.` : "It's slow right now.") + (next.length ? ` Next: ${one(next[0])}${next[1] ? "; then " + one(next[1]) : ""}.` : " No more strong stretches in my copy of this week.") + (cur ? "" : days);
+  }
   if (window.Quick) Quick.before.push(async (text, low) => {
-    if (!/^(?:how(?:'s| is| did| are) (?:darkly|the (?:auto ?)?trader|(?:my |the )?(?:trading|trades|stocks|portfolio|account))(?: do(?:ing)?| go(?:ing)?| look(?:ing)?)?(?: today)?|(?:any|what) trades(?: today)?|did (?:darkly|the trader) (?:trade|buy|sell)(?: anything)?(?: today)?|what did (?:darkly|the trader) (?:do|trade|buy|sell)(?: today)?|darkly'?s day|what(?:'s| is) (?:my|the) account at)$/.test(low)) return null;
-    if (!A.status?.configured) return "Darkly Agent isn't connected on this phone. Settings, Phone, Darkly Agent.";
-    try { return (await api("/api/darkly/trading")).day; } catch (e) { return "I couldn't get that from Darkly: " + e.message; }
+    const D = "(?:the )?dark ?l(?:y|ey|ee|ie)(?: agent)?", T = "(?:the )?(?:auto ?)?trader", is = re => new RegExp("^(?:" + re + ")$").test(low);
+    // the trader's day
+    if (is(`how(?:'s| is| did| are) (?:${D}|${T}|(?:my |the )?(?:trading|trades|stocks|portfolio|account))(?: do(?:ing)?| go(?:ing)?| look(?:ing)?)?(?: today)?|(?:any|what) trades(?: today)?|did (?:${D}|${T}) (?:trade|buy|sell)(?: anything)?(?: today)?|what did (?:${D}|${T}) (?:do|trade|buy|sell)(?: today)?|${D}'?s day|what(?:'s| is) (?:my|the) account at|how much (?:money )?(?:is in (?:my|the) account|do i have in (?:my|the) account)`)) return book("trader");
+    // everything, briefly
+    if (is(`what(?:'s| is) (?:going on|happening)(?: (?:now|right now|lately))?|what(?:'s| is) (?:going on|happening|up|new|the latest|the status|the situation) (?:with|on|at|from) (?:${D}|everything|the business|my business|my stuff|my money)(?: today| now| right now| lately)?|what did i miss|what have i missed|catch me up|fill me in|bring me up to (?:date|speed)|(?:give me |what(?:'s| is) )(?:a |an |the |my )?(?:status|update|report|summary)(?: report| update)?(?: (?:on|from) (?:${D}|everything))?|(?:a |an |the |my )?(?:status|update|report|summary)(?: report| update)? (?:on|from) (?:${D}|everything)|status (?:report|update)|how(?:'s| is| are) (?:everything|things) (?:going |looking |doing )?(?:with|at|on) (?:${D}|the business|my business|my money)|check(?: up| in)? (?:on|with) ${D}|what(?:'s| is) ${D} (?:up to|doing)`)) return book("overview");
+    // "what was going on the last time you had internet", "when did you last have internet"
+    const net = "(?:the )?(?:internet|wi-?fi|a connection|signal|service)|online|connected";
+    if (is(`(?:what was (?:going on|happening)|what did you (?:have|know|see|get)|what do you (?:have|know)(?: from)?) (?:the )?last time (?:you|we) (?:had|were|got|was) (?:${net})|what(?:'s| is) the last (?:thing )?you (?:have|know|saw|got|heard)(?: from ${D})?`)) {
+      if (!A.status?.configured) return NOT_LINKED;
+      let r; try { r = await api("/api/darkly/books?what=overview"); } catch (e) { return "I couldn't open my books: " + e.message; }
+      if (r.empty) return "I haven't been able to make a copy of Darkly's numbers yet.";
+      return (old(r.at) ? `The last time I got through to Darkly was ${whenWas(r.at)}. Then: ` : "I have it now. ") + r.text;
+    }
+    if (is(`when (?:did you last|was the last time you) (?:have|had|were|got|get|be|been)? ?(?:${net})|when (?:did you last|was the last time you) (?:update[d]?|check(?:ed)?|sync(?:ed)?|bring up|brought up)(?: up)? (?:your |the |my )?(?:books|files|records|numbers|copy|copies|stats)|how (?:old|fresh|current|up to date) (?:are|is) (?:your |the |my )?(?:books|files|records|numbers|copy|copies|stats)`)) {
+      if (!A.status?.configured) return NOT_LINKED;
+      let r; try { r = await api("/api/darkly/books"); } catch (e) { return "I couldn't open my books: " + e.message; }
+      return r.syncedAt ? `My books were last brought up to date ${whenWas(r.syncedAt)}.${r.lastError ? " I can't reach Darkly right now." : ""}` : "I haven't been able to make a copy of Darkly's numbers yet.";
+    }
+    if (is(`(?:update|sync|refresh|check|do) (?:your |the |my )?(?:books|files|records|numbers|copy|copies|stats)(?: now| with ${D}| from ${D})?|sync (?:up )?with ${D}|get the latest from ${D}|back ?up ${D}`)) {
+      if (!A.status?.configured) return NOT_LINKED;
+      let r; try { r = await api("/api/darkly/books", { method: "POST", body: JSON.stringify({ sync: true }) }); } catch (e) { return "I couldn't do that: " + e.message; }
+      const got = (r.done?.got || []).length;
+      return r.done?.error ? `I couldn't reach Darkly${r.syncedAt ? `, so my books are still from ${whenWas(r.syncedAt)}` : ""}.` : `My books are up to date${(r.done?.failed || []).length ? `, except ${r.done.failed.join(" and ")}` : ""}: ${r.files} files, ${r.bytes > 1048576 ? (r.bytes / 1048576).toFixed(1) + " megabytes" : Math.max(1, Math.round(r.bytes / 1024)) + " kilobytes"}.`;
+    }
+    if (is(`what (?:am i|are we|is ${D}|is ${T}) (?:holding|in|invested in)(?: right now| now)?|what (?:stocks?|positions?|shares) (?:do i|do we|does ${D}|does ${T}) (?:have|hold|own)|(?:what are |show me |read me |list |tell me )?(?:my|the|${D}'?s) (?:positions|holdings|stocks|shares)|what do i (?:own|hold)`)) return book("holding");
+    if (is(`is ${T} (?:still )?(?:running|on|working|going|alive|trading|up|okay|ok|stopped|off)|is ${D} (?:still )?(?:trading|running)|(?:what(?:'s| is) )?${T}(?:'s)? status|is the kill ?switch (?:on|off|tripped)|when did ${T} last run|what did ${T} (?:last do|do last)|what(?:'s| is) ${T} (?:doing|up to)|how(?:'s| is) the auto ?trader(?: doing| going)?`)) return book("auto");
+    if (is(`how(?:'s| is| are) (?:the |my )?(?:referral market|referrals?|outreach|pipeline)(?: doing| going| looking)?|(?:what(?:'s| is) )?(?:the |my )?(?:referral market|dat|outreach)(?:'s)? (?:status|report|summary)|what(?:'s| is) (?:going on|happening|new) (?:with|at|in) (?:the |my )?(?:referral market|referrals|outreach)|what(?:'s| is) waiting (?:on|for) me|(?:what do i (?:need|have) to decide|(?:is there |do i have )?anything (?:waiting )?(?:for me )?to decide)|(?:are there |do i have )?any drafts(?: to send| waiting| ready)?|what did dat (?:find|say)`)) return book("market");
+    if (is(`how (?:are|is) (?:the |my )?leads(?: doing| going| looking)?|how many leads(?: do (?:i|we) have| are there)?|(?:what(?:'s| is) )?(?:the |my )?leads? (?:status|count)|(?:any|what|are there any|do i have any) follow[- ]?ups?(?: (?:are )?due)?(?: today)?|who (?:do i|should i) (?:need to |have to )?follow up with(?: today)?`)) return book("leads");
+    if (is(`how (?:did|was|has|is) (?:the|this|last) week(?: go(?:ing|ne)?| been)?|how did (?:${D}|${T}|i|we) do (?:this|last) week|how(?:'s| is| was) (?:${D}|${T})(?:'s)? (?:this |last )?week|(?:${D}|${T})'?s (?:this |last )?week`)) return book(/\blast week\b/.test(low) ? "lastweek" : "week");
+    if (is(`what days? (?:should|can|do) i take off|(?:which|what)(?:'s| is| are)? (?:the )?slowest days?(?: this week)?`)) { if (!A.status?.configured) return NOT_LINKED; try { const r = await api("/api/darkly/books?what=driver"); return r.empty ? "I don't have a copy of the driving week yet." : stale(r.at) + driving(r.driver || {}, Date.now(), true); } catch (e) { return "I couldn't open my books: " + e.message; } }
+    if (is(`when (?:should|do|can) i (?:go )?driv(?:e|ing)(?: today| tomorrow| next| this week| tonight)?|(?:what(?:'s| is| are) )?(?:the )?best (?:time|times|hours?) to (?:go )?driv(?:e|ing)(?: today| tomorrow| this week| tonight)?|is (?:it|now|this) a good time to (?:go )?driv(?:e|ing)(?: now| right now)?|should i (?:go )?driv(?:e|ing)(?: now| right now| today| tonight)?|(?:what(?:'s| is) )?(?:the |my )?driving (?:schedule|hours|week)`)) return book("driver");
+    return null;
   });
   if (window.Quick) Quick.before.push(async (text, low) => {
     const name = `(?:the )?(?:dark ?l(?:y|ey|ee|ie)(?: agent)?|my agent|the agent${nick() ? "|" + nick().replace(/[^a-z0-9 ]/gi, "") : ""})`;
@@ -236,14 +292,28 @@
     const h = new Date().getHours(), night = settings.night && (h >= 23 || h < 7), interval = /^every:/.test(r.repeat || "");
     if (interval && night) return;                            // (a round-the-clock check doesn't run, or cost anything, while he's asleep)
     for (let i = 0; i < 60 && ((typeof busy !== "undefined" && busy) || (typeof talking !== "undefined" && talking)); i++) await sleep(1000);
-    const reply = await toDarkly(r.label, { thread: false });
-    keep(r.label, reply);
-    const line = "Darkly: " + reply;
-    transcriptLine("bot", line); logEvent("said", { text: line.slice(0, 300), brain: "none (Darkly, on his schedule)" });
+    // A plain check-in ("check on Darkly every hour") is answered from her books: what changed since the last one.
+    // It costs nothing and still has something to say with no internet. A question of his own goes to Darkly's chat.
+    const mine = plainCheck(r), reply = mine ? await checkIn() : await toDarkly(r.label, { thread: false });
+    if (!reply) return;
+    if (!(mine && /^Nothing new with Darkly/.test(reply))) keep(mine ? "a check-in" : r.label, reply);
+    const line = (mine ? "" : "Darkly: ") + reply;
+    transcriptLine("bot", line); logEvent("said", { text: line.slice(0, 300), brain: mine ? "none (her books, on his schedule)" : "none (Darkly, on his schedule)" });
     if (night || window.Watch?.on) return;
     try { window.Dark?.on && Dark.wake("Darkly's report"); } catch {}
     try { await speak(reply); window.lastSpokeAt = Date.now(); } catch {}
   }
+  // What changed since the last check-in, in a sentence or two. (With no way through to Darkly and nothing newer
+  // on file than last time, she says so once, not every hour.)
+  let toldGone = false;
+  async function checkIn() {
+    let x; try { x = await api("/api/darkly/books?what=changes"); } catch { return ""; }
+    if (x.empty || x.error && x.since && x.at <= x.since) { if (toldGone) return ""; toldGone = true; return x.empty ? "I can't reach Darkly, and I don't have a copy of its numbers yet." : `I can't reach Darkly right now. My last copy is from ${whenWas(x.at).replace(/^today at /, "")}.`; }
+    toldGone = false;
+    return x.text ? stale(x.at) + x.text : x.since ? `Nothing new with Darkly since ${whenWas(x.since).replace(/^today at /, "")}.` : "";
+  }
+  const PLAIN = /^(?:(?:and )?(?:tell|let) me (?:know )?)?(?:(?:for )?(?:a |an |the )?(?:status|update|report|check[- ]?in)(?: report| update)?|what(?:'s| is) (?:going on|happening|up|new)|how (?:it'?s|it is|things are|everything is) (?:going|doing|looking))$/, plainCheck = r => r.label === STATUS_Q || PLAIN.test(String(r.label).toLowerCase().replace(/[.!?]+$/, ""));
+  A.STATUS_Q = STATUS_Q; A.checkIn = checkIn;
   const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, eight: 8, ten: 10, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, "forty five": 45, "forty-five": 45 };
   const DARK = "dark ?l(?:y|ey|ee|ie)(?: agent)?";
   // -> { message, at, repeat, words } when the sentence is a schedule for Darkly, else null
@@ -275,7 +345,7 @@
       message = (tail.slice(0, s.from) + " " + tail.slice(s.to)).replace(/\s+/g, " ").trim();
     }
     message = message.replace(/^(?:and|then)\s+/, "").replace(/\s+and$/, "").trim();
-    if (!isAsk || /^(?:(?:and )?(?:tell|let) me (?:know )?)?(?:what(?:'s| is) (?:going on|happening|up))?$/.test(message)) message = isAsk && !message ? "" : (isAsk ? message : STATUS_Q);
+    if (!isAsk || message && PLAIN.test(message)) message = STATUS_Q;   // ("check on Darkly", "ask Darkly what's going on": a check-in, from her books)
     if (!message) return null;
     return { message, at: s.at, repeat: s.repeat, words: s.words };
   };
@@ -285,12 +355,12 @@
     Quick.before.push(async (text, low, raw) => {
       // what Darkly last reported
       if (new RegExp("^(?:what did " + DARK + " (?:say|report)|(?:any (?:word|news|report|update)s? from|(?:last|latest) (?:report|update) from|what(?:'s| is) the (?:latest|last) from) " + DARK + "|" + DARK + "(?:'s)? (?:last |latest )?reports?)$").test(low)) {
-        const r = A.reports[A.reports.length - 1]; return r ? `${Quick.whenWords(r.t)[0].toUpperCase() + Quick.whenWords(r.t).slice(1)}, Darkly said: ${r.reply.slice(0, 600)}` : "Darkly hasn't reported anything yet.";
+        const r = A.reports[A.reports.length - 1]; return r ? `${whenWas(r.t)[0].toUpperCase() + whenWas(r.t).slice(1)}, ${r.asked === "a check-in" ? "my check-in was" : "Darkly said"}: ${r.reply.slice(0, 600)}` : "Darkly hasn't reported anything yet.";
       }
       // what's scheduled, and stopping it
       const mine = () => Quick.reminders.filter(r => r.kind === "darkly");
       if (new RegExp("^(?:what(?:'s| is| are)? (?:scheduled|(?:my |the )?" + DARK + " (?:schedules?|checks?|tasks?))(?: (?:for|with) " + DARK + ")?|what (?:do|are) you (?:ask(?:ing)?|check(?:ing)?) " + DARK + "(?: for| about)?)$").test(low)) {
-        const l = mine(); return l.length ? "Scheduled for Darkly: " + l.map(r => `"${r.label}" ${Quick.everyWords(r) || Quick.whenWords(r.at)}`).join("; ") + "." : "Nothing is scheduled for Darkly.";
+        const l = mine(); return l.length ? "Scheduled for Darkly: " + l.map(r => `${plainCheck(r) ? "a check-in" : `"${r.label}"`} ${Quick.everyWords(r) || Quick.whenWords(r.at)}`).join("; ") + "." : "Nothing is scheduled for Darkly.";
       }
       if (new RegExp("^(?:stop|cancel|quit|no more|turn off|delete|remove|clear) (?:asking |checking (?:on |in (?:on |with ))?|pinging |(?:all )?(?:the |my )?)" + DARK + "(?:'s)?(?: (?:schedules?|checks?|check[- ]?ups?|tasks?|reports?|updates?))?$").test(low)) {
         const l = mine(); l.forEach(r => Quick.remove(r)); return l.length ? `Okay, I've stopped ${l.length === 1 ? "that" : "all " + l.length}.` : "Nothing was scheduled for Darkly.";
@@ -298,7 +368,7 @@
       const s = A.schedule(text); if (!s) return null;
       if (!A.status?.configured) return "Darkly Agent isn't connected on this phone yet. It's in Settings, Phone, Darkly Agent.";
       // read back, and a yes before it counts: from then on these words go to Darkly without him being asked again
-      const line = `${s.words[0].toUpperCase() + s.words.slice(1)}, I'll ask Darkly: "${s.message}". Okay?`;
+      const line = s.message === STATUS_Q ? `${s.words[0].toUpperCase() + s.words.slice(1)}, I'll check on Darkly and tell you what's changed. Okay?` : `${s.words[0].toUpperCase() + s.words.slice(1)}, I'll ask Darkly: "${s.message}". Okay?`;
       transcriptLine("bot", line); card(line); const answer = hear(30000, true);
       try { await speak(line); window.lastSpokeAt = Date.now(); } catch {}
       const ok = await answer;
@@ -349,6 +419,14 @@
       l.innerHTML = `<span><b>Say what the trader does</b></span><input type="checkbox">`;
       const c = l.querySelector("input"); c.checked = s.trades !== false;
       c.onchange = async () => { try { A.status = await api("/api/darkly/trades", { method: "POST", body: JSON.stringify({ on: c.checked }) }); } catch {} };
+      list.appendChild(l);
+    }
+    {                                                      // her copy of the agent's numbers
+      const l = document.createElement("label"); l.className = "check";
+      l.innerHTML = `<span><b>Keep a copy of its numbers</b><small></small></span><input type="checkbox">`;
+      l.querySelector("small").textContent = s.booksAt ? " " + whenWas(s.booksAt) : "";
+      const c = l.querySelector("input"); c.checked = s.books !== false;
+      c.onchange = async () => { try { await api("/api/darkly/books", { method: "POST", body: JSON.stringify({ on: c.checked, sync: c.checked }) }); } catch {} refresh(); };
       list.appendChild(l);
     }
     for (const a of (s.actions || []).filter(a => a.effect === "write")) {
