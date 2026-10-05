@@ -292,6 +292,12 @@ You can also just tell her: "be more sarcastic", "stop swearing", "your name is 
 | Sparky | a puppy: floppy ears, wagging tail, tongue out; fast, chases its tail | high and fast |
 | Robot | a box robot: aerial, square eyes, clamps; does the robot, scans, recharges | flat and even |
 
+They talk differently too. Each has a manner (`public/talk.js`): a few lines on how it answers and three example
+exchanges, which is what the small offline brain actually copies. It is chosen from the trait sliders: cold, incurious
+and sarcastic is grumpy (Gus); very warm and chaotic is eager (Sparky); no sarcasm, chaos or drama is literal (Robot);
+otherwise sharp (Nessari), warm or plain. The things she does without a brain ("Timer set for 5 minutes.") get a word
+of that manner in front or behind some of the time ("Fine. Timer set…", "On it! Timer set…", "Confirmed. Timer set…").
+
 The figure can be changed for any personality, and the voice (which of the phone's voices, pitch, speed) with a
 "Hear it" button. Left alone, a voice is picked to suit the figure: a man's for the old man and the robot where the
 phone has one that can be told apart by name (her app sees the whole list; Chrome only offers one voice per accent).

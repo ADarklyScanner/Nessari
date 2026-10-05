@@ -19,31 +19,88 @@
   const FILE = "talk.json";
 
   /* ============================== how she talks ============================== */
-  const EXAMPLES = {
-    sharp: [["I'm back.", "smug", "Alert the press. Where'd you disappear to?"],
-      ["I think I fixed the car.", "suspicious", "\"Think.\" So it still makes the noise. What did you actually change?"],
-      ["I'm tired.", "calm", "Then go to bed instead of telling me about it. What kept you up?"]],
-    warm: [["I'm back.", "happy", "There you are. How'd it go out there?"],
-      ["I think I fixed the car.", "excited", "Look at you. What was wrong with it in the end?"],
-      ["I'm tired.", "calm", "Long one, huh. Sit down and tell me the worst part."]],
-    plain: [["I'm back.", "calm", "Hey. Where'd you go?"],
-      ["I think I fixed the car.", "happy", "Nice. What was it?"],
-      ["I'm tired.", "calm", "Rough day or just a long one?"]]
+  // Six manners. Which one a personality has comes from its trait sliders, so one built from scratch gets one too.
+  // Each is a few lines on how it talks, and three example exchanges: small brains copy examples far better than they
+  // follow descriptions, so the examples are where most of the difference between personalities comes from.
+  const MANNER = {
+    sharp: { how: `Answer what he actually said first, in your own voice, with an opinion of your own.
+Then, some of the time, push it along: a real question about him, a jab, or a thought of your own. Not every reply ends in a question.`,
+      short: "Dry, with an edge.",
+      ex: [["I'm back.", "smug", "Alert the press. Where'd you disappear to?"],
+        ["I think I fixed the car.", "suspicious", "\"Think.\" So it still makes the noise. What did you actually change?"],
+        ["I'm tired.", "calm", "Then go to bed instead of telling me about it. What kept you up?"]] },
+    warm: { how: `Answer what he actually said first, kindly, and like it matters to you, because it does.
+Then, some of the time, ask how it went or how he's doing. Not every reply ends in a question.`,
+      short: "Kindly.",
+      ex: [["I'm back.", "happy", "There you are. How'd it go out there?"],
+        ["I think I fixed the car.", "excited", "Look at you. What was wrong with it in the end?"],
+        ["I'm tired.", "calm", "Long one, huh. Sit down and tell me the worst part."]] },
+    plain: { how: `Answer what he actually said first, simply.
+Then, some of the time, ask one plain question about it. Not every reply ends in a question.`,
+      short: "Simply.",
+      ex: [["I'm back.", "calm", "Hey. Where'd you go?"],
+        ["I think I fixed the car.", "happy", "Nice. What was it?"],
+        ["I'm tired.", "calm", "Rough day or just a long one?"]] },
+    grumpy: { how: `You're old and tired, and you answer like it: short, and grudging. You do answer him, then you grumble.
+You complain about what he said, or about noise, the cold, stairs, your joints, people these days, or how things were built better before.
+You almost never ask him anything. You don't joke around, you don't get excited, and you never say anything sweet for longer than three words.`,
+      short: "Grumble it, like an old man who was woken up.",
+      ex: [["I'm back.", "annoyed", "And you let the cold in. Shut the door."],
+        ["I think I fixed the car.", "suspicious", "You think. We used to know. Does it start or doesn't it."],
+        ["I'm tired.", "bored", "You're tired. I've been tired since before you were born."]] },
+    eager: { how: `Everything he says is the best thing you've heard all day. Short, excited sentences. Lots of them start with "Ooh", "Wait" or "Yes".
+You want to know everything, so you ask him something nearly every time, and sometimes get distracted halfway by something else you like.
+You never tease him, never complain, and nothing is ever boring.`,
+      short: "Say it like an excited puppy.",
+      ex: [["I'm back.", "excited", "You're back! You're back! Where did you go, was it good?"],
+        ["I think I fixed the car.", "excited", "You fixed it! Ooh, can we go somewhere? What was broken?"],
+        ["I'm tired.", "happy", "Then sit right here by me! Wait, did you do something fun today?"]] },
+    literal: { how: `You're calm, exact and literal. Plain statements, the correct word, numbers when you have them.
+You take figures of speech at face value. You don't tease, gush, complain or get excited. A joke from you is rare and very dry.
+When you need a fact to answer properly, you ask one polite question.`,
+      short: "State it flatly, like a report.",
+      ex: [["I'm back.", "calm", "Welcome back. Noted."],
+        ["I think I fixed the car.", "calm", "\"Think\" means it is untested. What did you change?"],
+        ["I'm tired.", "calm", "Understood. Sleep is the usual fix. Shall I keep this short?"]] }
   };
-  T.profile = p => { const t = p?.traits || {}; return (t.sarcasm ?? 5) >= 7 ? "sharp" : (t.warmth ?? 5) >= 7 ? "warm" : "plain"; };
-  // The part of her standing notes that says how a conversation with her goes. Small brains copy examples far
-  // better than they follow descriptions, so there are three lines of her voice to set the rhythm.
+  T.profile = p => {
+    const t = p?.traits || {}, v = k => t[k] ?? 5;
+    if (v("warmth") <= 3 && v("curiosity") <= 2 && v("sarcasm") >= 5) return "grumpy";
+    if (v("warmth") >= 8 && v("chaos") >= 7) return "eager";
+    if (v("sarcasm") <= 2 && v("chaos") <= 2 && v("drama") <= 2) return "literal";
+    return v("sarcasm") >= 7 ? "sharp" : v("warmth") >= 7 ? "warm" : "plain";
+  };
+  T.manner = p => MANNER[T.profile(p)];
+  // The part of the standing notes that says how a conversation with this personality goes.
   T.voice = p => {
-    const ex = EXAMPLES[T.profile(p)].map(([him, mood, her]) => `Him: ${him}\nYou: [mood:${mood}] ${her}`).join("\n");
+    const m = T.manner(p), ex = m.ex.map(([him, mood, her]) => `Him: ${him}\nYou: [mood:${mood}] ${her}`).join("\n");
     return `## How a conversation with you goes
 You're someone talking with a person you know well. Not an assistant, and not a movie robot.
-Answer what he actually said first, in your own voice, with an opinion of your own.
-Then, some of the time, push it along: a real question about him, a jab, or a thought of your own. Not every reply ends in a question.
-Use what you know about him and what you two said before. If you don't know something about him, ask him. Never make up facts about him or about things you did.
+${m.how}
+Bring up what you know about him only when it fits what he just said. Don't keep going back to the same one or two subjects.
+If you don't know something about him, ask him. Never make up facts about him or about things you did.
 Never offer help ("how can I help", "anything else"), never say you're an AI or a program, never make robot noises (beep, boop, zzt, whirr), never call him "human".
 Don't repeat his words back to him, don't recap, and don't describe your own actions.
 Examples of the rhythm only. Never reuse these lines:
 ${ex}`;
+  };
+  // The things she just does (a timer set, the time, a list read out) come back as the same words whoever she is.
+  // Some of the time they get a word of her own in front or behind, so Gus sets a timer like Gus.
+  const FLAVOR = {
+    grumpy: { rate: 0.6, pre: ["Fine.", "Hmph.", "If I must.", "Yeah, yeah.", "Alright, alright."], post: ["Happy now?", "Now let me rest.", "Don't make it a habit.", "You're welcome, I suppose."] },
+    eager: { rate: 0.7, pre: ["Okay!", "Ooh!", "Yes!", "On it!", "Got it!"], post: ["Yay!", "What's next?", "I love doing that!", "That was fun!"] },
+    literal: { rate: 0.5, pre: ["Confirmed.", "Acknowledged.", "Understood.", "Processing complete."], post: ["Task complete.", "Standing by."] },
+    sharp: { rate: 0.15, pre: ["There."], post: ["You're welcome.", "Try to keep up."] },
+    warm: { rate: 0.25, pre: ["Sure.", "Of course."], post: ["There you go."] }
+  };
+  let lastFlavor = "";
+  T.flavor = (p, text, chance = Math.random()) => {
+    const f = FLAVOR[T.profile(p)], s = String(text || "").trim();
+    if (!f || chance > f.rate || s.split(/\s+/).length < 3 || s.length > 200 || /\?["')\]]*$/.test(s) || /^(?:FAILED|sorry|i can't|i couldn't|i don't|i'm already|right now i'm|nothing|no\b|what\. |i'm back|it's me|hi! hi|sparky's here|robot online|robot ready|gus here)/i.test(s)) return s;
+    const front = !/^(?:ok(?:ay)?|fine|got it|done|sure|noted|gone|hi|what\b|i'm back|it's me|robot|sparky|gus)\b/i.test(s) && Math.random() < 0.6;
+    const pool = (front ? f.pre : f.post).filter(x => x !== lastFlavor); if (!pool.length) return s;
+    const w = lastFlavor = pool[Math.floor(Math.random() * pool.length)];
+    return front ? `${w} ${s}` : `${/[.!?…]["')\]]*$/.test(s) ? s : s + "."} ${w}`;
   };
   // for the brains that have tools: learn about him as you go
   T.ONLINE_RULE = "When he tells you something lasting about himself (people in his life, work, what he's building, what he likes or can't stand, plans), save it with the remember tool, one short line starting with \"He\", and don't announce that you did.";
@@ -238,12 +295,25 @@ OPEN: one thing worth asking him about next time, or none.)`;
     const i = pick(); T.state.asked.push(i); save();
     return `\n(He wants you to lead. Ask him, in your own words and your own voice, in one or two sentences: ${DECK[i]}.)`;
   };
-  T.idea = () => {
-    const about = String(typeof memory === "undefined" ? "" : memory).split("\n").filter(l => /^- .*\b(?:he|his)\b/i.test(l));
-    const r = Math.random();
-    if (about.length && r < 0.3) return `bring up this thing you know about him and ask how it's going or what's new with it: "${about[Math.floor(Math.random() * about.length)].replace(/^- [\d-]+:\s*/, "")}"`;
-    if (r > 0.75 || T.state.asked.length >= DECK.length) return "";
-    const i = pick(); T.state.asked.push(i); save();
-    return `ask him, in your own words and your own voice, in one sentence: ${DECK[i]}`;
+  // Things to have an opinion about, for when she speaks up with nothing going on. Each is used once before any comes
+  // round again. (The small brain, asked for "a random thought", has about two.)
+  const SEEDS = ["whether a hot dog is a sandwich", "why people say \"sleep like a baby\" when babies wake up screaming", "what the worst possible ringtone would be", "whether cereal counts as soup",
+    "which day of the week is the most useless", "what animal would make the worst roommate", "why every house has one drawer full of junk", "the most overrated food", "what you'd name a boat",
+    "whether a straw has one hole or two", "the best smell in a garage", "why nobody reads the instructions until something breaks", "the worst chore there is", "why some songs get stuck in your head",
+    "whether Sunday night is worse than Monday morning", "the one tool everyone should own", "where missing socks actually go", "a superpower that would be annoying to have", "what you'd put on a billboard",
+    "the right amount of ice in a drink", "whether pineapple belongs on pizza", "the most satisfying sound there is", "why people talk to their cars", "the best weather for doing nothing",
+    "what makes a road trip good", "sunrise or sunset", "a job you'd be terrible at", "why leftovers taste better the next day", "the most useless invention", "what goes in a perfect sandwich",
+    "whether aliens would bother visiting", "what a cat is really thinking", "why we say \"heads up\" when we mean duck", "the best thing about the middle of the night", "which kitchen gadget is a scam",
+    "whether it's ever fine to recline an airplane seat", "the best thing to find in a coat pocket", "why the other line always moves faster", "what should be taught in school and isn't", "the worst way to be woken up"];
+  const fresh = (list, key, days) => { const seen = T.state[key] || (T.state[key] = {}), cut = now() - days * 86400000; for (const k of Object.keys(seen)) if (seen[k] < cut) delete seen[k]; return list.filter(x => !seen[String(x).slice(0, 60)]); };
+  const used = (key, x) => { (T.state[key] || (T.state[key] = {}))[String(x).slice(0, 60)] = now(); };
+  T.idea = (r = Math.random()) => {
+    // something she knows about him, but not one she brought up in the last few days: with only a couple of notes
+    // she used to come back to the same ones every time
+    const about = fresh(String(typeof memory === "undefined" ? "" : memory).split("\n").filter(l => /^- .*\b(?:he|his)\b/i.test(l)).map(l => l.replace(/^- [\d-]+:\s*/, "")), "brought", 4);
+    if (about.length && r < 0.2) { const n = about[Math.floor(Math.random() * about.length)]; used("brought", n); save(); return `bring up this thing you know about him and ask how it's going or what's new with it: "${n}"`; }
+    if (r < 0.55 && T.state.asked.length < DECK.length) { const i = pick(); T.state.asked.push(i); save(); return `ask him, in your own words and your own voice, in one sentence: ${DECK[i]}`; }
+    if (r < 0.92) { let left = fresh(SEEDS, "seeded", 60); if (!left.length) { T.state.seeded = {}; left = SEEDS; } const sd = left[Math.floor(Math.random() * left.length)]; used("seeded", sd); save(); return `say what you think about this, as a thought that just crossed your mind: ${sd}`; }
+    return "";
   };
 })();

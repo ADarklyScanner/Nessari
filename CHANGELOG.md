@@ -2,6 +2,18 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-04 · v0.43 · They talk differently now, and about more than two things
+You said there's no difference in personality between them, and that she only talks about two things. The first was true, for three reasons, all mine.
+- **The lines that teach her how to talk were Nessari's, for all four.** When I made her worth talking to, I wrote one set of instructions and example lines in her manner, and every personality got them. Gus was being shown Nessari's exact example lines, because his sliders are close to hers. Each now has its own manner and its own examples. Gus is short and grudging: he answers, then grumbles about the cold, the noise, his joints or how things used to be built, and almost never asks you anything. Sparky thinks everything you say is the best thing all day, asks something nearly every time, and gets distracted halfway. Robot is calm, exact and literal, and takes figures of speech at face value. Nessari is as she was. The manner comes from the trait sliders, so a personality you build gets one too.
+- **Everything she just does came out word for word the same.** "Timer set for 5 minutes." is not written by a brain, so it was identical whoever she was, and that is most of what she says in a day. Now Gus says "Fine. Timer set for 5 minutes." or "...Happy now?", Sparky "On it! ..." or "...What's next?", Robot "Confirmed. ..." or "...Standing by." More often than not for those three, rarely for Nessari. Questions, one-word answers and refusals are left alone.
+- **Her own remarks** on the offline brain were all asked for in the same plain way. Each is now asked for in that personality's manner.
+
+About the two things: I don't know which two you mean, so this is my best guess at the cause.
+- When she spoke up on her own she chose between seven vague ideas ("say a random thought") and a note she has about you. With only a couple of notes, she came back to the same ones every time. Now a note about you is brought up at most once in four days, and she has forty specific things to have an opinion about (whether a straw has one hole or two, the worst chore there is, what a cat is really thinking), each used once before any comes round again.
+- In conversation she is now told to bring up what she knows about you only when it fits what you just said, and not to keep going back to the same one or two subjects.
+- If she is still stuck on the same two, tell me what they are, or send a doctor photo: "What was said" will show it.
+- Honest limits: I checked what each personality is told and what the instant answers come out as. I can't run her offline brain here, so how well that small brain keeps to a manner is something only your phone will show. When Claude is answering, the difference should be plain.
+
 ## 2026-10-04 · v0.42 · Four personalities, four figures, four voices
 You asked for each personality to have its own stick figure and voice that suit it.
 - **Nessari** is the woman she has been: long hair, a dress, and the voice chosen in Settings.

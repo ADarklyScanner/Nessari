@@ -1606,6 +1606,7 @@ async function ask(userText, opts = {}) {
     window.inputHeard = !!opts.heard;                     // (heard, not typed: some things are read back before they're acted on)
     let quick = null; try { quick = (await window.Watch?.handle(userText)) || await Quick.handle(userText); } catch (e) { logEvent("error", { where: "quick", detail: e.message }); }
     if (quick) {
+      if (typeof quick === "string" && window.Talk?.flavor) quick = Talk.flavor(personality, quick);   // (said the way whoever she is would say it)
       if (!opts.shown) transcriptLine("me", userText);
       logEvent("heard", { text: userText }); lastTalk = Date.now(); window.Mind?.onUserSaid?.(userText);
       history.push({ role: "user", content: userText }, { role: "assistant", content: quick }); saveConversation();
@@ -2026,7 +2027,7 @@ async function speakUp(prompt, note, topic = "idle", kind = "react") {
   // of the event, and answered with forty seconds of word salad about "him" and people called Bob. It gets the
   // event and one plain instruction instead. (The check for repeating herself still runs afterwards.)
   const small = settings.chatter !== "brain" && status.local;
-  const guide = small ? `\nSay ONE short sentence about it, to him, under 15 words. Talk to him as "you", never about "him". No names you weren't given. Plain words. If it isn't worth a remark, reply [quiet].`
+  const guide = small ? `\nSay ONE short sentence about it, to him, under 15 words. ${window.Talk?.manner?.(personality)?.short || ""} Talk to him as "you", never about "him". No names you weren't given. Plain words. If it isn't worth a remark, reply [quiet].`
     : window.Variety ? window.Variety.guide(topic, kind) : "";
   await ask(prompt.replace(/\)\s*$/, "") + guide + ")", { quiet: true, auto: true, note, topic });
   lastTalk = Date.now();
