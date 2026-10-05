@@ -115,6 +115,7 @@
   const seen = new Set(); let primed = false, lastSaid = {}, failed = 0;
   async function announce() {
     if (!settings.announce || document.hidden && !window.NessariNative) return;
+    if (window.Manners && !Manners.ok("report")) return;                // (told to be quiet, or night: they keep)
     if (window.Watch?.on || Q.ringing || window.Power?.level === "critical") return;        // (kept for when he's back: nothing is marked as seen)
     if ((typeof talking !== "undefined" && talking) || (typeof busy !== "undefined" && busy) || window.Jobs?.musicOn?.()) return;
     let list; try { list = await notes(); failed = 0; } catch { if (++failed === 3) logEvent("auto", { where: "notifications", detail: "can't see the phone's notifications (Termux:API needs notification access)" }); return; }
@@ -127,7 +128,7 @@
     for (const n of say) lastSaid[n.app] = t;
     const text = say.length > 3 ? `${say.length} new notifications: ${tally(say)}.` : say.map(line).join(" … ");
     transcriptLine("bot", text);                           // (said, and shown, but not put in the conversation her brain is sent)
-    try { await speak(text); window.lastSpokeAt = now(); } catch {}
+    try { await speak(text); window.lastSpokeAt = now(); window.Manners?.note(); } catch {}
   }
   setInterval(() => { announce().catch(() => {}); }, 40000);
   P.announce = announce;

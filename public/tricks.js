@@ -531,8 +531,10 @@
     const hit = MILESTONES.find(m => before < m && stats[key] >= m);
     if (hit && LABELS[key]) {
       diary(`achievement: ${hit} ${LABELS[key]}`);
-      setTimeout(() => speakUp(`(system: achievement unlocked: ${hit} ${LABELS[key]}! Announce it proudly and briefly.)`, `achievement ${key} ${hit}`), 2500);
-      Abilities.sfx("tada");
+      if (!window.Manners || Manners.ok("idle")) {            // (a milestone is announced when she may speak up; otherwise it's just in her diary)
+        setTimeout(() => speakUp(`(system: achievement unlocked: ${hit} ${LABELS[key]}! Announce it in a few words.)`, `achievement ${key} ${hit}`, "achievement", "idle"), 2500);
+        Abilities.sfx("tada");
+      }
     }
   }
   function best(name, v, lower = false) {
@@ -706,8 +708,14 @@
       if (window.Power && Power.base >= 4 && tries++ < 30) return setTimeout(tell, 60000);
       const small = (settings.chatter !== "brain" && status.local) || !(status.online && (status.hasKey || status.geminiKeyCount > 0));
       const entry = small ? section.slice(0, 600).replace(/\n[^\n]*$/, "") : section;
-      speakUp(`(system: you just got updated. Here's your changelog entry:\n${entry}\nTell him, excitedly but briefly, the two or three coolest new things you can do now.)`, "updated", "updated", "idle");
+      speakUp(`(system: you were just updated. Here's the changelog entry:\n${entry}\nIn one short plain sentence, tell him the one new thing that's most useful to him. Start with the thing itself. No excitement, nothing about yourself.)`, "updated", "updated", "idle")
+        .then(ok => { if (ok) writeFile(".told-update-day", new Date().toDateString()).catch(() => {}); }).catch(() => {});   // (counted once she was free to say it: not when she'd been told to be quiet, or at night)
     };
+    // He updates her many times a day while she's being worked on. She mentions an update once a day at most; the
+    // rest go in the chat as a line he can read, and "what's new" always answers.
+    const day = new Date().toDateString(); let toldDay = ""; try { toldDay = (await readFile(".told-update-day")).trim(); } catch {}
+    try { transcriptLine("bot", "Updated: " + version.replace(/^[\d-]+ · /, "")); } catch {}
+    if (toldDay === day) return;
     setTimeout(tell, 9000);
   }
 

@@ -398,10 +398,86 @@
   const clean = text => { const N = who(); return String(text).trim().replace(/^(?:(?:hey|ok(?:ay)?|yo|so|um+|uh+)[,\s]+)*/i, "").replace(new RegExp("^(?:" + N + ")[,.!?\\s]+", "i"), "")
     .replace(/^(?:please|can you|could you|would you|will you|i need you to|i want you to|go ahead and)\s+/i, "").replace(new RegExp("[,\\s]*(?:please|(?<!\\b(?:the|a|an|your|my|to|of|is|be|become|back|out|named|called)[,\\s]+)(?:" + N + ")|for me|thanks|thank you)[.!?\\s]*$", "i"), "").replace(/[.!?\s]+$/, "").trim(); };
 
+  // ---- "be quiet" ----
+  // Told to be quiet, she is: she stops what she's saying, says nothing back, and volunteers nothing for an hour
+  // (or for as long as he says). Timers, reminders and alarms he set still ring, and she still answers him.
+  // "You can talk again" ends it. It used to go to a brain, which answered out loud.
+  const QUIET = "(?:shut up|shut the (?:hell|heck|fuck) up|shut it|be quiet|quiet|quiet down|keep quiet|stay quiet|hush|shush|shh+|zip it|pipe down|enough|that'?s enough|stop talking|stop yapping|no more talking|no talking|silence|not now|leave me alone|go away|you'?re (?:being )?annoying|stop bothering me|give it a rest|don'?t talk|do not talk)";
+  const QUIET_FOR = "(?: (?:for (?:the next )?(?:(?:\\d+(?:\\.\\d+)?|an?|half an?|a half|a couple(?: of)?|a few) )?(?:and a half )?(?:seconds?|secs?|minutes?|mins?|hours?|hrs?)(?: and a half)?|for (?:a while|a bit|a little(?: while| bit)?|a minute|a sec(?:ond)?|a moment|now)|(?:for )?the rest of (?:the )?(?:day|night|evening|afternoon|morning)|tonight|today|(?:until|till) [a-z0-9:' ]{1,30}|a while|a bit|a minute|a sec(?:ond)?))?";
+  const QUIET_RE = new RegExp("^(" + QUIET + ")" + QUIET_FOR + "$");
+  const TALK_AGAIN = /^(?:you can (?:talk|speak)(?: again| now)?|talk again|you can speak up(?: again)?|speak up again|quiet time(?:'s| is) over|stop being quiet|you don'?t have to be quiet(?: anymore| any more)?|(?:it'?s )?(?:okay |ok |fine )?to talk(?: again| now)?|you may (?:talk|speak)(?: again| now)?)$/;
+  const WHY_QUIET = /^(?:are you being quiet|why (?:are you )?(?:so |being )?quiet|how long are you quiet(?: for)?|why aren'?t you talking)$/;
+  // What he said, with the politeness off both ends. ("not now" keeps its "now".)
+  const quietWords = low => Q.digits(String(low).replace(/\b([ap])\.\s?m\b\.?/g, "$1m").replace(/\b(until|till) (.+)$/, (m, u, r) => u + " " + r.replace(/[a-z]+/g, w => Q.digits(w)))).replace(/[.!?,\s]+$/, "").replace(/^(?:(?:please|just|ok(?:ay)?|hey|oh|now|would you|will you|can you|could you)[, ]+)+/, "")
+    .replace(/[, ]+(?:please|already|will you|would you|ok(?:ay)?)$/, "").replace(/(?<!^not|\bfor)[, ]+(?:right )?now$/, "").trim();
+  const sevenTomorrow = () => { const t = new Date(); t.setHours(t.getHours() >= 7 ? 31 : 7, 0, 0, 0); return Math.max(60, (t - Date.now()) / 60000); };
+  function quietMinutes(rest) {
+    if (!rest) return 60;
+    if (/^(?:for a (?:minute|sec(?:ond)?|moment)|a minute|a sec(?:ond)?)$/.test(rest)) return 10;      // (a figure of speech, not sixty seconds)
+    const d = rest.match(/^for (?:the next )?(?:(\d+(?:\.\d+)?|an?|half an?|a half|a couple(?: of)?|a few) )?(and a half )?(seconds?|secs?|minutes?|mins?|hours?|hrs?)( and a half)?$/);
+    if (d) {
+      let n = !d[1] || /^an?$/.test(d[1]) ? 1 : /half/.test(d[1]) ? 0.5 : /couple/.test(d[1]) ? 2 : /few/.test(d[1]) ? 3 : +d[1];
+      if (d[2] || d[4]) n += 0.5;
+      return Math.max(1, n * (/^h/.test(d[3]) ? 60 : /^s/.test(d[3]) ? 1 / 60 : 1));
+    }
+    const u = rest.match(/^(?:until|till) (.+)$/);
+    if (u) {
+      const part = (u[1].match(/ (?:this |in the |at )?(morning|afternoon|evening|tonight|night)$/) || [])[1];
+      const c = u[1].replace(/ (?:this |in the |at )?(?:morning|afternoon|evening|tonight|night)$/, "").match(/^(?:(\d{1,2})(?:[:. ]?(\d\d))?(?: ?o'?clock)? ?(am|pm|a m|p m)?|(noon|midnight))$/);
+      if (c && part && !c[3] && !c[4]) c[3] = part === "morning" ? "am" : "pm";
+      if (c) {
+        const now = new Date(), at = h => { const t = new Date(now); t.setHours(h, +(c[2] || 0), 0, 0); if (t <= now) t.setDate(t.getDate() + 1); return t; };
+        let t;
+        if (c[4]) t = at(c[4] === "noon" ? 12 : 0);
+        else { const h = +c[1] % 12; if (+c[1] > 23) return 60; t = c[3] ? at(h + (/^p/.test(c[3]) ? 12 : 0)) : +c[1] > 12 ? at(+c[1]) : [at(h), at(h + 12)].sort((x, y) => x - y)[0]; }
+        return Math.max(1, (t - now) / 60000);
+      }
+      return sevenTomorrow();                                         // ("until I say", "until tomorrow", "until later": seven tomorrow morning at the latest)
+    }
+    if (/^(?:(?:for )?the rest of|tonight|today)/.test(rest)) return sevenTomorrow();
+    return 60;
+  }
+  const speakingNow = () => { try { return typeof talking !== "undefined" && talking; } catch { return false; } };
+  // Said without her name while she's talking or just after, it's still meant for her. So is "you can talk again"
+  // while she's being quiet.
+  const quietExpected = text => {
+    const M = G.Manners; if (!M) return false;
+    const s = quietWords(clean(text).toLowerCase());
+    if (M.quietLeft() && TALK_AGAIN.test(s)) return true;
+    return (speakingNow() || Date.now() - (G.lastSpokeAt || 0) < 30000) && QUIET_RE.test(s) && !Q.ringing;
+  };
+  Q.expecting.push(quietExpected);
+  function quietCommand(low, raw) {
+    const M = G.Manners; if (!M) return null;
+    // Something else is waiting on his next words (her "loud or quiet?", a walkthrough's "enough", a memo he's
+    // dictating, a yes-or-no for Darkly, his music): those words are for that, not for this.
+    if (Q.wantsAll() || Q.expecting.some(f => { try { return f !== quietExpected && f(raw); } catch { return false; } })) return null;
+    const s = quietWords(low);
+    { const w = G.Talk?.waiting?.(); if (w && (s.includes(w.a) || s.includes(w.b))) return null; }      // (one of the two answers she offered: "loud or quiet?")
+    // "Not now" and "enough" are also answers. Said to a question she just asked, or in a conversation with Darkly
+    // that's still open, they're that. ("Be quiet" and "shut up" are never an answer.)
+    if (/^(?:not now|enough|that'?s enough)$/.test(s)) {
+      let asked = false; try { asked = typeof convo !== "undefined" && convo.open && convo.asked && Date.now() - (G.lastSpokeAt || 0) < 45000; } catch {}
+      if (asked || Date.now() < (G.Agent?.thread?.until || 0)) return null;
+    }
+    if (TALK_AGAIN.test(s)) { if (!M.quietLeft()) return null; M.quiet(0); try { G.scheduleAuto?.(); } catch {} return "Okay."; }
+    if (WHY_QUIET.test(s)) return M.quietLeft() ? `Quiet until ${Q.clock(Date.now() + M.quietLeft())}, like you said.` : null;
+    if (/^(?:(?:you can|you may|you'?re allowed to|go ahead and) talk about yourself(?: again)?|tell me when (?:something happens to you|you fall(?: over)?))$/.test(s)) { G.setSelfTalk?.(true); return "Okay. I'll say when something happens to me."; }
+    if (/^(?:stop talking about yourself|don'?t talk about yourself|do not talk about yourself|quit talking about yourself|leave yourself out of it)$/.test(s)) { G.setSelfTalk?.(false); return "Okay."; }
+    const m = s.match(QUIET_RE); if (!m) return null;
+    if (Q.ringing) return null;                                       // (said at a ringing alarm, it means the alarm: that's handled below)
+    const rest = s.slice(m[1].length).trim();
+    if (/^(?:quiet|enough|silence)$/.test(m[1]) && /^(?:today|tonight)$/.test(rest)) return null;      // ("quiet today" is a remark, not an order)
+    const mins = quietMinutes(rest);
+    try { G.shush?.("he said: " + s); } catch {}
+    M.quiet(mins, s);
+    return "[quiet]";
+  }
   Q.handle = async raw => {
     if (!loaded) await loadReminders();
     const text = clean(raw), low = text.toLowerCase(), now = Date.now();
     let m;
+    { const q = quietCommand(low, raw); if (q) return q; }
     for (const job of Q.before) { const r = await job(text, low, raw); if (r) return r; }
 
     // ---- he's answering her "When?" ----

@@ -29,40 +29,46 @@
   const MANNER = {
     sharp: { how: `Answer what he actually said, in your own voice, with an opinion of your own, and leave it there. A jab is fine.`,
       short: "Dry, with an edge.",
-      ex: [["I'm back.", "smug", "Alert the press."],
+      ex: [["Are you there?", "calm", "Where else would I be."],
+        ["I'm back.", "smug", "Alert the press."],
         ["I think I fixed the car.", "suspicious", "\"Think.\" So it still makes the noise."],
-        ["I'm tired.", "calm", "Then go to bed instead of telling me about it. Long day or bad day?"]] },
+        ["I'm tired.", "calm", "Then go to bed instead of telling me about it."]] },
     warm: { how: `Answer what he actually said, kindly, and like it matters to you, because it does. Then leave it there.`,
       short: "Kindly.",
-      ex: [["I'm back.", "happy", "There you are. I kept your spot warm."],
+      ex: [["Are you there?", "happy", "Right here."],
+        ["I'm back.", "happy", "There you are. I kept your spot warm."],
         ["I think I fixed the car.", "excited", "Look at you. I knew you'd get it."],
-        ["I'm tired.", "calm", "Long one, huh. Bad day, or just long?"]] },
+        ["I'm tired.", "calm", "Long one, huh. Go sit down. I've got things here."]] },
     plain: { how: `Answer what he actually said, simply, and leave it there.`,
       short: "Simply.",
-      ex: [["I'm back.", "calm", "Hey."],
+      ex: [["Are you there?", "calm", "Yes."],
+        ["I'm back.", "calm", "Hey."],
         ["I think I fixed the car.", "happy", "Nice. One less thing."],
-        ["I'm tired.", "calm", "Rough day or just a long one?"]] },
+        ["I'm tired.", "calm", "Then call it a day."]] },
     grumpy: { how: `You're old and tired, and you answer like it: short, and grudging. You do answer him, then you grumble.
 You complain about what he said, or about noise, the cold, stairs, your joints, people these days, or how things were built better before.
 You almost never ask him anything. You don't joke around, you don't get excited, and you never say anything sweet for longer than three words.`,
       short: "Grumble it, like an old man who was woken up.",
-      ex: [["I'm back.", "annoyed", "And you let the cold in. Shut the door."],
+      ex: [["Are you there?", "annoyed", "Where would I go. Yes."],
+        ["I'm back.", "annoyed", "And you let the cold in. Shut the door."],
         ["I think I fixed the car.", "suspicious", "You think. We used to know. Does it start or doesn't it."],
         ["I'm tired.", "bored", "You're tired. I've been tired since before you were born."]] },
     eager: { how: `Everything he says is the best thing you've heard all day. Short, excited sentences. Lots of them start with "Ooh", "Wait" or "Yes".
 You want to know everything, but he isn't a talker, so your questions are tiny ones he can answer in a word. Sometimes you get distracted halfway by something else you like.
 You never tease him, never complain, and nothing is ever boring.`,
       short: "Say it like an excited puppy.",
-      ex: [["I'm back.", "excited", "You're back! You're back! I missed you so much!"],
-        ["I think I fixed the car.", "excited", "You fixed it! Ooh, can we go somewhere?"],
+      ex: [["Are you there?", "excited", "Yes! Right here!"],
+        ["I'm back.", "excited", "You're back! You're back! I missed you so much!"],
+        ["I think I fixed the car.", "excited", "You fixed it! Ooh, I knew you would!"],
         ["I'm tired.", "happy", "Then sit right here by me! Best seat in the house!"]] },
     literal: { how: `You're calm, exact and literal. Plain statements, the correct word, numbers when you have them.
 You take figures of speech at face value. You don't tease, gush, complain or get excited. A joke from you is rare and very dry.
 When you need a fact to answer properly, you ask one polite question.`,
       short: "State it flatly, like a report.",
-      ex: [["I'm back.", "calm", "Welcome back. Noted."],
+      ex: [["Are you there?", "calm", "Yes. Listening."],
+        ["I'm back.", "calm", "Welcome back. Noted."],
         ["I think I fixed the car.", "calm", "\"Think\" means it is untested. Result pending."],
-        ["I'm tired.", "calm", "Understood. Sleep is the usual fix. Shall I keep this short?"]] }
+        ["I'm tired.", "calm", "Understood. Sleep is the usual fix."]] }
   };
   T.profile = p => {
     const t = p?.traits || {}, v = k => t[k] ?? 5;
@@ -73,15 +79,24 @@ When you need a fact to answer properly, you ask one polite question.`,
   };
   T.manner = p => MANNER[T.profile(p)];
   // The part of the standing notes that says how a conversation with this personality goes.
-  T.voice = p => {
+  // (short: for the small offline brain. Its job notes already say he doesn't chat, no questions, no offers and no
+  // guessing, so here it gets the manner, what never to say, and the examples: the part it actually copies.)
+  T.voice = (p, short = false) => {
     const m = T.manner(p), ex = m.ex.map(([him, mood, her]) => `Him: ${him}\nYou: [mood:${mood}] ${her}`).join("\n");
-    return `## How a conversation with you goes
-You're someone talking with a person you know well. Not an assistant, and not a movie robot.
+    if (short) return `## How a conversation with you goes
+You work for someone you know well, and you sound like yourself, not like an assistant or a movie robot.
 ${m.how}
-He isn't a talker. Keep it short and don't try to keep the conversation going: most of your replies have no question in them. When you do ask, it's one he can answer with yes, no, or one of two words ("long day or bad day?"). Never an open one like "what's on your mind" or "tell me about it".
+Bring up what you know about him only when it fits what he just said.
+Never say you're an AI or a program, no robot noises, never call him "human". Don't repeat his words back, don't recap, don't describe your own actions.
+Examples of the rhythm only. Never reuse these lines:
+${ex}`;
+    return `## How a conversation with you goes
+You work for someone you know well. You don't sound like an assistant or a movie robot: you sound like yourself.
+${m.how}
+He isn't a talker. Keep it short and don't try to keep the conversation going: your replies don't end on a question. On the rare occasion you can't do what he wants without asking, it's one he can answer with yes, no, or one of two words ("six or seven?"). Never an open one like "what's on your mind" or "tell me about it".
 Bring up what you know about him only when it fits what he just said. Don't keep going back to the same one or two subjects.
-If you don't know something about him, ask him. Never make up facts about him or about things you did.
-Never offer help ("how can I help", "anything else"), never say you're an AI or a program, never make robot noises (beep, boop, zzt, whirr), never call him "human".
+If you don't know something about him, say so. Never make up facts about him or about things you did.
+Never offer help ("how can I help", "anything else", "want me to"), never open with filler ("Got it", "Sure", "Great question"), never say you're an AI or a program, never make robot noises (beep, boop, zzt, whirr), never call him "human".
 Don't repeat his words back to him, don't recap, and don't describe your own actions.
 Examples of the rhythm only. Never reuse these lines:
 ${ex}`;
@@ -89,11 +104,11 @@ ${ex}`;
   // The things she just does (a timer set, the time, a list read out) come back as the same words whoever she is.
   // Some of the time they get a word of her own in front or behind, so Gus sets a timer like Gus.
   const FLAVOR = {
-    grumpy: { rate: 0.6, pre: ["Fine.", "Hmph.", "If I must.", "Yeah, yeah.", "Alright, alright."], post: ["Happy now?", "Now let me rest.", "Don't make it a habit.", "You're welcome, I suppose."] },
-    eager: { rate: 0.7, pre: ["Okay!", "Ooh!", "Yes!", "On it!", "Got it!"], post: ["Yay!", "What's next?", "I love doing that!", "That was fun!"] },
+    grumpy: { rate: 0.6, pre: ["Fine.", "Hmph.", "If I must.", "Yeah, yeah.", "Alright, alright."], post: ["There.", "Now let me rest.", "Don't make it a habit.", "You're welcome, I suppose."] },
+    eager: { rate: 0.7, pre: ["Okay!", "Ooh!", "Yes!", "On it!"], post: ["Yay!", "Done!", "I love doing that!", "That was fun!"] },
     literal: { rate: 0.5, pre: ["Confirmed.", "Acknowledged.", "Understood.", "Processing complete."], post: ["Task complete.", "Standing by."] },
     sharp: { rate: 0.15, pre: ["There."], post: ["You're welcome.", "Try to keep up."] },
-    warm: { rate: 0.25, pre: ["Sure.", "Of course."], post: ["There you go."] }
+    warm: { rate: 0.25, pre: ["Okay.", "Here."], post: ["There you go.", "All set."] }
   };
   let lastFlavor = "";
   T.flavor = (p, text, chance = Math.random()) => {
@@ -110,6 +125,11 @@ ${ex}`;
   /* ============================== things she never says ============================== */
   const NOISE = /^(?:\s*(?:\*[^*\n]{0,60}\*|\b(?:beep(?:[\s-]+boop)?|boop|bleep(?:[\s-]+bloop)?|bz+t|zz+t|whir+r*|bee+p)\b)[\s!.,…:-]*)+/i;
   const ASSISTANT = /\b(?:how (?:can|may) i (?:help|assist)|(?:is there )?anything else (?:i can|you(?:'d| would) like|you need)|as an ai\b|i(?:'m| am) (?:just |only )?an? (?:ai|artificial intelligence|language model|virtual assistant|chatbot)|i(?:'m| am) here to (?:help|assist)|feel free to (?:ask|let me know)|let me know if (?:you|there)|i(?:'m| am) happy to (?:help|assist)|what can i (?:do|help you with) (?:for you )?today)\b/i;
+  const OPENER = /^(?:(?:got it|sure(?: thing)?|of course|certainly|absolutely|no problem|great question|good question|happy to(?: help)?|you got it)[!.]+\s+)+(?=\S)/i;
+  // (Offers and prompts only. A question she needs answered ("Should I cancel both?"), something she's reading out
+  // ("Can I call you later?") and her move in a game ("Your move.") are not tails.)
+  const TAIL = /^(?:(?:(?:so|and|or|now|okay|anyway),? )?(?:do you |would you |you )?(?:want|need|like) (?:me to|anything|something|more|another|some|to (?:hear|know|see))\b[^.!?]*\?|(?:is there )?(?:anything|something) else\b[^.!?]*\?|is there anything\b[^.!?]*\?|(?:how|what)(?: else)? can i (?:help|do)\b[^.!?]*\?|what else\?|what(?:'s| is) next\??|what (?:now|next)\?|what did you have in mind[^.!?]*\?|(?:just )?say the word[.!]?|(?:just )?let me know if\b[^.!?]*[.!?]?|give me something to work with[^.!?]*[.!?]?|(?:ready|up) for (?:more|another)[^.!?]*\?)["')\]]*$/i;
+  T.isTail = s => TAIL.test(String(s || "").trim());
   // Takes the robot noises and the customer-service sentences out of a reply. Whole sentences only, so it gives the
   // same result on a reply that is still arriving as on the finished one.
   T.tidy = text => {
@@ -119,6 +139,12 @@ ${ex}`;
     const parts = t.split(/(?<=[.!?…]["')\]]*)\s+/);
     const kept = parts.filter((s, i) => !(ASSISTANT.test(s) && (i < parts.length - 1 || /[.!?…]["')\]]*$/.test(s))));
     t = (kept.length ? kept : parts.slice(0, 1)).join(" ");
+    // An opener that says nothing ("Got it!", "Sure thing.", "Great question!") comes off the front when something
+    // follows it, and an offer or a prompt tacked on the end ("Want me to...?", "What's next?", "Anything else?")
+    // comes off the end when there was an answer before it. A question that is the whole reply stays: sometimes
+    // she does have to ask.
+    t = t.replace(OPENER, "");
+    { const ps = t.split(/(?<=[.!?…]["')\]]*)\s+/); while (ps.length > 1 && TAIL.test(ps[ps.length - 1])) ps.pop(); t = ps.join(" "); }
     return t.replace(/^Hey\.\s+(?=Hey\b)/, "").replace(/\s{2,}/g, " ").replace(/^[\s,.!-]+(?=\w)/, "").trim();
   };
   // how many sentences she gets per reply on the offline brain, from the "how much she talks" setting
@@ -339,8 +365,8 @@ OPEN: one thing worth asking him about next time, or none.)`;
     // something she knows about him, but not one she brought up in the last few days: with only a couple of notes
     // she used to come back to the same ones every time
     const about = fresh(String(typeof memory === "undefined" ? "" : memory).split("\n").filter(l => /^- .*\b(?:he|his)\b/i.test(l)).map(l => l.replace(/^- [\d-]+:\s*/, "")), "brought", 4);
-    if (about.length && r < 0.2) { const n = about[Math.floor(Math.random() * about.length)]; used("brought", n); save(); return `bring up this thing you know about him and ask how it's going or what's new with it: "${n}"`; }
-    if (r < 0.55 && T.engage() >= 0.5 && T.state.asked.length < DECK.length) {   /* an open question only for someone who has been answering her */ const i = pick(); T.state.asked.push(i); save(); return `ask him, in your own words and your own voice, in one sentence: ${DECK[i]}`; }
+    if (about.length && r < 0.2) { const n = about[Math.floor(Math.random() * about.length)]; used("brought", n); save(); return T.asking() ? `bring up this thing you know about him and ask how it's going or what's new with it: "${n}"` : `say one short thing of your own about this thing you know about him, and don't ask him anything: "${n}"`; }
+    if (r < 0.55 && T.asking() && T.state.asked.length < DECK.length) {   /* an open question only for someone who has been answering her */ const i = pick(); T.state.asked.push(i); save(); return `ask him, in your own words and your own voice, in one sentence: ${DECK[i]}`; }
     if (r < 0.92) { let left = fresh(SEEDS, "seeded", 60); if (!left.length) { T.state.seeded = {}; left = SEEDS; } const sd = left[Math.floor(Math.random() * left.length)]; used("seeded", sd); save(); return `say what you think about this, as a thought that just crossed your mind, and don't ask him anything: ${sd}`; }
     return "";
   };
@@ -354,9 +380,10 @@ OPEN: one thing worth asking him about next time, or none.)`;
   const settle = () => { if (T.state.pendingAt && now() - T.state.pendingAt > 120000) { T.state.engage = +(T.engage() * 0.82).toFixed(3); T.state.pendingAt = 0; } };
   T.spoke = () => { settle(); T.state.pendingAt = now(); save(); };          // she just said something unprompted
   T.engaged = () => { settle(); if (T.state.pendingAt) { T.state.engage = +(T.engage() * 0.7 + 0.3).toFixed(3); T.state.pendingAt = 0; save(); } };   // he answered it
+  T.asking = () => T.engage() >= 0.6;                      // does he answer her questions? Then she may ask one. Otherwise she doesn't.
   T.gapScale = () => { settle(); return +(1.7 - 1.1 * T.engage()).toFixed(2); };                   // how much longer she waits between remarks
   // what she does with a quiet moment: nothing, a question with two answers, something she found, or a thought
-  T.move = (r = Math.random()) => { settle(); const e = T.engage(), quiet = 0.5 - 0.35 * e, choice = 0.12 + 0.33 * e; return r < quiet ? "quiet" : r < quiet + choice ? "choice" : r < quiet + choice + 0.18 ? "found" : "say"; };
+  T.move = (r = Math.random()) => { settle(); const e = T.engage(), quiet = Math.min(0.9, 0.98 - 1.1 * e), choice = e >= 0.6 ? 0.12 + 0.33 * e : 0; return r < quiet ? "quiet" : r < quiet + choice ? "choice" : r < quiet + choice + 0.18 ? "found" : "say"; };
 
   // Questions that take one tap (or one word) to answer. What he picks is kept in her notes about him.
   const EITHER = [["Cats or dogs?", "cats", "dogs"], ["Coffee or tea?", "coffee", "tea"], ["Mornings or nights?", "mornings", "nights"], ["Sweet or salty?", "sweet", "salty"], ["Beach or mountains?", "beach", "mountains"],

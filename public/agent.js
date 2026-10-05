@@ -141,11 +141,12 @@
     try {
       if (!text || window.Watch?.on || settings.muted && document.hidden) return;
       if (settings.night && typeof nightNow === "function" && nightNow()) return;
+      if (window.Manners && !Manners.ok("report")) { const l = window.Agent.plain ? Agent.plain(text) : text; transcriptLine("bot", l); logEvent("auto", { detail: "trader news shown, not said (she's been told to be quiet): " + l.slice(0, 120) }); return; }
       for (let i = 0; i < 40 && (talking || busy); i++) await sleep(1500);      // (not "while she's listening": when she always listens, that's always)
       const line = window.Agent.plain ? Agent.plain(text) : text;
       try { window.Stick?.news?.(text); } catch {}          // (a good day gets a cheer, a bad one a facepalm)
       transcriptLine("bot", line); logEvent("said", { text: line, brain: "none (Darkly's trader)" });
-      await speak(line); window.lastSpokeAt = Date.now();
+      await speak(line); window.lastSpokeAt = Date.now(); window.Manners?.note();
     } catch (e) { try { logEvent("error", { where: "darkly", detail: "couldn't say the trader's news: " + e.message }); } catch {} }
   }
   A.announce = announce;
@@ -162,7 +163,8 @@
     return `Yes, I'm linked to Darkly Agent${nick() && !/^\d/.test(nick()) ? ", the one at " + nick() : ""}. Say "ask Darkly" and what you want, and I'll pass it on and read you the answer. It can ask me for things too, and I check with you before I do anything that changes something.`;
   };
   // one line for her brains, so they don't deny knowing it
-  A.line = () => A.status?.configured ? `You're linked to Darkly Agent${nick() ? ` (he may also call it "${nick()}")` : ""}, his own assistant app that runs his trading, leads and schedules. You keep a copy of its numbers on this phone, but you can't see it from here. These phrases are answered for you straight from that copy, with or without internet: "what's going on", "what am I holding", "is the trader running", "what's waiting on me", "how are the leads", "how did the week go", "how is the trader performing", "what's the AI spend", "when should I drive". If he asks for those in other words, tell him the phrase; never make numbers up. For anything else he says "ask Darkly" and what he wants. You can't message it on your own. For regular checks he says "check on Darkly every hour" or "every weekday at 9 ask Darkly for the plan"; "stop asking Darkly" ends them. It can ask you to do things, and you check with him first.` : "";
+  A.line = offline => !A.status?.configured ? "" : offline ? `He has an assistant app called Darkly Agent that runs his trading and leads. You keep a copy of its numbers, read out for you when he says "what's going on". Never make its numbers up.`
+    : `You're linked to Darkly Agent${nick() ? ` (he may also call it "${nick()}")` : ""}, his own assistant app that runs his trading, his leads and Referral Market. You keep your own copy of its numbers on this phone. These are read to him straight from that copy when he says them, with or without internet: "what's going on", "what am I holding", "is the trader running", "what's waiting on me", "how are the leads", "how did the week go", "how is the trader performing", "what's the AI spend", "when should I drive". Those answers don't pass through you, so if he asks for one of them in other words, tell him the phrase, and never make a number up. For anything else he says "ask Darkly" and what he wants: you can't message it on your own. For regular checks he says "check on Darkly every hour" or "every weekday at 9 ask Darkly for the plan"; "stop asking Darkly" ends them. It can ask you to do things, and you check with him first.`;
   // ---- her books: Darkly's numbers, read from the copy she keeps on this phone (books.js, on her own server) ----
   // No brain, no key, nothing sent to Darkly's chat. When the agent can be reached the page she needs is fetched
   // fresh first; when it can't, she answers from the copy and says how old it is.
@@ -302,14 +304,37 @@
     if (!reply) return;
     if (!(mine && /^Nothing new with Darkly/.test(reply))) keep(mine ? "a check-in" : r.label, reply);
     const line = (mine ? "" : "Darkly: ") + reply;
-    transcriptLine("bot", line); logEvent("said", { text: line.slice(0, 300), brain: mine ? "none (her books, on his schedule)" : "none (Darkly, on his schedule)" });
-    if (night || window.Watch?.on) return;
+    transcriptLine("bot", line);
+    const from = mine ? "none (her books, on his schedule)" : "none (Darkly, on his schedule)";
+    if (night || window.Watch?.on || (mine && /^Nothing new with Darkly/.test(reply)) || (window.Manners && !Manners.ok("report"))) { logEvent("auto", { detail: "his scheduled report, shown and not said: " + line.slice(0, 200) }); return; }   // (on the screen and in her reports either way)
+    logEvent("said", { text: line.slice(0, 300), brain: from });
     try { window.Dark?.on && Dark.wake("Darkly's report"); } catch {}
-    try { await speak(reply); window.lastSpokeAt = Date.now(); } catch {}
+    try { await speak(reply); window.lastSpokeAt = Date.now(); window.Manners?.note(); } catch {}
   }
   // What changed since the last check-in, in a sentence or two. (With no way through to Darkly and nothing newer
   // on file than last time, she says so once, not every hour.)
   let toldGone = false;
+  // A quiet moment, and something of his has changed that he'd want to be told (the kill switch, the trader
+  // stopping, an alert, something new to decide, a follow-up due): she says it. From her books, no brain; an hour
+  // apart at least; not when a check-in he scheduled already does this.
+  let volunteeredAt = 0;
+  A.volunteer = (now = false) => {
+    if (!A.status?.configured || A.status.books === false || (!now && Date.now() - volunteeredAt < 3600000)) return null;
+    if ((window.Quick?.reminders || []).some(r => r.kind === "darkly" && plainCheck(r))) return null;
+    volunteeredAt = Date.now();
+    return (async () => {
+      let x; try { x = await api("/api/darkly/books?what=notable"); } catch { return false; }
+      if (!x || x.empty || !x.text) return false;
+      // Her books now count this as told, so from here it always reaches him: on the screen and in her reports at
+      // once, and said too if she may (she waits for a gap first, like the trader's news).
+      keep("a check-in", x.text); transcriptLine("bot", x.text);
+      for (let i = 0; i < 20 && ((typeof talking !== "undefined" && talking) || (typeof busy !== "undefined" && busy)); i++) await sleep(1500);
+      if ((window.Manners && !Manners.ok("report")) || window.Watch?.on || (typeof canSpeakUp === "function" && !canSpeakUp())) { logEvent("auto", { detail: "something changed in her books, shown and not said: " + x.text.slice(0, 200) }); return false; }
+      logEvent("said", { text: x.text.slice(0, 300), brain: "none (her books, something changed)" });
+      try { await speak(x.text); window.lastSpokeAt = Date.now(); } catch {}
+      return true;
+    })();
+  };
   async function checkIn() {
     let x; try { x = await api("/api/darkly/books?what=changes"); } catch { return ""; }
     if (x.empty || x.error && x.since && x.at <= x.since) { if (toldGone) return ""; toldGone = true; return x.empty ? "I can't reach Darkly, and I don't have a copy of its numbers yet." : `I can't reach Darkly right now. My last copy is from ${whenWas(x.at).replace(/^today at /, "")}.`; }

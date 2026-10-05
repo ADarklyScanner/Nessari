@@ -195,6 +195,19 @@ if [ -f "$LOG" ]; then
       else console.log("  notes: " + String(j.detail).slice(0, 260)); } catch {} } });' 2>/dev/null)
   if [ -n "$TALK" ]; then echo "-- What was said, most recent last --"; echo "$TALK"; fi
 fi
+# her manners: how much of what she said in the last day nobody asked for, and how she's set
+if [ -f "$LOG" ]; then
+  tail -4000 "$LOG" | grep '"kind":"heard"\|"kind":"said"\|asked to be quiet\|free to speak up' | SETTINGS="$DIR/data/settings.json" node -e '
+    let s = ""; process.stdin.on("data", d => s += d).on("end", () => { const day = Date.now() - 86400000; let heardAt = 0, asked = 0, own = 0, quiet = 0, quietAt = 0; const kinds = {};
+      for (const l of s.split("\n")) { try { const j = JSON.parse(l), t = Date.parse(j.t); if (!(t > day)) continue;
+        if (j.kind === "heard") heardAt = t; else if (j.kind === "said") { if (t - heardAt < 180000 || /did it herself/.test(j.brain || "")) asked++; else { own++; const k = String(j.brain || "?").replace(/^none \((.*)\)$/, "$1").replace("nessari-", ""); kinds[k] = (kinds[k] || 0) + 1; } }
+        else if (/asked to be quiet/.test(j.detail || "")) { if (t - quietAt > 5000) quiet++; quietAt = t; } } catch {} }
+      let set = {}; try { set = JSON.parse(require("fs").readFileSync(process.env.SETTINGS, "utf8")); } catch {}
+      const left = Math.round(((set.quietUntil || 0) - Date.now()) / 60000);
+      console.log("-- Her manners, last 24 hours --");
+      console.log("  answers to him: " + asked + "; said without being asked: " + own + (own ? " (" + Object.entries(kinds).map(([k, n]) => n + " " + k).join(", ") + ")" : "") + (quiet ? "; told to be quiet " + quiet + " time" + (quiet === 1 ? "" : "s") : ""));
+      console.log("  speaks up on her own: " + (set.auto || "normal") + "; reacts to things: " + (set.react === false ? "off" : "on") + "; quiet hours: " + (set.night === false ? "off" : "on") + (left > 0 ? "; being quiet for another " + left + " min" : "")); });' 2>/dev/null
+fi
 if [ -f "$LOG" ]; then
   ERRS=$(tail -300 "$LOG" | grep '"kind":"error"' | tail -3)
   [ -n "$ERRS" ] && { echo "-- Last errors she logged --"; echo "$ERRS" | sed 's/^/  /' | cut -c1-220; }

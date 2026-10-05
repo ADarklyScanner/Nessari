@@ -220,6 +220,16 @@ answers to "how do you design a chatbot for people who don't chat much"), and wh
 6. **The right moment.** Offers depend on the time, what just happened and what he uses; the rundown, trader news
    and controller are use that arrives without a conversation.
 
+7. **She knows her job.** Her standing notes say what she's for (she works for him: the answer first, in few words;
+   what she runs; the plain phrases that work; one sentence when she can't; no questions or offers on the end; herself
+   left out of it; no guessing). `systemPrompt` in `public/app.js` (`job`), with a short version for the small brain.
+8. **Manners.** One gate, `Manners` in `public/app.js`, decides whether anything nobody asked for may be said: never
+   one right after another, so many an hour, none at night, none while she's been told to be quiet. "Be quiet" stops
+   her mid-word, gets no answer, and holds for an hour or as long as he says (`quietCommand` in `public/quick.js`).
+   Being moved, the internet coming and going, the battery and "nothing new" are shown, not said. A quiet moment goes
+   first to something of his that changed (`Agent.volunteer`). `Talk.tidy` takes empty openers and tacked-on offers
+   off a reply.
+
 Her personality stays, in how she does things rather than in small talk.
 
 ## Things she does without a brain

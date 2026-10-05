@@ -116,7 +116,15 @@
   let likes = {}, lastLine = null, quietUntil = 0;
   const loadLikes = async () => { try { likes = JSON.parse(await readFile("likes.json")) || {}; } catch { likes = {}; } };
   const weight = a => Math.max(0.15, Math.min(3, 1 + 0.5 * (likes[a] || 0)));
+  // Two kinds of angle wait for their moment instead of coming up by chance. One that puts a question to him is
+  // used only when he's someone who answers her (Talk.asking): he can't answer one hands-free, and an unanswered
+  // question is a nag. One that makes it about herself (being a phone, charging, her face, the Wi-Fi, having no
+  // arms) is used only if he's said she may talk about herself (settings.selfTalk): he asked her not to.
+  const ASKS = /\bask\b|question|riddle|would-you-rather|a challenge for him|a deal you want|pep talk he didn't ask for|something you noticed about him/i;
+  const SELF = /about yourself|being a phone|your body being a phone|if you had arms|while charging|your own face|blame the Wi-Fi|weren't a robot|robot diary/i;
+  const fits = a => !(ASKS.test(a) && !(window.Talk?.asking?.())) && !(SELF.test(a) && !(typeof settings !== "undefined" && settings.selfTalk));
   function weighted(list, avoid) {
+    list = list.filter(fits);
     const pool = list.filter(x => !avoid.includes(x)); const src = pool.length ? pool : list;
     let total = 0; for (const a of src) total += weight(a); let r = Math.random() * total;
     for (const a of src) { r -= weight(a); if (r <= 0) return a; } return src[src.length - 1];
@@ -130,7 +138,7 @@
   }
   // amount: +1 he liked it, -1 he didn't. Only counts if she said something of her own in the last half minute.
   function feedback(amount, why = "") {
-    if (amount < 0 && /stop|quiet|shut|enough/.test(why)) quietUntil = Date.now() + 10 * 60000;     // asked to pipe down: no chatter for ten minutes
+    if (amount < 0 && /stop|quiet|shut|enough/.test(why)) quietUntil = Math.max(quietUntil, Date.now() + 10 * 60000);     // asked to pipe down in passing: nothing unprompted for ten minutes ("be quiet" on its own is an hour: quick.js)
     if (!lastLine || Date.now() - lastLine.t > 30000) return false;
     for (const k of [lastLine.angle, lastLine.tone]) likes[k] = Math.max(-4, Math.min(4, (likes[k] || 0) + amount * (k === lastLine.tone ? 0.5 : 1)));
     lastLine.t = 0;                                                       // one reaction per line
@@ -150,7 +158,7 @@
   // Too many comments on one thing today: just react with the face.
   const shouldStayQuiet = topic => timesToday(topic, 6) >= 5 || Date.now() < quietUntil;
 
-  window.Variety = { set slim(v) { slim = !!v; }, get slim() { return slim; }, feedback, get likes() { return likes; }, get quietUntil() { return quietUntil; }, weight, load, record, similarity, mostSimilar, overused, avoidBlock, angle, guide, timesToday, shouldStayQuiet,
+  window.Variety = { set slim(v) { slim = !!v; }, get slim() { return slim; }, feedback, get likes() { return likes; }, get quietUntil() { return quietUntil; }, set quietUntil(v) { quietUntil = +v || 0; }, weight, load, record, similarity, mostSimilar, overused, avoidBlock, angle, guide, timesToday, shouldStayQuiet,
     get said() { return said; }, get loaded() { return loaded; },
     reactAngles: REACT_ANGLES.length, idleAngles: IDLE_ANGLES.length, combos: (REACT_ANGLES.length + IDLE_ANGLES.length) * TONES.length * LENGTHS.length };
   // readFile lives in app.js, which loads after this file

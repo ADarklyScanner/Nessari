@@ -2,6 +2,46 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-05 · v0.61 · She knows what her job is now, and she has manners
+You said her job changed, and asked for her to be as helpful as she can be without being annoying, without ruining her and without deleting anything. Nothing is removed. Her personality is untouched: the same sarcasm, the same edge. What changed is what she's told she is for, and when she keeps her mouth shut.
+
+**Her job, in her own notes**
+- Until now her notes only said what she isn't ("not an assistant"), so she performed. They now say what she's for: she works for you; you don't chat; the answer or the result comes first, in the fewest words; her personality is how she says it, never instead of it.
+- She's told what she runs (timers, reminders, lists, notes, look-ups, your music, her copy of Darkly's numbers), and which plain phrases are done before a brain ever sees them, so when a roundabout request reaches her she can tell you the words that work instead of saying she can't.
+- When she can't do something: one short sentence, and what to say or do instead if there is something. No apology, no explaining how she works.
+- She doesn't end on a question or an offer, leaves herself out of it (the phone, battery, heat, being moved, her sensors, her updates) unless you ask, and never guesses a number or a fact.
+- The small offline brain gets a short version of all this, and a shorter version of the rest of its notes, so its memory of you has more room than before, not less.
+
+**What comes off a reply before it's said**
+- An empty opener ("Got it!", "Sure thing.", "Great question!") and a tacked-on offer or prompt ("Want me to…?", "Anything else?", "What's next?"). A question she needs answered stays ("There are two timers. Should I cancel both?"), and so does anything she's reading out to you. Your doctor run had "Got it! CBS' 60 Minutes…" and "…can see the color blue! What's next?".
+- The word of her own she adds to a quick answer is never a question now.
+- The examples she copies no longer teach her to end with "Long day or bad day?".
+
+**"Be quiet" means it**
+- "Quiet", "be quiet", "shut up", "enough", "not now", "leave me alone", "stop talking": she stops mid-word, says nothing back, and volunteers nothing for an hour. "Be quiet for two hours", "for an hour and a half", "until five" or "quiet until I say" set how long ("for a minute" is ten). It survives a restart. The chat shows "Quiet until 3:40 PM." so you can see why she's saying nothing. "You can talk again" ends it.
+- Said while she's talking or in the half minute after, it counts without her name.
+- If she's waiting on something else from you (Darkly's "Should I?", a question she just asked, a list she's walking you through, a memo you're dictating), "not now" and "enough" answer that instead. "Be quiet" and "shut up" are always an order.
+- If she was working out an answer when you said it, the answer is dropped too.
+- While quiet she still answers you, and timers, reminders and alarms you set still ring. Trader news and check-ins go on the screen instead of being said.
+- These used to go to a brain, which answered out loud.
+
+**One gate for everything nobody asked for**
+- A reaction, a thought of her own, trader news, the rundown, a notification: each used to decide for itself, so two could follow each other across the room. Now they all ask one place. Never one right after another, at most six unprompted lines an hour on "normal" (three on "rare", twelve on "chatty"), none at night (a rundown at a time you set still happens), none over your music for her own thoughts.
+- She no longer cuts off her own answer to you to react to a noise.
+
+**Things she now shows instead of says**
+- Being picked up, tilted, put down, knocked, tipped over, carried somewhere new, and the internet going or coming back: her face and figure still react; she says nothing. (The internet dropping used to get "Ow. Seriously?", which was a bug.)
+- Battery at 5%: a line on the screen, not an announcement. One exception: if a timer, alarm or reminder of yours is set to ring, she says so once, because that's yours about to be lost.
+- "Nothing new with Darkly since 2 PM" from a scheduled check-in: on the screen, not said. A check-in speaks only when something changed.
+- An update: she mentions one a day at most, in one plain sentence; the rest are a line in the chat. You've updated her fifteen times today.
+
+**A quiet moment is for her job first**
+- If something of yours changed that you'd want to know without asking (the kill switch, the trader stopping, an alert, something new to decide in Referral Market, drafts ready, a new lead, a follow-up due), that's what she says, from her books, no brain. An hour apart at most, and not trades or the day's number, which have their own announcement.
+- With someone who doesn't answer her, a quiet moment is now left quiet most of the time (it used to bottom out at half), and she doesn't ask questions you can't answer hands-free. If you start answering her, the questions come back by themselves.
+- Remarks about being a phone, charging, her own face or the Wi-Fi are held back. Nothing is deleted: say "you can talk about yourself" and they're back (being moved and the internet included); "stop talking about yourself" puts them away again.
+
+**For next time:** `robot-doctor` has a new "Her manners" section: how many things she said in the last day that nobody asked for, by kind, how often she was told to be quiet, and how she's set.
+
 ## 2026-10-05 · v0.60 · Sparky knows his tricks
 You assumed he'd sit or roll over if told. Now he does. Say the plain words you'd say to a dog (with or without "Sparky", "boy", "please"):
 - **Sit**, **stay**, **lie down** (or "down"), **roll over**, **play dead** (or "bang"), **shake** (or "paw", "give me your paw"), **high five**, **speak** (he barks), **beg**, **spin**, **jump**, **come** (or "come here", "here boy", "heel"), **drop it** (or "leave it", "let go"), **good boy**, **wag your tail**.

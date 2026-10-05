@@ -148,12 +148,13 @@
   setInterval(async () => {
     try {
       const at = settings.rundownAt; if (!at || settings.rundownDay === dayStamp()) return;
+      if (window.Manners?.quietLeft()) return;                             // (told to be quiet: it keeps; the time is one he set, so night doesn't stop it)
       const [h, mi] = at.split(":").map(Number), due = new Date().setHours(h, mi, 0, 0);
       if (now() < due || now() - due > 8 * 3600000) return;                 // not yet, or the day has moved on
       const someone = (window.Vision?.faces || 0) > 0 || now() - (typeof lastTalk !== "undefined" ? lastTalk : 0) < 120000;
       if (!someone || (typeof talking !== "undefined" && talking) || (typeof busy !== "undefined" && busy) || window.Watch?.on || Q.ringing) return;
       settings.rundownDay = dayStamp(); saveSettings();
-      const text = await J.rundown("Good morning."); transcriptLine("bot", text); await speak(text); window.lastSpokeAt = now();
+      const text = await J.rundown("Good morning."); transcriptLine("bot", text); await speak(text); window.lastSpokeAt = now(); window.Manners?.note();
     } catch {}
   }, 20000);
 

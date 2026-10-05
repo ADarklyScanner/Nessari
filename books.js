@@ -74,7 +74,7 @@ export function marketLine(d, now = Date.now(), short = false) {
   const decide = (r.findings || []).filter(f => f.severity === "decide").map(f => clip(f.title, 70).replace(/[.…]+$/, ""));
   return `Referral Market: ${count(c.channels || 0, "channel")} and ${count(c.prospects || 0, "prospect")}${c.draftsToSend ? `, ${count(c.draftsToSend, "draft")} to send` : ""}. ${clip(r.summary, 400)}${decide.length ? ` To decide: ${decide.slice(0, 3).join("; ")}${decide.length > 3 ? `; and ${decide.length - 3} more` : ""}.` : ""}${r.ranAt ? ` The checker last ran ${ago(now - Date.parse(r.ranAt))}.` : ""}`;
 }
-const dueLeads = (l, now) => { const today = new Date(now).toISOString().slice(0, 10); return (Array.isArray(l) ? l : []).filter(x => /^\d{4}-\d\d-\d\d/.test(String(x.nextFollowUp || "")) && String(x.nextFollowUp).slice(0, 10) <= today && !/closed|won|lost|dead|done/i.test(String(x.status || ""))); };
+const dueLeads = (l, now) => { const d = new Date(now), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;   /* (his day, not London's) */ return (Array.isArray(l) ? l : []).filter(x => /^\d{4}-\d\d-\d\d/.test(String(x.nextFollowUp || "")) && String(x.nextFollowUp).slice(0, 10) <= today && !/closed|won|lost|dead|done/i.test(String(x.status || ""))); };
 export function leadsLine(l, now = Date.now(), short = false) {
   if (!Array.isArray(l)) return "";
   const due = dueLeads(l, now), names = andList(due.slice(0, 3).map(x => clip(x.name, 40)).filter(Boolean));
@@ -125,23 +125,28 @@ export function digest(b, now = Date.now()) {
   const t = b.trading || {}, s = b.autotrader?.status || {}, r = b.dat?.report || {};
   return { at: now, day: nyNow(new Date(b.at?.trading || now)).day, orders: (t.orders || []).filter(o => o.status === "filled" && o.id).map(o => o.id).slice(0, 60), equity: Number(t.account?.equity) || 0, dayPnl: Number(t.account?.dayPnl) || 0,
     kill: !!s.killSwitch, mode: s.mode || "", stopped: s.mode !== "off" && b.autotrader?.heartbeat?.alive === false, alertAt: b.autotrader?.alerting?.lastAlert?.at || "",
-    decide: r.tally?.decide || 0, drafts: r.counts?.draftsToSend || 0, leads: Array.isArray(b.leads) ? b.leads.length : 0, due: dueLeads(b.leads, now).length };
+    decide: r.tally?.decide || 0, drafts: r.counts?.draftsToSend || 0, leads: Array.isArray(b.leads) ? b.leads.length : 0, due: dueLeads(b.leads, now).length,
+    has: { autotrader: !!b.autotrader, dat: !!b.dat, leads: Array.isArray(b.leads) } };       // (which pages she had: a page she didn't have isn't "changed")
 }
 // What's different since the last check-in: -> sentences (none: nothing new)
-export function changes(prev, b, now = Date.now()) {
-  if (!prev) return [overview(b, now)].filter(Boolean);
+// (notable: only what he'd want to be told without asking: the kill switch, the trader stopping, an alert, something
+// new to decide, drafts ready, a new lead, a follow-up due. Not trades or the day's number, and nothing the first time.)
+export function changes(prev, b, now = Date.now(), notable = false) {
+  if (!prev) return notable ? [] : [overview(b, now)].filter(Boolean);
   const cur = digest(b, now), out = [], t = b.trading || {};
-  const fresh = (t.orders || []).filter(o => o.status === "filled" && o.id && !prev.orders.includes(o.id));
+  const fresh = notable ? [] : (t.orders || []).filter(o => o.status === "filled" && o.id && !prev.orders.includes(o.id));
   if (fresh.length) out.push(`${fresh.length === 1 ? "One trade" : fresh.length + " trades"} since then: ${andList(fresh.slice(0, 4).reverse().map(o => (o.side === "sell" ? "sold " : "bought ") + o.symbol))}${fresh.length > 4 ? " and more" : ""}.`);
-  if (b.trading && (fresh.length || cur.day !== prev.day || Math.abs(cur.dayPnl - prev.dayPnl) >= Math.max(1, cur.equity * 0.005))) out.push(`The account is at ${money(cur.equity)}, ${upDown(cur.dayPnl)} on the day.`);
-  if (cur.kill !== prev.kill) out.push(cur.kill ? `The auto-trader's kill switch came on${b.autotrader?.status?.killSwitchReason ? ": " + clip(b.autotrader.status.killSwitchReason, 140).replace(/[.…]+$/, "") : ""}.` : "The auto-trader's kill switch is off again.");
-  if (cur.mode && prev.mode && cur.mode !== prev.mode) out.push(cur.mode === "off" ? "The auto-trader was switched off." : cur.mode === "signal_only" ? "The auto-trader is now giving signals only." : "The auto-trader is now placing orders.");
-  if (cur.stopped !== prev.stopped) out.push(cur.stopped ? `The auto-trader looks stopped: ${span(b.autotrader?.heartbeat?.minutesSinceLastRun)} without a run.` : "The auto-trader is running again.");
-  const al = b.autotrader?.alerting?.lastAlert; if (cur.alertAt && cur.alertAt !== prev.alertAt) out.push(`The auto-trader raised an alert: ${clip(al?.reason, 160).replace(/[.…]+$/, "")}.`);
-  if (cur.decide > prev.decide) out.push(`Referral Market now has ${count(cur.decide, "thing")} for you to decide.`); else if (prev.decide && !cur.decide) out.push("Nothing is left for you to decide in Referral Market.");
-  if (cur.drafts > prev.drafts) out.push(cap(`${count(cur.drafts, "draft")} ${cur.drafts === 1 ? "is" : "are"} ready to send.`));
-  if (cur.leads > prev.leads) out.push(cap(`${count(cur.leads - prev.leads, "new lead")} came in.`));
-  if (cur.due > prev.due) out.push(leadsLine(b.leads, now, true));
+  if (!notable && b.trading && (fresh.length || cur.day !== prev.day || Math.abs(cur.dayPnl - prev.dayPnl) >= Math.max(1, cur.equity * 0.005))) out.push(`The account is at ${money(cur.equity)}, ${upDown(cur.dayPnl)} on the day.`);
+  const both = k => cur.has[k] && (!prev.has || prev.has[k]);
+  const auto = both("autotrader"), dat = both("dat"), leads = both("leads");
+  if (auto && cur.kill !== prev.kill) out.push(cur.kill ? `The auto-trader's kill switch came on${b.autotrader?.status?.killSwitchReason ? ": " + clip(b.autotrader.status.killSwitchReason, 140).replace(/[.…]+$/, "") : ""}.` : "The auto-trader's kill switch is off again.");
+  if (auto && cur.mode && prev.mode && cur.mode !== prev.mode) out.push(cur.mode === "off" ? "The auto-trader was switched off." : cur.mode === "signal_only" ? "The auto-trader is now giving signals only." : "The auto-trader is now placing orders.");
+  if (auto && cur.stopped !== prev.stopped) out.push(cur.stopped ? `The auto-trader looks stopped: ${span(b.autotrader?.heartbeat?.minutesSinceLastRun)} without a run.` : "The auto-trader is running again.");
+  const al = b.autotrader?.alerting?.lastAlert; if (auto && cur.alertAt && cur.alertAt !== prev.alertAt) out.push(`The auto-trader raised an alert: ${clip(al?.reason, 160).replace(/[.…]+$/, "")}.`);
+  if (dat && cur.decide > prev.decide) out.push(`Referral Market now has ${count(cur.decide, "thing")} for you to decide.`); else if (dat && !notable && prev.decide && !cur.decide) out.push("Nothing is left for you to decide in Referral Market.");
+  if (dat && cur.drafts > prev.drafts) out.push(cap(`${count(cur.drafts, "draft")} ${cur.drafts === 1 ? "is" : "are"} ready to send.`));
+  if (leads && cur.leads > prev.leads) out.push(cap(`${count(cur.leads - prev.leads, "new lead")} came in.`));
+  if (leads && cur.due > prev.due) out.push(leadsLine(b.leads, now, true));
   return out.filter(Boolean);
 }
 // A week from the ledger she keeps (one row per New York day): "this" or "last"
@@ -280,19 +285,27 @@ export function makeBooks({ dir, call, raw, log = () => {}, writeAtomic = (f, s)
     return { got, failed, error: gone };
   }
 
-  const NEEDS = { overview: ["trading", "autotrader", "dat", "leads"], changes: ["trading", "autotrader", "dat", "leads"], trader: ["trading"], holding: ["trading"], auto: ["autotrader"], market: ["dat"], leads: ["leads"], driver: ["driver"], week: ["trading"], lastweek: [], performance: ["performance"], summary: ["summary"], backtests: ["backtests"], usage: ["usage"] };
+  const NEEDS = { overview: ["trading", "autotrader", "dat", "leads"], changes: ["trading", "autotrader", "dat", "leads"], trader: ["trading"], holding: ["trading"], auto: ["autotrader"], market: ["dat"], leads: ["leads"], driver: ["driver"], week: ["trading"], lastweek: [], notable: ["autotrader", "dat", "leads"], performance: ["performance"], summary: ["summary"], backtests: ["backtests"], usage: ["usage"] };
   // One answer, from the books. (fresh: try first to bring the pages it needs up to date, briefly; if that
   // doesn't work, the copy on file is the answer and `error` says why it's old)
   async function say(what, { fresh = true, now = Date.now() } = {}) {
     const needs = NEEDS[what]; if (!needs) return { error: "She doesn't keep that." };
     let error = "";                                           // (a check-in always looks; a question re-uses a copy a few minutes old)
-    if (fresh && needs.length) try { error = (await round({ only: needs, older: what === "changes" ? 0 : 3 * MIN })).error; } catch (e) { error = e.message; }
+    if (fresh && needs.length) try { error = (await round({ only: needs, older: what === "changes" ? 0 : what === "notable" ? 20 * MIN : 3 * MIN })).error; } catch (e) { error = e.message; }
     const x = index(), b = { at: {} }; for (const n of needs) { b[n] = read(n); b.at[n] = x.sheets[n]?.at || 0; }
     const had = needs.filter(n => b[n]), at = had.length ? Math.min(...had.map(n => b.at[n])) : 0;
     const out = { what, at, error, syncedAt: x.syncedAt };
     if (needs.length && !had.length) return { ...out, text: "", empty: true };
     const snapDay = nyNow(new Date(b.at.trading || now)).day, then = snapDay !== nyNow(new Date(now)).day;
-    if (what === "overview") out.text = overview(b, now);
+    if (what === "overview") {
+      // He's been told what the overview covers (the kill switch, the trader stopped, things to decide, drafts,
+      // follow-ups due), so none of that is news to volunteer later. What it doesn't mention (an alert, a new lead,
+      // the trader's mode) stays as it was last told.
+      out.text = overview(b, now);
+      const d = digest(b, Date.now()), old = x.toldNotable;
+      if (old) { if (old.has?.leads !== false) d.leads = old.leads; if (old.has?.autotrader !== false) { d.alertAt = old.alertAt; d.mode = old.mode; } }
+      x.toldNotable = d; saveIndex();
+    }
     else if (what === "trader") out.text = dayLine(b.trading, snapDay, then);
     else if (what === "holding") out.text = holdingLine(b.trading);
     else if (what === "auto") out.text = autoLine(b.autotrader, now);
@@ -304,7 +317,8 @@ export function makeBooks({ dir, call, raw, log = () => {}, writeAtomic = (f, s)
     else if (what === "usage") out.text = usageLine(b.usage);
     else if (what === "week" || what === "lastweek") { if (what === "week") ledger(true); out.text = weekLine(readLedger(), now, what === "week" ? "this" : "last"); out.at = x.syncedAt; }
     else if (what === "driver") { const v = b.driver || {}; out.driver = { blocks: (v.blocks || []).map(k => ({ startIso: k.startIso, endIso: k.endIso, coreStartIso: k.coreStartIso, coreEndIso: k.coreEndIso, rating: k.rating, level: k.level })), daysOff: v.daysOff || [], researched: !!v.researched }; out.text = ""; }
-    else if (what === "changes") { const lines = changes(x.told, b, now); out.since = x.told?.at || 0; out.text = lines.join(" "); x.told = digest(b, Date.now()); saveIndex(); }
+    else if (what === "changes") { const lines = changes(x.told, b, now); out.since = x.told?.at || 0; out.text = lines.join(" "); x.told = digest(b, Date.now()); x.toldNotable = x.told; saveIndex(); }
+    else if (what === "notable") { const lines = changes(x.toldNotable, b, now, true); out.since = x.toldNotable?.at || 0; out.text = lines.join(" "); x.toldNotable = digest(b, Date.now()); saveIndex(); }
     return out;
   }
   function status() {

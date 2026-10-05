@@ -37,6 +37,7 @@
   let trying = false;
   async function onSight() {
     if (trying || settings.morning === false || settings.morningDay === today()) return;
+    if (window.Manners?.quietLeft()) return;                            // (told to be quiet: it keeps until she may)
     const h = new Date().getHours(); if (h < 4 || h >= 12) return;
     if (window.Watch?.on || window.Dark?.on || document.hidden || settings.muted) return;
     trying = true;
@@ -47,7 +48,7 @@
       done();
       const text = await D.rundown();
       transcriptLine("bot", text); logEvent("said", { text, brain: "none (morning rundown)" });
-      await speak(text); window.lastSpokeAt = now();
+      await speak(text); window.lastSpokeAt = now(); window.Manners?.note();
     } catch (e) { try { logEvent("error", { where: "morning", detail: e.message }); } catch {} }
     finally { trying = false; }
   }

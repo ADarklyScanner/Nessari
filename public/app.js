@@ -9,7 +9,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /* ================= settings ================= */
 const DEFAULTS = { brain: "auto", listen: "push", wake: "", voice: "", rate: 1.05, pitch: 1.1, facing: "user", tipStop: true,
-  auto: "normal", chatter: "offline", hearing: "auto", faces: true, tags: true, nfc: false, autoPhoto: false, offListen: true, lockCard: true, hands: true, attend: "name", morning: true, watchAlarm: "off", announce: false, bright: null, lightIdle: true, lightBusy: true, lightTurn: true, agentAllow: {}, rundownAt: "", rundownOnMorning: true, light: false, autoLight: true, lightColor: "white", lightUi: false, react: true, night: true, autoMove: false, track: true, ears: true, qr: true, vision: true, eyeMode: "motion", muted: false, voiceStyle: "normal" };
+  auto: "normal", chatter: "offline", hearing: "auto", faces: true, tags: true, nfc: false, autoPhoto: false, offListen: true, lockCard: true, hands: true, attend: "name", morning: true, watchAlarm: "off", announce: false, bright: null, lightIdle: true, lightBusy: true, lightTurn: true, agentAllow: {}, rundownAt: "", rundownOnMorning: true, light: false, autoLight: true, lightColor: "white", lightUi: false, react: true, night: true, autoMove: false, track: true, ears: true, qr: true, vision: true, eyeMode: "motion", muted: false, voiceStyle: "normal", selfTalk: false, quietUntil: 0 };
 const hadSettings = localStorage.getItem("robot-settings") !== null;
 let settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("robot-settings") || "{}") };
 if (!hadSettings && window.NessariApp) settings.listen = "always";
@@ -652,7 +652,7 @@ const link = {
     for (let i = 0; i < 20 && !this.hello; i++) await sleep(100);
     const msg = this.hello ? `Body connected over ${this.kind}. Ports: ${this.hello.ports.join(", ")}` : `Connected over ${this.kind}, but the body didn't answer yet.`;
     logEvent("link", { detail: msg }); transcriptLine("act", msg); renderBody(); refreshChips();
-    if (this.hello) ask("(system: your body board just connected. Ports: " + this.hello.ports.join(", ") + ". React briefly.)", { quiet: true });
+    if (this.hello && Manners.ok("react")) ask("(system: your body board just connected. Ports: " + this.hello.ports.join(", ") + ". React briefly.)", { quiet: true });
   },
 
   onLine(line) {
@@ -773,10 +773,12 @@ async function usePart(name, action, seconds, angle) {
   return token === motionToken ? `Your ${p.name} did "${action}".` : "Stopped by the STOP button.";
 }
 
-function bodyReport() {
+function bodyReport(short = false) {
   const t = body.tracks || {};
   const lines = [];
   const nothingYet = !link.connected && !t.installed && !body.parts.some(p => p.installed);
+  // (short: for the small offline brain, which has room for little. What it needs: where she is, and not to go on about it.)
+  if (nothingYet && short) return "Your body is the phone and what's on its screen: your face, or a little figure of you that walks about. You can't touch anything in the room. Don't bring any of this up unless he asks you to move or do something physical.";
   if (nothingYet) {
     // Her body, for now, is what's on the screen: sometimes a whole figure that stands, walks and gestures, sometimes
     // just her face. Every look she can have is described here, once, and which one is on the screen right now rides
@@ -1302,10 +1304,10 @@ function systemPrompt(offline, parts = false) {
     ? `Start every reply with your mood like [mood:happy]. Moods: ${MOOD_NAMES.join(", ")}.
 ${hasBody ? `To move, put commands in your reply: [drive:forward:2] (forward, back, left, right; seconds), [part:left arm:wave] (part name, action), [stop]. Only for parts listed as installed.
 ` : ""}Once in a while, when it really fits, you may add one of: [hands:NAME] (${few(window.Hands?.list, ["wave", "shrug", "thumbs_up", "facepalm", "point", "clap", "peace", "fist"]) || "wave, shrug"}) or [effect:NAME] (${few(Face.effects, ["sparkle", "heart_eyes", "shades", "dizzy", "glitch_storm"])}). Most replies have none.
-You're on your offline brain: no internet, and you can't study a photo. Timers, lists, music, the time and the like are handled before you see them, so you just talk.
+You're on your offline brain: no internet, and you can't study a photo. Timers, reminders, lists, music, the time and the like are done before you ever see them. If he asks for one of those and it reached you anyway, tell him to say it plainly, like "set a timer for ten minutes".
 When a bracket says "(You just did this for him: ...)", that really happened: tell him the result in your own words. Never claim you did something that no bracket confirms.`
     : `Start every reply with your mood like [mood:happy]. Moods: ${MOOD_NAMES.join(", ")}.
-Use your tools to act. Tool results that start with FAILED mean nothing happened: react to that honestly.
+Use your tools to act. Tool results that start with FAILED mean nothing happened: say so in a few words, and what he could try instead if there is something.
 You can look at your own face (see_my_face) and at pictures or screenshots he sends you in the chat.
 You have a synthesizer (play songs, compose your own, sing), sound effects, a vibration motor, face effects and face gestures, Morse code, timers, a flashlight, screen brightness, games, a camera that can save photos and videos, voice memos and notes. Use them for bits, reactions and comedic timing now and then, not every reply.
 Your trick book (do_trick; "random" for a surprise): ${window.Tricks?.summary() || ""}. When something you just did was cool, you may save it as a new trick with save_trick.
@@ -1315,16 +1317,31 @@ ${window.Mind?.RULES || ""}`;
   // what her eyes and ears really are, so she doesn't tell him she only sees through photos or can hear where a sound came from
   // (the microphone verdict is the one saved in her settings, so it can't change under the offline brain in the middle of the day)
   const oneMic = (typeof settings.stereoMics === "boolean" ? settings.stereoMics : window.AudioSmarts?.stereo?.ok) !== true;
-  const agentLine = `Your eyes: the phone watches its camera live, a few times a second, on its own. That is how you know where a face is, how close, its expression and whether it's looking at you (it arrives in your senses).${offline ? "" : " Taking a picture to study is a separate thing, for detail."} Your ears: ${oneMic ? "one microphone. You hear words and sounds, but not which direction they came from" : "you hear words and sounds, and can tell the top of the phone from the bottom, not left from right"}.`
-    + (window.Agent?.line?.() ? "\n" + Agent.line() : "");
+  const agentLine = offline ? "You see through the phone's camera (a face, how close, its expression) and hear through its microphone." + (window.Agent?.line?.(true) ? "\n" + Agent.line(true) : "") : `Your eyes: the phone watches its camera live, a few times a second, on its own. That is how you know where a face is, how close, its expression and whether it's looking at you (it arrives in your senses).${offline ? "" : " Taking a picture to study is a separate thing, for detail."} Your ears: ${oneMic ? "one microphone. You hear words and sounds, but not which direction they came from" : "you hear words and sounds, and can tell the top of the phone from the bottom, not left from right"}.`
+    + (window.Agent?.line?.(offline) ? "\n" + Agent.line(offline) : "");
   // Both brains reuse work when the start of the prompt stays the same (offline: llama's
   // cache, Claude: prompt caching, billed at a fraction of the price). So things that change
   // every second (sensors, clock) are NOT in here; they ride along at the end of your message.
   // Her memory goes last: when she learns something, only the new line has to be read.
   let who = persona, mem = memory || "(nothing yet)";
-  const voice = window.Talk ? Talk.voice(personality) : "";
+  // What she is for. It used to say only what she isn't ("not an assistant"), so she performed. Her personality is
+  // how she does the job, not instead of it.
+  const job = offline
+    ? `## Your job
+You work for him. He doesn't chat: he says what he wants in a few words. Give the answer or the result first, short, in your own voice. Don't end on a question or an offer. Leave yourself and the phone out of it unless he asks. If you can't do it or don't know, say so in one sentence. Never guess a fact or a number.`
+    : `## Your job
+You work for him. He built you to be useful to him, and he doesn't chat: he says what he wants in a few words and expects it done or answered.
+- The answer or the result comes first, in the fewest words that are complete. Your personality is how you say it. It never replaces the answer, delays it or makes it longer.
+- You run his desk. Yours to do, with your tools: a timer (set_timer), his notes (save_note, read_note), where he left things (note_where, recall), and look-ups (weather, news, look_up for facts, find for prices, scores and definitions). When you have a tool for what he asked, use it: instead of saying you can't, and instead of guessing.
+- The rest of the desk is done for him before you ever see it, when he says it plainly: reminders and alarms ("remind me at six to call mom", "set an alarm for seven"), his lists ("add milk to the shopping list", "what's on the shopping list"), his music ("play some music"), his day ("what's going on"), Darkly Agent's numbers ("how's the trader"), "watch the room". You have no tool for those. If one reaches you because he said it in a roundabout way, tell him the plain words, in one sentence.
+- When you can't do something, say so in one short sentence and, if there is a way, what he can say or do instead. No apology, no account of how you work, no scene.
+- Don't end on a question or an offer. Ask only when you can't act without the answer, and make it one he can answer in a word.
+- Leave yourself out of it unless he asks: the phone, your body, the battery, heat, being moved or touched, your sensors, your brain, your updates.
+- If you don't know, look it up or say you don't know. Never guess a number, a name, a time or a fact.
+- When he asks you something, you always answer. When nobody asked, silence is fine: you never fill it, and you never need him to keep talking.`;
+  const voice = window.Talk ? Talk.voice(personality, offline) : "";
   const recent = !offline && window.Talk ? Talk.recent() : "";      // (offline, last time rides on his first message instead)
-  const bodyNow = bodyReport(), tail = "Your current senses are attached in brackets at the end of each message from him.";
+  const bodyNow = bodyReport(offline), tail = "Your current senses are attached in brackets at the end of each message from him.";
   // The offline brain reads slowly, so the server says how many characters it has time for (worked out from this
   // phone's measured speed). The rules, the body and how she talks always go in whole. Her personality gets a fixed
   // share of the room, worked out from the room alone, so nothing changing later in the prompt can move where it is
@@ -1332,10 +1349,10 @@ ${window.Mind?.RULES || ""}`;
   if (offline && status.localRoom) {
     const cut = (t, n) => { if (t.length <= n) return t; const c = t.slice(0, n), e = Math.max(c.lastIndexOf(". "), c.lastIndexOf("\n")); return (e > n * 0.6 ? c.slice(0, e + 1) : c).trim(); };
     who = cut(who, Math.max(400, Math.floor(status.localRoom * 0.3)));
-    mem = localMemory(Math.max(0, status.localRoom - rules.length - agentLine.length - voice.length - bodyNow.length - tail.length - who.length - 120));
+    mem = localMemory(Math.max(0, status.localRoom - rules.length - agentLine.length - voice.length - job.length - bodyNow.length - tail.length - who.length - 120));
   }
   // In two parts for Claude (parts = true): what hardly ever changes, then what changes now and then, each cached on its own.
-  const head = `${who}\n${voice ? "\n" + voice + "\n" : ""}\n## Rules\n${rules}${agentLine ? "\n" + agentLine : ""}\n${tail}`;
+  const head = `${who}\n\n${job}\n${voice ? "\n" + voice + "\n" : ""}\n## Rules\n${rules}${agentLine ? "\n" + agentLine : ""}\n${tail}`;
   const rest = `## Your body right now\n${bodyNow}${recent ? "\n\n## The last few times you two talked\n" + recent : ""}\n\n## What you know and remember\n${mem}`;
   return parts ? { head, rest } : `${head}\n\n${rest}`;
 }
@@ -1699,7 +1716,13 @@ async function askLocalStreaming(msgs, asked = "") {
   const pump = final => {
     const clean = tidyTalk(cleanLocal(full));
     const rest = clean.slice(spoken);
-    const m = final ? rest.length : (() => { const re = /[.!?…]+["')\]]*\s/g; let last = -1, x; while ((x = re.exec(rest))) last = x.index + x[0].length; return last; })();
+    let m = final ? rest.length : (() => { const re = /[.!?…]+["')\]]*\s/g; let last = -1, x; while ((x = re.exec(rest))) last = x.index + x[0].length; return last; })();
+    // An offer on the end ("Want me to…?") is taken off when the reply is finished, so it isn't said the moment it
+    // is written: it waits, and is said only if she goes on to say something after it.
+    if (!final && m > 0 && window.Talk?.isTail) {
+      const done = rest.slice(0, m), ps = done.trim().split(/(?<=[.!?…]["')\]]*)\s+/), lastS = ps[ps.length - 1] || "";
+      if ((spoken > 0 || ps.length > 1) && Talk.isTail(lastS)) m = done.lastIndexOf(lastS);
+    }
     if (m > 0) { speakAppend(rest.slice(0, m)); spoken += m; }
   };
   $("#heard").textContent = "";
@@ -1819,6 +1842,14 @@ async function ask(userText, opts = {}) {
     let quick = null;
     try { quick = (await window.Watch?.handle(userText)) || await Quick.handle(userText); } catch (e) { logEvent("error", { where: "quick", detail: e.message }); }
     finally { lookingUp = Math.max(0, lookingUp - 1); }
+    if (quick === "[quiet]") {                              // done, and the right answer is to say nothing (he told her to be quiet)
+      if (!opts.shown) transcriptLine("me", userText);
+      logEvent("heard", { text: userText }); lastTalk = Date.now(); window.Mind?.onUserSaid?.(userText);
+      if (busy) cancelAsk("he told her to be quiet");         // (whatever she was about to say isn't said)
+      try { transcriptLine("act", "Quiet until " + Quick.clock(Date.now() + Manners.quietLeft()) + "."); } catch {}   // (so he can see why she's saying nothing)
+      try { Face.gesture("nod"); window.Stick?.gesture?.("nod"); } catch {}
+      return;
+    }
     if (quick) {
       try { window.Talk?.engaged?.(); if (typeof quick === "string") { window.Picks?.used(userText); window.Picks?.after(userText, quick); } } catch {}   // (what he might want next is there to tap)
       if (typeof quick === "string" && window.Talk?.flavor) quick = Talk.flavor(personality, quick);   // (said the way whoever she is would say it)
@@ -1827,7 +1858,9 @@ async function ask(userText, opts = {}) {
       history.push({ role: "user", content: userText }, { role: "assistant", content: quick }); saveConversation();
       transcriptLine("bot", quick); logEvent("said", { text: quick, brain: "none (did it herself)" });
       convo.open = true; convo.follows = 0; convo.asked = false; window.Talk?.touch();
-      await speak(quick); window.lastSpokeAt = Date.now();
+      window.answeringUntil = Date.now() + 60000;           // (an answer to him: nothing that happens to her interrupts it)
+      try { await speak(quick); } finally { window.answeringUntil = 0; }
+      window.lastSpokeAt = Date.now();
       return;
     }
   }
@@ -1853,6 +1886,7 @@ async function ask(userText, opts = {}) {
   // a small "hmm" if the answer is taking a while, so she doesn't just sit there (the offline brain can be slow)
   const hum = opts.auto ? 0 : setTimeout(() => { if (gen === askGen && busy && !talking && !settings.muted) Abilities.sfx("hm"); }, 2800);          // notes for the brain only (how he said it), not shown in the chat
   busy = true; busySince = Date.now(); busyIsAuto = !!opts.auto; askAbort = new AbortController();
+  if (!opts.auto && !opts.quiet) window.answeringUntil = Date.now() + 150000;   // (his turn: her answer isn't interrupted by something happening to her)
   setFaceState("thinking", true);
   autoTurn = !!opts.auto;
   if (!opts.quiet) { if (!opts.shown) transcriptLine("me", userText); logEvent("heard", { text: userText }); lastTalk = Date.now(); window.Mind?.onUserSaid(userText); }
@@ -1977,6 +2011,7 @@ async function ask(userText, opts = {}) {
   if (pendingAsk.length) { const p = pendingAsk.shift(); setTimeout(() => ask(p.userText, p.opts), 50); }   // what he said while she was busy, in order
   if (localSpoke && !failed) { await endAppend(); $("#said").textContent = reply; }      // already said it while streaming
   else if (reply) await speak(reply);
+  if (real) window.answeringUntil = 0;
   if (reply) window.lastSpokeAt = Date.now();
   if (reply && !failed) convo.asked = /\?["')\]]*\s*$/.test(reply);       // she asked him something: his answer is for her
   if (opts.auto && reply && !failed && convo.asked) { convo.open = true; convo.follows = 0; }     // (also when she asked out of the blue)
@@ -1998,9 +2033,9 @@ const TRAITS = [
   { key: "bluntness",  label: "Bluntness",  lo: "tactful",        hi: "brutal",
     say: ["You're tactful and soften bad news.", "You're direct when it matters.", "You're brutally blunt. No sugarcoating, ever."] },
   { key: "confidence", label: "Confidence", lo: "unsure",         hi: "cocky",
-    say: ["You're a bit unsure of yourself and admit it.", "You're reasonably sure of yourself.", "You're completely sure of yourself, even when you're wrong."] },
+    say: ["You're a bit unsure of yourself and admit it.", "You're reasonably sure of yourself.", "You're completely sure of yourself and your opinions. Facts and numbers you still check."] },
   { key: "curiosity",  label: "Curiosity",  lo: "uninterested",   hi: "nosy",
-    say: ["You don't ask many questions.", "You ask questions when something catches your interest.", "You're nosy. You ask about everything you see and hear."] },
+    say: ["You don't ask many questions.", "You notice things and say what you make of them.", "You're nosy. You notice everything you see and hear, and now and then you can't help one short question about it."] },
   { key: "drama",      label: "Drama",      lo: "calm",           hi: "theatrical",
     say: ["You're calm and understated.", "You get a little dramatic when it's funny.", "You're theatrical: tiny wins are triumphs and small setbacks are tragedies."] },
   { key: "swearing",   label: "Swearing",   lo: "never",          hi: "freely", max: 3,
@@ -2280,10 +2315,49 @@ const listeningNow = () => (listening && (settings.listen !== "always" || Date.n
 const quietNow = () => !busy && !talking && !lookingUp && !listeningNow() && !(window.Power?.thinking > 0);
 window.quietNow = quietNow;
 const canSpeakUp = () => quietNow() && document.visibilityState === "visible";
+// ---- her manners ----
+// The one place that decides whether she may say something nobody asked for. Everything that speaks up on its own
+// asks here first (a thought of her own, a reaction, the trader's news, the morning rundown, a notification read
+// out), so two of them can't follow each other across the room, and "be quiet" means all of them.
+//   "his"     a timer, reminder or alarm he set, or an answer he's waiting for: always
+//   "report"  something of his he'd want to hear (the trader, a check-in he scheduled, the rundown): not while she's
+//             been told to be quiet, not at night
+//   "react"   a reaction to something that just happened: also paced (a gap between any two, so many an hour)
+//   "idle"    a thought of her own: paced harder
+// Told to be quiet ("quiet", "shut up", "not now", "enough"...), she is, for an hour unless he says how long, and it
+// survives a restart. "You can talk again" ends it.
+const Manners = window.Manners = (() => {
+  const said = [];                                        // when she volunteered something, this past hour
+  const CAP = { off: 3, rare: 3, normal: 6, chatty: 12 }; // unprompted lines an hour, from "speaks up on her own" (off: reactions only)
+  const quietLeft = () => Math.max(0, (settings.quietUntil || 0) - Date.now());
+  const recent = () => { const now = Date.now(); while (said.length && now - said[0] > 3600000) said.shift(); return said.length; };
+  function ok(kind = "react") {
+    if (kind === "his") return true;
+    if (quietLeft()) return false;
+    if (settings.night && nightNow()) return false;
+    if (kind === "report") return true;
+    if (kind === "idle" && settings.auto === "off") return false;
+    if (recent() >= (CAP[settings.auto] ?? 6)) return false;
+    const now = Date.now(), last = said[said.length - 1] || 0;
+    if (now - last < (kind === "idle" ? 180000 : 60000)) return false;       // never one right after another
+    if (kind === "idle" && window.Jobs?.musicOn?.()) return false;           // not over his music
+    return true;
+  }
+  const note = () => { said.push(Date.now()); };
+  // minutes: how long (0 ends it). Kept in her settings, so it holds through an update or a restart.
+  function quiet(minutes = 60, why = "") {
+    settings.quietUntil = minutes > 0 ? Date.now() + minutes * 60000 : 0; saveSettings();
+    try { if (window.Variety) Variety.quietUntil = settings.quietUntil; } catch {}          // (her remarks' own short hush follows: longer, shorter, or lifted)
+    try { logEvent("auto", { detail: minutes > 0 ? `asked to be quiet: nothing unprompted for ${Math.round(minutes)} minutes${why ? " (" + why + ")" : ""}` : "free to speak up again" }); } catch {}
+  }
+  return { ok, note, quiet, quietLeft, get count() { return recent(); }, get cap() { return CAP[settings.auto] ?? 6; }, forget() { said.length = 0; } };   // (forget: for testing)
+})();
+window.setSelfTalk = on => { settings.selfTalk = !!on; saveSettings(); logEvent("auto", { detail: "talking about herself: " + (on ? "on" : "off") }); };
 let hotQuietAt = 0;                                      // last "kept quiet (hot)" line in the log: one every 10 minutes at most
 
 async function speakUp(prompt, note, topic = "idle", kind = "react") {
   if (!canSpeakUp()) return false;
+  if (!Manners.ok(kind === "idle" ? "idle" : "react")) return false;
   if (window.Variety?.shouldStayQuiet(topic)) { Face.gesture(Math.random() < 0.5 ? "side_eye_left" : "eye_roll"); logEvent("auto", { detail: "stayed quiet (said enough about " + topic + " today): " + note }); return false; }
   logEvent("auto", { detail: note });
   // The small offline brain was being handed a tone, an angle, a list of things already said and "be original" on top
@@ -2298,7 +2372,7 @@ async function speakUp(prompt, note, topic = "idle", kind = "react") {
     const line = Talk.reflex(topic, note.replace(/^(?:reacted|touched): /, ""), personality);
     if (line) {
       window.Variety?.record(line, topic); transcriptLine("bot", line); logEvent("said", { text: line, brain: "none (a reflex)" });
-      lastTalk = Date.now(); await speak(line); window.lastSpokeAt = Date.now();
+      Manners.note(); lastTalk = Date.now(); await speak(line); window.lastSpokeAt = Date.now();
       return true;
     }
   }
@@ -2306,13 +2380,16 @@ async function speakUp(prompt, note, topic = "idle", kind = "react") {
   if (hot) { if (Date.now() - hotQuietAt > 600000) { hotQuietAt = Date.now(); logEvent("auto", { detail: "kept quiet (hot): " + note }); } return false; }
   const guide = small ? `\nSay ONE short sentence about it, to him, under 15 words. ${window.Talk?.manner?.(personality)?.short || ""} Talk to him as "you", never about "him". No names you weren't given. Plain words. If it isn't worth a remark, reply [quiet].`
     : window.Variety ? window.Variety.guide(topic, kind) : "";
+  const spokeBefore = window.lastSpokeAt || 0;
   await ask(prompt.replace(/\)\s*$/, "") + guide + ")", { quiet: true, auto: true, note, topic });
   lastTalk = Date.now();
+  if ((window.lastSpokeAt || 0) > spokeBefore) Manners.note();          // (a turn where she decided to say nothing doesn't count against her)
   return true;
 }
 
 function idleTick() {
   if (settings.auto === "off" || (settings.night && nightNow())) return;
+  if (Date.now() >= nextAuto && !Manners.ok("idle")) { scheduleAuto(); return; }   // (not now; and not the second she's allowed again, either)
   if (window.Power && Power.base >= 4) return;                          // the phone is hot: no thinking up things to say until it has cooled
   if (window.Watch?.on) return;                                         // watching the room: she keeps quiet
   if (Date.now() < nextAuto || Date.now() - lastTalk < 90000) return;   // never right after a conversation
@@ -2324,13 +2401,19 @@ function idleTick() {
   const online = status.online && (status.hasKey || status.geminiKeyCount > 0);
   // What to do with a quiet moment. Often: nothing. Sometimes a question he can answer with one tap, or something
   // she looked up. Otherwise a thought of her own, from a brain (below).
+  // Her job first: if something of his has changed since she last told him (a trade, the kill switch, something new
+  // to decide, a follow-up due), that is what a quiet moment is for. From her own copy of the numbers: no brain.
+  if (window.Agent?.volunteer && canSpeakUp()) {
+    const due = Agent.volunteer();
+    if (due) { scheduleAuto(); due.then(ok => { if (ok) { Manners.note(); lastTalk = Date.now(); } }); return; }
+  }
   const mv = window.Talk?.move ? Talk.move() : "say";
   if (mv === "quiet") { logEvent("auto", { detail: "had a quiet moment and left it quiet" }); scheduleAuto(); return; }
-  if (mv === "choice" && canSpeakUp()) { scheduleAuto(); Talk.askChoice().then(ok => { if (ok) lastTalk = Date.now(); }); return; }
-  if (mv === "found" && status.online && canSpeakUp()) { scheduleAuto(); Talk.found().then(ok => { if (ok) lastTalk = Date.now(); }); return; }
+  if (mv === "choice" && canSpeakUp()) { scheduleAuto(); Talk.askChoice().then(ok => { if (ok) { Manners.note(); lastTalk = Date.now(); } }); return; }
+  if (mv === "found" && status.online && canSpeakUp()) { scheduleAuto(); Talk.found().then(ok => { if (ok) { Manners.note(); lastTalk = Date.now(); } }); return; }
   const offlineChatter = settings.chatter !== "brain" && status.local;
   const ideas = online && !offlineChatter ? IDEAS : IDEAS.filter(i => !/camera|sensors/.test(i));   // the offline brain can't see or use tools
-  const mine = ideas.filter(i => !/YouTube/.test(i) || personality?.youtube);
+  const mine = ideas.filter(i => (!/YouTube/.test(i) || personality?.youtube) && (!/^ask him/.test(i) || window.Talk?.asking?.()));   // (she asks only when he's been answering)
   const idea = window.Talk?.idea() || mine[Math.floor(Math.random() * mine.length)];
   const mins = Math.round((Date.now() - lastTalk) / 60000);
   speakUp(`(system: it's been quiet for about ${mins} minutes. Speak up on your own, unprompted. Idea: ${idea}. One or two sentences. Use a tool first if the idea needs one. Don't greet him like it's the first time today.)`,
@@ -2344,10 +2427,19 @@ const cooldown = {};
 // still, and she was remarking on it all day. With her figure up she says nothing about any of it; as a face she
 // may mention falling over or being stood up, a few times an hour at most.
 const BODY_DEALS = /^(?:shake|tip|untip|caught)$/;
+// And these she doesn't say a word about at all, whatever she looks like: being held upside down, tilted, put down,
+// knocked, carried somewhere new, something coming at her, the internet going or coming back. Her face and her
+// figure still show every one of them. (settings.selfTalk turns the remarks back on.)
+const SHOWN_NOT_SAID = /^(?:upside|tilt|putdown|impact|scene-new|loom|offline|online|tip|untip)$/;
 // Things that are simply how it is when the phone is in his hand (his face right up at her camera) or that come
 // round all day (someone being loud) are remarked on seldom, however often they happen. Her body still reacts.
 const SELDOM = { "face-close": 30, shout: 10 };          // minutes between remarks
 function react(key, what, minutes = 2, important = false) {
+  if (SHOWN_NOT_SAID.test(key) && !settings.selfTalk) {
+    if (key === "impact") window.Stick?.shaken?.();
+    if (!(BODY_DEALS.test(key) && window.Stick?.on)) try { window.Mind?.perceive?.(key, what, { minutes, important, silent: true }); } catch {}   // (felt and shown, as before: only the remark is gone)
+    return;
+  }
   if (SELDOM[key]) { if (cooldown[key] && Date.now() - cooldown[key] < SELDOM[key] * 60000) return; cooldown[key] = Date.now(); }
   if (BODY_DEALS.test(key)) {
     if (key === "shake" || key === "caught") { window.Stick?.shaken?.(); return; }
@@ -2379,8 +2471,17 @@ setTimeout(() => {
   // 5% she says once that the phone is about to switch off, because then she's about to stop working.
   battery.addEventListener("levelchange", () => {
     const pct = Math.round(battery.level * 100);
-    if (lastLevel !== null && !battery.charging && lastLevel > 5 && pct <= 5)
-      react("battery" + pct, "the phone's battery is at 5% and it will switch itself off soon. Tell him that once, plainly, in one short sentence", 120, true);
+    if (lastLevel !== null && !battery.charging && lastLevel > 5 && pct <= 5) {
+      if (settings.selfTalk) react("battery" + pct, "the phone's battery is at 5% and it will switch itself off soon. Tell him that once, plainly, in one short sentence", 120, true);
+      else {
+        // On the screen, not announced. Unless something of his is set to ring: then it's his alarm that's about to
+        // be lost, not her battery, and she says so once.
+        const due = (window.Quick?.reminders || []).filter(r => !r.kind || r.kind !== "darkly").length;
+        const line = due ? `Battery's at 5%, and you have ${due === 1 ? "something" : due + " things"} set to ring.` : "Battery at 5%.";
+        try { transcriptLine("bot", line); logEvent(due ? "said" : "auto", due ? { text: line, brain: "none (his alarm is at risk)" } : { detail: "battery at 5%: shown, not said" }); } catch {}
+        if (due) (async () => { try { for (let i = 0; i < 40 && (talking || busy); i++) await sleep(1500); await speak(line); window.lastSpokeAt = Date.now(); } catch {} })();   // (night or told to be quiet, this once: it's his alarm)
+      }
+    }
     lastLevel = pct;
   });
   lastLevel = Math.round(battery.level * 100);

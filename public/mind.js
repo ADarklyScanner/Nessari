@@ -139,7 +139,7 @@
     bright: { arousal: 0.1 }, offline: { irritation: 0.1 }, wave: { amusement: 0.15, boredom: -0.4 }, smile: { amusement: 0.2 },
     thumbup: { amusement: 0.2 }, thumbdown: { irritation: 0.1 }, ily: { amusement: 0.3 }
   };
-  function perceive(key, what, { base = 0.6, recoverMin = 10, important = false, source = "SAW", minutes = 0 } = {}) {
+  function perceive(key, what, { base = 0.6, recoverMin = 10, important = false, source = "SAW", minutes = 0, silent = false } = {}) {
     // A loud noise in the seconds after she says something is him reacting to it (a laugh at her joke got "That was
     // loud."), and a noise while she's talking is mostly herself. Neither is an event to remark on.
     if (/^(?:shout$|sound-)/.test(key) && ((typeof talking !== "undefined" && talking) || Date.now() - (window.lastSpokeAt || 0) < 8000)) {
@@ -155,6 +155,7 @@
 
     if (sal < P().faceThreshold) return { sal, acted: "nothing" };
     const dir = guessDir(key); if (dir) glance(dir[0], dir[1], 900 + sal * 1200);
+    if (silent) return { sal, acted: "face" };                      // (something her face and body show and she doesn't remark on)
 
     const p = P();
     const talkedRecently = nowMs() - lastSpontaneous < 45000;      // a speech budget: restraint
@@ -163,8 +164,11 @@
 
     // big enough to interrupt herself? (Not while the phone is hot: then only a reflex line or her face answers an
     // event, in speakUp, and stopping mid-sentence for a line that may not come isn't worth it.)
-    if (talking && sal > 0.75 && !(window.Power && Power.base >= 4)) resumeText = interruptSpeech();
-    if (!canSpeakUp()) return { sal, acted: "face" };
+    // And never in the half minute after he's said something: what she's saying then is her answer to him.
+    // And not at all when her manners say no: she'd be cut off mid-sentence for a line that then never comes.
+    if (window.Manners && !Manners.ok("react")) return { sal, acted: "face" };
+    if (talking && sal > 0.75 && !(window.Power && Power.base >= 4) && !(nowMs() < (window.answeringUntil || 0)) && !(busy && !busyIsAuto) && nowMs() - heardHimAt > 30000) resumeText = interruptSpeech();
+    if (!canSpeakUp()) { resumeText = null; return { sal, acted: "face" }; }
     lastSpontaneous = nowMs();
     const strength = sal > 0.85 ? "strongly" : sal > 0.7 ? "" : "mildly";
     const interrupted = resumeText ? " You were interrupted mid-sentence by this; react to it first." : "";
@@ -175,7 +179,7 @@
       });
     return { sal, acted: "speech" };
   }
-  let lastSpontaneous = 0;
+  let lastSpontaneous = 0, heardHimAt = 0;
 
   // touches feed state differently: pokes accumulate irritation that decays; pets reduce it
   function touch(kind, zone) {
@@ -319,7 +323,7 @@
     // it was crossed off, which only the online brain can do, so the small one kept coming back to it ("we still need
     // that place fixed") with no idea what it was about. On the small brain it's said once and let go.
     const due = activeLoops().filter(l => l.when === when && nowMs() - (l.saidAt || 0) > 6 * 3600000);
-    if (!due.length || !canSpeakUp()) return;
+    if (!due.length || !canSpeakUp() || (window.Manners && !Manners.ok("idle"))) return;   // (not counted as said if she may not say it)
     if (settings.chatter !== "brain" && status.local) return;         // (the small brain would be the one to say it: it waits for the big one)
     const l = due[0];
     lastSpontaneous = nowMs();
@@ -358,7 +362,7 @@
     if (r < 0.45) Face.gesture("nod"); else if (r < 0.7) Face.react?.("listen"); else if (r < 0.85) Face.gesture("double_blink");
   }
   function onUserSaid(text, conf) {
-    lastEngaged = nowMs(); if (sleepMode) wake("he talked");
+    lastEngaged = heardHimAt = nowMs(); if (sleepMode) wake("he talked");
     const name = (typeof personality !== "undefined" && personality?.name || "Nessari").toLowerCase();
     if (text.toLowerCase().includes(name)) { nudge({ alertness: 0.4, arousal: 0.15 }); Face.gesture("wide"); distractUntil = 0; }
     // what he says right after one of her own lines teaches her what he likes
@@ -419,11 +423,11 @@
   const RULES = `
 How you think and talk:
 - Say how you know things: "I saw", "I heard", "I think", "I'm not sure", "I didn't see that", "I wasn't looking". Never invent what you didn't perceive. "Can't see" (blocked/dark), "didn't see" (wasn't looking) and "saw but can't tell what it is" are different; say which.
-- If what he said looks garbled or makes no sense (speech recognition mistakes happen), say what you heard and check ("Wait, 'purple refrigerator'?").
+- If what he said is garbled past using (speech recognition mistakes happen), say what you heard in a few words ("'Purple refrigerator'?"). If you can tell what he meant, just act on it.
 - Resolve "that", "it", "the other one", "do that again" from the recent events and your last action. If he corrects himself ("actually, never mind"), drop the first half.
-- Restraint: you don't have to comment on everything. Silence is fine. Keep continuity with what you were just talking about.
+- Restraint: you don't have to comment on everything, and most things that happen around you need no comment at all. Silence is fine. Keep continuity with what you were just talking about.
 - When you see or are told where something is, use note_where. When he corrects what he calls something, use learn_name and use his word from then on. Unfinished business (a promise, an unanswered question, an interrupted game) goes in add_open_loop.
-- Your inner state changes slowly: an annoyance doesn't vanish because the next sentence arrived.`;
+- Your inner state changes slowly: an annoyance doesn't vanish because the next sentence arrived. It colours how you say things. It never gets in the way of doing what he asked, and you don't talk about it.`;
 
   // ---------------- daily compression: raw events → an episode summary ----------------
   // Every finished day's events file (events/<date>.jsonl) gets its episode page (episodes/<date>.md) once. Done
@@ -480,7 +484,7 @@ How you think and talk:
 
   // ---------------- wiring that doesn't need app.js changes ----------------
   window.addEventListener("online", () => setTimeout(() => triggerLoops("internet_back"), 6000));
-  window.addEventListener("offline", () => { if (busy) addLoop("your internet dropped while you were answering him; offer to finish", "internet_back", 2, "auto"); });
+  window.addEventListener("offline", () => { if (busy) addLoop("your internet dropped while you were answering him; give him the rest of that answer, if it still matters", "internet_back", 2, "auto"); });
   setTimeout(() => {
     if (typeof battery === "undefined" || !battery) return;
     battery.addEventListener("chargingchange", () => {
@@ -497,7 +501,7 @@ How you think and talk:
     window.Vision?.on?.("arrive", () => { wake("someone arrived"); setTimeout(() => triggerLoops("next_seen"), 2500); });
     window.Vision?.on?.("left", () => {
       Face.gesture("scan_room");                                    // search before giving up
-      if (lastQuestion && nowMs() - lastQuestion.t < 60000) addLoop(`you asked "${lastQuestion.text}" and he walked off before answering`, "next_seen", 6, "auto");
+      if (lastQuestion && nowMs() - lastQuestion.t < 60000 && window.Talk?.asking?.()) addLoop(`you asked "${lastQuestion.text}" and he walked off before answering`, "next_seen", 6, "auto");
     });
   }, 6000);
   setTimeout(() => consolidate().catch(() => {}), 20000);

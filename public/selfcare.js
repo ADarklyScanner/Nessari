@@ -90,7 +90,8 @@
     talking = false; Face.setTalking(false); speakingNow = []; try { resumeListening(); } catch {}
     Face.prim?.hold({ mouth: -0.2, mouthW: 0.5, browY: 0.2 }, 1200);
     window.Mind?.event("shushed", `he made you stop talking (${why})`, { source: "FELT", salience: 0.5 });
-    if (window.Mind) Mind.S.irritation = Math.min(1, Mind.S.irritation + 0.08);
+    if (window.Mind) Mind.S.irritation = Math.min(1, Mind.S.irritation + 0.02);
+    try { if (window.Variety) Variety.quietUntil = Math.max(Variety.quietUntil, Date.now() + 10 * 60000); } catch {}    // (stopped mid-sentence: no remarks of her own for ten minutes; what he scheduled is still said)
     return true;
   };
 
