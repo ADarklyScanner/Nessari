@@ -23,11 +23,17 @@
     })();
     return loading;
   }
+  let triedAt = 0, dirty = false;
   async function loadPeople() {
-    if (P._loaded) return; P._loaded = true;
-    try { const j = JSON.parse(await readFile(FILE)); if (Array.isArray(j)) P.people = j; } catch {}
+    if (P._loaded || now() - triedAt < 60000) return; triedAt = now();
+    // Only a file that isn't there yet counts as "nobody introduced". Any other trouble reading it means nothing is
+    // saved over it until a later read works (tried again after a minute), so the faces she knows can't be lost.
+    try { const j = await loadJson(FILE, []); if (Array.isArray(j)) P.people = j; P._loaded = true; }
+    catch (e) { P._loaded = false; logEvent("error", { where: FILE, detail: e.message }); }
   }
-  const save = () => writeFile(FILE, JSON.stringify(P.people)).catch(() => {});
+  const save = opt => { if (!P._loaded) return Promise.resolve(); dirty = false; return writeFile(FILE, JSON.stringify(P.people), opt).catch(() => {}); };
+  (window.flushers = window.flushers || []).push(() => { if (dirty) save({ keepalive: true }); });   // (page closing: the last "seen" times go out)
+  const round4 = print => print.map(x => +x.toFixed(4));          // (a face print to 4 decimals: as good a match, a third of the file)
   const dist = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) { const d = a[i] - b[i]; s += d * d; } return Math.sqrt(s); };
   const ago = t => { const m = Math.round((now() - t) / 60000); return m < 2 ? "moments ago" : m < 90 ? m + " minutes ago" : m < 2880 ? Math.round(m / 60) + " hours ago" : Math.round(m / 1440) + " days ago"; };
 
@@ -94,7 +100,8 @@
     if (away > 5 * 60000) { p.seen = (p.seen || 0) + 1; }
     const first = !lastGreeted[p.name] || away > 20 * 60000;
     const since = p.lastSeen ? ago(p.lastSeen) : "never before";
-    p.lastSeen = now(); save();
+    p.lastSeen = now();
+    if (away > 5 * 60000) save(); else dirty = true;              // (someone who's been here all along: no need to rewrite the file every look)
     window.Mind?.event("person", `you recognize ${p.name} (you last saw them ${since})`, { source: "SAW", conf: 0.9, salience: first ? 0.6 : 0.2 });
     if (first) {
       lastGreeted[p.name] = now();
@@ -120,8 +127,8 @@
     const prints = []; let tries = 0;
     while (prints.length < 5 && tries++ < 12) {                      // several looks, so one odd frame doesn't define them
       const f = (await P.scan(v, window.Vision?.faceBoxes))[0];
-      if (f && f.size > 0.08 && !prints.some(p => dist(p, f.print) < 0.12)) prints.push(f.print);
-      else if (f && f.size > 0.08 && prints.length && tries > 8) prints.push(f.print);
+      if (f && f.size > 0.08 && !prints.some(p => dist(p, f.print) < 0.12)) prints.push(round4(f.print));
+      else if (f && f.size > 0.08 && prints.length && tries > 8) prints.push(round4(f.print));
       await sleep(350);
     }
     if (!prints.length) return "FAILED: you don't see a face clearly. They should face you, in decent light, fairly close.";

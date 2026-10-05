@@ -7,14 +7,16 @@
   const T = window.Tags = { seen: {}, names: {}, enabled: true, available: !!window.AR };
   const FILE = "tags.json";
   const SIZE_CM = 5;                         // the printed black square is assumed to be 5 cm wide (set tagSizeCm in Settings data to change)
-  let detector = null, canvas = null, ctx = null, loaded = false;
+  let detector = null, canvas = null, ctx = null, loaded = false, triedAt = 0;
   const now = () => performance.now();
 
   async function load() {
-    if (loaded) return; loaded = true;
-    try { T.names = JSON.parse(await readFile(FILE)) || {}; } catch { T.names = {}; }
+    if (loaded || Date.now() - triedAt < 60000) return; triedAt = Date.now();
+    // no file yet means no names given yet; any other trouble reading it and nothing is saved over it (tried again in a minute)
+    try { T.names = (await loadJson(FILE, {})) || {}; loaded = true; }
+    catch (e) { T.names = {}; loaded = false; logEvent("error", { where: FILE, detail: e.message }); }
   }
-  const save = () => writeFile(FILE, JSON.stringify(T.names, null, 1)).catch(() => {});
+  const save = () => loaded ? writeFile(FILE, JSON.stringify(T.names, null, 1)).catch(() => {}) : Promise.resolve();
   const label = id => T.names[id]?.name ? `the "${T.names[id].name}" tag` : `tag number ${id} (no name yet)`;
 
   // Find tags in a video frame or image. Returns [{ id, x, y, size, cm, side }] (x,y in -1..1 of the picture; hers).
@@ -51,11 +53,15 @@
   };
   const whereOf = t => `${t.x < -0.33 ? "on your left" : t.x > 0.33 ? "on your right" : "straight ahead"}, about ${t.cm < 100 ? Math.round(t.cm / 5) * 5 + " cm" : (t.cm / 100).toFixed(1) + " m"} away`;
 
-  // Called about twice a second by the camera tracker.
+  // Called by the camera tracker. A scan reads a full-size frame, so: twice a second only while something moved in
+  // the last two seconds (a tag being held up, or carried past), otherwise one scan every ten seconds in case
+  // a tag is just sitting there.
   let lastScan = 0;
   T.tick = video => {
     if (!T.enabled || !window.AR || now() - lastScan < 700 * (window.Power?.slow || 1) || !video || video.readyState < 2) return;
     if (typeof settings !== "undefined" && settings.tags === false) return;
+    const movedAgo = typeof stillSince !== "undefined" ? Date.now() - stillSince : 0;        // stillSince: the camera tracker's "last movement seen" (app.js)
+    if (movedAgo > 2000 && now() - lastScan < 10000) return;
     lastScan = now(); load();
     const found = T.detect(video);
     const here = new Set();

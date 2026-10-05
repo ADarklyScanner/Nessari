@@ -124,7 +124,8 @@ addEventListener("pointerdown", () => { pokeAt = Date.now(); }, true);
 function attention() {
   const t = Date.now(), within = (x, ms) => x && t - x < ms;
   const inTalk = (typeof talking !== "undefined" && talking) || (typeof busy !== "undefined" && busy);
-  const heardAt = typeof hearState !== "undefined" ? hearState.lastHeardAt : 0, movedAt = typeof stillSince !== "undefined" ? stillSince : 0;
+  // Words that were for her, not any words: a TV talking all evening shouldn't keep the camera at full tilt.
+  const heardAt = typeof hearState !== "undefined" ? (hearState.lastForMeAt ?? hearState.lastHeardAt) : 0, movedAt = typeof stillSince !== "undefined" ? stillSince : 0;
   if (inTalk || within(handAt, 10000) || within(pokeAt, 15000) || within(heardAt, 20000) || within(window.lastSpokeAt, 20000) || within(faceFrom, 15000) || within(exprAt, 3000)) return "full";
   if (within(faceAt, 12000) || within(movedAt, 4000)) return "calm";
   return "rest";
@@ -132,7 +133,9 @@ function attention() {
 // The camera itself is paced to match: a camera streaming flat out is warm work even when nobody looks at the frames.
 let camRate = 0, camFor = null;
 function camPace(mode) {
-  const want = mode === "full" ? 15 : mode === "calm" ? 8 : 4;
+  let want = mode === "full" ? 15 : mode === "calm" ? 8 : 4;
+  // Hot, low, or the brain at work: the camera itself slows too, not just how often she looks at its frames.
+  const Pw = window.Power; if (Pw) { if (Pw.base >= 4) want = Math.min(want, 4); else if (Pw.slow > 1) want = Math.min(want, 8); }
   const track = typeof camStream !== "undefined" && camStream ? camStream.getVideoTracks()[0] : null;
   if (!track || (want === camRate && track === camFor)) return;
   camRate = want; camFor = track;
@@ -531,23 +534,33 @@ function onPose(r) {
 }
 
 // ---------------- scene memory: has she been here before? ----------------
-let scenes = null;
+let scenes = null, scenesLoaded = false, scenesTriedAt = 0, scenesDirty = false, scenesFlushedAt = 0;
+// scenes.json is only written when a place is added or named. The "seen again" counts just mark it as needing a
+// save, which goes out at most every 10 minutes (and when her page closes) instead of on every look around.
+const saveScenes = opt => { if (!scenesLoaded) return; scenesDirty = false; scenesFlushedAt = Date.now(); return writeFile("scenes.json", JSON.stringify(scenes), opt).catch(() => {}); };
+const flushScenes = opt => { if (scenesDirty) saveScenes(opt); };
+(window.flushers = window.flushers || []).push(() => flushScenes({ keepalive: true }));
 async function onScene(vec) {
   try {
-    if (!scenes) { try { scenes = JSON.parse(await readFile("scenes.json")); } catch { scenes = []; } }
+    if (!scenes || (!scenesLoaded && Date.now() - scenesTriedAt > 60000)) {      // (a failed read is tried again after a minute; until then nothing is saved over the file)
+      scenesTriedAt = Date.now();
+      try { const j = await loadJson("scenes.json", []); scenes = Array.isArray(j) ? j : []; scenesLoaded = true; }
+      catch (e) { if (!scenes) scenes = []; scenesLoaded = false; logEvent("error", { where: "scenes.json", detail: e.message }); }
+    }
     if (!vec?.length) return;
     const cos = (a, b) => { let d = 0, na = 0, nb = 0; for (let i = 0; i < a.length; i++) { d += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i]; } return d / (Math.sqrt(na * nb) || 1); };
     let best = -1, bi = -1; scenes.forEach((s, i) => { const c = cos(vec, s.v); if (c > best) { best = c; bi = i; } });
     V.sceneVec = vec;
-    if (best > 0.82) { scenes[bi].seen++; scenes[bi].t = Date.now(); if (V.place !== bi) { V.place = bi; }
+    if (best > 0.82) { scenes[bi].seen++; scenes[bi].t = Date.now(); scenesDirty = true; if (V.place !== bi) { V.place = bi; }
       const was = V.room; V.room = scenes[bi].name || null;
-      if (V.room && V.room !== was) window.Mind?.event("place", `you're in the ${V.room}`, { source: "SAW", conf: best, salience: 0.4 }); }
+      if (V.room && V.room !== was) window.Mind?.event("place", `you're in the ${V.room}`, { source: "SAW", conf: best, salience: 0.4 });
+      if (Date.now() - scenesFlushedAt > 600000) flushScenes(); }
     else {
       scenes.push({ v: vec, seen: 1, t: Date.now(), first: Date.now() }); scenes = scenes.slice(-60);
       if (scenes.length > 1) react("scene-new", "your view changed to a place you don't recognize (you were moved somewhere new, or the room changed a lot)", 5);
       V.place = scenes.length - 1; V.room = null;
+      saveScenes();                                            // (a new place: that one is worth saving right away)
     }
-    writeFile("scenes.json", JSON.stringify(scenes)).catch(() => {});
   } catch {}
 }
 
@@ -575,10 +588,16 @@ async function initAudio() {
     catch { V.hearing = false; return; }
   }
   V.hearing = true;
-  let lastSound = "", soundRun = 0, musicSince = 0, soundBusy = false;
+  let lastSound = "", soundRun = 0, musicSince = 0, soundBusy = false, soundN = 0;
   setInterval(async () => {
     if (soundBusy || !engine?.audio || !settings.ears || document.hidden) return;
+    const slow = window.Power?.slow || 1; if (slow > 1 && soundN++ % slow) return;        // hot, low or the brain at work: every slow-th second
     const s = Tricks.earsSamples?.(); if (!s) return;
+    // A quiet room has nothing to name: this second's level against the room's learned background (hearing.js's
+    // floor while she's listening, else the ears' own). At or near it, the sound model isn't asked.
+    let e = 0; const d = s.data; for (let i = 0; i < d.length; i += 4) e += d[i] * d[i]; const rms = Math.sqrt(e / (d.length / 4));
+    const floor = (window.Hearing?.active && window.Hearing.floor) || Tricks.earsLevel?.() || 0;
+    if (floor && rms < floor * 1.5) { V.sounds = []; if (lastSound) { lastSound = ""; soundRun = 0; } musicSince = 0; return; }
     soundBusy = true;
     let all; try { all = await engine.sound(s.data, s.rate); } catch { return; } finally { soundBusy = false; }
     const cats = (all || []).filter(c => c.score > 0.3);
@@ -644,7 +663,7 @@ V.nameRoom = async name => {
   const v = video(); if (!v) return "FAILED: your camera eyes are off.";
   try { const { res } = await engine.frame(v, now(), { embed: true }); if (res.embed) await onScene(res.embed); } catch {}
   if (V.place == null || !scenes?.[V.place]) return "FAILED: you couldn't get a good look at the room. Try again in a moment.";
-  scenes[V.place].name = name; V.room = name; await writeFile("scenes.json", JSON.stringify(scenes)).catch(() => {});
+  scenes[V.place].name = name; V.room = name; await saveScenes();
   return `Got it: this is the ${name}. You'll know it when you see it again, and you'll remember which room things were in. (Rooms look different from different spots, so he may need to tell you again from another angle.)`;
 };
 V.whichRoom = () => V.room ? `You're in the ${V.room}.` : (scenes || []).some(s => s.name) ? `You don't recognize this view as a room you know (you know: ${[...new Set(scenes.filter(s => s.name).map(s => s.name))].join(", ")}).` : "You don't know any rooms by name yet. He can tell you 'this is the kitchen'.";

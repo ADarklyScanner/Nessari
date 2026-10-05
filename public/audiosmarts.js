@@ -70,6 +70,10 @@
 
   // ---------------- the microphone feed ----------------
   let win = new Float32Array(0);
+  // Pitch is only worked out while something has asked for it (listen_pitch, hum_back, the match-the-note game):
+  // YIN on every block of sound, around the clock, was processor time (and heat) spent on a room nobody was singing in.
+  let wantPitchUntil = 0;
+  A.wantPitch = (ms = 5000) => { wantPitchUntil = Math.max(wantPitchUntil, now() + ms); };
   A.onAudio = (block, rate) => {
     if (!A.enabled) return;
     const selfNoise = (typeof talking !== "undefined" && talking) || window.Abilities?.isPlaying?.();
@@ -77,7 +81,7 @@
     const joined = new Float32Array(Math.min(4096, win.length + block.length));
     const keepOld = joined.length - block.length; if (keepOld > 0) joined.set(win.subarray(win.length - keepOld)); joined.set(block.subarray(Math.max(0, block.length - joined.length)), Math.max(0, keepOld));
     win = joined;
-    if (!selfNoise && win.length >= 2048) {
+    if (!selfNoise && win.length >= 2048 && now() < wantPitchUntil) {
       const seg = win.subarray(win.length - 2048);
       let e = 0; for (let i = 0; i < seg.length; i++) e += seg[i] * seg[i]; const rms = Math.sqrt(e / seg.length);
       const p = rms > 0.008 ? yin(seg, rate) : null;
@@ -90,17 +94,22 @@
     if (now() - lastBeatCalc > 1000 && (window.Power?.slow || 1) === 1) {
       lastBeatCalc = now();
       const b = A.wantBeat?.() === false ? null : findBeat();
-      if (b && b.conf > 0.3) { A.beat = b; beatLostAt = 0; window.Face?.prim?.beat(b.bpm, b.t0); }
-      else if (A.beat) { if (!beatLostAt) beatLostAt = now(); else if (now() - beatLostAt > 4000) { A.beat = null; window.Face?.prim?.beat(null); } }
+      if (b && b.conf > 0.3) { A.beat = b; beatLostAt = 0; window.Face?.prim?.beat(b.bpm, b.t0); kicksOn(true); }
+      else if (A.beat) { if (!beatLostAt) beatLostAt = now(); else if (now() - beatLostAt > 4000) { A.beat = null; window.Face?.prim?.beat(null); kicksOn(false); } }
     }
   };
   // she pulses to the beat only while music is actually being heard (vision.js's sound recognizer says so)
   A.wantBeat = () => !window.Vision?.hearing || (window.Vision.sounds || []).some(n => /music|instrument|guitar|piano|drum|singing/i.test(n));
-  setInterval(() => {                                              // a small kick of the mouth and body on every beat
-    const b = A.beat; if (!b || !window.Face) return;
-    const period = 60000 / b.bpm, since = (now() - b.t0) % period;
-    if (since < 60 && (typeof settings === "undefined" || settings.react !== false)) Face.kick();
-  }, 50);
+  // a small kick of the mouth and body on every beat: the timer only runs while a beat is actually known
+  let kickTimer = null;
+  function kicksOn(on) {
+    if (on && !kickTimer) kickTimer = setInterval(() => {
+      const b = A.beat; if (!b || !window.Face) return;
+      const period = 60000 / b.bpm, since = (now() - b.t0) % period;
+      if (since < 60 && (typeof settings === "undefined" || settings.react !== false)) Face.kick();
+    }, 50);
+    else if (!on && kickTimer) { clearInterval(kickTimer); kickTimer = null; }
+  }
 
   // ---------------- where did that sound come from? (needs two real microphones) ----------------
   // Phones have a microphone at each end. A sound nearer the top reaches the top microphone a fraction of a
@@ -130,15 +139,20 @@
     return sharp > 2.2 ? { lag: -lag, sharp } : null;
   }
   A.gccPhat = gccPhat;
-  A.stereo = { ok: null, checks: 0, same: 0, last: null };          // ok: true = two real microphones, false = only one
+  // ok: true = two real microphones, false = only one. The verdict is kept in her settings (stereoMics): her standing
+  // notes tell her brains what her ears are, and a verdict that only arrived after the first sounds of the day changed
+  // those notes once every page load (which made the offline brain read them all over again). The saved one is used
+  // from the first sound (her settings load after this file), and checked again once a day in case the ears changed.
+  A.stereo = { ok: null, checks: 0, same: 0, last: null };
   let prevRms = 0;
   A.onStereo = (L, R, rate) => {
-    if (!A.enabled || A.stereo.ok === false) return;
+    if (A.stereo.ok === null && !A.stereo.checks && typeof settings !== "undefined" && typeof settings.stereoMics === "boolean") A.stereo.ok = settings.stereoMics;
+    if (!A.enabled || (A.stereo.ok === false && A.stereo.checks >= 40)) return;
     let e = 0, diff = 0; for (let i = 0; i < L.length; i += 4) { e += L[i] * L[i]; const d = L[i] - R[i]; diff += d * d; }
     const rms = Math.sqrt(e / (L.length / 4));
     if (rms > 0.01 && A.stereo.checks < 40) {                       // are the two channels actually different microphones?
       A.stereo.checks++; if (diff < e * 0.001) A.stereo.same++;
-      if (A.stereo.checks === 40) A.stereo.ok = A.stereo.same < 30;
+      if (A.stereo.checks === 40) { A.stereo.ok = A.stereo.same < 30; try { if (typeof settings !== "undefined" && settings.stereoMics !== A.stereo.ok) { settings.stereoMics = A.stereo.ok; saveSettings(); } } catch {} }
     }
     const onset = rms > 0.03 && rms > prevRms * 1.8; prevRms = prevRms * 0.7 + rms * 0.3;
     if (!onset || A.stereo.ok !== true || (typeof talking !== "undefined" && talking) || window.Abilities?.isPlaying?.()) return;
@@ -164,6 +178,7 @@
   // What note is he making? Listens for up to `seconds`, returns the steadiest note.
   A.listenPitch = async (seconds = 3) => {
     const err = await needEars(); if (err) return err;
+    A.wantPitch(seconds * 1000 + 1000);
     const t0 = now(), seen = [];
     while (now() - t0 < seconds * 1000) { if (A.pitch) seen.push(A.pitch.midi); await sleep(60); if (seen.length >= 12 && now() - t0 > 1200) break; }
     if (seen.length < 4) return "No clear note heard. He should hold one steady sound (sing 'aaah', hum, whistle or play a note) near you.";
@@ -202,6 +217,7 @@
   A.humBack = async (seconds = 6, instrument = "flute") => {
     const err = await needEars(); if (err) return err;
     seconds = Math.max(2, Math.min(15, seconds || 6));
+    A.wantPitch(seconds * 1000 + 1500);
     window.Face?.setState("listening", true); window.Abilities?.sfx("beep"); await sleep(350);
     const start = now(); let lastVoiced = 0;
     while (now() - start < seconds * 1000) { if (A.pitch) lastVoiced = now(); if (lastVoiced && now() - lastVoiced > 1500 && now() - start > 2500) break; await sleep(80); }

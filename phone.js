@@ -199,7 +199,7 @@ const parseAction = t => { const m = String(t).match(/\{[\s\S]*\}/); try { retur
 const routinesFile = () => path.join(deps.dataDir || ".", "phone-routines.json");
 let routines = null;
 function loadRoutines() { if (!routines) { try { routines = JSON.parse(fs.readFileSync(routinesFile(), "utf8")); } catch { routines = []; } } return routines; }
-const saveRoutines = () => { try { fs.writeFileSync(routinesFile(), JSON.stringify(routines, null, 1)); } catch {} };
+const saveRoutines = () => { try { (deps.writeAtomic || fs.writeFileSync)(routinesFile(), JSON.stringify(routines, null, 1)); } catch {} };   // (whole or not at all)
 const goalKey = g => [...new Set(String(g).toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(w => w.length > 1 && !/^(the|an|and|to|for|me|my|please|can|you|on|in|it|up|phone)$/.test(w)))].sort();
 function findRoutine(goal) {
   const k = goalKey(goal); let best = null, bs = 0;

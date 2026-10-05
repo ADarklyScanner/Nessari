@@ -13,11 +13,15 @@
   let loaded = false;
 
   async function load() {
-    try { const j = JSON.parse(await readFile(FILE)); if (Array.isArray(j)) said = [...j, ...said].slice(-KEEP); } catch {}
-    loaded = true; loadLikes();
+    // no file yet is a fresh start; any other trouble reading it and nothing is saved over it (tried again in a minute)
+    try { const j = await loadJson(FILE, []); if (Array.isArray(j)) said = [...j, ...said].slice(-KEEP); loaded = true; }
+    catch (e) { loaded = false; logEvent("error", { where: FILE, detail: e.message }); setTimeout(load, 60000); }
+    loadLikes();
   }
   let saveT = null;
-  const save = () => { clearTimeout(saveT); saveT = setTimeout(() => writeFile(FILE, JSON.stringify(said.slice(-KEEP))).catch(() => {}), 1500); };
+  const put = opt => { clearTimeout(saveT); saveT = null; if (!loaded) return; return writeFile(FILE, JSON.stringify(said.slice(-KEEP)), opt).catch(() => {}); };
+  const save = () => { if (!loaded) return; clearTimeout(saveT); saveT = setTimeout(put, 1500); };
+  (window.flushers = window.flushers || []).push(() => { if (saveT) put({ keepalive: true }); });     // (the page is closing: anything waiting goes now)
 
   // ---------------- similarity ----------------
   const STOP = new Set(("a an the and or but so to of in on at for with is are was were be been it its it's i i'm im you you're your me my "

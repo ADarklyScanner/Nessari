@@ -141,7 +141,8 @@
 
   // ---- places ----
   let places = null;
-  const loadPlaces = async () => { if (!places) { try { places = JSON.parse(await readFile("places.json")); } catch { places = []; } } return places; };
+  // (no file yet: no places remembered; any other trouble reading it fails the request, so the list isn't saved over)
+  const loadPlaces = async () => { if (!places) { try { const j = await loadJson("places.json", []); places = Array.isArray(j) ? j : []; } catch (e) { logEvent("error", { where: "places.json", detail: e.message }); throw new Error("your list of places couldn't be read (" + e.message + ")"); } } return places; };
   const metres = (a, b) => { const R = 6371000, r = x => x * Math.PI / 180, dLat = r(b.lat - a.lat), dLon = r(b.lon - a.lon);
     const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLon / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
   async function here() { const r = await api("/api/hw/extra?what=location"); const l = r.result; if (!l || l.latitude == null) throw new Error("the phone didn't give a location (is Location on?)"); return { lat: l.latitude, lon: l.longitude, acc: l.accuracy || 100 }; }
@@ -282,6 +283,7 @@
     for (let i = 0; i < 3; i++) {
       const note = pick(["C4", "D4", "E4", "F4", "G4", "A4"]);
       await Abilities.play({ notes: note + "/1", tempo: 100, instrument: "flute", drums: "", vibrate: false }); await sleep(500);
+      A.wantPitch?.(5000);                                     // (pitch is only worked out while a game or tool asks for it)
       const seen = []; const t0 = now();
       while (now() - t0 < 4500) { if (A.pitch) seen.push(A.pitch.midi); await sleep(60); if (seen.length > 14) break; }
       if (seen.length < 4) { log.push(`${note}: no clear note from him`); await speak("I didn't hear a note."); continue; }
@@ -365,12 +367,28 @@
     [/what(?:'s| is) new|change ?log|what changed in you/i, () => ["read_changelog", {}]],
     [/open (?:the |my )?([\w ]{2,30}?)(?: app)?[.!]*$/i, m => ["open_app", { app: m[1].trim() }]]
   ];
+  // Only sentences shaped like a request count: a short one, or one where the request comes first (after her name,
+  // "hey", "please", "can you"). "I was telling my brother to play the song again" has "play" in it and is a story.
+  const FILLER = /^(?:hey|hi|ok|okay|yo|so|um|uh|please|can|could|would|will|you|just|now|and|then|also|nessari|robot)$/i;
+  const commandShaped = (t, m) => {
+    if (t.split(/\s+/).length <= 8) return true;
+    const name = String((typeof personality !== "undefined" && personality?.name) || "").toLowerCase().replace(/[^\w]/g, "");
+    const before = t.slice(0, m.index).split(/\s+/).map(w => w.replace(/[^\w']/g, "")).filter(w => w && !FILLER.test(w) && w.toLowerCase() !== name);
+    return before.length <= 3;
+  };
   E.offlineIntent = text => {
     const t = String(text || "").split("\n")[0].trim(); if (!t || t.startsWith("(")) return null;      // system notes aren't requests
-    for (const [re, make] of INTENTS) { const m = t.match(re); if (m) { try { const r = make(m); if (r) return { tool: r[0], input: r[1] }; } catch {} } }
+    for (const [re, make] of INTENTS) { const m = t.match(re); if (m && commandShaped(t, m)) { try { const r = make(m); if (r) return { tool: r[0], input: r[1] }; } catch {} } }
     return null;
   };
   E.intentCount = INTENTS.length;
+  // Two kinds of request, for both brains (ask() in app.js). DO: the tool does the thing, and what it says back is
+  // the answer; no brain needed. LOOK: the tool looks or reads and comes back with a sentence; said as it is when the
+  // offline brain would otherwise rephrase it (10 to 40 seconds for the same sentence) or the phone is warm, and
+  // handed to the online brain as a note when the phone is cool. Anything not listed is treated as LOOK.
+  const DO_TOOLS = new Set(["hands", "screen", "play_game", "do_trick", "play_song", "mirror_mode", "eye_mode", "take_photo", "open_app", "name_room", "note_where", "remember",
+    "remember_face", "forget_face", "remember_place", "name_tag", "learn_gesture", "learn_thing", "calibrate_ears", "hearing_test", "set_timer", "use_phone", "hum_back"]);
+  E.intentKind = tool => DO_TOOLS.has(tool) ? "do" : "look";
 
   // =============================== NFC tags ===============================
   // Tap a programmable NFC sticker to the back of the phone. Text like "nessari:trick:possessed" runs a command

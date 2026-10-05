@@ -157,6 +157,19 @@
     return out;
   }
 
+  // A result that must be said (how a game went, what a tool found). When the offline brain would be the one to
+  // put it in her words (10 to 40 seconds of full processor for the same sentence), or the phone is already warm,
+  // it's said as it is, with a touch of her manner (Talk.flavor). The online brain narrates it when the phone is cool.
+  async function tellResult(text, prompt, note) {
+    const online = status.online && (status.hasKey || status.geminiKeyCount > 0) && settings.brain !== "local";
+    const offlineWould = !online || (settings.chatter !== "brain" && status.local);
+    if (offlineWould || (window.Power && Power.base >= 2)) {
+      const line = window.Talk?.flavor ? Talk.flavor(personality, String(text)) : String(text);
+      transcriptLine("bot", line); logEvent("said", { text: line, brain: "none (a result, said as it is)" });
+      await speak(line); window.lastSpokeAt = Date.now(); return;
+    }
+    await ask(prompt, { quiet: true, auto: true, note, exact: true });
+  }
   async function runStep(st, ctx) {
     if (st.say) { await speak(String(st.say)); transcriptLine("bot", st.say); return; }
     if (st.mood) { setMood(st.mood); return; }
@@ -171,7 +184,7 @@
     if (st.morse) return await sendMorse(st.morse, st.flashlight);
     if (st.echo) return await echo(st.echo, st.effect);
     if (st.game) { const r = await playGame(st.game); if (ctx.fromTool) return r;       // a game played as a trick: she tells him how it went
-      await ask(`(system: the game you were playing just ended. Result: ${r} Tell him how it went, in character, one or two sentences.)`, { quiet: true, auto: true, note: "game result", exact: true }); return r; }
+      await tellResult(r, `(system: the game you were playing just ended. Result: ${r} Tell him how it went, in character, one or two sentences.)`, "game result"); return r; }
     if (st.hands != null) {                                     // something with her hands: a gesture name, or a number to show on her fingers
       const Hd = window.Hands; if (!Hd) return;
       const d = typeof st.hands === "number" ? Hd.count(st.hands) : Hd.gesture(st.hands);
@@ -188,7 +201,7 @@
       const out = await runTool(String(st.tool), st.input || {});
       const text = Array.isArray(out) ? "(done)" : String(out);
       if (ctx.fromTool) { ctx.theirPart.push(`You just used ${st.tool}: ${text.slice(0, 400)}. Tell him.`); return text; }
-      await ask(`(system: you're performing a trick. You just used ${String(st.tool).replace(/_/g, " ")} and got: ${text.slice(0, 500)} Tell him the result in character, one or two sentences.)`, { quiet: true, auto: true, note: "trick", exact: true });
+      await tellResult(text.replace(/^FAILED:\s*/, ""), `(system: you're performing a trick. You just used ${String(st.tool).replace(/_/g, " ")} and got: ${text.slice(0, 500)} Tell him the result in character, one or two sentences.)`, "trick");
       return text;
     }
     if (st.part || st.drive) {
@@ -347,31 +360,34 @@
       // keep the last ~1 second of raw sound for the sound classifier (vision.js)
       ears.ring = new Float32Array(Math.round(ears.ctx.sampleRate)); ears.ringPos = 0;
       const tap = ears.ctx.createScriptProcessor(4096, 2, 1);
-      tap.onaudioprocess = e => {
-        const d = e.inputBuffer.getChannelData(0), r = ears.ring;
-        for (let i = 0; i < d.length; i++) { r[ears.ringPos] = d[i]; ears.ringPos = (ears.ringPos + 1) % r.length; }
-        try { window.Hearing?.onAudio(d, ears.ctx.sampleRate); } catch {}
-        try { window.AudioSmarts?.onAudio(d, ears.ctx.sampleRate); } catch {}
-        try { if (e.inputBuffer.numberOfChannels > 1) window.AudioSmarts?.onStereo(d, e.inputBuffer.getChannelData(1), ears.ctx.sampleRate); } catch {}
-      };
-      const mute = ears.ctx.createGain(); mute.gain.value = 0;
-      src.connect(tap); tap.connect(mute); mute.connect(ears.ctx.destination);
-      const buf = new Float32Array(ears.an.fftSize);
-      ears.running = true; window.onMicResult?.(true);
-      ears.timer = setInterval(() => {
-        if (document.hidden) return;
-        ears.an.getFloatTimeDomainData(buf);
-        let sum = 0, peak = 0; for (const v of buf) { sum += v * v; peak = Math.max(peak, Math.abs(v)); }
-        const rms = Math.sqrt(sum / buf.length);
+      // Claps and shouts are worked out from the same raw blocks the microphone already delivers (every ~85 ms),
+      // 512 samples at a time, instead of a separate timer waking 40 times a second to peek at an analyser.
+      // The background level adapts at the same pace it did at 25 ms a peek, whatever the sample rate.
+      const SLICE = 512, baseKeep = Math.pow(0.995, (SLICE / ears.ctx.sampleRate * 1000) / 25);
+      const earsSlice = (d, from) => {
+        let sum = 0, peak = 0; const end = Math.min(d.length, from + SLICE);
+        for (let i = from; i < end; i++) { const v = d[i]; sum += v * v; const a = v < 0 ? -v : v; if (a > peak) peak = a; }
+        const rms = Math.sqrt(sum / (end - from));
         const quietSelf = !talking && !Abilities.isPlaying();
         // a clap: sudden sharp spike well above the room's background
         if (quietSelf && peak > 0.5 && rms > Math.max(0.12, ears.base * 6) && ears.prev < rms * 0.4) onClap(peak);
         // shouting: loud for over a second
         if (quietSelf && rms > Math.max(0.15, ears.base * 5)) { if (!ears.loudSince) ears.loudSince = Date.now(); else if (Date.now() - ears.loudSince > 1200) { ears.loudSince = 0; onShout(); } }
         else ears.loudSince = 0;
-        ears.base = ears.base * 0.995 + rms * 0.005;
+        ears.base = ears.base * baseKeep + rms * (1 - baseKeep);
         ears.prev = rms;
-      }, 25);
+      };
+      tap.onaudioprocess = e => {
+        const d = e.inputBuffer.getChannelData(0), r = ears.ring;
+        for (let i = 0; i < d.length; i++) { r[ears.ringPos] = d[i]; ears.ringPos = (ears.ringPos + 1) % r.length; }
+        try { if (!document.hidden) for (let at = 0; at < d.length; at += SLICE) earsSlice(d, at); } catch (err) { console.error(err); }
+        try { window.Hearing?.onAudio(d, ears.ctx.sampleRate); } catch {}
+        try { window.AudioSmarts?.onAudio(d, ears.ctx.sampleRate); } catch {}
+        try { if (e.inputBuffer.numberOfChannels > 1) window.AudioSmarts?.onStereo(d, e.inputBuffer.getChannelData(1), ears.ctx.sampleRate); } catch {}
+      };
+      const mute = ears.ctx.createGain(); mute.gain.value = 0;
+      src.connect(tap); tap.connect(mute); mute.connect(ears.ctx.destination);
+      ears.running = true; window.onMicResult?.(true);
       return true;
     } catch (e) { logEvent("error", { where: "ears", detail: e.message }); earsStop(); window.onMicResult?.(false, e); return false; }
   }
@@ -496,10 +512,16 @@
   }
 
   // ================= achievements + diary =================
-  let stats = {};
-  async function loadStats() { try { stats = JSON.parse(await readFile("stats.json")) || {}; } catch { stats = {}; } if (!stats.born) { stats.born = today(); saveStats(); } }
+  let stats = {}, statsLoaded = false;        // (not saved until the file has really been read: a hiccup must not wipe her record)
+  async function loadStats() {
+    try { stats = (await loadJson("stats.json", null)) || {}; statsLoaded = true; }
+    catch (e) { stats = {}; statsLoaded = false; logEvent("error", { where: "stats.json", detail: e.message }); return; }
+    if (!stats.born) { stats.born = today(); saveStats(); }
+  }
   let saveT = null;
-  const saveStats = () => { clearTimeout(saveT); saveT = setTimeout(() => writeFile("stats.json", JSON.stringify(stats, null, 2)).catch(() => {}), 1500); };
+  const putStats = opt => { clearTimeout(saveT); saveT = null; if (!statsLoaded) return; return writeFile("stats.json", JSON.stringify(stats, null, 2), opt).catch(() => {}); };
+  const saveStats = () => { if (!statsLoaded) return; clearTimeout(saveT); saveT = setTimeout(putStats, 1500); };
+  (window.flushers = window.flushers || []).push(() => { if (saveT) putStats({ keepalive: true }); });     // (the page is closing: anything waiting goes now)
   const MILESTONES = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000];
   const LABELS = { tricks: "tricks performed", songs: "songs played", games: "games played", claps: "claps heard", echoes: "echoes",
     codes: "codes scanned", staring_wins: "staring contests won", color_hunts: "color hunts", touch_tap: "pokes", touch_boop: "boops",
@@ -529,39 +551,46 @@
   }
 
   // ================= phone pose + network reactions =================
-  let poseState = { upside: false, tiltSide: 0, tiltSince: 0, pickedAt: 0, stillSince: Date.now() };
-  setInterval(() => {
+  let poseState = { upside: false, tiltSide: 0, tiltSince: 0, tiltTold: false, pickedAt: 0, stillSince: Date.now(), lastPose: "" };
+  // The lean to the side is worked out from gravity (app.js keeps `grav` and `pose` up to date). It used to be
+  // checked on a timer five times a second; now it runs when a motion sample changes the pose or the lean, once
+  // more a moment after a lean begins (to say so), and every two seconds as a fallback.
+  const leanOf = () => { const n = Math.hypot(grav.x, grav.y, grav.z) || 1, gx = grav.x / n, gy = grav.y / n; return pose !== "flat" && gy > 0.5 && Math.abs(gx) > 0.35 && Math.abs(gx) < 0.75 ? -Math.sign(gx) : 0; };
+  function poseCheck() {
     if (typeof pose === "undefined" || typeof grav === "undefined" || !grav) return;
     const upside = pose === "upside_down";
     if (upside && !poseState.upside) { Face.effect("dizzy", 3); react("upside", "you're being held upside down", 1); }
-    poseState.upside = upside;
+    poseState.upside = upside; poseState.lastPose = pose;
     // a lean to the side only counts while she's roughly standing (lying flat is not a tilt)
-    const n = Math.hypot(grav.x, grav.y, grav.z) || 1, gx = grav.x / n, gy = grav.y / n;
-    const side = pose !== "flat" && gy > 0.5 && Math.abs(gx) > 0.35 && Math.abs(gx) < 0.75 ? -Math.sign(gx) : 0;
-    if (side !== poseState.tiltSide) { poseState.tiltSide = side; poseState.tiltSince = Date.now(); }
-    else if (side && Date.now() - poseState.tiltSince > 1500 && Date.now() - poseState.tiltSince < 1700) {
+    const side = leanOf();
+    if (side !== poseState.tiltSide) { poseState.tiltSide = side; poseState.tiltSince = Date.now(); poseState.tiltTold = false; if (side) setTimeout(poseCheck, 1550); }
+    else if (side && !poseState.tiltTold && Date.now() - poseState.tiltSince > 1500) {
+      poseState.tiltTold = true;
       Face.gesture(side > 0 ? "look_right" : "look_left");
       if (Math.random() < 0.4) react("tilt", `you're being tilted to your ${side > 0 ? "right" : "left"}`, 3);
     }
-  }, 200);
-  window.addEventListener("devicemotion", e => {
-    const a = e.accelerationIncludingGravity; if (!a || a.x == null) return;
-    const g = Math.hypot(a.x, a.y, a.z);
+  }
+  setInterval(poseCheck, 2000);
+  // (one shared motion listener for the page, window.Motion in app.js, which loads after this file: subscribe once it's there)
+  const onMotion = fn => { const go = () => (window.Motion ? Motion.on(fn) : window.addEventListener("devicemotion", e => { const a = e.accelerationIncludingGravity; if (a && a.x != null) fn(e, Math.hypot(a.x, a.y, a.z)); })); document.readyState === "loading" ? addEventListener("DOMContentLoaded", go) : go(); };
+  onMotion((e, g) => {
     if (g > 30) { Face.gesture("startle"); react("impact", "you just took a hard hit or got dropped (big impact)", 1, true); }
     if (Math.abs(g - 9.8) > 3) { poseState.pickedAt = Date.now(); poseState.stillSince = Date.now(); }
     else if (poseState.pickedAt && Date.now() - poseState.stillSince > 3000 && Date.now() - poseState.pickedAt < 60000) {
       poseState.pickedAt = 0; if (Math.random() < 0.5) react("putdown", "you were just set back down after being carried around", 2);
     }
+    if (typeof pose !== "undefined" && typeof grav !== "undefined" && grav && (pose !== poseState.lastPose || leanOf() !== poseState.tiltSide)) poseCheck();
   });
   window.addEventListener("offline", () => { setMood("sad"); react("offline", "your internet just dropped; you're on your small offline brain now", 1, true); });
   window.addEventListener("online", () => { setMood("happy"); setTimeout(() => react("online", "your internet just came back; your big brain is back", 1), 4000); });
-  // dark room: dim her face a bit (lux from Termux:API sensors or the browser)
-  setInterval(() => {
+  // dark room: dim her face a bit (lux from Termux:API sensors or the browser). The reading only changes when the
+  // hardware is re-read, so app.js's refreshHw calls this (Tricks.nightDimCheck) off each result instead of a timer.
+  function nightDimCheck() {
     const name = typeof hw !== "undefined" && hw?.sensors && Object.keys(hw.sensors).find(n => /light/i.test(n) && !/proximity/i.test(n));
     const lux = name ? hw.sensors[name][0] : (typeof light !== "undefined" ? light : null);
     if (lux == null) return;
     Face.setNightDim(lux < 2 ? 0.45 : lux < 10 ? 0.25 : 0);
-  }, 3000);
+  }
 
   // ignored for a long time in the daytime: visibly bored
   setInterval(() => {
@@ -597,15 +626,33 @@
 
   // ================= who she is: changing personality =================
   // Swipe all the way across her face for the next one, or say "be Gus", "switch to Sparky", "bring back Nessari".
-  // Whoever she was is kept in personalities/<name>.json, so anything changed about them is still there next time.
+  // Whoever she was is kept in personalities/<save>.json (keyed by her save, so a renamed personality is still
+  // one personality), so anything changed about them is still there next time.
   const cast = () => Object.values(PRESETS);
+  // The kept personality that answers to a name: by its save key first (the owner of that save, whatever it's
+  // called now), then by its current name. Looks at the file named for it first, then at the rest of the folder.
+  async function keptPersona(want) {
+    const fits = q => q && q.name && (saveKeyOf(q) === want || slugOf(q.name) === want);
+    try { const q = JSON.parse(await readFile(`personalities/${want}.json`)); if (fits(q)) return q; } catch {}
+    let byName = null;
+    try {
+      for (const it of (await api("/api/files?path=personalities")).items || []) {
+        if (it.dir || !/\.json$/.test(it.name)) continue;
+        let q = null; try { q = JSON.parse(await readFile("personalities/" + it.name)); } catch {}
+        if (!fits(q)) continue;
+        if (saveKeyOf(q) === want) return q;
+        byName = byName || q;
+      }
+    } catch {}
+    return byName;
+  }
   async function becomePersona(name) {
-    const preset = cast().find(p => slugOf(p.name) === slugOf(name));
-    if (slugOf(personality.name) === slugOf(name)) return personality.name;
-    let p = null; try { p = JSON.parse(await readFile(`personalities/${slugOf(name)}.json`)); } catch {}
-    if (!p && preset) p = structuredClone(preset);
+    const want = slugOf(name), preset = cast().find(p => slugOf(p.name) === want);
+    if (slugOf(personality.name) === want || saveKeyOf(personality) === want) return personality.name;     // (already her, under this name or an earlier one)
+    let p = await keptPersona(want);
+    if (!p && preset) p = structuredClone(preset);           // (a preset whose save is owned by a renamed personality was found above, not cloned afresh)
     if (!p) return "";
-    try { await writeFile(`personalities/${slugOf(personality.name)}.json`, JSON.stringify(personality, null, 2)); } catch {}
+    try { await writeFile(`personalities/${saveKeyOf(personality)}.json`, JSON.stringify(personality, null, 2)); } catch {}
     personality = p;
     await savePersonality();
     try { if (!$("#tab-persona").hidden) renderPersonaForm(); } catch {}
@@ -652,7 +699,16 @@
     if (!seen) return;                                         // fresh install: don't announce
     const section = r.text.slice(m.index).split(/\n## /)[0].slice(0, 2500);
     diary(`got updated to ${version}`);
-    setTimeout(() => speakUp(`(system: you just got updated. Here's your changelog entry:\n${section}\nTell him, excitedly but briefly, the two or three coolest new things you can do now.)`, "updated"), 9000);
+    // The offline brain reads slowly: it gets the first lines of the entry (600 characters), the online brain the lot.
+    // Right after a restart the phone may be hot; the announcement then waits (a minute at a time, up to half an hour).
+    let tries = 0;
+    const tell = () => {
+      if (window.Power && Power.base >= 4 && tries++ < 30) return setTimeout(tell, 60000);
+      const small = (settings.chatter !== "brain" && status.local) || !(status.online && (status.hasKey || status.geminiKeyCount > 0));
+      const entry = small ? section.slice(0, 600).replace(/\n[^\n]*$/, "") : section;
+      speakUp(`(system: you just got updated. Here's your changelog entry:\n${entry}\nTell him, excitedly but briefly, the two or three coolest new things you can do now.)`, "updated", "updated", "idle");
+    };
+    setTimeout(tell, 9000);
   }
 
   // ================= tools for her brain =================
@@ -751,6 +807,7 @@
     tools: TOOLS, handles: n => NAMES.has(n), run, runTrick, list: () => Object.keys(all()), all, registerGame, onCode, playGame,
     // the last second of sound, oldest first (null if her ears are off or she's making noise herself)
     earsLevel: () => ears.running ? ears.base : null,          // the room's background sound level
+    nightDimCheck,                                             // dim her face in a dark room (app.js calls it off each hardware reading)
     earsSamples() {
       if (!ears.running || !ears.ring || talking || Abilities.isPlaying()) return null;
       const r = ears.ring, out = new Float32Array(r.length);

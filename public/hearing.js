@@ -150,10 +150,14 @@
     try {
       const name = (typeof personality !== "undefined" && personality?.name) || "";
       const hear = async bl => {
-        const r = await fetch("/api/hear" + (name ? "?name=" + encodeURIComponent(name) : ""), { method: "POST", headers: { "content-type": "audio/wav" }, body: toWav(bl, inRate) });
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(j.error || "hearing failed (" + r.status + ")");
-        H.lastMs = (H.lastMs || 0) + (j.ms || 0); return (j.text || "").trim();
+        // Whisper shares the processor with her face and eyes, same as the brain: tell them to ease off while it works.
+        try { window.brainBusy?.(true); } catch {}
+        try {
+          const r = await fetch("/api/hear" + (name ? "?name=" + encodeURIComponent(name) : ""), { method: "POST", headers: { "content-type": "audio/wav" }, body: toWav(bl, inRate) });
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(j.error || "hearing failed (" + r.status + ")");
+          H.lastMs = (H.lastMs || 0) + (j.ms || 0); return (j.text || "").trim();
+        } finally { try { window.brainBusy?.(false); } catch {} }
       };
       H.lastMs = 0;
       // A long stretch of talk that only her name could make hers (a video, the TV, a conversation across the room):

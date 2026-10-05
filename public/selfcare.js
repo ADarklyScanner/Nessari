@@ -9,7 +9,8 @@
   const now = () => Date.now();
   // slow: how much less often her senses run (1 = full speed). Hot phone or low battery raises it; so does her
   // offline brain being at work (thinking > 0), because eyes and brain share one processor and the brain should win.
-  const P = window.Power = { level: "normal", base: 1, thinking: 0, get slow() { return Math.max(this.base, this.thinking > 0 ? 4 : 1); }, runtime: "", why: "" };
+  // coolSince: when she last came back down out of saver/critical (0 = never been hot). Warm-ups wait 5 minutes after it.
+  const P = window.Power = { level: "normal", base: 1, thinking: 0, get slow() { return Math.max(this.base, this.thinking > 0 ? 4 : 1); }, runtime: "", why: "", coolSince: 0 };
   // warm: she quietly eases off before the phone gets hot, instead of running flat out until it is.
   const SLOW = { normal: 1, warm: 2, saver: 4, critical: 8 };
 
@@ -20,15 +21,20 @@
     const temp = h?.battery?.temperature ?? null;      // battery temperature is the honest "is the phone hot" number
     const low = b && !b.charging ? b.level : 1;
     const thermal = h?.battery?.thermal ?? 0;          // Android's own verdict, in her app (0 fine, 2 moderate, 3 severe, more is worse)
+    // Sticky when hot: once she's in saver she stays there until the phone is below 40 (critical until below 43), so she
+    // doesn't flip between the face and the stick figure every ten seconds around the line (each swap costs the brain a prompt re-read).
+    const hotNow = SLOW[P.level] >= SLOW.saver;
+    const critT = P.level === "critical" ? 43 : 45, saverT = hotNow ? 40 : 42;
     let level = "normal", why = "";
-    if ((temp != null && temp >= 45) || thermal >= 3) { level = "critical"; why = `the phone is very hot (${temp != null ? temp.toFixed(0) + "°C" : "Android says so"})`; }
+    if ((temp != null && temp >= critT) || thermal >= 3) { level = "critical"; why = `the phone is very hot (${temp != null ? temp.toFixed(0) + "°C" : "Android says so"})`; }
     else if (low <= 0.08) { level = "critical"; why = "the battery is nearly empty"; }
-    else if ((temp != null && temp >= 42) || thermal >= 2) { level = "saver"; why = `the phone is getting hot (${temp != null ? temp.toFixed(0) + "°C" : "Android says so"})`; }
+    else if ((temp != null && temp >= saverT) || thermal >= 2) { level = "saver"; why = `the phone is getting hot (${temp != null ? temp.toFixed(0) + "°C" : "Android says so"})`; }
     else if (low <= 0.2) { level = "saver"; why = "the battery is getting low"; }
     else if (temp != null && temp >= (P.level === "normal" ? 39 : 37.5)) { level = "warm"; why = `the phone is warm (${temp.toFixed(0)}°C)`; }   // (eases back to normal only once it's properly cooler)
     if (level !== P.level) {
       const worse = SLOW[level] > SLOW[P.level];
       const quiet = level === "warm" || (P.level === "warm" && level === "normal");     // easing off a little isn't worth an announcement
+      if (hotNow && SLOW[level] < SLOW.saver) P.coolSince = now();                      // just came back down: warm-ups wait a while after this
       P.level = level; P.base = SLOW[level]; P.why = why;
       try { window.Face?.fps?.(P.base >= 4 ? 15 : P.base >= 2 ? 20 : 30); } catch {}
       try { if (temp != null || thermal) window.Stick?.auto(P.base >= 4 && /hot/.test(why)); } catch {}   // hot: the stick figure takes over from the full face

@@ -159,7 +159,9 @@ function newsState() {
   if (!news) { try { news = JSON.parse(fs.readFileSync(newsFile(), "utf8")); } catch { news = {}; } news = { on: true, init: false, seen: [], closeDay: "", ...news }; }
   return news;
 }
-const saveNews = () => { try { fs.writeFileSync(newsFile(), JSON.stringify(news)); } catch {} };
+// (written whole-or-not-at-all, and only when something in it changed: most market checks find nothing new)
+let lastNewsJson = null;
+const saveNews = () => { try { const j = JSON.stringify(news); if (j === lastNewsJson) return; (deps.writeAtomic || fs.writeFileSync)(newsFile(), j); lastNewsJson = j; } catch {} };
 // New York's clock, whatever this phone's is set to
 export function nyNow(d = new Date()) {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "2-digit", minute: "2-digit", year: "numeric", month: "2-digit", day: "2-digit", hourCycle: "h23" }).formatToParts(d).map(x => [x.type, x.value]));

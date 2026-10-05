@@ -188,7 +188,10 @@
 
   // ---------------- free fall: eyes shut on the way down, wide open after ----------------
   let fallSince = 0, falling = false;
-  window.addEventListener("devicemotion", e => {
+  // (through the page's one shared motion listener, window.Motion in app.js, which loads after this file; a big jolt,
+  // and weightlessness is one, is passed on at once, so a fall is still caught within a tenth of a second)
+  const onMotion = fn => { const go = () => (window.Motion ? Motion.on(fn) : window.addEventListener("devicemotion", fn)); document.readyState === "loading" ? addEventListener("DOMContentLoaded", go) : go(); };
+  onMotion(e => {
     const a = e.accelerationIncludingGravity; if (!a || a.x == null || !B.enabled) return;
     const g = Math.hypot(a.x, a.y, a.z);
     if (g < 2.5) {                                           // nearly weightless = falling (or thrown)
@@ -352,6 +355,9 @@
   B.stopAll = () => { timers.forEach(clearTimeout); timers.clear(); P().chew(false); };
   B.describe = () => B.log.slice(-12).map(l => l.name + (l.detail ? ` (${l.detail})` : "")).join(", ") || "nothing yet";
 
-  const start = () => { if (!window.Face?.prim) return setTimeout(start, 200); boot(); setInterval(tone, 300); hookVision(); setTimeout(hookVision, 3000); setTimeout(hookVision, 15000); };
+  // the eye tone rides the page heartbeat (window.Beat in app.js, which loads after this file): every 300 ms while
+  // something is happening, once a second when nothing is, which is also when the tone isn't changing
+  const toneOnBeat = () => { const go = () => (window.Beat ? Beat.every(300, tone) : setInterval(tone, 300)); document.readyState === "loading" ? addEventListener("DOMContentLoaded", go) : go(); };
+  const start = () => { if (!window.Face?.prim) return setTimeout(start, 200); boot(); toneOnBeat(); hookVision(); setTimeout(hookVision, 3000); setTimeout(hookVision, 15000); };
   start();
 })();

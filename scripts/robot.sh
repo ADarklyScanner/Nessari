@@ -20,6 +20,8 @@ if pgrep -f "node $DIR/server.js" >/dev/null; then
   echo "Brain server already running."
 else
   # runs inside a loop that restarts it if it ever crashes
+  # (a log over 5 MB is set aside as server.log.1, one previous kept, so the live one stays small)
+  [ -n "$(find "$LOGS/server.log" -size +5M 2>/dev/null)" ] && mv -f "$LOGS/server.log" "$LOGS/server.log.1"
   nohup bash "$DIR/server-loop.sh" >> "$LOGS/server.log" 2>&1 &
   sleep 2
 fi

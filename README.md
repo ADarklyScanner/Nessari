@@ -428,6 +428,9 @@ Part types:
 - `servo`: an action is an angle (`90`) or a move sequence (`[[160,300],[40,300]]`)
 - `switch`: `{"on":1,"off":0}`
 
+## How she keeps cool
+Heat is the limit on this phone, so everything that costs processor is paced. One signal, "is she free?", gates every brain call she starts herself (read-aheads, her notes, speaking up): not while she's answering, talking, looking something up, hearing a sentence, or already thinking, and never above 42°C. Her own hearing counts as thinking. The offline brain's standing notes are kept byte-stable (the body description is fixed; the current look and new notes ride along in her senses) so it reuses what it has read instead of re-reading 45 seconds' worth. Her face wakes only at its own frame rate and slows when nobody is there; the camera, tracker, sound classifier and figure pastimes slow with the phone and with absence; polling of her server slows to once a minute when nobody is about. Above 42°C she drops to the stick figure and stays there until below 40.
+
 ## Files
 
 Everything that belongs to her is in `~/robot/data`:
@@ -435,6 +438,13 @@ Everything that belongs to her is in `~/robot/data`:
 - `memory.md`: what Nessari has remembered; `memories/<name>.md` for each other personality
 - `conversations/<name>.json`, `talk.json` and `talk/<name>.json`: each personality's conversation and what it has asked
 - `old-saves/`: saves that were started over
+- `personalities/<key>.json`: each personality as last left, keyed by its save
+- `logs/robot-log.jsonl`: what she did (rotated monthly or at 5 MB into `logs/robot-log-YYYY-MM.jsonl`)
+- `world.json`, `people.json`, `scenes.json`, `shown-things.json`, `gestures.json`, `tags.json`: what she knows about the house and the people in it (shared by all personalities)
+- `events/`, `episodes/`, `diary/`: her day, by date
+- `watch/`: room-watch sessions and their pictures
+- `settings.json`: her settings (mirrored in the page)
+Every state file is written beside itself and renamed into place, so a crash mid-write can't leave it empty.
 - `body.json`: her parts
 - `config.json`: model settings
 - `logs/`: everything she heard, said and did

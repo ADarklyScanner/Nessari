@@ -911,8 +911,8 @@
     puppy: (n, lively) => /read|coffee|watch|neck|umbrella|hips|tap_foot/.test(n) ? 0.15 : lively || /butterfly|chase_tail|cat|plane|balloon|pant|beg/.test(n) ? 2.5 : 1,
     robot: (n, lively) => /sneeze|yawn|coffee|bubblegum|nap|scratch|stretch|hum/.test(n) ? 0 : /robot_dance|scan|recharge/.test(n) ? 3.5 : /look_around|watch/.test(n) ? 2 : 1
   };
-  function weightOf(name, smallOnly) {
-    const a = ACTS[name]; if (!a || a.hidden || lately.includes(name) || (smallOnly && !a.small)) return 0;
+  function weightOf(name, smallOnly) {                   // smallOnly: true = the small things only; "calm" = small or calm (reading, a nap) ones
+    const a = ACTS[name]; if (!a || a.hidden || lately.includes(name) || (smallOnly && !a.small && !(smallOnly === "calm" && a.calm))) return 0;
     const kn = kindName(); if (a.only && a.only !== kn) return 0;
     const h = new Date().getHours(), night = h >= 22 || h < 6, morning = h >= 6 && h < 10, lively = LIVELY.test(name);
     let w = a.small ? 1.5 : 1;
@@ -947,9 +947,19 @@
   };
   // how long she stands still before the next one
   const hot = () => !!(window.Power && Power.base >= 4), warm = () => window.Power?.level === "warm";
+  // Nobody about (mind.js's presence score has been low for over five minutes): she waits six times longer between
+  // pastimes and does only the small, calm ones. A figure performing for an empty room was heat for nothing.
+  let aloneSince = 0, aloneGap = false;
+  const alone = () => {
+    const p = window.Mind?.presenceScore?.(); if (p == null) return false;
+    if (p >= 0.5) { aloneSince = 0; return false; }
+    if (!aloneSince) aloneSince = Date.now();
+    return Date.now() - aloneSince > 5 * 60000;
+  };
   const nextGap = () => {
     const busy = !(typeof settings !== "undefined" && settings.lightBusy === false);
-    return KINDS[kindName()].pace * (hot() ? 40000 + Math.random() * 50000 : !busy ? 18000 + Math.random() * 34000 : warm() ? 6000 + Math.random() * 9000 : 2500 + Math.random() * 5500);
+    aloneGap = alone();
+    return (aloneGap ? 6 : 1) * KINDS[kindName()].pace * (hot() ? 40000 + Math.random() * 50000 : !busy ? 18000 + Math.random() * 34000 : warm() ? 6000 + Math.random() * 9000 : 2500 + Math.random() * 5500);
   };
   // ---------- being touched ----------
   // What a finger is on. Small things first (an eye, the nose, a hand), then limbs, then the head and the trunk.
@@ -1020,8 +1030,9 @@
     if (gest || st.talking || st.thinking || falling) lastBusy = t;
     else if (t - lastBusy > idleGap && !st.listening && !(typeof settings !== "undefined" && settings.lightIdle === false)) {
       lastBusy = t; idleGap = nextGap();
-      S.idle("", hot());
+      S.idle("", hot() ? true : aloneGap ? "calm" : false);   // (hot: small things only; alone: small or calm things)
     }
+    else if (aloneGap && (t - lastBusy) > 1000 && !alone()) { aloneGap = false; idleGap /= 6; }   // someone's back: don't make them wait out the long gap
     // the phone got a knock or a shake: she loses her footing for a moment
     // (a nudge sends her a step that way; a hard one sits her down; shaken again and again, she's dizzy)
     if (S.jolt && t - joltAt > 1400 && (!gest || gest.idle) && !falling) {

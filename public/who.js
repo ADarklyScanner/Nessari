@@ -24,7 +24,8 @@
     try {
       for (const it of (await api("/api/files?path=personalities")).items || []) {
         if (it.dir || !/\.json$/.test(it.name)) continue;
-        try { const p = JSON.parse(await readFile("personalities/" + it.name)); if (p?.name && slugOf(p.name) + ".json" === it.name) out.set(saveKeyOf(p), { slug: saveKeyOf(p), name: p.name, figure: figureOf(p) }); } catch {}
+        // (a kept personality is filed under its save key; older copies were filed under the name, and still count)
+        try { const p = JSON.parse(await readFile("personalities/" + it.name)); if (p?.name && (saveKeyOf(p) + ".json" === it.name || slugOf(p.name) + ".json" === it.name)) out.set(saveKeyOf(p), { slug: saveKeyOf(p), name: p.name, figure: figureOf(p) }); } catch {}
       }
     } catch {}
     out.set(me, { slug: me, name: personality.name, figure: figureOf(personality), now: true });
@@ -42,14 +43,17 @@
 
   // Putting a save away and starting that personality fresh.
   W.startOver = async r => {
-    const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
-    const files = [memPath(r.slug), convPath(r.slug), Talk.fileOf(r.slug)];
-    for (const f of files) {
-      let old = ""; try { old = await readFile(f); } catch {}
-      if (old.trim() && !/^(?:\[\]|\{\})$/.test(old.trim())) await writeFile(`old-saves/${r.slug}-${stamp}/${f.split("/").pop()}`, old).catch(() => {});
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");        // (to the second, so two in one minute don't share a folder)
+    // The copies go under fixed names. For everyone but Nessari the conversation file and the talk file are both
+    // called <slug>.json, so keeping the original names would have had one copy written over the other.
+    const files = [[memPath(r.slug), "memory.md"], [convPath(r.slug), "conversation.json"], [Talk.fileOf(r.slug), "talk.json"]];
+    for (const [f, keepAs] of files) {
+      // a file that isn't there is fine; one that couldn't be read is not put away, so the save is left as it is
+      let old = ""; try { old = await readFile(f); } catch (e) { if (e?.status !== 404) { logEvent("error", { where: "start over", detail: `${f} couldn't be read, so nothing was started over: ${e.message}` }); return; } }
+      if (old.trim() && !/^(?:\[\]|\{\})$/.test(old.trim())) { try { await writeFile(`old-saves/${r.slug}-${stamp}/${keepAs}`, old); } catch (e) { logEvent("error", { where: "start over", detail: `the copy of ${f} couldn't be put away, so nothing was started over: ${e.message}` }); return; } }
     }
     if (r.now) await clearSave();
-    else { await writeFile(files[0], ""); await writeFile(files[1], "[]"); await writeFile(files[2], "{}"); }
+    else { await writeFile(files[0][0], ""); await writeFile(files[1][0], "[]"); await writeFile(files[2][0], "{}"); }
     try { window.Mind?.dropLoops?.(r.slug); } catch {}
   };
 

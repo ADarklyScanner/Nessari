@@ -48,15 +48,32 @@ function lanIPs() {
 function readJson(file, fallback) {
   try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; }
 }
+// Writing one of her files so it is never half-written: the new copy goes to a hidden .<name>.tmp next to it,
+// is pushed all the way to the flash, then takes the file's place in one step. If the phone dies mid-write, the
+// old file is still whole (the dot in front keeps the leftover out of the file listings).
+export function writeAtomic(file, data) {
+  const tmp = path.join(path.dirname(file), "." + path.basename(file) + ".tmp");
+  const fd = fs.openSync(tmp, "w");
+  try { fs.writeFileSync(fd, data); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  fs.renameSync(tmp, file);
+}
 
+// config.json is asked for many times a second in places; it's re-read only when the file has actually changed
+// (a stat is far cheaper than reading and parsing it every time). Edits made outside the server still show up.
+let configCache = { mtime: -1, value: null };
 function config() {
-  return {
-    port: 3000,
-    claudeModel: "claude-sonnet-5-5",
-    localUrl: "http://127.0.0.1:8080",
-    whisperUrl: "http://127.0.0.1:8081",
-    ...readJson(path.join(DATA, "config.json"), {})
-  };
+  const file = path.join(DATA, "config.json");
+  let mtime = 0; try { mtime = fs.statSync(file).mtimeMs; } catch {}
+  if (!configCache.value || mtime !== configCache.mtime) {
+    configCache = { mtime, value: {
+      port: 3000,
+      claudeModel: "claude-sonnet-5-5",
+      localUrl: "http://127.0.0.1:8080",
+      whisperUrl: "http://127.0.0.1:8081",
+      ...readJson(file, {})
+    } };
+  }
+  return { ...configCache.value };
 }
 
 // Keys live in ~/.robot-key, one per line. Line 1 is the main key; the rest are backups,
@@ -135,12 +152,39 @@ function log(entry) {
   } catch {}
 }
 
+// The last n lines, read from the end of the file (only its last 256 KB), so a big log doesn't get read whole each time.
 function tailLog(n) {
   try {
-    const lines = fs.readFileSync(LOG_FILE, "utf8").trim().split("\n");
+    const size = fs.statSync(LOG_FILE).size, take = Math.min(size, 256 * 1024), buf = Buffer.alloc(take);
+    const fd = fs.openSync(LOG_FILE, "r");
+    try { fs.readSync(fd, buf, 0, take, size - take); } finally { fs.closeSync(fd); }
+    let text = buf.toString("utf8");
+    if (take < size) text = text.slice(text.indexOf("\n") + 1);        // (the first line is likely a partial one)
+    const lines = text.trim().split("\n");
     return lines.slice(-n).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
   } catch { return []; }
 }
+// Nothing in the log is thrown away, but the live file is kept small: when it is over 5 MB, or was last written in
+// an earlier month, it is renamed logs/robot-log-YYYY-MM.jsonl (-2, -3... if that name is taken) and a fresh one
+// starts under the usual name, so every script that reads robot-log.jsonl keeps working. Checked at start and daily.
+function rotateLog(file = LOG_FILE, maxBytes = 5 * 1024 * 1024) {
+  try {
+    const st = fs.statSync(file, { throwIfNoEntry: false }); if (!st || !st.size) return;
+    const month = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const was = month(st.mtime);
+    if (st.size <= maxBytes && was === month(new Date())) return;
+    const ext = path.extname(file), base = path.join(path.dirname(file), path.basename(file, ext) + "-" + was);
+    let to = base + ext; for (let i = 2; fs.existsSync(to); i++) to = `${base}-${i}${ext}`;
+    fs.renameSync(file, to);
+    log({ kind: "boot", detail: `log put away as ${path.basename(to)} (${(st.size / 1048576).toFixed(1)} MB); starting a fresh one` });
+  } catch {}
+}
+rotateLog();
+setInterval(rotateLog, 24 * 3600 * 1000).unref?.();
+
+// The files her page saves on its own all day (conversations, notes about him, what she's seen...): writing one is
+// not news, so it gets no log line. Deletes and his own edits in the Files tab still do.
+const ROUTINE_FILE = /^\/?(?:conversations\/|talk\/|talk\.json$|memories\/|memory\.md$|events\/|scenes\.json$|people\.json$|said-recently\.json$|world\.json$|stats\.json$|settings\.json$|reminders\.json$|darkly-news\.json$)/;
 
 // Keep every file operation inside the data folder.
 function safePath(rel) {
@@ -172,8 +216,10 @@ async function timedFetch(url, opts = {}, ms = 60000) {
 
 let onlineCache = { at: 0, ok: false };
 const markOffline = () => { onlineCache = { at: Date.now(), ok: false }; };
+// Believed for a minute while the internet is fine (a failed request marks it offline at once, see timedFetch);
+// re-checked every 15 seconds while it's down, so she notices it coming back.
 async function checkOnline() {
-  if (Date.now() - onlineCache.at < 15000) return onlineCache.ok;
+  if (Date.now() - onlineCache.at < (onlineCache.ok ? 60000 : 15000)) return onlineCache.ok;
   let ok = false;
   try { const r = await timedFetch("https://api.anthropic.com/v1/models", { method: "GET" }, 4000); ok = r.status > 0; } catch {}
   onlineCache = { at: Date.now(), ok };
@@ -181,12 +227,19 @@ async function checkOnline() {
 }
 
 // "ok" (ready), "loading" (started, still reading the model into memory) or "down"
-async function localState() {
+// The answer is kept for 5 seconds: /api/status, warm-ups and hearing all ask, often in the same breath.
+// (maxAge 0 = ask the brain itself, for the loops that wait on it coming up)
+let localStateCache = { at: 0, value: "" };
+async function localState(maxAge = 5000) {
+  if (localStateCache.value && Date.now() - localStateCache.at < maxAge) return localStateCache.value;
+  let value;
   try {
     const r = await timedFetch(config().localUrl + "/health", {}, 2000);
     if (r.ok) setTimeout(benchBrain, 0);
-    return r.ok ? "ok" : r.status === 503 ? "loading" : "down";
-  } catch { return brainBusy() ? "ok" : "down"; }
+    value = r.ok ? "ok" : r.status === 503 ? "loading" : "down";
+  } catch { value = brainBusy() ? "ok" : "down"; }
+  localStateCache = { at: Date.now(), value };
+  return value;
 }
 async function checkLocal() { return (await localState()) === "ok"; }
 
@@ -211,7 +264,7 @@ function noteCores() {
   const c = brainCores(); if (!c.allowed) return coresOnScreen;
   if (!coresOnScreen || coresOnScreen.allowed !== c.allowed) {
     log({ kind: "brain", detail: `with her page on the screen, Android lets her brain use cores ${c.allowed}: ${c.fastAllowed} of this phone's ${c.fast} fast cores (${c.fastList || "?"})` });
-    try { fs.writeFileSync(path.join(DATA, ".brain-cores"), `${c.allowed} ${c.fastAllowed} ${c.fast} ${c.fastList}\n`); } catch {}
+    try { writeAtomic(path.join(DATA, ".brain-cores"), `${c.allowed} ${c.fastAllowed} ${c.fast} ${c.fastList}\n`); } catch {}
   }
   return (coresOnScreen = c);
 }
@@ -228,21 +281,28 @@ function startBrain(why) {
 // Wait for the offline brain to be ready (it can take a while to load a big model).
 async function waitForBrain(maxMs = 120000, signal) {
   const t0 = Date.now();
-  let st = await localState();
+  let st = await localState(0);
   if (st === "down") startBrain("needed now");
   while (st !== "ok" && Date.now() - t0 < maxMs && !signal?.aborted) {
-    await new Promise(r => setTimeout(r, 1500)); st = await localState();
-    if (st === "down" && Date.now() - t0 > 20000 && Date.now() - brainStartedAt > 20000 && !brainRunning()) break;   // it isn't coming
+    await new Promise(r => setTimeout(r, 1500)); st = await localState(0);
+    if (st === "down" && Date.now() - t0 > 20000 && Date.now() - brainStartedAt > 20000 && !brainRunning(0)) break;   // it isn't coming
   }
   return st === "ok";
 }
 // Is the brain's program alive (even if it isn't answering yet)? Not by process name alone: on some Termux
 // versions programs run under another name, so the brain loop also writes its process number to a file.
-function brainRunning() {
+// The pid files are cheap to check; the pgrep fallback stops the whole server for up to 3 seconds, so while the brain
+// is down it's run at most once every 2 minutes (every status poll used to pay for it). maxAge 0 = run it now.
+let pgrepCache = { at: 0, ok: false };
+function brainRunning(maxAge = 120000) {
   for (const f of [".brain-pid", ".brain-loop-pid"]) {
     try { const pid = parseInt(fs.readFileSync(path.join(DATA, f), "utf8")); if (pid > 1 && /llama|brain-loop/.test(fs.readFileSync(`/proc/${pid}/cmdline`, "utf8"))) return true; } catch {}
   }
-  try { return execFileSync("pgrep", ["-f", "llama-server"], { timeout: 3000 }).length > 0; } catch { return false; }
+  if (pgrepCache.at && Date.now() - pgrepCache.at < maxAge) return pgrepCache.ok;
+  let ok = false;
+  try { ok = execFileSync("pgrep", ["-f", "llama-server"], { timeout: 3000 }).length > 0; } catch {}
+  pgrepCache = { at: Date.now(), ok };
+  return ok;
 }
 
 // ---- offline hearing: whisper.cpp on the phone (robot-hearing-setup installs it) ----
@@ -253,7 +313,15 @@ function whisperModel() {
   const dir = path.join(os.homedir(), "models");
   try { const f = fs.readdirSync(dir).filter(n => /^ggml-.*\.bin$/.test(n)).sort((a, b) => fs.statSync(path.join(dir, b)).size - fs.statSync(path.join(dir, a)).size)[0]; return f ? path.join(dir, f) : null; } catch { return null; }
 }
-async function whisperUp() { try { const r = await timedFetch(config().whisperUrl + "/health", {}, 1500); return r.status > 0; } catch { return false; } }
+// (kept for 5 seconds: every sentence heard and every status poll asks)
+let whisperUpCache = { at: 0, ok: null };
+async function whisperUp() {
+  if (whisperUpCache.ok !== null && Date.now() - whisperUpCache.at < 5000) return whisperUpCache.ok;
+  let ok = false;
+  try { const r = await timedFetch(config().whisperUrl + "/health", {}, 1500); ok = r.status > 0; } catch {}
+  whisperUpCache = { at: Date.now(), ok };
+  return ok;
+}
 async function hearingState() {
   if (await whisperUp()) return "ready";
   return findBin("whisper-cli") && whisperModel() ? "slow" : "none";      // "slow": works, but loads the model for every sentence
@@ -272,7 +340,9 @@ async function transcribe(wav, name = "") {
     // sentences that start softly ("Set a…") and dropped pieces after a pause. Her page has already cut the clip to
     // the sentence, so: keep everything around the speech it finds. (Ignored when whisper runs without the check.)
     form.append("vad_threshold", "0.35"); form.append("vad_speech_pad_ms", "400"); form.append("vad_min_silence_duration_ms", "1000");
-    const r = await timedFetch(config().whisperUrl + "/inference", { method: "POST", body: form }, 60000);
+    let r;
+    try { r = await timedFetch(config().whisperUrl + "/inference", { method: "POST", body: form }, 60000); }
+    catch (e) { whisperUpCache.ok = null; throw e; }        // (it just went away: don't believe the cached "up" for the next sentence)
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error("whisper: " + (j.error || r.status));
     text = j.text || "";
@@ -351,7 +421,14 @@ const SPEED_FILE = path.join(DATA, ".brain-speed.json");
 const brainModel = () => { try { return path.basename(fs.readFileSync(path.join(DATA, ".brain-model"), "utf8").trim()); } catch { return ""; } };
 let speed = { read: 0, write: 0, basis: 0, model: "" };
 try { speed = { ...speed, ...JSON.parse(fs.readFileSync(SPEED_FILE, "utf8")) }; } catch {}
-const saveSpeed = () => { try { fs.writeFileSync(SPEED_FILE, JSON.stringify(speed)); } catch {} };
+// Saved only when it has really moved (more than 5% from what's in the file, or a new brain, or a new basis):
+// every answer nudges the numbers a little, and that isn't worth a write to the flash each time.
+let speedSaved = { ...speed };
+const moved = (a, b) => (a || b) && Math.abs(a - b) > 0.05 * Math.max(a || 0, b || 0);
+const saveSpeed = () => {
+  if (speedSaved.model === speed.model && speedSaved.basis === speed.basis && !moved(speedSaved.read, speed.read) && !moved(speedSaved.write, speed.write)) return;
+  try { writeAtomic(SPEED_FILE, JSON.stringify(speed)); speedSaved = { ...speed }; } catch {}
+};
 function noteSpeed(t) {
   if (!t) return;
   const model = brainModel();
@@ -555,7 +632,9 @@ async function warmBrain(system, history = null) {
   if (!speedKnown()) { benchBrain(); return { ok: false, measuring: true }; }           // know the speed first: it decides how much she gets to read
   const nctx = await localCtx(), b = budgets(nctx, 220), content = fitSystem(system, b.sys);
   const key = sysHash(content);
-  if (key === cacheSys && !history?.length) return { ok: true, already: true };
+  // Already holding her notes: nothing to read ahead, whatever conversation came along. (A new chat window would
+  // cost a re-read of the chat now instead of when he asks: same heat, so it waits for him.)
+  if (key === cacheSys) return { ok: true, already: true };
   const hist = (history || []).filter(m => m && typeof m.content === "string" && /^(user|assistant)$/.test(m.role)).slice(-40);
   const messages = hist.length ? fitMessages([{ role: "system", content: system }, ...hist, { role: "user", content: "Hi." }], b) : [{ role: "system", content }, { role: "user", content: "Hi." }];
   const c = warmAbort = new AbortController(), t0 = Date.now();
@@ -573,13 +652,16 @@ let hwCache = { at: 0, data: null }, sensorList = null, hwRunning = null, sensor
 // "Error in termuxApiReceiver". So: only the sensors she uses, one read at a time, cleanup after, and back off on errors.
 const WANTED_SENSORS = /accelerometer|gyroscope|light|proximity|magnetic|pressure|gravity|step counter|hall/i;
 const SKIP_SENSORS = /uncalibrated|wake.?up|secondary|non.?wakeup.*non|tilt detector|pickup|motion detect|significant|stationary|interrupt|sar|grip|auto.?rotat|device.?orient|game.?rotation|geomagnetic.?rotation|\bstep detector/i;
-async function hardware(force = false, maxAge = 6000) {
+// nobatt: her app reads the battery straight from Android, so the termux-battery-status call can be skipped (the
+// last reading, if any, is kept in its place).
+async function hardware(force = false, maxAge = 6000, { nobatt = false } = {}) {
   if (!force && Date.now() - hwCache.at < maxAge && hwCache.data) return hwCache.data;
   if (hwRunning) return hwRunning;                     // one read at a time
-  hwRunning = readHardware().finally(() => { hwRunning = null; });
+  hwRunning = readHardware(nobatt).finally(() => { hwRunning = null; });
   return hwRunning;
 }
-async function readHardware() {
+async function readHardware(nobatt = false) {
+  const startedAt = Date.now();                        // the reading is as old as when it STARTED: a slow read mustn't make the next poll a stale hit
   if (sensorList === null) {
     const l = parseJson(await run("termux-sensor", ["-l"], 8000));
     const all = l?.sensors || [];
@@ -594,7 +676,7 @@ async function readHardware() {
   const sensorsOk = sensorList.length && Date.now() > sensorPauseUntil;
   const [sens, batt] = await Promise.all([
     sensorsOk ? run("termux-sensor", ["-s", sensorList.join(","), "-n", "1"], 6000) : null,
-    run("termux-battery-status", [], 5000)
+    nobatt ? null : run("termux-battery-status", [], 5000)
   ]);
   if (sensorsOk) {
     if (!sens || !/\{/.test(sens)) {
@@ -608,10 +690,10 @@ async function readHardware() {
   const simple = {};
   for (const [name, v] of Object.entries(readings)) simple[name] = (v.values || []).map(x => +Number(x).toFixed(2));
   const load = os.loadavg()[0];
-  hwCache = { at: Date.now(), data: {
-    termuxApi: sensorList.length > 0 || !!batt,
+  hwCache = { at: startedAt, data: {
+    termuxApi: sensorList.length > 0 || !!batt || (nobatt && !!hwCache.data?.termuxApi),
     sensorCount: sensorList.total || sensorList.length, sensors: simple, sensorsPaused: Date.now() < sensorPauseUntil,
-    battery: parseJson(batt),
+    battery: nobatt ? (hwCache.data?.battery ?? null) : parseJson(batt),
     memory: memInfo(), disk: diskInfo(),
     cpu: { cores: os.cpus().length, load: +load.toFixed(2), hottestC: cpuTemps() },
     uptimeMin: Math.round(os.uptime() / 60)
@@ -745,7 +827,7 @@ const server = http.createServer(async (req, res) => {
       if (req.method === "POST") {
         const body = await readBody(req, 64 * 1024);
         if (!body || typeof body !== "object" || Array.isArray(body)) return send(res, 400, { error: "settings must be an object" });
-        fs.writeFileSync(file, JSON.stringify(body));
+        writeAtomic(file, JSON.stringify(body));
         return send(res, 200, { ok: true });
       }
       let saved = {}; try { saved = JSON.parse(fs.readFileSync(file, "utf8")); } catch {}
@@ -753,7 +835,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ---- every sensor + RAM/storage/CPU ----
-    if (p === "/api/hw") return send(res, 200, await hardware(url.searchParams.has("fresh"), Number(url.searchParams.get("age")) || 6000));
+    if (p === "/api/hw") return send(res, 200, await hardware(url.searchParams.has("fresh"), Number(url.searchParams.get("age")) || 6000, { nobatt: url.searchParams.get("nobatt") === "1" }));
     if (p === "/api/hw/extra") {
       // on-demand phone abilities through Termux:API
       const what = url.searchParams.get("what");
@@ -888,6 +970,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- offline hearing: a WAV clip in, the words out ----
     if (p === "/api/hear" && req.method === "POST") {
+      warmAbort?.abort();                                                // his words come first: a read-ahead never delays hearing them
       const wav = await readRaw(req, 6 * 1024 * 1024);
       const t0 = Date.now();
       const text = await transcribe(wav, (url.searchParams.get("name") || "").replace(/[^\p{L}\p{N} '-]/gu, "").slice(0, 40));
@@ -896,6 +979,7 @@ const server = http.createServer(async (req, res) => {
     }
     // ---- offline reading: printed text in a camera picture, via tesseract (pkg install tesseract) ----
     if (p === "/api/ocr" && req.method === "POST") {
+      warmAbort?.abort();                                                // (same: reading for him beats reading ahead)
       const img = await readRaw(req, 12 * 1024 * 1024);
       const tmp = path.join(os.tmpdir(), `nessari-ocr-${Date.now()}.jpg`);
       fs.writeFileSync(tmp, img);
@@ -938,10 +1022,14 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       const target = safePath(body.path);
       if (target === DATA) throw new Error("Need a file name");
+      const content = String(body.content ?? "");
+      // the same 2 MB the Files tab can open: a bigger one couldn't be read back here, and a save that size is a mistake
+      if (!body.append && Buffer.byteLength(content) > 2 * 1024 * 1024) return send(res, 413, { error: `Too big to save: ${body.path} is over 2 MB` });
       fs.mkdirSync(path.dirname(target), { recursive: true });
-      if (body.append) fs.appendFileSync(target, String(body.content ?? ""));
-      else fs.writeFileSync(target, String(body.content ?? ""));
-      log({ kind: "file", action: body.append ? "append" : "write", path: body.path });
+      if (body.append) fs.appendFileSync(target, content);
+      else writeAtomic(target, content);                    // (whole or not at all)
+      // Her own state files are saved all day long; only the other writes (his edits in the Files tab, notes...) get a log line.
+      if (!ROUTINE_FILE.test(String(body.path))) log({ kind: "file", action: body.append ? "append" : "write", path: body.path });
       return send(res, 200, { ok: true });
     }
 
@@ -955,7 +1043,7 @@ const server = http.createServer(async (req, res) => {
       const place = await geocode(name);
       if (place === undefined) return send(res, 502, { error: "I couldn't reach the place search." });
       if (!place) return send(res, 404, { error: `I couldn't find a place called "${name}".` });
-      fs.writeFileSync(path.join(DATA, "place.json"), JSON.stringify(place));
+      writeAtomic(path.join(DATA, "place.json"), JSON.stringify(place));
       return send(res, 200, place);
     }
     if (p === "/api/weather/place") { try { return send(res, 200, JSON.parse(fs.readFileSync(path.join(DATA, "place.json"), "utf8"))); } catch { return send(res, 200, {}); } }
@@ -1083,7 +1171,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- logs ----
     if (p === "/api/log" && req.method === "POST") {
-      const body = await readBody(req);
+      const body = await readBody(req, 8 * 1024);           // (a log line is a line, not a file)
       log(body);
       return send(res, 200, { ok: true });
     }
@@ -1108,11 +1196,11 @@ const server = http.createServer(async (req, res) => {
 });
 
 const PORT = Number(process.env.PORT) || config().port;
-phone.init({ dataDir: DATA, apiKeys, geminiKeys, geminiModels, timedFetch, log, config: () => ({ ...config(), port: PORT }), GEMINI_BASE,
+phone.init({ dataDir: DATA, apiKeys, geminiKeys, geminiModels, timedFetch, log, writeAtomic, config: () => ({ ...config(), port: PORT }), GEMINI_BASE,
   CLAUDE_URL: process.env.ROBOT_CLAUDE_URL || "https://api.anthropic.com/v1/messages" });
 // Listens on all interfaces so the optional remote page works; everything except /remote is refused
 // for other devices (see the isLocal check at the top of the handler).
-darkly.init({ log, hw: () => hwCache.data, dataDir: DATA });
+darkly.init({ log, hw: () => hwCache.data, dataDir: DATA, writeAtomic });
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`Darkly robot brain on http://127.0.0.1:${PORT}  (files: ${DATA})`);
   log({ kind: "boot", port: PORT });

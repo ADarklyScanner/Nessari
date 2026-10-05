@@ -57,7 +57,9 @@
   };
   // picking the phone up or giving it a shake wakes her too
   let lastG = null;
-  window.addEventListener("devicemotion", e => {
+  // (through the page's one shared motion listener, window.Motion in app.js, which loads after this file)
+  const onMotion = fn => { const go = () => (window.Motion ? Motion.on(fn) : window.addEventListener("devicemotion", fn)); document.readyState === "loading" ? addEventListener("DOMContentLoaded", go) : go(); };
+  onMotion(e => {
     if (!D.on) { lastG = null; return; }
     const a = e.accelerationIncludingGravity; if (!a || a.x == null) return;
     if (lastG && Date.now() - D.since > 1500 && Math.hypot(a.x - lastG.x, a.y - lastG.y, a.z - lastG.z) > 6) D.wake("picked up");
@@ -226,13 +228,17 @@
   }
   D.updateCard = updateCard;
   let lastMood = "";
-  setInterval(() => {
-    const m = typeof mood !== "undefined" ? mood : "";
-    if (m !== lastMood) { lastMood = m; if (!D.shots[m]) snapSoon(); }
-    updateCard();
-  }, 2000);
-  setInterval(() => { if (!D.shots[typeof mood !== "undefined" ? mood : ""]) snap(); }, 15000);
-  setTimeout(snap, 6000);
+  // In her own app the lock screen shows her real face and the card is never started, so none of this runs there
+  // (the snapshots are only the card's artwork). D.snap still works when asked.
+  if (!window.NessariApp) {
+    setInterval(() => {
+      const m = typeof mood !== "undefined" ? mood : "";
+      if (m !== lastMood) { lastMood = m; if (!D.shots[m]) snapSoon(); }
+      updateCard();
+    }, 2000);
+    setInterval(() => { if (!D.shots[typeof mood !== "undefined" ? mood : ""]) snap(); }, 15000);
+    setTimeout(snap, 6000);
+  }
 
   // for "systems check" and the Status tab
   D.status = () => `${D.on ? "dark (still running)" : document.hidden ? "screen off" : "on"}; lock screen ${window.NessariApp ? "shows her face itself" : S().lockCard === false ? "card off" : D.card ? "card showing" : "card not started (" + (D.cardError || "touch her once") + ")"}; screen-off listening ${S().offListen === false ? "off" : window.NessariApp || window.Hearing?.available?.() ? "ready" : "needs robot-hearing-setup"}`;

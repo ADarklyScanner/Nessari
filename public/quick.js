@@ -238,7 +238,7 @@
   // ============================== timers, reminders, alarms ==============================
   const FILE = "reminders.json";
   let armed = null, loaded = false, pending = null;
-  const save = () => writeFile(FILE, JSON.stringify(Q.reminders, null, 1)).catch(() => {});
+  const save = () => loaded ? writeFile(FILE, JSON.stringify(Q.reminders, null, 1)).catch(() => {}) : Promise.resolve();   // (never saved over a file that couldn't be read)
   const yours = s => String(s).replace(/\bmy\b/gi, "your").replace(/\bi'm\b/gi, "you're").replace(/\bi am\b/gi, "you are").replace(/\bmyself\b/gi, "yourself").replace(/\bme\b/gi, "you").replace(/\bi\b/g, "you");
   Q.add = ({ at, label = "", kind = "timer", repeat = "" }) => {
     const r = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), at, label: String(label).slice(0, 120), kind, repeat, made: Date.now() };
@@ -328,7 +328,9 @@
   // "cancel the timer" needs no name in front of it when there is one to cancel
   Q.expecting.push(text => { const low = clean(text).toLowerCase(); return Q.reminders.length > 0 && /\b(?:timers?|alarms?|reminders?)\b/.test(low) && new RegExp(`^(?:${OFF_VERB}|turn|shut|switch)\\b`).test(low); });
   async function loadReminders() {
-    try { const j = JSON.parse(await readFile(FILE)); if (Array.isArray(j)) Q.reminders = j.filter(r => r && r.at); } catch {}
+    // no file yet is fine (nothing set); any other trouble reading it and she tries again later rather than start from empty
+    try { const j = await loadJson(FILE, []); if (Array.isArray(j)) Q.reminders = j.filter(r => r && r.at); }
+    catch (e) { loaded = false; logEvent("error", { where: FILE, detail: e.message }); return; }
     loaded = true;
     // what came due while she was off: said once, then cleared (repeating ones move on to their next time)
     const missed = Q.reminders.filter(r => r.at < Date.now() - 90000);
@@ -346,7 +348,7 @@
   // the list on the Settings > Reminders page
   function renderReminders() {
     const box = document.querySelector("#remList"); if (!box) return;
-    box.innerHTML = Q.reminders.length ? "" : "<p class='muted'>Nothing set. Say \"set a timer for ten minutes\" or \"remind me at 6 to call Mom\".</p>";
+    box.innerHTML = Q.reminders.length ? "" : "<p class='muted'>Nothing set.</p>";
     for (const r of Q.reminders) {
       const d = document.createElement("div"); d.className = "part";
       d.innerHTML = "<div></div><div class='acts'><button class='ghost danger'>Delete</button></div>";

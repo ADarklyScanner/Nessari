@@ -17,14 +17,22 @@
   A.offer = (id, { x, y, salience = 0.5, ttl = 400, label = id } = {}) => {
     if (x == null || y == null || Number.isNaN(x) || Number.isNaN(y)) return;
     offers.set(id, { id, x: Math.max(-1, Math.min(1, x)), y: Math.max(-1, Math.min(1, y)), sal: salience, until: now() + ttl, label });
+    offerMade();
   };
-  A.drop = id => offers.delete(id);
+  A.drop = id => { if (offers.delete(id)) offerMade(); };
   A.strength = id => { const o = offers.get(id); return o ? o.sal * (1 - 0.4 * Math.min(1, (worn[id] || 0) / 14)) + (A.current?.id === id ? 0.12 : 0) : 0; };
 
+  // The arbiter used to run on its own timer 16 times a second, mostly to find nothing had changed. Now it runs
+  // when an offer comes in, and wakes itself once for the moment the earliest offer runs out (plus a slow nudge
+  // while it's following something, so the gaze doesn't lapse between offers). Nothing offered: nothing runs.
+  let timer = null;
+  function schedule(ms) { clearTimeout(timer); timer = setTimeout(() => { timer = null; tick(); }, Math.max(0, ms)); }
   function tick() {
-    const t = now(), dt = Math.min(0.2, (t - last) / 1000); last = t;
+    const t = now(), raw = (t - last) / 1000, dt = Math.min(1, raw); last = t;
     for (const [id, o] of offers) if (o.until < t) offers.delete(id);
-    for (const id of Object.keys(worn)) { if (A.current?.id !== id) { worn[id] -= dt * 0.6; if (worn[id] <= 0) delete worn[id]; } }
+    for (const id of Object.keys(worn)) { if (A.current?.id !== id) { worn[id] -= raw * 0.6; if (worn[id] <= 0) delete worn[id]; } }
+    let next = Infinity; for (const o of offers.values()) if (o.until < next) next = o.until;
+    if (next < Infinity) schedule(Math.min(next - t + 1, 300)); else if (timer) { clearTimeout(timer); timer = null; }
     if (!A.enabled || !window.Face?.prim || Face.touching?.()) return;
     let win = null, best = 0;
     for (const id of offers.keys()) { const s = A.strength(id); if (s > best) { best = s; win = offers.get(id); } }
@@ -39,7 +47,7 @@
     gaze = { x: win.x, y: win.y };
     worn[win.id] = (worn[win.id] || 0) + dt;
   }
-  setInterval(tick, 60);
+  const offerMade = () => { const gap = now() - last; if (gap >= 16) tick(); else schedule(16 - gap); };   // (a burst of offers in one go is arbitrated once)
   A.tick = tick;
   A.describe = () => A.current ? `Attention: on ${A.current.label} (for ${Math.round((now() - A.current.since) / 1000)}s)` : "";
 })();

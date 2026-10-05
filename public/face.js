@@ -68,7 +68,10 @@
   // ---------- eyes: where they look, blinking ----------
   const look = { x: 0, y: 0, tx: 0, ty: 0, next: 0 };
   const tiltIn = { x: 0, y: 0 };
-  window.addEventListener("deviceorientation", e => {
+  // (through the page's one shared orientation listener, window.Motion in app.js, which loads after this file: ~12 readings
+  // a second is plenty for a tilt of at most three degrees)
+  const onOrient = fn => { const go = () => (window.Motion ? Motion.onOrient(fn) : window.addEventListener("deviceorientation", fn)); document.readyState === "loading" ? addEventListener("DOMContentLoaded", go) : go(); };
+  onOrient(e => {
     if (e.gamma == null) return;
     tiltIn.x = clamp(e.gamma / 40, -1, 1);
     tiltIn.y = clamp(((e.beta ?? 80) - 75) / 40, -1, 1);
@@ -768,11 +771,22 @@
     get amp() { return amp; }, get mood() { return mood; }, get mouth() { return mg; }, get look() { return look; } };
   let last = performance.now();
   let paused = false;                                   // her screen is dark (dark.js): keep time, draw nothing
+  // How fast to draw right now. 30 a second normally, 15 while her brain is working, and 9 when she's dozing: the
+  // screen is dimmed because nobody has been in front of her for a while (behaviors.js), or she's asleep (mind.js),
+  // and nothing has happened for a few seconds. Any touch, poke, word, mood or state change is activity and brings
+  // the full rate straight back. (No auto screen-off here: that's dark.js's business.)
+  function wantFps() {
+    let f = lowPower ? Math.min(15, fpsCap) : fpsCap;
+    const quiet = performance.now() - lastActivity > 5000 && !st.talking && !st.listening && !st.thinking && !gest;
+    if (quiet && (idleDim > 0 || window.Mind?.isSleeping?.())) f = Math.min(f, 9);
+    return f;
+  }
   function frame(now) {
     if (paused) { last = now; setTimeout(() => requestAnimationFrame(frame), 500); return; }
     // Phones refresh the screen up to 120 times a second; her face doesn't need that, and every frame she draws
-    // is processor time her brain doesn't get. 30 a second normally, 15 while her brain is working.
-    if (now - last < 1000 / (lowPower ? Math.min(15, fpsCap) : fpsCap) - 4) { requestAnimationFrame(frame); return; }
+    // is processor time her brain doesn't get.
+    const interval = 1000 / wantFps();
+    if (now - last < interval - 4) { requestAnimationFrame(frame); return; }
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     const t = now / 1000;
     if (canvas.clientWidth !== Math.round(W) || canvas.clientHeight !== Math.round(H)) resize();
@@ -819,7 +833,10 @@
     touchRipples(dt);
     overlays(t);
     glitch(t);
-    requestAnimationFrame(frame);
+    // Wake up only when the next frame is nearly due (the way the paused branch does), instead of at every screen
+    // refresh: a bare requestAnimationFrame fires 60-120 times a second and most of those would just return early.
+    const wait = interval - 6 - (performance.now() - now);
+    if (wait > 2) setTimeout(() => requestAnimationFrame(frame), wait); else requestAnimationFrame(frame);
   }
 
   // ---------- effect drawings ----------

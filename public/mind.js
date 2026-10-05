@@ -155,8 +155,9 @@
     const allowed = settings.react && (!(settings.night && nightish()) || important);
     if (!allowed || sal < p.speakThreshold || (talkedRecently && sal < 0.9)) return { sal, acted: "face" };
 
-    // big enough to interrupt herself?
-    if (talking && sal > 0.75) resumeText = interruptSpeech();
+    // big enough to interrupt herself? (Not while the phone is hot: then only a reflex line or her face answers an
+    // event, in speakUp, and stopping mid-sentence for a line that may not come isn't worth it.)
+    if (talking && sal > 0.75 && !(window.Power && Power.base >= 4)) resumeText = interruptSpeech();
     if (!canSpeakUp()) return { sal, acted: "face" };
     lastSpontaneous = nowMs();
     const strength = sal > 0.85 ? "strongly" : sal > 0.7 ? "" : "mildly";
@@ -200,9 +201,18 @@
   }
 
   // ---------------- world model: things, places, names, confidence ----------------
-  let world = { things: {}, names: {}, loops: [], routines: {} };
-  async function loadWorld() { try { world = { ...world, ...JSON.parse(await readFile("world.json")) }; } catch {} }
-  let wT = null; const saveWorld = () => { clearTimeout(wT); wT = setTimeout(() => writeFile("world.json", JSON.stringify(world, null, 2)).catch(() => {}), 1000); };
+  let world = { things: {}, names: {}, loops: [], routines: {} }, worldLoaded = false;   // (not saved until it has really been read)
+  async function loadWorld() {
+    try { world = { ...world, ...(await loadJson("world.json", {})) }; worldLoaded = true; }
+    catch (e) { worldLoaded = false; logEvent("error", { where: "world.json", detail: e.message }); }
+  }
+  let wT = null, usesAt = 0;
+  const putWorld = opt => { clearTimeout(wT); wT = null; usesAt = nowMs(); if (!worldLoaded) return; return writeFile("world.json", JSON.stringify(world, null, 2), opt).catch(() => {}); };
+  const saveWorld = () => { if (!worldLoaded) return; clearTimeout(wT); wT = setTimeout(putWorld, 1000); };
+  (window.flushers = window.flushers || []).push(() => { if (wT) putWorld({ keepalive: true }); });     // (the page is closing: anything waiting goes now)
+  // Looking something up only bumps its "used" count. That alone isn't worth a write each time: it's saved with the
+  // next real change, or on its own at most once a minute.
+  const bumpUses = hit => { hit.uses = (hit.uses || 1) + 1; if (wT || nowMs() - usesAt > 60000) saveWorld(); };
   const keyOf = s => String(s || "").toLowerCase().replace(/^(the|my|a|an)\s+/, "").trim();
   // Confidence fades with time unless reinforced; repeated mentions make it stick.
   function currentConf(it) {
@@ -259,7 +269,7 @@
       const ev = [...events].reverse().find(e => e.text.toLowerCase().includes(k));
       return ev ? `No stored location, but ${ev.t ? ago(ev.t) : ""} (${ev.source}): ${ev.text}` : `Nothing about "${thing}" in your memory. Say you don't know (or didn't see).`;
     }
-    hit.uses = (hit.uses || 1) + 1; saveWorld();
+    bumpUses(hit);
     const c = currentConf(hit);
     const familiar = (hit.seen || 0) > 8 ? " (very familiar thing)" : (hit.seen || 0) > 2 ? " (seen it before)" : "";
     return `${thing}${how}: ${hit.where}. Source: ${hit.source}, ${ago(hit.t)}. Confidence ${c.toFixed(2)}: say you're ${confWord(c)}.${familiar}`;
@@ -273,7 +283,7 @@
     if (!name && squash(k).length > 3) name = Object.keys(world.things).find(n => squash(n).includes(squash(k)) || squash(k).includes(squash(n)));
     if (!name) { const q = toks(k); let best = 0; for (const n of Object.keys(world.things)) { const t = toks(n); let inter = 0; for (const w of q) if (t.has(w)) inter++; const sc = q.size ? inter / Math.max(q.size, t.size) : 0; if (sc > best && sc >= 0.5) { best = sc; name = n; } } }
     if (!name) return null;
-    const hit = world.things[name]; hit.uses = (hit.uses || 1) + 1; saveWorld();
+    const hit = world.things[name]; bumpUses(hit);
     return { name, where: hit.where, source: hit.source, t: hit.t, exact: name === k };
   }
   function learnName(thing, name) {
@@ -410,8 +420,18 @@ How you think and talk:
 - Your inner state changes slowly: an annoyance doesn't vanish because the next sentence arrived.`;
 
   // ---------------- daily compression: raw events → an episode summary ----------------
+  // Every finished day's events file (events/<date>.jsonl) gets its episode page (episodes/<date>.md) once. Done
+  // shortly after her page loads and again when the date changes; days that were missed (she was off) are caught
+  // up a few at a time, newest first.
+  const dayStamp = () => new Date().toISOString().slice(0, 10);
   async function consolidate() {
-    const y = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    const today = dayStamp();
+    let have = new Set(), days = [];
+    try { have = new Set(((await api("/api/files?path=episodes")).items || []).map(i => i.name.replace(/\.md$/, ""))); } catch (e) { if (e?.status !== 404) return; }
+    try { days = ((await api("/api/files?path=events")).items || []).map(i => i.name.replace(/\.jsonl$/, "")).filter(d => /^\d{4}-\d\d-\d\d$/.test(d) && d < today && !have.has(d)); } catch { return; }
+    for (const y of days.sort().reverse().slice(0, 3)) await consolidateDay(y).catch(() => {});
+  }
+  async function consolidateDay(y) {
     try { await readFile(`episodes/${y}.md`); return; } catch {}            // already done
     let raw = ""; try { raw = await readFile(`events/${y}.jsonl`); } catch { return; }
     const evs = raw.trim().split("\n").map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
@@ -475,6 +495,8 @@ How you think and talk:
     });
   }, 6000);
   setTimeout(() => consolidate().catch(() => {}), 20000);
+  let lastDay = dayStamp();                                           // once a minute: a new date means yesterday is finished and gets its page
+  setInterval(() => { const d = dayStamp(); if (d !== lastDay) { lastDay = d; consolidate().catch(() => {}); } }, 60000);
 
   window.Mind = { dropLoops,
     whereIs, noteWhere,

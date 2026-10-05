@@ -284,5 +284,5 @@
   });
   on("#btnAgentOff", async () => { try { A.status = await api("/api/darkly/connect", { method: "DELETE" }); } catch {} render(); });
   refresh().then(loop);
-  setInterval(() => { if (!document.hidden && !document.querySelector("#tab-phone")?.hidden) refresh(); }, 20000);
+  setInterval(() => { if (!document.hidden && !document.querySelector("#panel")?.hidden && !document.querySelector("#tab-phone")?.hidden) refresh(); }, 20000);   // (the tab counts as shown inside a closed panel)
 })();

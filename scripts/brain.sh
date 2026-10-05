@@ -17,6 +17,8 @@ if answers 8080 || alive "$DIR/data/.brain-pid" llama; then
 elif alive "$DIR/data/.brain-loop-pid" brain-loop || pgrep -f "robot/brain-loop.sh" >/dev/null; then
   echo "Offline brain is starting."
 else
+  # (a log over 5 MB is set aside as llama.log.1, one previous kept, so the live one stays small)
+  [ -n "$(find "$LOGS/llama.log" -size +5M 2>/dev/null)" ] && mv -f "$LOGS/llama.log" "$LOGS/llama.log.1"
   nohup bash "$DIR/brain-loop.sh" >> "$LOGS/llama.log" 2>&1 &
   echo "Offline brain starting (loading the model takes a little while)."
 fi

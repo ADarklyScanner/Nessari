@@ -184,9 +184,9 @@
       M.audio.onended = () => step(1, true);
       M.audio.onerror = () => { M.errors = (M.errors || 0) + 1; if (M.errors < 4) step(1, true); else stopMusic(); };
       M.audio.onplaying = () => { M.errors = 0; };
-      // her own voice comes through over the music: the music drops while she talks
-      setInterval(() => { if (M.audio) M.audio.volume = Math.max(0, Math.min(1, (typeof talking !== "undefined" && talking ? 0.2 : 1) * M.vol)); }, 250);
     }
+    // her own voice comes through over the music: the music drops while she talks (the timer only runs while music plays)
+    if (!M.volTimer) M.volTimer = setInterval(() => { if (M.audio) M.audio.volume = Math.max(0, Math.min(1, (typeof talking !== "undefined" && talking ? 0.2 : 1) * M.vol)); }, 250);
     M.audio.src = "/api/music/file?path=" + encodeURIComponent(M.queue[M.i]);
     M.audio.play().catch(e => { try { logEvent("error", { where: "music", detail: e.message }); } catch {} });
     bar();
@@ -197,7 +197,7 @@
     if (n >= M.queue.length) { if (auto) return stopMusic(); M.i = 0; } else M.i = Math.max(0, n);
     playCurrent();
   }
-  function stopMusic() { try { M.audio?.pause(); if (M.audio) M.audio.removeAttribute("src"); } catch {} M.queue = []; M.i = 0; bar(); }
+  function stopMusic() { try { M.audio?.pause(); if (M.audio) M.audio.removeAttribute("src"); } catch {} clearInterval(M.volTimer); M.volTimer = null; M.queue = []; M.i = 0; bar(); }
   const afterSpeaking = fn => { let tries = 0; const t = setInterval(() => { if ((typeof talking === "undefined" || !talking) || ++tries > 40) { clearInterval(t); fn(); } }, 250); };
   const MUSIC_WORDS = /^(?:pause|pause (?:the |this )?(?:music|song)|stop|stop (?:the |this )?(?:music|song|playing)|quiet|resume|continue|keep playing|unpause|play|next|skip|skip (?:this|it|that)(?: one| song)?|next (?:song|one|track)|previous|back|go back|last (?:song|one)|previous (?:song|one|track)|louder|turn it up|volume up|up|quieter|softer|turn it down|volume down|down|what'?s playing|what(?:'s| is) this(?: song)?|what song is this|who is this)$/;
   Q.expecting.push(text => M.queue.length > 0 && MUSIC_WORDS.test(Q.clean(text).toLowerCase()));

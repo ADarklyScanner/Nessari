@@ -208,7 +208,7 @@
     if (!showing || W.on) showing = W.on ? W.session : sessions[0] || "";
     sel.innerHTML = ""; for (const s of sessions) sel.append(new Option(s.replace(/^(\d{4}-\d\d-\d\d)_(\d\d)-(\d\d)-\d\d$/, "$1 at $2:$3"), s)); sel.value = showing;
     const ev = showing === W.session && W.on ? W.events : showing ? await W.load(showing) : [];
-    box.innerHTML = ev.length ? "" : `<p class='muted'>${showing ? "Nothing happened during this watch." : "No watches yet. Say \"watch the room\" when you leave, and \"I'm back\" when you return."}</p>`;
+    box.innerHTML = ev.length ? "" : `<p class='muted'>${showing ? "Nothing happened during this watch." : "No watches yet."}</p>`;
     for (const e of ev.slice().reverse().slice(0, 150)) {
       const d = document.createElement("div"); d.className = "part";
       const line = document.createElement("div"); line.textContent = `${clock(e.t)} · ${e.text}`; d.append(line);

@@ -210,23 +210,25 @@ OPEN: one thing worth asking him about next time, or none.)`;
 
   /* ============================== keeping it ============================== */
   let saveTimer = null;
-  const put = () => { saveTimer = null; return writeFile(fileOf(slug), JSON.stringify(T.state)).catch(() => {}); };
-  const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(put, 1500); };
+  const put = opt => { clearTimeout(saveTimer); saveTimer = null; if (!T.loaded) return Promise.resolve(); return writeFile(fileOf(slug), JSON.stringify(T.state), opt).catch(() => {}); };   // (nothing is written over a file that couldn't be read)
+  const save = () => { if (!T.loaded) return; clearTimeout(saveTimer); saveTimer = setTimeout(put, 1500); };
+  (window.flushers = window.flushers || []).push(() => { if (saveTimer) put({ keepalive: true }); });    // (the page is closing: anything waiting goes now)
   // Whose is loaded. Called when her page starts and every time the personality changes: what's waiting to be
   // written goes to the one that's leaving first.
   T.use = async s => {
     s = String(s || "");
     if (T.loaded && s === slug) return;
-    if (saveTimer) { clearTimeout(saveTimer); await put(); }
+    if (saveTimer) await put();
     slug = s; T.state = blank(); T.turns = [];
-    try { const j = JSON.parse(await readFile(fileOf(slug))); if (j && typeof j === "object") T.state = { ...blank(), ...j }; } catch {}
-    T.loaded = true;
+    // a file that isn't there yet means a fresh start; any other trouble reading it and this save stays read-only until a later load works
+    try { const j = await loadJson(fileOf(slug), null); if (j && typeof j === "object") T.state = { ...blank(), ...j }; T.loaded = true; }
+    catch (e) { T.loaded = false; logEvent("error", { where: fileOf(slug), detail: e.message }); }
   };
   T.load = () => T.use(slug);
   try { if (typeof convSlug !== "undefined" && convSlug) T.use(convSlug); } catch {}      // (her page got there first)
   T.whose = () => slug;
   T.fileOf = fileOf;
-  T.reset = async () => { clearTimeout(saveTimer); T.state = blank(); T.turns = []; await put(); };
+  T.reset = async () => { clearTimeout(saveTimer); T.state = blank(); T.turns = []; T.loaded = true; await put(); };    // (starting over on purpose: the blank state is the new save)
   T.touch = () => { T.state.lastAt = now(); save(); };     // (a timer or a sum counts as him being around, not as a conversation)
 
   let noteTimer = null, noteAbort = null, postponed = 0;
@@ -242,21 +244,33 @@ OPEN: one thing worth asking him about next time, or none.)`;
     const turns = T.turns.slice(), his = turns.map(t => t.u).join("\n");
     if (turns.length < 2 || his.length < 50) return;
     const hot = window.Power && Power.base >= 4;
-    if ((typeof busy !== "undefined" && busy) || (typeof talking !== "undefined" && talking) || window.Watch?.on || hot) {
+    // Which brain writes them follows his brain setting: the online one first unless he chose offline, and the
+    // offline brain only when there's no online brain to be had. The offline brain is 10 to 60 seconds of full
+    // processor, so never while the phone is hot, and never while she's busy with anything else (quietNow in app.js).
+    const order = { auto: ["gemini", "claude"], "auto-claude": ["claude", "gemini"], gemini: ["gemini"], claude: ["claude"], local: [] }[settings.brain] || ["gemini", "claude"];
+    const have = { gemini: status.geminiKeyCount > 0, claude: status.hasKey };
+    const onlineBrain = status.online && navigator.onLine ? order.find(b => have[b]) : null;
+    const offline = !onlineBrain && status.local;
+    const quiet = window.quietNow ? quietNow() : !((typeof busy !== "undefined" && busy) || (typeof talking !== "undefined" && talking));
+    if (!quiet || window.Watch?.on || (offline && hot)) {
       if (++postponed <= 3) { noteTimer = setTimeout(() => T.notes().catch(() => {}), 300000); return; }
     }
     let raw = "";
     noteAbort = new AbortController();
     try {
-      if (status.local && postponed <= 3) {
+      if (onlineBrain === "claude") {
+        const convo = turns.map(t => `Him: ${t.u}\nYou: ${t.a}`).join("\n");
+        const r = await api("/api/claude", { method: "POST", signal: noteAbort.signal, body: JSON.stringify({ max_tokens: 200, system: "You keep short private notes after a conversation.", messages: [{ role: "user", content: convo + "\n\n" + NOTE_ASK }] }) });
+        raw = (r.content || []).filter(b => b.type === "text").map(b => b.text).join("\n");
+      } else if (onlineBrain === "gemini") {
+        const convo = turns.map(t => `Him: ${t.u}\nYou: ${t.a}`).join("\n");
+        const r = await api("/api/gemini", { method: "POST", signal: noteAbort.signal, body: JSON.stringify({ messages: [{ role: "system", content: "You keep short private notes after a conversation." }, { role: "user", content: convo + "\n\n" + NOTE_ASK }] }) });
+        raw = String(r.choices?.[0]?.message?.content || "");
+      } else if (offline && postponed <= 3 && !hot) {
         // the same standing notes and conversation the offline brain has already read, so it only reads the request
         const msgs = [{ role: "system", content: systemPrompt(true) }, ...localWindow(NOTE_ASK.length), { role: "user", content: NOTE_ASK }];
         brainBusy(true);
         try { raw = (await api("/api/local", { method: "POST", signal: noteAbort.signal, body: JSON.stringify({ messages: msgs, max_tokens: 130, temperature: 0.3 }) })).text || ""; } finally { brainBusy(false); }
-      } else if (status.online && status.hasKey && navigator.onLine) {
-        const convo = turns.map(t => `Him: ${t.u}\nYou: ${t.a}`).join("\n");
-        const r = await api("/api/claude", { method: "POST", signal: noteAbort.signal, body: JSON.stringify({ max_tokens: 200, system: "You keep short private notes after a conversation.", messages: [{ role: "user", content: convo + "\n\n" + NOTE_ASK }] }) });
-        raw = (r.content || []).filter(b => b.type === "text").map(b => b.text).join("\n");
       }
     } catch (e) { if (e.name === "AbortError") { noteTimer = setTimeout(() => T.notes().catch(() => {}), 240000); return; } }
     if (T.turns.length !== turns.length) return;          // he said more meanwhile: the timer set by that turn writes them
@@ -267,8 +281,9 @@ OPEN: one thing worth asking him about next time, or none.)`;
     for (const f of n.facts) { const line = `- ${new Date().toISOString().slice(0, 10)}: ${f}\n`; try { await writeFile(memFile(), line, true); memory += line; } catch {} }
     T.turns = []; save();
     logEvent("auto", { where: "notes", detail: `after the conversation: ${text || "(nothing to note)"}${n.facts.length ? " | learned: " + n.facts.join(" ") : ""}${n.open ? " | to ask: " + n.open : ""}` });
-    // her standing notes changed: read them, and the conversation so far, ahead of the next thing he says
-    if (n.facts.length && status.local) api("/api/local/warm", { method: "POST", body: JSON.stringify({ system: systemPrompt(true), history: localWindow(4) }) }).catch(() => {});
+    // her standing notes changed: the one read-ahead on her page (warmLocal) decides whether the offline brain has
+    // anything new to read, and whether the phone is quiet and cool enough to do it now
+    if (n.facts.length && status.local && window.warmLocal) try { warmLocal(); } catch {}
   };
 
   /* ============================== what she's written down about him ============================== */

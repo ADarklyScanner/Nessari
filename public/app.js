@@ -18,13 +18,20 @@ if (!hadSettings && window.NessariApp) settings.listen = "always";
 if (!settings.attendName) { if (settings.attend !== "all") settings.attend = "name"; settings.attendName = 1; localStorage.setItem("robot-settings", JSON.stringify(settings)); }      // in her own app she listens all the time unless told otherwise
 // Her settings live in this browser's (or her app's) own storage, and Chrome and her app don't share that. So a
 // copy is kept on her server, and whichever side is behind takes the newer one when it starts.
-const pushSettings = () => fetch("/api/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(settings) }).catch(() => {});
+const pushSettings = (opt = {}) => { clearTimeout(settingsTimer); settingsTimer = null; return fetch("/api/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(settings), ...opt }).catch(() => {}); };
 let settingsTimer = null;
 const saveSettings = () => {
   settings._at = Date.now();
   localStorage.setItem("robot-settings", JSON.stringify(settings));
   clearTimeout(settingsTimer); settingsTimer = setTimeout(pushSettings, 800);
 };
+// When her page is closed, sent to the background or reloaded, every save that was waiting its turn goes out at
+// once (with keepalive, so the browser finishes it even as the page goes). Each module adds its own to this list.
+window.flushers = window.flushers || [];
+window.flushers.push(() => { if (settingsTimer) pushSettings({ keepalive: true }); });
+const flushAll = () => { for (const f of window.flushers) { try { f(); } catch {} } };
+window.addEventListener("pagehide", flushAll);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushAll(); });
 (async () => {
   try {
     const theirs = await (await fetch("/api/settings")).json();
@@ -42,11 +49,23 @@ const saveSettings = () => {
 async function api(path, opts = {}) {
   const r = await fetch(path, { headers: { "content-type": "application/json" }, ...opts });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error?.message || j.error || ("HTTP " + r.status));
+  if (!r.ok) { const e = new Error(j.error?.message || j.error || ("HTTP " + r.status)); e.status = r.status; throw e; }   // (the status says whether the file is missing or something went wrong)
   return j;
 }
 const readFile = async p => (await api("/api/files?path=" + encodeURIComponent(p))).content;
-const writeFile = (p, content, append = false) => api("/api/files", { method: "PUT", body: JSON.stringify({ path: p, content, append }) });
+// The third argument is either `true` (append) or options: { append, keepalive }. keepalive lets a save finish
+// even as her page is being closed or sent to the background.
+const writeFile = (p, content, opt = false) => {
+  const append = opt === true || !!(opt && opt.append), extra = opt && opt.keepalive ? { keepalive: true } : {};
+  return api("/api/files", { method: "PUT", body: JSON.stringify({ path: p, content, append }), ...extra });
+};
+// Reading one of her JSON files. A file that isn't there yet (404) gives `fallback`; anything else (the server is
+// down, the file is too big, it won't parse) throws, so the caller knows not to save over a file it never read.
+async function loadJson(p, fallback) {
+  let text;
+  try { text = await readFile(p); } catch (e) { if (e && e.status === 404) return fallback; throw e; }
+  return JSON.parse(text);
+}
 function logEvent(kind, data = {}) {
   fetch("/api/log", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, ...data }) }).catch(() => {});
 }
@@ -59,14 +78,15 @@ let busy = false;
 let status = { online: false, local: false, hasKey: false };
 let mood = "calm";
 
+let bodyLoaded = false;        // (body.json is not saved over until it has really been read)
 async function loadRobotFiles() {
-  try { body = JSON.parse(await readFile("body.json")); } catch (e) { logEvent("error", { where: "body.json", detail: e.message }); }
+  try { const b = await loadJson("body.json", null); if (b) body = b; bodyLoaded = true; } catch (e) { bodyLoaded = false; logEvent("error", { where: "body.json", detail: e.message }); }
   try { persona = await readFile("persona.md"); } catch { persona = "You are Nessari, a small sarcastic robot."; }
   await loadPersonality();
   await loadMemory();
   renderBody();
 }
-const saveBody = () => writeFile("body.json", JSON.stringify(body, null, 2));
+const saveBody = () => bodyLoaded ? writeFile("body.json", JSON.stringify(body, null, 2)) : Promise.resolve();
 
 /* ================= face (drawn and animated by face.js) ================= */
 const MOOD_NAMES = ["calm", "happy", "excited", "smug", "annoyed", "angry", "sad", "sleepy", "confused", "flirty", "bored", "suspicious"];
@@ -284,7 +304,8 @@ const SR_WHY = {
   "language-not-supported": "Google's speech service doesn't have English installed",
   "bad-grammar": "speech service error"
 };
-const hearState = { lastError: "", lastErrorAt: 0, lastHeardAt: 0 };
+// lastHeardAt: any words at all (the TV counts). lastForMeAt: words that were actually for her; the camera's attention keys off this one.
+const hearState = { lastError: "", lastErrorAt: 0, lastHeardAt: 0, lastForMeAt: 0 };
 let srEventAt = 0, srFails = 0, listenPaused = false;
 // ---- is Chrome letting her use the microphone and camera? ----
 // Chrome keeps a yes/no/ask-me for each, per site. If it's "no" (blocked) nothing she does can open them, and if
@@ -493,6 +514,7 @@ function onHeard(text, conf = 1, how = {}) {
     text = text.slice(i + w.length).replace(/^[\s,.!?]+/, "") || "hey";
   }
   if (settings.listen === "push" && !document.hidden) stopListening();
+  hearState.lastForMeAt = Date.now();                 // it got past every gate above: this was said to her
   // unsure speech recognition: tell her, so she can check instead of guessing
   styleOnce = how.quiet ? "whisper" : null;
   let note = how.quiet ? "\n(he whispered that: answer quietly and briefly)" : how.noisy ? "\n(the room is noisy right now: keep it short and clear)" : "";
@@ -523,7 +545,26 @@ function paintMic() {
   b.dataset.mode = m; b.classList.toggle("always", m === "always"); b.classList.toggle("once", m === "once");
   b.setAttribute("aria-label", m === "always" ? "Always listening for her name. Tap to say one thing without it. Double tap to stop listening." : m === "once" ? "Listening for the next thing you say. Tap to cancel." : "Not listening. Tap to say one thing. Double tap for always listening.");
 }
-setInterval(paintMic, 300);
+// One page heartbeat for the small housekeeping that used to have a timer each (this mic circle, the caption fade,
+// the Talk tab's status line, the eye tone in behaviors.js). Beat.every(ms, fn) runs fn about every ms. The one
+// timer underneath ticks every 250 ms while something is happening (talking, listening, the brain or whisper at
+// work, a touch in the last 2 seconds), once a second otherwise, and every 2 seconds while her screen is dark:
+// when nothing is going on, nothing those jobs look at is changing either. Each job keeps its own period by the clock.
+window.Beat = (() => {
+  const jobs = []; let timer = null, period = 0, lastTouch = 0;
+  addEventListener("pointerdown", () => { lastTouch = Date.now(); }, true);
+  // (in always-listening mode `listening` is on all day; what makes her lively is a sentence actually coming in)
+  const lively = () => talking || busy || (typeof listeningNow === "function" ? listeningNow() : listening) || Date.now() - lastTouch < 2000 || !!window.Face?.touching?.();
+  function tick() {
+    const t = Date.now();
+    for (const j of jobs) if (t - j.at >= j.ms - 20) { j.at = t; try { j.fn(); } catch (e) { console.error(e); } }
+    const want = window.Dark?.on ? 2000 : lively() ? 250 : 1000;
+    if (want !== period) { period = want; clearInterval(timer); timer = setInterval(tick, period); }
+  }
+  timer = setInterval(tick, period = 1000);
+  return { every(ms, fn) { const j = { ms, fn, at: 0 }; jobs.push(j); return () => { const i = jobs.indexOf(j); if (i >= 0) jobs.splice(i, 1); }; }, tick, get period() { return period; } };
+})();
+Beat.every(300, paintMic);
 function setAlwaysListening(on) {
   settings.listen = on ? "always" : "push"; saveSettings(); micOnce = micKeep = 0;
   try { $("#setListen").value = settings.listen; } catch {}
@@ -737,14 +778,15 @@ function bodyReport() {
   const lines = [];
   const nothingYet = !link.connected && !t.installed && !body.parts.some(p => p.installed);
   if (nothingYet) {
-    // Her body, for now, is what's on the screen. In light mode that's a whole figure that stands, walks and gestures.
-    const fig = window.Stick?.on && Stick.look() === "avatar" ? ({ robot: "a gunmetal robot in colour, with a wide head, an aerial with a blue light on it, and your face (two square eyes and a bar of a mouth) on the dark screen at its front",
-        oldman: "an old brass robot in colour, with a bent aerial, glasses and a moustache on the screen that is your face, rivets, a patch plate on your chest, and a cane",
-        puppy: "a robot dog in colour, standing up on its hind legs: a brown plated coat, dark floppy ears, amber eyes, a black nose, a black collar with a paw tag, a pale chest plate, blue rings of light at the joints, and a tail that wags",
-      })[figureOf()]
-      : { woman: "a stick-figure woman", oldman: "a stick-figure old man with a cane", puppy: "a stick-figure puppy", robot: "a stick-figure box robot" }[window.Stick?.on ? figureOf() : ""];
-    return (fig ? `Your body is on the phone's screen: ${fig}. It stands, walks about the screen, gestures and keeps itself busy, and it falls to whichever edge of the phone is down. It can't touch anything in the room. `
-      : "Your body for now is the phone: a face on its screen. ")
+    // Her body, for now, is what's on the screen: sometimes a whole figure that stands, walks and gestures, sometimes
+    // just her face. Every look she can have is described here, once, and which one is on the screen right now rides
+    // along in her senses instead (lookNow). This text is in her standing notes, and it used to change whenever light
+    // mode or the heat guard switched looks, which made the offline brain read all of its notes again each time.
+    const colour = { robot: "in colour, a gunmetal robot with a wide head, an aerial with a blue light on it, and your face (two square eyes and a bar of a mouth) on the dark screen at its front",
+      oldman: "in colour, an old brass robot with a bent aerial, glasses and a moustache on the screen that is your face, rivets, a patch plate on your chest, and a cane",
+      puppy: "in colour, a robot dog standing up on its hind legs: a brown plated coat, dark floppy ears, amber eyes, a black nose, a black collar with a paw tag, a pale chest plate, blue rings of light at the joints, and a tail that wags" }[figureOf()];
+    const stick = { woman: "a stick-figure woman", oldman: "a stick-figure old man with a cane", puppy: "a stick-figure puppy", robot: "a stick-figure box robot" }[figureOf()] || "a stick figure";
+    return `Your body is the phone. On its screen you are either just your face, or a whole figure: ${stick}${colour ? ", or " + colour : ""}. As a figure you stand, walk about the screen, gesture and keep yourself busy, and you fall to whichever edge of the phone is down. You can't touch anything in the room. `
       + "Tracks, arms and a body board to move things in the room haven't been built, and it'll be a while. Don't bring this up on your own; only mention it if he asks you to move or do something physical.";
   }
   lines.push(`Body board: ${link.connected ? "connected over " + link.kind + (link.hello ? " (ports " + link.hello.ports.join(",") + ")" : "") : "NOT connected (you can't move anything)"}`);
@@ -757,6 +799,10 @@ function bodyReport() {
   lines.push(`Free ports: ${free.join(", ") || "none"}`);
   return lines.join("\n");
 }
+// Which of her looks is on the screen right now. Her standing notes describe all of them (bodyReport); this goes in
+// her senses, and to the offline brain only when it has changed since it was last told (quickSenses).
+const lookNow = () => !window.Stick?.on ? "just your face" : Stick.look() === "avatar" ? "your colour figure" : "your stick figure";
+let lastLookSent = "";
 
 /* ================= performing ================= */
 let singToken = 0;
@@ -917,20 +963,42 @@ function poseOf(g) {
   if (y > 0.7) return "upright"; if (y < -0.7) return "upside_down";
   if (Math.abs(x) > 0.7) return "on_side"; return "leaning";
 }
-window.addEventListener("devicemotion", e => {
-  const a = e.accelerationIncludingGravity; if (!a || a.x == null) return;
-  motion = { x: a.x, y: a.y, z: a.z };
-  grav = grav ? { x: grav.x * 0.85 + a.x * 0.15, y: grav.y * 0.85 + a.y * 0.15, z: grav.z * 0.85 + a.z * 0.15 } : { ...motion };
-  const p = poseOf(grav);
-  if (p !== poseCandidate) { poseCandidate = p; poseSince = Date.now(); }
-  else if (p !== pose && Date.now() - poseSince > 800) {          // held for a moment, not just a jolt
-    pose = p;
-    const nowTipped = ["on_side", "face_down", "upside_down"].includes(pose);
-    if (nowTipped && !tipped && settings.tipStop && link.connected) { stopAll("tipped over"); transcriptLine("act", "Tip-over detected, motors stopped"); }
-    tipped = nowTipped;
-  }
-});
-window.addEventListener("deviceorientation", e => { orient = { compass: e.alpha, tiltFrontBack: e.beta, tiltSide: e.gamma }; });
+// One ear on the phone's motion sensors for the whole page. Android reports motion 60 or more times a second, and
+// six separate listeners (here, tricks.js, dark.js, behaviors.js, face.js) each doing their own sums on every one
+// was a steady drain. This one listener keeps gravity and the pose up to date on every sample (cheap), and passes
+// the sample on to whoever subscribed about 12 times a second, or at once when the jolt is big (|g - 9.8| > 3:
+// picked up, shaken, dropped, falling), so nothing that mattered arrives late.
+//   Motion.on(fn)        fn(event, g) with the raw devicemotion event and g = the size of the acceleration
+//   Motion.onOrient(fn)  fn(event) with the raw deviceorientation event, ~12 times a second
+window.Motion = (() => {
+  const subs = [], osubs = []; let lastAt = 0, lastOAt = 0;
+  const sub = (list, fn) => { list.push(fn); return () => { const i = list.indexOf(fn); if (i >= 0) list.splice(i, 1); }; };
+  const M = { last: null, lastOrient: null, on: fn => sub(subs, fn), onOrient: fn => sub(osubs, fn) };
+  window.addEventListener("devicemotion", e => {
+    const a = e.accelerationIncludingGravity; if (!a || a.x == null) return;
+    motion = { x: a.x, y: a.y, z: a.z }; M.last = e;
+    grav = grav ? { x: grav.x * 0.85 + a.x * 0.15, y: grav.y * 0.85 + a.y * 0.15, z: grav.z * 0.85 + a.z * 0.15 } : { ...motion };
+    const p = poseOf(grav);
+    if (p !== poseCandidate) { poseCandidate = p; poseSince = Date.now(); }
+    else if (p !== pose && Date.now() - poseSince > 800) {          // held for a moment, not just a jolt
+      pose = p;
+      const nowTipped = ["on_side", "face_down", "upside_down"].includes(pose);
+      if (nowTipped && !tipped && settings.tipStop && link.connected) { stopAll("tipped over"); transcriptLine("act", "Tip-over detected, motors stopped"); }
+      const changed = tipped !== nowTipped; tipped = nowTipped;
+      if (changed) try { sensorEvents(); } catch {}                  // (the fall / stood-back-up reaction shouldn't wait for the next hardware reading)
+    }
+    const g = Math.hypot(a.x, a.y, a.z), t = Date.now();
+    if (Math.abs(g - 9.8) <= 3 && t - lastAt < 80) return;          // nothing much happening: 12 a second is plenty
+    lastAt = t;
+    for (const fn of subs) { try { fn(e, g); } catch (err) { console.error(err); } }
+  });
+  window.addEventListener("deviceorientation", e => {
+    orient = { compass: e.alpha, tiltFrontBack: e.beta, tiltSide: e.gamma }; M.lastOrient = e;
+    const t = Date.now(); if (t - lastOAt < 80) return; lastOAt = t;
+    for (const fn of osubs) { try { fn(e); } catch (err) { console.error(err); } }
+  });
+  return M;
+})();
 navigator.getBattery?.().then(b => { battery = b; const u = () => refreshChips(); b.onlevelchange = u; b.onchargingchange = u; u(); });
 try { if ("AmbientLightSensor" in window) { const s = new AmbientLightSensor(); s.onreading = () => { light = s.illuminance; }; s.start(); } } catch {}
 
@@ -946,9 +1014,21 @@ function nativeBattery() {
     hw.battery = { ...(hw.battery || {}), temperature: b.temp, percentage: b.level, status: b.charging ? "CHARGING" : "DISCHARGING", thermal: b.thermal };
   } catch {}
 }
+// 5 s with the Sensors tab open, 45 s while someone is about, 2 minutes when nobody is. In her app the battery is
+// read natively (nativeBattery), so the server is told not to spend a Termux call on it (nobatt=1). What depends
+// on a fresh reading (lights on/off, something near her face, the night dim) runs off each result, not its own timers.
 async function refreshHw(force) {
-  const watching = !$("#panel").hidden && !$("#tab-sensors").hidden, every = watching ? 5000 : 45000;
-  if (force === true || Date.now() - hwAt >= every) { hwAt = Date.now(); try { hw = await api("/api/hw?age=" + (every - 1000)); } catch {} }
+  const watching = !$("#panel").hidden && !$("#tab-sensors").hidden;
+  let every = watching ? 5000 : 45000;
+  if (force !== true && !watching && (window.Mind?.presenceScore?.() ?? 1) < 0.5 && Date.now() - lastTalk > 60000) every = 120000;   // (lastTalk is declared further down; the first, forced call runs before it exists)
+  if (force === true || Date.now() - hwAt >= every) {
+    hwAt = Date.now();
+    try { hw = await api("/api/hw?age=" + (every - 1000) + (inApp && typeof window.NessariApp?.battery === "function" ? "&nobatt=1" : "")); } catch {}
+    nativeBattery();
+    try { sensorEvents(); } catch (e) { logEvent("error", { where: "sensors", detail: e.message }); }
+    try { window.Tricks?.nightDimCheck?.(); } catch {}
+    return;
+  }
   nativeBattery();
 }
 setInterval(refreshHw, 5000); refreshHw(true);
@@ -982,6 +1062,7 @@ function sensorReport(full = false) {
     battery && !battery.charging && battery.level <= 0.05 ? "Phone battery nearly empty" : "",
     tipped ? "You are TIPPED OVER" : orient && pose && pose !== "unknown" ? `Pose: ${pose === "flat" ? "lying flat (resting)" : pose}` : "",
     light != null ? `The room is ${light < 3 ? "dark" : light < 40 ? "dim" : "lit"}` : "",
+    `On your screen: ${lookNow()}`,
     `Camera ${camStream ? "on" : "off"}`,
     `Internet ${status.online ? "yes" : "no"}`,
     `Time ${new Date().toLocaleString()}`
@@ -1211,7 +1292,7 @@ async function runToolInner(name, input) {
   } catch (e) { return "FAILED: " + e.message; }
 }
 
-function systemPrompt(offline) {
+function systemPrompt(offline, parts = false) {
   // The offline brain is small. It used to be handed every song, sound, vibration and hand gesture she has (more text
   // than her whole personality), which is how she came out sounding like a toy. Requests for those are recognized and
   // done before it ever sees them, so it's told only what it needs to hold a conversation.
@@ -1232,7 +1313,8 @@ Morning you're groggy, late at night you're quieter and weirder.
 ${window.Talk?.ONLINE_RULE || ""}
 ${window.Mind?.RULES || ""}`;
   // what her eyes and ears really are, so she doesn't tell him she only sees through photos or can hear where a sound came from
-  const oneMic = window.AudioSmarts?.stereo?.ok !== true;
+  // (the microphone verdict is the one saved in her settings, so it can't change under the offline brain in the middle of the day)
+  const oneMic = (typeof settings.stereoMics === "boolean" ? settings.stereoMics : window.AudioSmarts?.stereo?.ok) !== true;
   const agentLine = `Your eyes: the phone watches its camera live, a few times a second, on its own. That is how you know where a face is, how close, its expression and whether it's looking at you (it arrives in your senses).${offline ? "" : " Taking a picture to study is a separate thing, for detail."} Your ears: ${oneMic ? "one microphone. You hear words and sounds, but not which direction they came from" : "you hear words and sounds, and can tell the top of the phone from the bottom, not left from right"}.`
     + (window.Agent?.line?.() ? "\n" + Agent.line() : "");
   // Both brains reuse work when the start of the prompt stays the same (offline: llama's
@@ -1244,16 +1326,43 @@ ${window.Mind?.RULES || ""}`;
   const recent = !offline && window.Talk ? Talk.recent() : "";      // (offline, last time rides on his first message instead)
   const bodyNow = bodyReport(), tail = "Your current senses are attached in brackets at the end of each message from him.";
   // The offline brain reads slowly, so the server says how many characters it has time for (worked out from this
-  // phone's measured speed). The rules, the body and how she talks always go in whole; her personality gets most of
-  // what's left, and memory gets the rest, newest notes first to be kept.
+  // phone's measured speed). The rules, the body and how she talks always go in whole. Her personality gets a fixed
+  // share of the room, worked out from the room alone, so nothing changing later in the prompt can move where it is
+  // cut (every move was a full re-read). Memory gets what is left, newest notes first, frozen between re-reads (localMemory).
   if (offline && status.localRoom) {
-    const left = Math.max(500, status.localRoom - rules.length - agentLine.length - voice.length - bodyNow.length - tail.length - 120);
     const cut = (t, n) => { if (t.length <= n) return t; const c = t.slice(0, n), e = Math.max(c.lastIndexOf(". "), c.lastIndexOf("\n")); return (e > n * 0.6 ? c.slice(0, e + 1) : c).trim(); };
-    who = cut(who, Math.max(400, Math.floor(left * (mem.length > 40 ? 0.6 : 1))));
-    const room = Math.max(0, left - who.length);
-    if (mem.length > room) { const lines = mem.split("\n"); let out = []; let n = 0; for (let i = lines.length - 1; i >= 0 && n + lines[i].length + 1 <= room; i--) { out.unshift(lines[i]); n += lines[i].length + 1; } mem = out.join("\n").trim() || "(nothing that fits right now)"; }
+    who = cut(who, Math.max(400, Math.floor(status.localRoom * 0.3)));
+    mem = localMemory(Math.max(0, status.localRoom - rules.length - agentLine.length - voice.length - bodyNow.length - tail.length - who.length - 120));
   }
-  return `${who}\n${voice ? "\n" + voice + "\n" : ""}\n## Rules\n${rules}${agentLine ? "\n" + agentLine : ""}\n${tail}\n\n## Your body right now\n${bodyNow}${recent ? "\n\n## The last few times you two talked\n" + recent : ""}\n\n## What you know and remember\n${mem}`;
+  // In two parts for Claude (parts = true): what hardly ever changes, then what changes now and then, each cached on its own.
+  const head = `${who}\n${voice ? "\n" + voice + "\n" : ""}\n## Rules\n${rules}${agentLine ? "\n" + agentLine : ""}\n${tail}`;
+  const rest = `## Your body right now\n${bodyNow}${recent ? "\n\n## The last few times you two talked\n" + recent : ""}\n\n## What you know and remember\n${mem}`;
+  return parts ? { head, rest } : `${head}\n\n${rest}`;
+}
+// The offline brain's copy of her notes is frozen between full re-reads (an "epoch"): a changed note means it reads
+// all of its standing notes again, 10 to 60 seconds of full processor. What she learns meanwhile rides along on his
+// next message instead ("(new notes: …)", localNewNotes). The copy is rebuilt only when it's empty, when the new notes
+// outgrow their ride-along (3 lines), when a note was taken out, or when the chat window restarts (localWindow): the
+// brain re-reads the chat then anyway. The online brain gets her full, current memory as before.
+let memEpoch = { text: "", src: null, room: 0, n: 0 }, localRestart = false;
+const memCut = (mem, room) => {                          // newest notes first to be kept
+  if (mem.length <= room) return mem;
+  const lines = mem.split("\n"); let out = [], n = 0;
+  for (let i = lines.length - 1; i >= 0 && n + lines[i].length + 1 <= room; i--) { out.unshift(lines[i]); n += lines[i].length + 1; }
+  return out.join("\n").trim() || "(nothing that fits right now)";
+};
+const newNoteLines = () => memEpoch.src !== null && memory.startsWith(memEpoch.src) ? memory.slice(memEpoch.src.length).split("\n").map(l => l.trim()).filter(Boolean) : null;   // null: a note was taken out, or it's someone else's memory now
+const notesRide = fresh => fresh && fresh.length > 0 && fresh.length <= 3 && fresh.join(" ").length <= 400;
+function localMemory(room) {
+  const fresh = newNoteLines();
+  if (memEpoch.src === null || localRestart || fresh === null || (fresh.length && !notesRide(fresh)) || Math.abs(room - memEpoch.room) > 300) {
+    memEpoch = { text: memCut(memory || "(nothing yet)", room), src: memory, room, n: memEpoch.n + 1 }; localRestart = false;
+  }
+  return memEpoch.text;
+}
+function localNewNotes() {
+  const fresh = newNoteLines();
+  return notesRide(fresh) ? `(new notes: ${fresh.map(l => l.replace(/^- /, "")).join(" ")})` : "";   // ("" when there are none, or the copy is about to be rebuilt with them in it)
 }
 
 function quickSenses() {
@@ -1266,7 +1375,9 @@ function quickSenses() {
   const t = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   const left = "", low = "";
   const h = new Date().getHours(), tod = h < 5 ? "the middle of the night" : h < 9 ? "early morning" : h < 12 ? "morning" : h < 17 ? "afternoon" : h < 22 ? "evening" : "late at night";
-  return `(Right now, don't repeat this: ${[b, left, low, tod, tipped ? "you are TIPPED OVER" : pose === "flat" ? "lying flat" : "upright", "time " + t].filter(Boolean).join(", ")})`;
+  // which look is on the screen: only when it has changed since the offline brain was last told (it's in the chat it keeps)
+  const look = lookNow(), lookNote = look !== lastLookSent ? "right now you look like " + look : ""; lastLookSent = look;
+  return `(Right now, don't repeat this: ${[b, left, low, tod, tipped ? "you are TIPPED OVER" : pose === "flat" ? "lying flat" : "upright", lookNote, "time " + t].filter(Boolean).join(", ")})`;
 }
 
 // Conversation survives reloads and restarts: saved to data/conversation.json
@@ -1293,18 +1404,27 @@ const memFile = () => memPath(convSlug || saveKeyOf(personality));
 window.memFile = memFile; window.saveSlug = () => convSlug || saveKeyOf(personality); window.saveKeyOf = saveKeyOf;
 let nameSlug = "";
 async function loadMemory() { try { memory = await readFile(memFile()); } catch { memory = ""; } }
+// The conversation is only ever saved over once its file has been read (or found not to exist yet). If the read
+// failed for another reason, it's tried again every minute, and what was said in the meantime is kept behind it.
+let convLoaded = false;
 function saveConversation() {
-  if (!convSlug) return;
-  writeFile(convPath(convSlug), JSON.stringify(history.slice(-60))).catch(() => {});
+  if (!convSlug || !convLoaded) return Promise.resolve(false);
+  return writeFile(convPath(convSlug), JSON.stringify(history.slice(-80))).then(() => true, () => false);   // (true: it's on disk; 80: as many as ask() keeps)
+}
+function retryConversation(slug) {
+  setTimeout(async () => {
+    if (convSlug !== slug || convLoaded) return;
+    try { const h = await loadJson(convPath(slug), null); history = [...(Array.isArray(h) ? h : []), ...history]; convLoaded = true; saveConversation(); }
+    catch { retryConversation(slug); }
+  }, 60000);
 }
 // Once: take her old complaints about heat, the battery and the charger out of the chat she re-reads before every
 // reply. A small brain copies what it sees itself having said, so as long as they were in there she kept at it.
 // Things she said by herself go completely (with the prompt that caused them); in an answer to him only the
 // offending sentences go.
 const HEAT_TALK = /\b(?:hot|heat\w*|overheat\w*|temperature|degrees|cool(?:er|ing)?(?: place| spot| down| off)?|charger|charging|plug(?:ged)? (?:me )?in|battery|\d{1,3} ?(?:%|percent))\b/i;
-function scrubHeatTalk() {
-  if (settings.heatScrubbed) return;
-  settings.heatScrubbed = 1; saveSettings();
+async function scrubHeatTalk() {
+  if (settings.heatScrubbed || !convLoaded) return;             // (done already, or the chat couldn't be read: nothing to judge yet)
   const out = []; let removed = 0;
   for (let i = 0; i < history.length; i++) {
     const m = history[i], text = typeof m.content === "string" ? m.content : "";
@@ -1316,22 +1436,25 @@ function scrubHeatTalk() {
     }
     out.push(m);
   }
-  if (removed) { history = out; try { lastLocalExact = null; } catch {} saveConversation(); logEvent("auto", { detail: `took ${removed} old lines about heat, battery and the charger out of her chat history` }); }
+  // the "done" mark is set only once the cleaned chat is really on disk (so a failed write means it's tried again next time)
+  if (removed) { history = out; try { lastLocalExact = null; } catch {} if (!(await saveConversation())) return; logEvent("auto", { detail: `took ${removed} old lines about heat, battery and the charger out of her chat history` }); }
+  settings.heatScrubbed = 1; saveSettings();
 }
 // Once per conversation: her own remarks about the battery, the charger and the sounds she thought she heard go too,
 // with the prompts that caused them. (Each personality keeps its own conversation, so each is done when it's opened.)
 const EVENT_TALK = /\b(?:battery|charger|charging|plug(?:ged)? (?:me )?in|unplugged|\d{1,3} ?(?:%|percent)|dog|bark\w*|woof|music|song|tune|you heard it|sound|noise)\b/i;
-function scrubEventTalk() {
-  const done = settings.eventScrub || (settings.eventScrub = {});
-  if (done[convSlug]) return;
-  done[convSlug] = 1; saveSettings();
+async function scrubEventTalk() {
+  const done = settings.eventScrub || (settings.eventScrub = {}), slug = convSlug;
+  if (done[slug] || !convLoaded) return;
   const out = []; let removed = 0;
   for (let i = 0; i < history.length; i++) {
     const m = history[i], text = typeof m.content === "string" ? m.content : "";
     if (m.role === "user" && m.auto && history[i + 1]?.role === "assistant" && (EVENT_TALK.test(text) || EVENT_TALK.test(String(history[i + 1].content)))) { i++; removed += 2; continue; }
     out.push(m);
   }
-  if (removed) { history = out; try { lastLocalExact = null; } catch {} saveConversation(); logEvent("auto", { detail: `took ${removed / 2} of her old remarks about the battery and sounds out of her chat history` }); }
+  // (marked done only once the cleaned chat is really on disk)
+  if (removed) { history = out; try { lastLocalExact = null; } catch {} if (!(await saveConversation())) return; logEvent("auto", { detail: `took ${removed / 2} of her old remarks about the battery and sounds out of her chat history` }); }
+  done[slug] = 1; saveSettings();
 }
 window.liveHistory = () => history.filter(m => !m.old);
 // Starting the save that's loaded over (who.js puts a copy away first).
@@ -1347,15 +1470,19 @@ async function loadConversation() {
   history = [];
   await loadMemory();
   try { await window.Talk?.use?.(convSlug); } catch {}
-  try { const h = JSON.parse(await readFile(convPath(convSlug))); if (Array.isArray(h)) history = h; }
-  catch {                                     // first time: bring over the old single conversation file
-    try { const h = JSON.parse(await readFile("conversation.json")); if (Array.isArray(h) && h.length) { history = h; saveConversation(); await writeFile("conversation.json", "[]"); } } catch {}
+  let h = null; convLoaded = true;
+  try { h = await loadJson(convPath(convSlug), null); }
+  catch (e) { convLoaded = false; logEvent("error", { where: convPath(convSlug), detail: e.message }); retryConversation(convSlug); }   // (couldn't be read: not saved over; tried again in a minute)
+  if (Array.isArray(h)) history = h;
+  else if (convLoaded) {                      // first time: bring over the old single conversation file
+    try { const o = JSON.parse(await readFile("conversation.json")); if (Array.isArray(o) && o.length) { history = o; await saveConversation(); await writeFile("conversation.json", "[]"); } } catch {}
   }
-  scrubHeatTalk(); scrubEventTalk();
+  await scrubHeatTalk(); await scrubEventTalk();
   // Once: everything said before she learned how to hold a conversation stays on screen and in the file, but is no
   // longer handed to her brains. A small brain copies how it talked before far more than it follows instructions,
   // so with the old replies in front of it, it would go on sounding like them.
-  if (!settings.talkFresh) { for (const m of history) m.old = true; settings.talkFresh = 1; saveSettings(); if (history.length) saveConversation(); }
+  // (marked done only once the marked-up chat is really on disk)
+  if (!settings.talkFresh && convLoaded) { for (const m of history) m.old = true; if (!history.length || await saveConversation()) { settings.talkFresh = 1; saveSettings(); } }
   $("#transcript").innerHTML = "";
   for (const m of history.slice(-30)) transcriptLine(m.auto ? "act" : m.role === "user" ? "me" : "bot", m.content);
   scrollChat();
@@ -1364,8 +1491,14 @@ async function loadConversation() {
 async function switchConversationIfNeeded() {
   if (personality && !personality.save) personality.save = slugOf(personality.name);
   const s = saveKeyOf(personality), ns = slugOf(personality?.name);
-  // renamed, not switched: the copy kept under her old name is the same personality, so it goes
-  if (s === convSlug && nameSlug && ns !== nameSlug) { try { deleteFile(`personalities/${nameSlug}.json`).catch(() => {}); } catch {} try { window.Who?.mark?.(); nameBoxes(); } catch {} }
+  // renamed, not switched: the copy kept under her old name is the same personality, so it goes. Only a copy filed
+  // under the old NAME, and only if it really is hers (same save): the file under her save key stays, and a file
+  // that belongs to another personality's save is never touched.
+  if (s === convSlug && nameSlug && ns !== nameSlug) {
+    const was = nameSlug;
+    if (was !== s) (async () => { try { const q = JSON.parse(await readFile(`personalities/${was}.json`)); if (q && saveKeyOf(q) === s) await deleteFile(`personalities/${was}.json`); } catch {} })();
+    try { window.Who?.mark?.(); nameBoxes(); } catch {}
+  }
   nameSlug = ns;
   if (s === convSlug) return;
   saveConversation();                         // keep the old one
@@ -1385,9 +1518,10 @@ function takeMood(text) {
 
 // Prompt caching: Claude stores the unchanging start of each request (tools, personality,
 // older chat) for a few minutes, and re-reading it costs about a tenth of the normal price.
-// Up to 4 cache marks: end of tools, end of personality, end of older chat, latest tool result.
+// Up to 4 cache marks: end of the standing part of her notes (who she is, how she talks, the rules; the tools before
+// it are covered by the same mark), end of the part that changes now and then (body, last talks, memory), end of
+// older chat, latest tool result.
 const CACHE = { type: "ephemeral" };
-const CACHED_TOOLS = TOOLS.map((t, i) => i === TOOLS.length - 1 ? { ...t, cache_control: CACHE } : t);
 
 function claudeHistory() {
   // Drop old messages 10 at a time (not 1 at a time), so the cached start stays the same longer.
@@ -1404,9 +1538,18 @@ function claudeHistory() {
 
 let cacheStats = { read: 0, written: 0, fresh: 0 };
 
+// Her senses ride along with each message to Claude. The full report only when something in it changed since the
+// last one sent (the time alone otherwise): most turns it's the same handful of lines.
+let lastSensesSent = "";
+function sensesForClaude() {
+  const now = sensorReport(), rest = now.replace(/\n?Time [^\n]*$/, "");
+  if (rest === lastSensesSent) return (now.match(/Time [^\n]*$/) || [now])[0] + " (nothing else has changed)";
+  lastSensesSent = rest; return now;
+}
 async function askClaude(userText) {
-  const system = [{ type: "text", text: systemPrompt(false), cache_control: CACHE }];
-  const words = `${userText}\n\n[senses]\n${sensorReport()}\n\n[context]\n${window.Mind?.context() || ""}`;
+  const sp = systemPrompt(false, true);
+  const system = [{ type: "text", text: sp.head, cache_control: CACHE }, { type: "text", text: sp.rest, cache_control: CACHE }];
+  const words = `${userText}\n\n[senses]\n${sensesForClaude()}\n\n[context]\n${window.Mind?.context() || ""}`;
   const messages = [...claudeHistory(), { role: "user", content: pendingImage
     ? [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: pendingImage } }, { type: "text", text: "(He sent you this picture with his message. Look at it.)\n" + words }]
     : words }];
@@ -1416,7 +1559,7 @@ async function askClaude(userText) {
       const lm = messages[messages.length - 1];
       lm.content[lm.content.length - 1].cache_control = CACHE;
     }
-    const r = await api("/api/claude", { method: "POST", signal: askAbort?.signal, body: JSON.stringify({ system, tools: CACHED_TOOLS, messages, max_tokens: 700 }) });
+    const r = await api("/api/claude", { method: "POST", signal: askAbort?.signal, body: JSON.stringify({ system, tools: TOOLS, messages, max_tokens: 700 }) });
     const u = r.usage || {};
     cacheStats.read += u.cache_read_input_tokens || 0;
     cacheStats.written += u.cache_creation_input_tokens || 0;
@@ -1593,6 +1736,7 @@ function localWindow(newLen) {
   const total = from => { let n = newLen + 26; for (let k = from; k < history.length; k++) n += text(history[k]).length + 26; return n; };
   let i = localFirst ? history.indexOf(localFirst) : -1;
   if (i < 0 || total(i) > room) {             // choose a new start: the newest turns, up to half the room, so the next few turns just add on
+    if (localFirst) localRestart = true;      // (a window she had is being replaced: the brain re-reads the chat, so her frozen notes may be rebuilt too)
     i = history.length; let n = newLen + 26;
     while (i > 0 && n + text(history[i - 1]).length + 26 <= room * 0.5) { i--; n += text(history[i]).length + 26; }
     while (i < history.length && history[i].role !== "user") i++;
@@ -1614,27 +1758,24 @@ async function askLocal(userText, opts = {}) {
   brainBusy(true);
   try { return await askLocalNow(userText, opts); } finally { brainBusy(false); }
 }
-async function askLocalNow(userText, { lively = false, temperature } = {}) {
-  // Offline skills: the offline brain can't call tools, so a plain request ("how many fingers", "play scavenger hunt")
-  // is recognized here, really done, and the result handed over for it to say.
-  let did = "";
-  const intent = !lively && !pendingImage && window.Extras?.offlineIntent(userText);     // (a picture he sent is about the picture, not a request to do something)
-  if (intent) {
-    $("#heard").textContent = "on it…";
-    let out; try { out = await runTool(intent.tool, intent.input); } catch (e) { out = "FAILED: " + e.message; }
-    if (Array.isArray(out)) out = out.filter(b => b.type === "text").map(b => b.text).join(" ") || "(done)";   // the offline brain can't see pictures: it gets the words that came with one
-    transcriptLine("act", `${intent.tool} ${JSON.stringify(intent.input)} → ${String(out).slice(0, 160)}`);
-    did = `\n(You just did this for him: ${intent.tool.replace(/_/g, " ")}. Result: ${String(out).slice(0, 700)}. Tell him the result in your own words, briefly.)`;
-  }
+async function askLocalNow(userText, { lively = false, temperature, keep = false } = {}) {
+  // (Requests she can carry out herself, "how many fingers", "play scavenger hunt", are recognized and done in ask(),
+  // for both brains, before anything reaches here.)
   // What rides along with each message is kept short, sized to how fast this phone's brain reads.
   const ctxText = window.Mind?.context(true, Math.max(160, Math.min(900, Math.round((status.localSpeed?.read || 10) * 24)))) || "";
-  const userContent = userText + did + "\n" + quickSenses() + (ctxText ? "\n(" + ctxText + ")" : "");
-  const msgs = [{ role: "system", content: systemPrompt(true) }, ...localWindow(userContent.length), { role: "user", content: userContent }];
+  const notes = localNewNotes();                           // what she has learned since the offline brain last read her notes
+  const base = userText + "\n" + quickSenses() + (ctxText ? "\n(" + ctxText + ")" : "");
+  // The chat window is chosen before the standing notes are built: a window that restarts is read again anyway,
+  // so that's when her frozen notes may be rebuilt (then the new notes are in there and don't ride along).
+  const epoch = memEpoch.n, win = localWindow(base.length + (notes ? notes.length + 1 : 0)), sys = systemPrompt(true);
+  const userContent = base + (notes && memEpoch.n === epoch ? "\n" + notes : "");
+  const msgs = [{ role: "system", content: sys }, ...win, { role: "user", content: userContent }];
   let text;
   // her own chatter isn't streamed: it gets checked for repeats before she says it
-  if (lively) ({ text } = await api("/api/local", { method: "POST", signal: askAbort?.signal, body: JSON.stringify({ messages: msgs, max_tokens: 48, lively, temperature }) }));
-  if (lively && window.Talk) text = Talk.aside(text);     // one short sentence to him, or nothing
-  else {
+  if (lively) {
+    ({ text } = await api("/api/local", { method: "POST", signal: askAbort?.signal, body: JSON.stringify({ messages: msgs, max_tokens: 48, lively, temperature }) }));
+    text = window.Talk && !keep ? Talk.aside(text) : String(text || "");     // one short sentence to him, or nothing (keep: a result that has to be said is never dropped)
+  } else {
     try { text = await askLocalStreaming(msgs, userText); localSpoke = true; }
     catch (e) { if (e.final || e.name === "AbortError") throw e; ({ text } = await api("/api/local", { method: "POST", signal: askAbort?.signal, body: JSON.stringify({ messages: msgs, max_tokens: 220 }) })); }
   }
@@ -1662,7 +1803,8 @@ async function askLocalNow(userText, { lively = false, temperature } = {}) {
 //  - if she's busy with her OWN chatter, that's cancelled and he goes first;
 //  - if she's busy answering him, his next message waits its turn (and shows in the chat right away);
 //  - if a turn has been stuck for over 2.5 minutes, it's abandoned.
-let askGen = 0, askAbort = null, busySince = 0, busyIsAuto = false, pendingAsk = null;
+let askGen = 0, askAbort = null, busySince = 0, busyIsAuto = false, pendingAsk = [];      // (pendingAsk: what he said while she was busy, up to 3 in a row)
+let lookingUp = 0;                           // a quick answer or a look-up for him is being worked out: no spontaneous brain call meanwhile (quietNow)
 function cancelAsk(why) {
   askGen++; askAbort?.abort(); busy = false; autoTurn = false;
   speakToken++; try { speechSynthesis.cancel(); } catch {} talking = false; Face.setTalking(false);
@@ -1673,7 +1815,10 @@ async function ask(userText, opts = {}) {
   // so they're answered at once, work with no internet, and don't wait behind whatever she's thinking about.
   if (!opts.auto && !opts.quiet && !opts.image && window.Quick) {
     window.inputHeard = !!opts.heard;                     // (heard, not typed: some things are read back before they're acted on)
-    let quick = null; try { quick = (await window.Watch?.handle(userText)) || await Quick.handle(userText); } catch (e) { logEvent("error", { where: "quick", detail: e.message }); }
+    lastTalk = Date.now(); lookingUp++;                   // (he's talking to her: nothing of her own starts while this is looked up)
+    let quick = null;
+    try { quick = (await window.Watch?.handle(userText)) || await Quick.handle(userText); } catch (e) { logEvent("error", { where: "quick", detail: e.message }); }
+    finally { lookingUp = Math.max(0, lookingUp - 1); }
     if (quick) {
       try { window.Talk?.engaged?.(); if (typeof quick === "string") { window.Picks?.used(userText); window.Picks?.after(userText, quick); } } catch {}   // (what he might want next is there to tap)
       if (typeof quick === "string" && window.Talk?.flavor) quick = Talk.flavor(personality, quick);   // (said the way whoever she is would say it)
@@ -1693,17 +1838,18 @@ async function ask(userText, opts = {}) {
     else {
       if (opts.quiet) return;
       if (!opts.shown) { transcriptLine("me", userText); opts = { ...opts, shown: true }; }
-      pendingAsk = { userText, opts };
+      pendingAsk.push({ userText, opts });                           // (in a row, not one slot: the second thing he said no longer wipes out the first)
+      if (pendingAsk.length > 3) { const old = pendingAsk.shift(); logEvent("auto", { detail: "too much said while she was busy; let go of: " + old.userText.slice(0, 80) }); }
       $("#heard").textContent = "One second, finishing my last thought…";
       return;
     }
   }
-  const gen = ++askGen;
+  const gen = ++askGen, slugAtStart = convSlug;                          // (whose conversation this is; she may be switched to someone else before the answer comes)
   const real = !opts.auto && !opts.quiet;                                // he said this (not her own chatter, not a trick's result)
   if (real) window.Talk?.interrupted();
   // the first thing he says after hours away: she knows how long it's been and what you two talked about last
   const opening = real && window.Talk?.loaded ? Talk.opening(window.liveHistory().length > 6 || memory.split("\n").length > 3) : "";
-  const brainText = userText + (opts.hint || "") + opening + (real && window.Talk ? Talk.nudge(userText) : "");
+  let brainText = userText + (opts.hint || "") + opening + (real && window.Talk ? Talk.nudge(userText) : "");
   // a small "hmm" if the answer is taking a while, so she doesn't just sit there (the offline brain can be slow)
   const hum = opts.auto ? 0 : setTimeout(() => { if (gen === askGen && busy && !talking && !settings.muted) Abilities.sfx("hm"); }, 2800);          // notes for the brain only (how he said it), not shown in the chat
   busy = true; busySince = Date.now(); busyIsAuto = !!opts.auto; askAbort = new AbortController();
@@ -1728,6 +1874,24 @@ async function ask(userText, opts = {}) {
     const have = { gemini: status.geminiKeyCount > 0, claude: status.hasKey };
     const NAMES = { gemini: "Gemini", claude: "Claude" };
     const only = settings.brain === "gemini" || settings.brain === "claude";
+    // Requests she can carry out herself (extras.js: her hands, screen, camera, notes, tricks) come before any brain,
+    // whichever brain is answering. DO: the tool does the thing and what it says back is the answer. LOOK: the tool
+    // comes back with a sentence; it's said as it is when the offline brain would otherwise put it in its own words
+    // (10 to 40 seconds of full processor for the same sentence) or the phone is warm, and handed to the online brain
+    // as a note when the phone is cool. (A picture he sent is about the picture, not a request to do something.)
+    const intent = real && !pendingImage && window.Extras?.offlineIntent ? Extras.offlineIntent(userText) : null;
+    if (intent) {
+      $("#heard").textContent = "on it…"; lookingUp++;
+      let out; try { out = await runTool(intent.tool, intent.input); } catch (e) { out = "FAILED: " + e.message; } finally { lookingUp = Math.max(0, lookingUp - 1); }
+      if (Array.isArray(out)) out = out.filter(b => b.type === "text").map(b => b.text).join(" ") || "(done)";   // (a picture came back: the words that came with it)
+      out = String(out);
+      transcriptLine("act", `${intent.tool} ${JSON.stringify(intent.input)} → ${out.slice(0, 160)}`);
+      const onlineAnswers = online && order.some(b => have[b]), warm = window.Power && Power.base >= 2;
+      if (Extras.intentKind(intent.tool) === "do" || !onlineAnswers || warm) {
+        const plain = out.replace(/^FAILED:\s*/, "").trim() || (/^FAILED/.test(out) ? "That didn't work." : "Done.");
+        reply = tidyTalk(window.Talk?.flavor ? Talk.flavor(personality, plain) : plain); brain = "none (did it herself)"; order = [];
+      } else brainText += `\n(You just did this for him: ${intent.tool.replace(/_/g, " ")}. Result: ${out.slice(0, 700)}. Tell him the result in your own words, briefly.)`;
+    }
     for (const b of order) {
       if (!have[b] || !online) continue;
       $("#heard").textContent = `thinking (${NAMES[b]})…`;
@@ -1752,7 +1916,7 @@ async function ask(userText, opts = {}) {
         localText += read.trim() ? `\n(He sent you a picture. Your offline brain can't see pictures, but the phone read the text in it: "${read.trim().replace(/\s+/g, " ").slice(0, 500)}". Tell him you can only read the words in it right now.)`
           : "\n(He sent you a picture, but you're on your offline brain, which can't see pictures, and there was no readable text in it. Tell him that, and that you can look once the internet is back.)";
       }
-      reply = await askLocal(localText, { lively: !!opts.auto }); brain = "nessari-offline";
+      reply = await askLocal(localText, { lively: !!opts.auto, keep: !!opts.exact }); brain = "nessari-offline";     // (exact: a result that has to be said)
     } else setFaceState("offline", false);
   } catch (e) {
     if (gen !== askGen) return;                                        // this turn was cancelled; a newer one is running
@@ -1767,6 +1931,8 @@ async function ask(userText, opts = {}) {
   const quietReply = r => !r || /\[quiet\]/i.test(r) || r.replace(/[^a-z]/gi, "").length < 2;
   if (opts.auto && !opts.exact && !failed && window.Variety) {        // (not for trick and game results: those must be said)
     let same = quietReply(reply) ? null : Variety.mostSimilar(reply);
+    // (a warm phone doesn't get a second brain call for one remark of her own: a repeat is just left unsaid)
+    if (same && same.sim > 0.55 && window.Power && Power.base >= 2) { logEvent("auto", { detail: `caught a repeat (${Math.round(same.sim * 100)}% like "${same.text}"); the phone is warm, so leaving it` }); reply = ""; same = null; }
     if (same && same.sim > 0.55) {
       logEvent("auto", { detail: `caught a repeat (${Math.round(same.sim * 100)}% like "${same.text}"), trying again` });
       const again = brainText + `\n(You were about to say "${reply}", but that's basically what you already said ${same.text ? `("${same.text}")` : ""}. Say something completely different in idea and wording, or reply [quiet].)`;
@@ -1783,14 +1949,19 @@ async function ask(userText, opts = {}) {
   setFaceState("thinking", false);
   $("#heard").textContent = "";
   autoTurn = false;
+  // She was switched to another personality while this was being answered: it's said, but it isn't that one's conversation.
+  const swapped = convSlug !== slugAtStart;
+  if (swapped) logEvent("auto", { detail: "personality switched mid-turn; that exchange wasn't saved" });
   if (failed) transcriptLine("act", reply);               // shown, but not saved into the conversation
+  else if (swapped) {}
   else if (opts.auto) { if (reply) history.push({ role: "user", content: "(" + (opts.note || "you spoke up on your own") + ")", auto: true }); }
   const exact = brain === "nessari-offline" && !opts.auto && !opts.quiet && !failed ? lastLocalExact : null;
-  if (failed || opts.auto) {}
+  if (failed || opts.auto || swapped) {}
   else if (!opts.quiet) history.push(exact ? { role: "user", content: userText, x: exact.user } : { role: "user", content: userText + (opts.image ? " [he sent a picture with this]" : "") });
+  else if (reply) history.push({ role: "user", content: userText, auto: true });      // (a quiet note to her, like a body board connecting: kept with her answer, so the chat never has an answer to nothing)
   pendingImage = null;
   if (reply && !failed) {
-    history.push(exact ? { role: "assistant", content: reply, x: exact.assistant } : { role: "assistant", content: reply });
+    if (!swapped) history.push(exact ? { role: "assistant", content: reply, x: exact.assistant } : { role: "assistant", content: reply });
     window.Mind?.onSheSaid(reply);
     if (settings.hands) window.Hands?.fromText(reply);            // a wave with "hi", a shrug with "I don't know"
     window.Variety?.record(reply, opts.topic || (opts.auto ? "auto" : "chat"));
@@ -1798,10 +1969,12 @@ async function ask(userText, opts = {}) {
     logEvent("said", { text: reply, brain, seconds: Math.round((Date.now() - started) / 1000) });
     try { window.Picks?.after(userText, reply, { brain: true }); } catch {}     // (if she asked something, its answers are there to tap)
   }
-  history = history.slice(-60);
+  // Old turns go ten at a time, once there are more than 80 (down to 60-odd), never one at a time: the first message
+  // of the window Claude is sent (claudeHistory) stays the same for many turns, so its cached reading of it holds.
+  if (history.length > 80) history = history.slice(Math.floor((history.length - 60) / 10) * 10);
   saveConversation();
   busy = false;
-  if (pendingAsk) { const p = pendingAsk; pendingAsk = null; setTimeout(() => ask(p.userText, p.opts), 50); }   // what he said while she was busy
+  if (pendingAsk.length) { const p = pendingAsk.shift(); setTimeout(() => ask(p.userText, p.opts), 50); }   // what he said while she was busy, in order
   if (localSpoke && !failed) { await endAppend(); $("#said").textContent = reply; }      // already said it while streaming
   else if (reply) await speak(reply);
   if (reply) window.lastSpokeAt = Date.now();
@@ -1915,11 +2088,15 @@ function stamp() {
 }
 
 async function loadPersonality() {
-  try { personality = JSON.parse(await readFile("personality.json")); }
-  catch {                                   // first run: start from the Nessari preset
-    personality = structuredClone(PRESETS["Nessari"]);
-    await savePersonality().catch(() => {});
-  }
+  let fresh = false, p = null;
+  try { p = await loadJson("personality.json", null); if (!p) fresh = true; }
+  catch (e) { logEvent("error", { where: "personality.json", detail: e.message }); }   // (couldn't be read: she runs as Nessari for now, and the file is left alone)
+  if (p && typeof p === "object") personality = p;
+  else personality = structuredClone(PRESETS["Nessari"]);
+  if (fresh) await savePersonality().catch(() => {});                                  // first run: start from the Nessari preset
+  // Which save she uses is fixed the first time she's loaded and written into personality.json, so renaming her
+  // later keeps her conversation and notes (saveKeyOf).
+  else if (p && !personality.save) { personality.save = slugOf(personality.name); await savePersonality().catch(() => {}); }
   personality.traits = { ...PRESETS["Nessari"].traits, ...(personality.traits || {}) };
   persona = buildPersona(personality);       // always rebuilt, so personality wording improvements arrive with updates
   window.Stick?.refresh?.(); nameBoxes();
@@ -1956,7 +2133,7 @@ async function listVersions(dir = P_ARCHIVE) {
 
 // Two lists: copies he saved by name (kept until he deletes them), and the automatic backups behind Undo.
 async function renderVersions() {
-  for (const [dir, box, empty] of [[P_SAVED, $("#pSaved"), "No saved copies yet."], [P_ARCHIVE, $("#pVersions"), "No backups yet. Each update keeps the one before it here."]]) {
+  for (const [dir, box, empty] of [[P_SAVED, $("#pSaved"), "No saved copies yet."], [P_ARCHIVE, $("#pVersions"), "No backups yet."]]) {
     const names = await listVersions(dir);
     box.innerHTML = "";
     if (!names.length) { box.innerHTML = `<p class='muted'>${empty}</p>`; continue; }
@@ -2093,7 +2270,17 @@ const IDEAS = [
   "look with your camera and roast what you see, playfully"
 ];
 const nightNow = () => { const h = new Date().getHours(); return h >= 23 || h < 7; };
-const canSpeakUp = () => !busy && !talking && !listening && document.visibilityState === "visible";
+// One answer to "is she free to think about something nobody asked for?", used by everything that would start a
+// brain on its own (speaking up, read-aheads, her notes, Mind). Not while she's answering him, talking, looking
+// something up for him, hearing a sentence, or her brain is already working. In always-listening mode `listening`
+// is on all day, so that alone doesn't count: what counts is a sentence actually coming in (push-to-talk held, the
+// recognizer heard something in the last 2 s, or her own offline hearing is recording or working a clip out).
+const listeningNow = () => (listening && (settings.listen !== "always" || Date.now() - srEventAt < 2000))
+  || !!(window.Hearing?.active && (Hearing.oneShot || /^(?:hearing|working)$/.test(Hearing.state)));
+const quietNow = () => !busy && !talking && !lookingUp && !listeningNow() && !(window.Power?.thinking > 0);
+window.quietNow = quietNow;
+const canSpeakUp = () => quietNow() && document.visibilityState === "visible";
+let hotQuietAt = 0;                                      // last "kept quiet (hot)" line in the log: one every 10 minutes at most
 
 async function speakUp(prompt, note, topic = "idle", kind = "react") {
   if (!canSpeakUp()) return false;
@@ -2103,9 +2290,11 @@ async function speakUp(prompt, note, topic = "idle", kind = "react") {
   // of the event, and answered with forty seconds of word salad about "him" and people called Bob. It gets the
   // event and one plain instruction instead. (The check for repeating herself still runs afterwards.)
   const small = settings.chatter !== "brain" && status.local;
+  const hot = window.Power && Power.base >= 4;
   // A poke, a drop, the lights, a knock: said at once from her reflexes when it's the small brain that would have
-  // answered (it took a quarter of a minute or more, and the moment had gone).
-  if ((small || !(status.online && (status.hasKey || status.geminiKeyCount > 0))) && window.Talk?.reflex) {
+  // answered (it took a quarter of a minute or more, and the moment had gone), or when the phone is too hot for a
+  // brain. Only for something that really happened (kind "react"): an idle idea with "loud" in it isn't a bang.
+  if (kind === "react" && (hot || small || !(status.online && (status.hasKey || status.geminiKeyCount > 0))) && window.Talk?.reflex) {
     const line = Talk.reflex(topic, note.replace(/^(?:reacted|touched): /, ""), personality);
     if (line) {
       window.Variety?.record(line, topic); transcriptLine("bot", line); logEvent("said", { text: line, brain: "none (a reflex)" });
@@ -2113,6 +2302,8 @@ async function speakUp(prompt, note, topic = "idle", kind = "react") {
       return true;
     }
   }
+  // Hot phone: nothing that needs a brain until it has cooled (reflexes and her face still answer events).
+  if (hot) { if (Date.now() - hotQuietAt > 600000) { hotQuietAt = Date.now(); logEvent("auto", { detail: "kept quiet (hot): " + note }); } return false; }
   const guide = small ? `\nSay ONE short sentence about it, to him, under 15 words. ${window.Talk?.manner?.(personality)?.short || ""} Talk to him as "you", never about "him". No names you weren't given. Plain words. If it isn't worth a remark, reply [quiet].`
     : window.Variety ? window.Variety.guide(topic, kind) : "";
   await ask(prompt.replace(/\)\s*$/, "") + guide + ")", { quiet: true, auto: true, note, topic });
@@ -2169,9 +2360,7 @@ function react(key, what, minutes = 2, important = false) {
 
 // picked up or shaken: a jolt well beyond gravity
 let calmSince = Date.now();
-window.addEventListener("devicemotion", e => {
-  const a = e.accelerationIncludingGravity; if (!a || a.x == null) return;
-  const g = Math.hypot(a.x, a.y, a.z);
+Motion.on((e, g) => {                                     // (one shared motion listener: see window.Motion above)
   if (Math.abs(g - 9.8) > 4) {
     if (Date.now() - calmSince > 20000) react("shake", "someone picked you up or shook you", 1);
     calmSince = Date.now();
@@ -2217,7 +2406,8 @@ function sensorEvents() {
   }
 }
 
-setInterval(() => { try { sensorEvents(); idleTick(); } catch (e) { logEvent("error", { where: "life", detail: e.message }); } }, 4000);
+// (sensorEvents runs off each hardware reading in refreshHw, and at once when she tips over or is stood back up)
+setInterval(() => { try { idleTick(); } catch (e) { logEvent("error", { where: "life", detail: e.message }); } }, 4000);
 
 // ---- touches on her face (face.js reacts instantly; she comments out loud now and then) ----
 const TOUCH_VERB = {
@@ -2285,10 +2475,16 @@ async function startTracking() {
   trackTimer = setInterval(trackTick, 100);
 }
 function stopTracking() { clearInterval(trackTimer); trackTimer = null; prevFrame = null; }
+let trackN = 0, trackFrameTime = -1;
 function trackTick() {
   if (document.hidden || !camStream) return;
   if (trackVid.srcObject !== camStream) { trackVid.srcObject = camStream; trackVid.play().catch(() => {}); prevFrame = null; return; }
   if (trackVid.readyState < 2) return;
+  // Hot, low on battery or the brain at work: take every slow-th turn only.
+  const slow = window.Power?.slow || 1; if (slow > 1 && trackN++ % slow) return;
+  // The camera is paced down to 4 frames a second at rest (vision.js) while this runs 10 times a second: a frame
+  // she has already read isn't worth reading again.
+  if (trackVid.currentTime === trackFrameTime) return; trackFrameTime = trackVid.currentTime;
   trackCtx.drawImage(trackVid, 0, 0, 64, 48);
   const d = trackCtx.getImageData(0, 0, 64, 48).data;
   const gray = new Uint8Array(64 * 48);
@@ -2433,7 +2629,7 @@ function transcriptLine(who, text) {
 const cap = { saidAt: 0, heardAt: 0, talkedAt: 0 };
 new MutationObserver(() => { cap.saidAt = Date.now(); $("#said").classList.remove("gone"); }).observe($("#said"), { childList: true, characterData: true, subtree: true });
 new MutationObserver(() => { cap.heardAt = Date.now(); $("#heard").classList.remove("gone"); }).observe($("#heard"), { childList: true, characterData: true, subtree: true });
-setInterval(() => {
+Beat.every(300, () => {                                   // (on the page heartbeat: see window.Beat)
   const now = Date.now(), said = $("#said").textContent, heard = $("#heard").textContent;
   if (talking) cap.talkedAt = now;
   const read = settings.muted ? clamp(2500 + said.length * 60, 5000, 20000) : clamp(1500 + said.length * 40, 3000, 9000);
@@ -2441,7 +2637,7 @@ setInterval(() => {
   const heardOn = !!heard && (/wake up my speaker/.test(heard) || now - cap.heardAt < (/^\(can't/.test(heard) ? 8000 : 4000) || (busy && now - cap.heardAt < 60000));
   $("#said").classList.toggle("gone", !saidOn);
   $("#heard").classList.toggle("gone", !heardOn);
-}, 300);
+});
 
 // Typing to her right on her face: same as the Chat box (it shows up there too), but you keep looking at her.
 $("#faceForm").onsubmit = e => {
@@ -2488,12 +2684,12 @@ $("#typeForm").onsubmit = e => {
   ask(v || "Look at this picture.", image ? { image } : {});
 };
 // what she's doing right now, shown in the Talk tab so a typed message never seems to vanish
-setInterval(() => {
-  const el = $("#talkStatus"); if (!el || $("#tab-talk").hidden) return;
-  const t = busy ? ($("#heard").textContent || "thinking…") + (pendingAsk ? "  (your next message is waiting)" : "") + (Date.now() - busySince > 15000 ? `  ${Math.round((Date.now() - busySince) / 1000)}s` : "")
+Beat.every(400, () => {                                   // (on the page heartbeat: see window.Beat)
+  const el = $("#talkStatus"); if (!el || $("#panel").hidden || $("#tab-talk").hidden) return;   // (a hidden tab inside a closed panel isn't "hidden" by itself)
+  const t = busy ? ($("#heard").textContent || "thinking…") + (pendingAsk.length ? `  (your next ${pendingAsk.length > 1 ? pendingAsk.length + " messages are" : "message is"} waiting)` : "") + (Date.now() - busySince > 15000 ? `  ${Math.round((Date.now() - busySince) / 1000)}s` : "")
     : talking ? "talking…" : "";
   if (el.textContent !== t) el.textContent = t;
-}, 400);
+});
 
 function refreshChips() {
   document.body.classList.toggle("has-body", !!(link.connected || body.tracks?.installed || body.parts?.some(p => p.installed)));   // STOP only shows on her face when there are motors to stop
@@ -2525,18 +2721,35 @@ async function refreshStatus() {
   if (!!status.tuning !== tuningNow) { tuningNow = !!status.tuning; brainBusy(tuningNow); }   // robot-tune is timing the brain: behave as she does when it's working
   warmLocal();
 }
-setInterval(refreshStatus, 15000);
+// Every 15 seconds while someone is about; once a minute when nobody is (ask() refreshes a stale status itself).
+setInterval(() => {
+  const nobody = (window.Mind?.presenceScore?.() ?? 1) < 0.5 && Date.now() - lastTalk > 60000;
+  if (nobody && Date.now() - statusAt < 59000) return;
+  refreshStatus();
+}, 15000);
 
 // The offline brain reads slowly, but it remembers what it has already read. So while nothing is going on,
 // it's handed her standing notes (who she is, her memory, the rules) to read ahead of time; when you then say
 // something, it only has to read what you said. The server skips this if those notes are already read.
-let warming = false;
+// It's the one read-ahead on the page (the notes in talk.js go through it too), and it only happens when she is
+// quiet (quietNow), the page is showing, the phone isn't hot, nobody has spoken for a while (20 s; a minute when the
+// phone is warm), and there's something new to read: the same notes and chat aren't posted every 15-second status poll.
+let warming = false, lastWarmKey = "", lastWarmAt = 0;
+const bootAt = Date.now();
+const hashStr = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
 async function warmLocal() {
-  if (warming || busy || talking || !status.local || !personality) return;
+  if (warming || !status.local || !personality || document.hidden || !quietNow()) return;
   if (window.Power && Power.base >= 4) return;            // the phone is hot: no reading ahead until it has cooled
+  if (Date.now() - lastTalk < (window.Power && Power.base >= 2 ? 60000 : 20000)) return;
+  if (!window.Agent?.status && Date.now() - bootAt < 10000) return;    // (the first read waits for the Darkly line in her notes, up to 10 s)
+  const system = systemPrompt(true), history = window.localWindow ? localWindow(4) : [];
+  const key = hashStr(system + "\n" + (history[0]?.content || ""));
+  if (key === lastWarmKey && Date.now() - lastWarmAt < 600000) return;   // (asked again every 10 minutes anyway: the server knows if the brain restarted)
   warming = true; brainBusy(true);
-  try { await api("/api/local/warm", { method: "POST", body: JSON.stringify({ system: systemPrompt(true) }) }); } catch {} finally { warming = false; brainBusy(false); }
+  try { const r = await api("/api/local/warm", { method: "POST", body: JSON.stringify({ system, history }) }); if (r?.ok) { lastWarmKey = key; lastWarmAt = Date.now(); } }
+  catch {} finally { warming = false; brainBusy(false); }
 }
+window.warmLocal = warmLocal;
 
 function renderStatus() {
   const items = [
@@ -2623,7 +2836,7 @@ $("#btnDisconnect").onclick = () => link.disconnect();
 
 $("#btnCam").onclick = async () => { if (camStream) camOff(); else { try { await camOn(); } catch (e) { $("#sensorDump").textContent = "Camera: " + e.message; } } };
 $("#btnSnap").onclick = () => ask("Look with your camera and tell me what you see.");
-setInterval(() => { if (!$("#tab-sensors").hidden) $("#sensorDump").textContent = sensorReport(true); }, 1000);
+setInterval(() => { if (!$("#panel").hidden && !$("#tab-sensors").hidden) $("#sensorDump").textContent = sensorReport(true); }, 1000);   // (the tab stays "shown" inside a closed panel)
 
 // ---- files ----
 let curDir = "", curFile = "";
