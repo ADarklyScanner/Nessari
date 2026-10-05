@@ -81,6 +81,40 @@ export function leadsLine(l, now = Date.now(), short = false) {
   const dueText = due.length ? cap(`${count(due.length, "follow-up")} ${due.length === 1 ? "is" : "are"} due${names ? ": " + names + (due.length > 3 ? ` and ${due.length - 3} more` : "") : ""}.`) : "";
   return short ? dueText : `${l.length ? cap(count(l.length, "lead")) : "No leads"} on file. ${dueText || (l.length ? "No follow-ups are due." : "")}`.trim();
 }
+// ---- the four pages the agent serves for her books: performance, the daily summary, backtests, AI use ----
+const pctOf = f => `${Math.round(Number(f) * 100)} percent`;
+const pctNum = v => { const a = Math.abs(Number(v) || 0); return (a >= 10 ? a.toFixed(0) : a.toFixed(1).replace(/\.0$/, "")) + " percent"; };
+const signed = v => `${Number(v) < 0 ? "down" : "up"} ${pctNum(v)}`;
+const dateWords = ymd => { const d = new Date(String(ymd).slice(0, 10) + "T12:00:00Z"); return Number.isFinite(d.getTime()) ? d.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" }) : String(ymd); };
+// The live record, with the agent's own rule about small samples said out loud.
+export function performanceLine(p) {
+  const s = p?.summary; if (!s) return "";
+  if (!s.count) return "No closed trades yet, so there's nothing to measure.";
+  const out = [`${cap(count(s.count, "closed trade"))}: ${s.wins} won and ${s.losses} lost${s.winRate != null ? `, a win rate of ${pctOf(s.winRate)}` : ""}. Altogether ${upDown(s.totalPnl)}.`];
+  if (s.expectancyPercent != null && Number.isFinite(Number(s.expectancyPercent))) out.push(`The average trade is ${signed(s.expectancyPercent)}.`);
+  if (Number(p.drawdown?.drawdown) > 0.005) out.push(`The worst drop from a high was ${money(p.drawdown.drawdown)}.`);
+  if (!s.reliable) out.push("That's too few trades to mean much yet: at this size it's mostly luck.");
+  return out.join(" ");
+}
+export function summaryLine(d) {
+  const x = d?.data; if (!x) return "";
+  const v = x.versusSpy;
+  return v ? `Since ${dateWords(v.since)}, the trader is ${signed(v.botPercent)}, and just holding SPY would be ${signed(v.spyPercent)}. That's ${v.ahead ? "ahead of" : "behind"} the market.` : "There's no comparison with the market yet: its starting point hasn't been set.";
+}
+export function backtestLine(b, now = Date.now()) {
+  const r = (b?.runs || [])[0]; if (!r) return "No backtest has been kept yet. Ask Darkly to run one, and I'll have it after that.";
+  const when = ago(now - Date.parse(r.ranAt)), x = r.result || {}, ret = v => v == null ? "had no result" : `${Number(v) < 0 ? "lost" : "made"} ${pctNum(v)}`;
+  if (Array.isArray(x.windows)) return `The last backtest, ${when}, ran ${count(x.windowCount || x.windows.length, "window")}. ${clip(String(x.consistency || "").split(/(?<=\.)\s/)[0], 240)}`;
+  if (x.ok === false) return `The last backtest, ${when}, didn't run: ${clip(x.error, 140).replace(/[.…]+$/, "")}.`;
+  const bh = x.benchmark?.buyHoldReturnPercent;
+  return `The last backtest, ${when}: the strategy ${ret(x.strategyReturnPercent)}${bh != null ? `, and buying and holding ${ret(bh)}` : ""}.${x.beatBuyAndHold === true ? " It beat buy and hold." : x.beatBuyAndHold === false ? " It did not beat buy and hold." : ""}${x.performance?.count != null ? ` ${cap(count(x.performance.count, "trade"))} in the test.` : ""} A backtest is the past, not a forecast.`;
+}
+export function usageLine(u) {
+  if (!u) return "";
+  if (!u.counting) return "Darkly has only just started counting its AI use. There's nothing to report yet.";
+  const part = (label, t) => `${label}: ${t.calls === 1 ? "one call" : (t.calls || 0) + " calls"}${!t.calls ? "" : t.estimatedUsd == null || t.unpricedCalls >= t.calls ? ", with no listed price" : `, about ${money(t.estimatedUsd)}${t.unpricedCalls ? ` plus ${t.unpricedCalls} with no listed price` : ""}`}`;
+  return `${part("Today", u.today || {})}. ${part("The last 7 days", u.last7Days || {})}. ${part("The last 30", u.last30Days || {})}. That's an estimate from list prices, counted since ${dateWords(u.since)}.`;
+}
 // "what's going on": the day, then only what needs saying about the rest
 export function overview(b, now = Date.now()) {
   const day = nyNow(new Date(b.at?.trading || now)).day;
@@ -127,7 +161,11 @@ export const SHEETS = [
   { name: "dat", path: "/dat-data", every: 30 },                  // Referral Market: counts, tiers, what's waiting
   { name: "leads", path: "/leads", every: 60 },
   { name: "driver", path: "/driver-app/data", every: 180 },       // the driving week
-  { name: "research", path: "/research-data", every: 360, ms: 60000 }   // the lead tabs themselves (the big one)
+  { name: "research", path: "/research-data", every: 360, ms: 60000 },  // the lead tabs themselves (the big one)
+  { name: "performance", path: "/performance-data", every: 60 },  // the live record, measured (an agent without these four pages just says so: each fails on its own)
+  { name: "summary", path: "/daily-summary-data", every: 60 },    // the after-close summary's figures: the trader against SPY
+  { name: "backtests", path: "/backtest-data", every: 360 },      // the last backtests the chat ran
+  { name: "usage", path: "/usage-data", every: 60 }               // AI calls and tokens, with an estimated cost
 ];
 const HISTORY = [{ name: "history-runs", file: "runs", ext: "jsonl", grows: true }, { name: "history-trades", file: "trades", ext: "json" }, { name: "history-state", file: "state", ext: "json" }];
 const HISTORY_EVERY = 12 * 60, PIECE = (Number(process.env.ROBOT_BOOKS_PIECE_MB) || 16) * 1048576, MOST = (Number(process.env.ROBOT_BOOKS_MAX_MB) || 400) * 1048576;
@@ -242,7 +280,7 @@ export function makeBooks({ dir, call, raw, log = () => {}, writeAtomic = (f, s)
     return { got, failed, error: gone };
   }
 
-  const NEEDS = { overview: ["trading", "autotrader", "dat", "leads"], changes: ["trading", "autotrader", "dat", "leads"], trader: ["trading"], holding: ["trading"], auto: ["autotrader"], market: ["dat"], leads: ["leads"], driver: ["driver"], week: ["trading"], lastweek: [] };
+  const NEEDS = { overview: ["trading", "autotrader", "dat", "leads"], changes: ["trading", "autotrader", "dat", "leads"], trader: ["trading"], holding: ["trading"], auto: ["autotrader"], market: ["dat"], leads: ["leads"], driver: ["driver"], week: ["trading"], lastweek: [], performance: ["performance"], summary: ["summary"], backtests: ["backtests"], usage: ["usage"] };
   // One answer, from the books. (fresh: try first to bring the pages it needs up to date, briefly; if that
   // doesn't work, the copy on file is the answer and `error` says why it's old)
   async function say(what, { fresh = true, now = Date.now() } = {}) {
@@ -260,6 +298,10 @@ export function makeBooks({ dir, call, raw, log = () => {}, writeAtomic = (f, s)
     else if (what === "auto") out.text = autoLine(b.autotrader, now);
     else if (what === "market") out.text = marketLine(b.dat, now);
     else if (what === "leads") out.text = leadsLine(b.leads, now);
+    else if (what === "performance") out.text = performanceLine(b.performance);
+    else if (what === "summary") out.text = summaryLine(b.summary);
+    else if (what === "backtests") out.text = backtestLine(b.backtests, now);
+    else if (what === "usage") out.text = usageLine(b.usage);
     else if (what === "week" || what === "lastweek") { if (what === "week") ledger(true); out.text = weekLine(readLedger(), now, what === "week" ? "this" : "last"); out.at = x.syncedAt; }
     else if (what === "driver") { const v = b.driver || {}; out.driver = { blocks: (v.blocks || []).map(k => ({ startIso: k.startIso, endIso: k.endIso, coreStartIso: k.coreStartIso, coreEndIso: k.coreEndIso, rating: k.rating, level: k.level })), daysOff: v.daysOff || [], researched: !!v.researched }; out.text = ""; }
     else if (what === "changes") { const lines = changes(x.told, b, now); out.since = x.told?.at || 0; out.text = lines.join(" "); x.told = digest(b, Date.now()); saveIndex(); }

@@ -2,6 +2,14 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-05 · v0.57 · Four more pages in her books: performance, the market comparison, backtests, AI spend
+You said yes to changing the agent, so it now serves four more plain read pages and she copies them like the rest. (The agent side is a separate change on its `main` branch; until that copy is running, she just says she has no copy of these yet and everything else carries on.)
+- **"How is the trader performing"** (or "what's the win rate", "is the trader making money"): closed trades, won and lost, the total, the average trade, the worst drop. Below 30 closed trades she adds the agent's own warning that it's mostly luck at that size.
+- **"Am I beating the market"** (or "the daily summary"): the trader against just holding SPY since the starting day the agent recorded.
+- **"What did the last backtest say"**: the last backtest Darkly ran from its chat, as it was. Nothing is kept until one is run after this update, and the page never runs one itself.
+- **"What's the AI spend"** (or "how much is Darkly costing me"): calls today, the last 7 days and the last 30, with a cost. The agent only started counting with this update, so there is no history before today. The dollars are an estimate from Anthropic's list prices for calls made to Anthropic; calls to the other providers are counted but not priced, and she says so rather than calling them free.
+- Copied hourly (backtests every 6 hours). All four are plain reads: none calls a model, touches the broker's orders or changes anything.
+
 ## 2026-10-05 · v0.56 · Her books: Darkly's numbers, kept on the phone
 You asked for her to read the stats without going through Darkly or her keys, to tell you what was going on the last time she had internet, and to keep those files backed up and bring them up to date now and then, like a secretary would. That is what this is.
 - **She keeps a copy.** Every so often, while there's internet, she asks your agent for the same pages of numbers its own screens show, and files them in `data/books/` on the phone: the account, positions and latest orders; the auto-trader (on or off, kill switch, heartbeat, last runs, alerts); Referral Market's checker (counts, tiers, the gate, what's waiting on you, what COM and LEA have been handed); the leads; the driving week; the lead tabs themselves. Trading and the auto-trader every 20 minutes, Referral Market every 30, leads hourly, the driving week every 3 hours, the lead tabs every 6.
@@ -11,7 +19,7 @@ You asked for her to read the stats without going through Darkly or her keys, to
 - **It's the backup too.** About twice a day she fetches the agent's full history: every run the trader ever made (only the part that's new, 16 MB at a time at most), the trade log and the trader's saved state. If a page ever comes back much smaller than her copy (the agent lost its data), the old copy is kept beside the new one instead of being overwritten. She also keeps one line a day in a ledger (account, the day's result, trades, lead counts), which is where "how did the week go" comes from.
 - **"Update your books"** brings everything up to date on the spot. Settings, Phone, Darkly Agent has a switch for the copying, with when it was last done. `robot-doctor` shows how old each page is.
 - **Read-only.** Every request is a plain read of a page the agent already serves. Nothing here can place, change or cancel an order, run the trader, send an email or change a setting, and it never opens Darkly's chat. The copies stay on the phone and are not put in what her brains re-read, so they are not sent to Claude or Gemini.
-- Not in the books, because the agent has no plain page for them (only its chat can answer): backtests, performance reports, the daily summary email, AI spend. Darkly's chat history and the lottery tab are left out on purpose (private, and the lottery page calls an outside service every time).
+- Left out on purpose: Darkly's chat history (private) and the lottery tab (its page calls an outside service every time). Performance, the daily summary, backtests and AI spend had no plain page in v0.56; see v0.57.
 - The history can be big. The first copy of the run archive may be tens of megabytes of data over whatever connection the phone is on; after that it's only what's new. She stops at 400 MB.
 
 ## 2026-10-05 · v0.55 · Schedules for Darkly
