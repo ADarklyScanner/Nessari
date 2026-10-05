@@ -77,7 +77,6 @@
       // hungry and there's the charger: she lights up
       if (/charger|dock|charging/i.test(named.name) && typeof battery !== "undefined" && battery && !battery.charging && battery.level < 0.3) {
         window.Face?.prim?.pupils(1.5, 2000); window.Face?.gesture("wide");
-        if (typeof react === "function") react("charger-seen", `you can see your charger ${s.where} and your battery is low`, 10);
       }
       if (named.trick && window.Tricks?.runTrick) Tricks.runTrick(named.trick);
     } else if (typeof react === "function") react("tag-" + t.id, `you spotted a marker tag you don't have a name for (number ${t.id}) ${s.where}. You could ask what it marks.`, 30);

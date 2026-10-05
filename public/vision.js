@@ -564,6 +564,9 @@ const SOUND_EVENTS = [
   [/whistling/i, "someone is whistling", 0.4], [/finger snapping/i, "someone snapped their fingers", 0.45], [/singing|choir/i, "someone is singing", 0.55], [/^music$|musical instrument|guitar|piano|drum/i, "music is playing", 0.35],
   [/microwave|blender|vacuum|hair dryer/i, "an appliance is running", 0.25], [/thunder/i, "thunder", 0.6], [/explosion|gunshot|bang/i, "a very loud bang", 0.9]
 ];
+// the ones she says something about. A dog, a cat, music, singing, laughing, footsteps, doors, keys, whistling and
+// coughing are noticed quietly: they're the ones the sound model hears in everything.
+const SOUND_SAY = /knocked|doorbell|alarm or siren|phone is ringing|glass breaking|is crying|sneezed|applause|very loud bang|thunder|slammed/;
 async function initAudio() {
   // the worker loads hearing after vision; give it a moment, then fall back to the page if it couldn't
   for (let i = 0; i < 40 && engine?.mode === "worker" && !engine.audio && !engine.audioError; i++) await new Promise(r => setTimeout(r, 500));
@@ -580,9 +583,12 @@ async function initAudio() {
     let all; try { all = await engine.sound(s.data, s.rate); } catch { return; } finally { soundBusy = false; }
     const cats = (all || []).filter(c => c.score > 0.3);
     V.sounds = cats.map(c => c.categoryName);
+    let any = false;
     for (const c of cats) {
       const hit = SOUND_EVENTS.find(([re]) => re.test(c.categoryName)); if (!hit) continue;
       const [, what, base] = hit;
+      if (c.score < 0.45) continue;                          // a guess, not a sound she heard: nothing is done with it
+      any = true;
       soundRun = what === lastSound ? soundRun + 1 : 1; lastSound = what;
       V.emit("sound", { what, name: c.categoryName, score: c.score, base, run: soundRun });
       if (/TV is on/.test(what)) V.tvOnAt = now();
@@ -591,9 +597,18 @@ async function initAudio() {
       if (/sneezed/.test(what)) Face.gesture("startle");
       if (/laughed/.test(what) && window.Mind) Mind.S.amusement = Math.min(1, Mind.S.amusement + 0.15);
       if (/snoring/.test(what)) window.Mind?.event("sound", "snoring nearby (he's asleep?)", { source: "HEARD", salience: 0.3 });
-      else if (soundRun <= 2) react("sound-" + what, what + ` (you heard it: "${c.categoryName}", ${Math.round(c.score * 100)}% sure)`, 2);
+      else {
+        // She used to remark on anything the sound model was 30% sure of, which is how a chair scraping became a dog
+        // and a fan became music, several times an hour. Now: only sounds worth a remark, only when the model is
+        // sure, and for sounds that go on (an alarm, a phone ringing) only once it has heard them twice running.
+        const sure = c.score >= 0.6, oneOff = /knocked|doorbell|glass|sneezed|bang|slammed/.test(what);
+        if (SOUND_SAY.test(what) && sure && soundRun === (oneOff ? 1 : 2)) {
+          if (window.Mind) Mind.perceive("sound-" + what, what, { base, recoverMin: 30, source: "HEARD" }); else react("sound-" + what, what, 30);
+        } else if (sure && soundRun === 2) window.Mind?.event("sound", what, { source: "HEARD", salience: 0.2 });   // noticed, not remarked on
+      }
       break;
     }
+    if (!any) { lastSound = ""; soundRun = 0; }
     if (!V.sounds.some(n => /music|instrument|guitar|piano|drum/i.test(n))) musicSince = 0;
   }, 1000);
 }

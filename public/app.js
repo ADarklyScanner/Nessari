@@ -949,8 +949,10 @@ function hwReport(full = false) {
   const lines = [];
   lines.push(`RAM ${hw.memory.freeMB} MB free of ${hw.memory.totalMB} MB`);
   if (hw.disk) lines.push(`Storage ${hw.disk.freeGB} GB free of ${hw.disk.totalGB} GB`);
-  lines.push(`CPU ${hw.cpu.cores} cores, load ${hw.cpu.load}${hw.cpu.hottestC ? ", hottest " + Math.round(hw.cpu.hottestC) + "°C" : ""}`);
-  if (hw.battery) lines.push(`Battery ${hw.battery.percentage}% ${hw.battery.status?.toLowerCase() || ""}, ${hw.battery.temperature?.toFixed?.(1) ?? "?"}°C, ${hw.battery.plugged || ""}`);
+  // (Temperature and battery are only in the full report, the one he asks for. Handed to her with every message,
+  // they were what she talked about.)
+  lines.push(`CPU ${hw.cpu.cores} cores, load ${hw.cpu.load}${full && hw.cpu.hottestC ? ", hottest " + Math.round(hw.cpu.hottestC) + "°C" : ""}`);
+  if (full && hw.battery) lines.push(`Battery ${hw.battery.percentage}% ${hw.battery.status?.toLowerCase() || ""}, ${hw.battery.temperature?.toFixed?.(1) ?? "?"}°C, ${hw.battery.plugged || ""}`);
   if (!hw.termuxApi) lines.push("Full sensor access OFF (install the Termux:API app)");
   else {
     lines.push(`${hw.sensorCount} hardware sensors online`);
@@ -965,7 +967,7 @@ function sensorReport(full = false) {
   const f = n => n == null ? "?" : Number(n).toFixed(1);
   return [
     hwReport(full),
-    battery ? `Phone battery ${Math.round(battery.level * 100)}%${battery.charging ? " (charging)" : ""}` : "Battery unknown",
+    !battery ? "" : full ? `Phone battery ${Math.round(battery.level * 100)}%${battery.charging ? " (charging)" : ""}` : !battery.charging && battery.level <= 0.05 ? "Phone battery nearly empty" : "",
     orient ? `Compass ${f(orient.compass)}°, tilt front/back ${f(orient.tiltFrontBack)}°, side ${f(orient.tiltSide)}°${tipped ? " — TIPPED OVER" : ""}, pose: ${pose === "flat" ? "lying flat (resting)" : pose}` : "Orientation unknown",
     motion ? `Accel x${f(motion.x)} y${f(motion.y)} z${f(motion.z)}` : "",
     light != null ? `Light ${f(light)} lux` : "",
@@ -1236,11 +1238,12 @@ ${window.Mind?.RULES || ""}`;
 function quickSenses() {
   // Her battery is only mentioned to her when it's actually low. Told "battery 78%, about 3 hours left" before every
   // single reply, a small brain can't leave it alone: she kept asking for the charger at 78%.
-  const lowish = battery && !battery.charging && battery.level <= 0.2;
-  const b = lowish ? `battery ${Math.round(battery.level * 100)}%` : "";
+  // Later still: any mention at all, even at 20%, and it was half of what she had to say. Now only when the phone
+  // is about to switch itself off.
+  const lowish = battery && !battery.charging && battery.level <= 0.05;
+  const b = lowish ? "battery nearly empty" : "";
   const t = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  const left = lowish ? window.Power?.runtime || "" : "";
-  const low = battery && !battery.charging && battery.level <= 0.12 ? "LOW BATTERY: you're running out of energy, so keep it short and ask to be put on the charger" : "";
+  const left = "", low = "";
   const h = new Date().getHours(), tod = h < 5 ? "the middle of the night" : h < 9 ? "early morning" : h < 12 ? "morning" : h < 17 ? "afternoon" : h < 22 ? "evening" : "late at night";
   return `(Right now, don't repeat this: ${[b, left, low, tod, tipped ? "you are TIPPED OVER" : pose === "flat" ? "lying flat" : "upright", "time " + t].filter(Boolean).join(", ")})`;
 }
@@ -1280,6 +1283,21 @@ function scrubHeatTalk() {
   }
   if (removed) { history = out; try { lastLocalExact = null; } catch {} saveConversation(); logEvent("auto", { detail: `took ${removed} old lines about heat, battery and the charger out of her chat history` }); }
 }
+// Once per conversation: her own remarks about the battery, the charger and the sounds she thought she heard go too,
+// with the prompts that caused them. (Each personality keeps its own conversation, so each is done when it's opened.)
+const EVENT_TALK = /\b(?:battery|charger|charging|plug(?:ged)? (?:me )?in|unplugged|\d{1,3} ?(?:%|percent)|dog|bark\w*|woof|music|song|tune|you heard it|sound|noise)\b/i;
+function scrubEventTalk() {
+  const done = settings.eventScrub || (settings.eventScrub = {});
+  if (done[convSlug]) return;
+  done[convSlug] = 1; saveSettings();
+  const out = []; let removed = 0;
+  for (let i = 0; i < history.length; i++) {
+    const m = history[i], text = typeof m.content === "string" ? m.content : "";
+    if (m.role === "user" && m.auto && history[i + 1]?.role === "assistant" && (EVENT_TALK.test(text) || EVENT_TALK.test(String(history[i + 1].content)))) { i++; removed += 2; continue; }
+    out.push(m);
+  }
+  if (removed) { history = out; try { lastLocalExact = null; } catch {} saveConversation(); logEvent("auto", { detail: `took ${removed / 2} of her old remarks about the battery and sounds out of her chat history` }); }
+}
 window.liveHistory = () => history.filter(m => !m.old);
 async function loadConversation() {
   convSlug = slugOf(personality?.name);
@@ -1288,7 +1306,7 @@ async function loadConversation() {
   catch {                                     // first time: bring over the old single conversation file
     try { const h = JSON.parse(await readFile("conversation.json")); if (Array.isArray(h) && h.length) { history = h; saveConversation(); await writeFile("conversation.json", "[]"); } } catch {}
   }
-  scrubHeatTalk();
+  scrubHeatTalk(); scrubEventTalk();
   // Once: everything said before she learned how to hold a conversation stays on screen and in the file, but is no
   // longer handed to her brains. A small brain copies how it talked before far more than it follows instructions,
   // so with the old replies in front of it, it would go on sounding like them.
@@ -2012,7 +2030,7 @@ const IDEAS = [
   "do a short bit for the YouTube channel, like you're being filmed",
   "act bored and say what you'd rather be doing right now",
   "make a dramatic announcement about something tiny",
-  "check your own sensors and comment on what you notice",
+  "say what you'd like the two of you to do next",
   "look around with your camera and comment on what you see",
   "look with your camera and roast what you see, playfully"
 ];
@@ -2080,12 +2098,12 @@ window.addEventListener("devicemotion", e => {
 let lastLevel = null;
 setTimeout(() => {
   if (!battery) return;
-  battery.addEventListener("chargingchange", () =>
-    react("charge", battery.charging ? "your charger was just plugged in" : "your charger was just unplugged", 1));
+  // Plugging her in or unplugging her gets no remark, and neither does the battery going down. One exception: at
+  // 5% she says once that the phone is about to switch off, because then she's about to stop working.
   battery.addEventListener("levelchange", () => {
     const pct = Math.round(battery.level * 100);
-    if (lastLevel !== null && !battery.charging && [10, 5].some(x => lastLevel > x && pct <= x))
-      react("battery" + pct, `your battery just dropped to ${pct}%`, 30, true);
+    if (lastLevel !== null && !battery.charging && lastLevel > 5 && pct <= 5)
+      react("battery" + pct, "the phone's battery is at 5% and it will switch itself off soon. Tell him that once, plainly, in one short sentence", 120, true);
     lastLevel = pct;
   });
   lastLevel = Math.round(battery.level * 100);

@@ -2,6 +2,14 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-04 · v0.44 · No more dogs that aren't there, and no more battery talk
+You told me the two things: a random sound heard wrong, usually as a dog or music, and the battery level.
+- **Sounds.** A sound model listens to the room once a second, and she remarked on anything it was 30% sure of. That is how a chair scraping became a dog and a fan became music, and each kind could come up again every ten minutes. Now guesses under 45% are thrown away, a remark needs 60%, and a sound that goes on (an alarm, a phone ringing) has to be heard twice running. She only says something about a knock, a doorbell, an alarm, a phone ringing, glass breaking, crying, a sneeze, applause, a slam, thunder or a loud bang. A dog, a cat, music, singing, laughing, footsteps, doors, keys, whistling and coughing are noticed quietly and never remarked on. All sounds together share one small allowance of remarks.
+- **Battery.** She no longer says anything when she's plugged in or unplugged, or when the battery drops. The battery and the phone's temperature were also being handed to her brains with every single message, which is why she kept bringing them up, and why taking the temperature remarks out earlier only left the battery. Both are gone from that. One exception: at 5% she says once that the phone is about to switch off. "Read your sensors" still gives you everything.
+- **Her old remarks about both are taken out of what she re-reads**, so she doesn't copy herself.
+- One of her seven "speak up" ideas was "check your sensors and comment". That one is gone too.
+- Checked here: what she's told at 42% and at 4%, the list of sounds, and the clean-up. I could not play real room noise at her, so the sound part is checked by its rules, not by ear.
+
 ## 2026-10-04 · v0.43 · They talk differently now, and about more than two things
 You said there's no difference in personality between them, and that she only talks about two things. The first was true, for three reasons, all mine.
 - **The lines that teach her how to talk were Nessari's, for all four.** When I made her worth talking to, I wrote one set of instructions and example lines in her manner, and every personality got them. Gus was being shown Nessari's exact example lines, because his sliders are close to hers. Each now has its own manner and its own examples. Gus is short and grudging: he answers, then grumbles about the cold, the noise, his joints or how things used to be built, and almost never asks you anything. Sparky thinks everything you say is the best thing all day, asks something nearly every time, and gets distracted halfway. Robot is calm, exact and literal, and takes figures of speech at face value. Nessari is as she was. The manner comes from the trait sliders, so a personality you build gets one too.

@@ -140,7 +140,7 @@
     thumbup: { amusement: 0.2 }, thumbdown: { irritation: 0.1 }, ily: { amusement: 0.3 }
   };
   function perceive(key, what, { base = 0.6, recoverMin = 10, important = false, source = "SAW", minutes = 0 } = {}) {
-    const family = key.replace(/^touch-.*/, "touch").replace(/^code-.*/, "code").replace(/^battery\d+/, "battery");
+    const family = key.replace(/^touch-.*/, "touch").replace(/^code-.*/, "code").replace(/^battery\d+/, "battery").replace(/^sound-.*/, "sound");   // (all sounds share one allowance of remarks)
     nudge(STATE_EFFECTS[family] || STATE_EFFECTS[key] || { alertness: 0.05 });
     if (!/^touch/.test(key)) lastEngaged = nowMs();
     const sal = salienceOf(key, important ? Math.max(base, 0.95) : base, { recoverMin: Math.max(recoverMin, minutes) });
@@ -301,7 +301,7 @@
     if (!due.length || !canSpeakUp()) return;
     const l = due[0];
     lastSpontaneous = nowMs();
-    speakUp(`(system: ${when === "next_seen" ? "he's back after being away" : when === "internet_back" ? "your internet is back" : when === "charger" ? "you were just put on the charger" : "now is a good moment"}. You had this unfinished business: "${l.text}". Bring it up naturally, briefly ("Oh, before I forget…"). Use close_open_loop if it's resolved.)`, "open loop: " + l.text, "loop", "idle");
+    speakUp(`(system: ${when === "next_seen" ? "he's back after being away" : when === "internet_back" ? "your internet is back" : "now is a good moment"}. You had this unfinished business: "${l.text}". Bring it up naturally, briefly ("Oh, before I forget…"). Use close_open_loop if it's resolved.)`, "open loop: " + l.text, "loop", "idle");
     l.when = "anytime";                                               // mentioned once; stays until closed or expired
     saveWorld();
   }
