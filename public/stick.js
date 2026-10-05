@@ -66,16 +66,22 @@
   // ---------- what she is doing (fed by the hooks at the bottom) ----------
   const st = { mood: "calm", talking: false, listening: false, thinking: false, offline: false, kick: 0, lookX: 0, lookY: 0, lookUntil: 0 };
   let blinkAt = 0, blinkNext = performance.now() + 2500, lastDraw = 0, activeUntil = 0;
-  // the puppy's ball (its own section, further down): where it is, who has it ("" | "finger" | "mouth"), the game being played with it
-  const BR = 0.55, ball = { x: 2.4, y: BR, vx: 0, vy: 0, spin: 0, held: "", still: true, trail: [] };
-  let play = null, bmap = null, lastPhys = 0, ballLive = false, ballJoltAt = 0, follow = 0;
+  // the puppy's ball (its own section, further down): where it is (x across, y up, z into the background), who has it
+  // ("" | "finger" | "mouth" | "tug"), the game being played with it, and how far into the background he is himself
+  const BR = 0.55, ball = { x: 3.1, y: BR, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, held: "", still: true, trail: [], fx: 0, fy: 0, freeAt: 0, grabAt: 0, nearAt: 0 };
+  let play = null, bmap = null, lastPhys = 0, ballLive = false, ballJoltAt = 0, follow = 0, running = false, floorShow = 0, tug = null;
+  // How far back from the glass the figure is standing (any of them: walked there by a controller, or the puppy
+  // after his ball; a pastime's own steps back are the pose's dz, on top), and where that put it when last drawn.
+  let depth = 0, parked = false, zDog = 0, floorAt = 0;
+  // The floor goes back from the glass: things further away are drawn smaller and higher up, toward a horizon.
+  const DEEP = 26, NEAR = 10, HORIZON = 6.2, scaleAt = z => 1 / (1 + Math.max(0, z) / NEAR);
   const hasBall = () => !!S.on && kindName() === "puppy";
 
   // ---------- poses: angles in degrees, 0 = hanging straight down, positive = out to that side / forward ----------
   // la/ra: upper arm, lf/rf: forearm relative to the upper arm, ll/rl: legs, head: tilt, lean: body, hop: lift, bob: bounce
   // squat: 0 standing .. 1 sitting on the floor; dx: steps to the side; lfl/rfl: a foot lifted; spin: a turn on the
   // spot; roll: head over heels; mouth: held open (a yawn)
-  const REST = { la: 20, lf: 4, ra: 20, rf: 4, ll: 9, rl: 9, head: 0, lean: 0, hop: 0, bob: 0, squat: 0, dx: 0, lfl: 0, rfl: 0, spin: 0, roll: 0, mouth: 0, eyes: 0 };
+  const REST = { la: 20, lf: 4, ra: 20, rf: 4, ll: 9, rl: 9, head: 0, lean: 0, hop: 0, bob: 0, squat: 0, dx: 0, dz: 0, lfl: 0, rfl: 0, spin: 0, roll: 0, mouth: 0, eyes: 0 };
   const MOOD_POSE = {
     calm: {}, happy: { la: 22, ra: 22, bob: 0.25 }, excited: { la: 128, lf: 12, ra: 128, rf: 12, bob: 1 },
     smug: { la: 50, lf: -100, ra: 14, head: 7 }, annoyed: { la: 50, lf: -100, ra: 50, rf: -100, head: -5 },
@@ -114,6 +120,8 @@
   // ---------- what she does when she's been standing around ----------
   const rep = (n, ...fr) => { const f = []; for (let i = 0; i < n; i++) f.push(...fr); return f; };
   const walk = (from, to, base = {}) => { const f = [], n = Math.max(1, Math.round(Math.abs(to - from) / 0.7)); for (let i = 1; i <= n; i++) f.push([0.26, { ...base, dx: from + (to - from) * i / n, headX: Math.sign(to - from), [i % 2 ? "lfl" : "rfl"]: 0.45, la: i % 2 ? 28 : 2, ra: i % 2 ? 2 : 28 }]); return f; };
+  // (dz: back from the glass, into the background; she's drawn smaller and higher up the further back she is)
+  const walkz = (from, to, base = {}) => { const f = [], n = Math.max(1, Math.round(Math.abs(to - from) / 1.5)); for (let i = 1; i <= n; i++) f.push([0.26, { ...base, dz: from + (to - from) * i / n, [i % 2 ? "lfl" : "rfl"]: 0.45, la: i % 2 ? 28 : 2, ra: i % 2 ? 2 : 28 }]); return f; };
   const crossed = { la: 50, lf: -100, ra: 50, rf: -100 }, sat = { squat: 1, ll: 40, rl: 40 }, out = { la: 150, ra: 150, ll: 26, rl: 26 };
   const IDLE = {
     stretch: [[0.5, { la: 165, ra: 165, lf: 10, rf: 10, hop: 0.25, lean: -3, head: -8 }], [1.2, { la: 172, ra: 172, hop: 0.3, head: -10 }], [0.5, { la: 120, ra: 120, lean: 6 }], [0.5, { la: 120, ra: 120, lean: -6 }], [0.4, {}]],
@@ -122,6 +130,7 @@
     tap_foot: [[0.3, crossed], ...rep(7, [0.17, { ...crossed, rfl: 0.28 }], [0.17, crossed]), [0.3, { ...crossed, head: 8 }]],
     sit: [[0.5, { ...sat, la: 25, ra: 25 }], [4, { ...sat, la: 30, lf: 20, ra: 30, rf: 20, head: 6 }], [1.2, { ...sat, la: 30, lf: 20, ra: 30, rf: 20, headX: -1 }], [3, { ...sat, la: 30, lf: 20, ra: 35, rf: 140, head: 10 }], [0.4, { squat: 0.35, la: 40, ra: 40 }], [0.3, {}]],
     pace: [...walk(0, -2.4), [0.7, { dx: -2.4, headX: -1, ra: 30, rf: 150 }], ...walk(-2.4, 2.4), [0.7, { dx: 2.4, headX: 1, head: 8 }], ...walk(2.4, 0), [0.3, {}]],
+    wander: [...walkz(0, 12), [0.6, { dz: 12, headX: -1 }], [0.9, { dz: 12, headX: 1, head: 5 }], ...walk(0, 2.4, { dz: 12 }), [0.6, { dz: 12, dx: 2.4, headX: -1 }], ...walk(2.4, 0, { dz: 12 }), ...walkz(12, 0), [0.3, {}]],
     jacks: [...rep(4, [0.22, { ...out, hop: 0.5 }], [0.22, { la: 8, ra: 8, ll: 3, rl: 3 }]), [0.3, {}]],
     twirl: [[0.22, { la: 80, ra: 80, spin: 90, hop: 0.15 }], [0.22, { la: 85, ra: 85, spin: 180, hop: 0.15 }], [0.22, { la: 85, ra: 85, spin: 270, hop: 0.15 }], [0.22, { la: 80, ra: 80, spin: 360 }], [0.5, { spin: 360, la: 60, ra: 20, head: 8 }]],
     cartwheel: [[0.3, out], [0.26, { ...out, roll: 120, dx: 0.8 }], [0.26, { ...out, roll: 240, dx: 1.6 }], [0.26, { ...out, roll: 360, dx: 2.4 }], [0.5, { roll: 360, dx: 2.4, la: 150, ra: 150, hop: 0.2 }],
@@ -336,7 +345,7 @@
     if (st.listening && !st.talking && !gest) Object.assign(goal, { head: (goal.head || 0) - 7, lean: (goal.lean || 0) - 2 });
     if (gest) Object.assign(goal, gest.frames[gest.i][1]);
     // walked by hand (a controller's stick): she steps that way, and stays where she's left until she does something else
-    if (steer && !gest) { const ph = Math.floor(performance.now() / 240) % 2; Object.assign(goal, { headX: Math.sign(steer), [ph ? "lfl" : "rfl"]: 0.45, la: ph ? 28 : 2, ra: ph ? 2 : 28 }); }
+    if ((steer || steerZ) && !gest) { const ph = Math.floor(performance.now() / 240) % 2; Object.assign(goal, { headX: Math.sign(steer), [ph ? "lfl" : "rfl"]: 0.45, la: ph ? 28 : 2, ra: ph ? 2 : 28 }); }
     // Gravity. The phone is tipped, so her floor is a slope, and she deals with it instead of talking about it:
     //   a little      she leans against it (below), arms a bit out
     //   more          arms right out and swaying, feet apart, knees bent
@@ -369,8 +378,8 @@
     if (hasBall() && !gest) ballPose();
     goal.tilt = tiltNow;                                    // she leans against the tilt of the phone, to stay upright
   }
-  let steer = 0, offset = 0, atWall = false, slid = false;     // slid: she's away from the middle because she slipped there (not because she was walked there)
-  S.steer = x => { steer = Math.abs(x) < 0.25 ? 0 : clamp(x, -1, 1); if (steer) wake(500); };
+  let steer = 0, steerZ = 0, offset = 0, atWall = false, slid = false;     // slid: she's away from the middle because she slipped there (not because she was walked there)
+  S.steer = (x, y = 0) => { steer = Math.abs(x) < 0.25 ? 0 : clamp(x, -1, 1); steerZ = Math.abs(y) < 0.25 ? 0 : clamp(y, -1, 1); if (steer || steerZ) wake(500); };   // (y: stick up is away, into the background)
   const endGest = () => { gest = null; for (const k of ["spin", "roll"]) cur[k] = ((cur[k] + 180) % 360 + 360) % 360 - 180; };   // (a full turn, or two, ends where it began)
   // what her body does when it's touched (see S.touched). _l and _r are sides of the screen.
   Object.assign(GEST, {
@@ -459,7 +468,8 @@
         fl.from = fl.to; fl.to = want; fl.t0 = t; cand = -1; tiltNow = 0;
         if (gest) endGest();
         if (play) endPlay();
-        if (ball.held !== "finger") Object.assign(ball, { held: "", x: (Math.random() - 0.5) * 3, y: 9, vx: 0, vy: 0, still: false });   // (it falls to the new floor too)
+        depth = 0; parked = false; tug = null;
+        if (ball.held !== "finger") Object.assign(ball, { held: "", x: (Math.random() - 0.5) * 3, y: 9, z: 0, vx: 0, vy: 0, vz: 0, still: false });   // (it falls to the new floor too)
         const q = fl.dur / 4000; flipped = Math.abs(fl.from - fl.to) === 2; offset = 0; atWall = false;
         gest = { frames: [[q, { la: 150, ra: 70, ll: 26, rl: 8, hop: 0.5, head: -8, mouth: 0.8 }], [q, { la: 70, ra: 150, ll: 8, rl: 26, hop: 0.5, head: 8, mouth: 0.8 }], [q, { la: 150, ra: 70, ll: 26, rl: 8, hop: 0.5, head: -8, mouth: 0.8 }], [q, { la: 110, ra: 110, ll: 20, rl: 20, hop: 0.3, mouth: 0.8 }]], i: 0, until: t + fl.dur / 4, name: "fall" };
         wake(fl.dur + 900);
@@ -482,6 +492,17 @@
     const cx = LW / 2 + cur.dx * u, ground = LH * f.gf;
     const INK = ink(), THICK = Math.max(1, u * (AV ? 0.085 : 0.04));      // hairlines (bolder beside a colour body, so what it's holding can be seen)
     ctx.strokeStyle = ctx.fillStyle = INK; ctx.lineWidth = THICK; ctx.lineCap = ctx.lineJoin = "round";
+    const pup = who === "puppy"; let ballDrawn = false;
+    zDog = Math.max(0, depth + (cur.dz || 0));
+    {
+      const floorY = z => ground - HORIZON * u * (1 - scaleAt(z));
+      if (floorShow > 0.02) {                               // the floor going back, shown only while something is out there
+        for (const z of [0, 2.5, 6, 11, 18, 30, 60]) { ctx.globalAlpha = floorShow * (AV ? 0.5 : 0.3) * (0.25 + 0.75 * scaleAt(z)); ctx.strokeStyle = AV ? "#3b4a6a" : INK; ctx.lineWidth = Math.max(0.6, THICK * 0.5); ctx.beginPath(); ctx.moveTo(0, floorY(z)); ctx.lineTo(LW, floorY(z)); ctx.stroke(); }
+        ctx.globalAlpha = 1; ctx.strokeStyle = INK; ctx.lineWidth = THICK;
+      }
+      if (pup && !ball.held && ball.z > zDog + 0.4) { paintBall(FM, LW, ground, u, AV, INK, THICK); ballDrawn = true; }      // the ball, when it's further away than he is
+      if (zDog > 0.01) { const k = scaleAt(zDog); ctx.translate(LW / 2, floorY(zDog)); ctx.scale(k, k); ctx.translate(-LW / 2, -ground); }   // the figure, at its own distance
+    }
     const line = (...p) => { ctx.beginPath(); ctx.moveTo(p[0].x, p[0].y); for (let i = 1; i < p.length; i++) ctx.lineTo(p[i].x, p[i].y); ctx.stroke(); };
     // Her touch map. As each part is drawn, where it ended up on the screen is noted (through whatever turn, lean,
     // tilt or fall is in force), so a finger lands on what it looks like it lands on, wherever she is and however
@@ -891,7 +912,7 @@
     // brain nor a reachable online one). It used to show whenever her last line came from the offline brain, which,
     // since her own remarks come from it, was nearly always.
     S.parts = parts;
-    if (who === "puppy") drawBall(FM, LW, ground, u, parts, AV, INK, THICK);
+    if (pup) ballAfter(FM, LW, ground, u, parts, AV, INK, THICK, ballDrawn);
     else { bmap = null; S.ballAt = null; }
     let none = false; try { none = typeof status !== "undefined" && !status.local && !(status.online && (status.hasKey || status.geminiKeyCount > 0)); } catch {}
     if (none) { ctx.globalAlpha = 0.6; ctx.fillText("no brain", LW / 2, Math.min(LH - u * 0.4, ground + u * 1.3)); ctx.globalAlpha = 1; }
@@ -917,7 +938,7 @@
   // What she feels like doing depends on what's going on: the hour, the weather she last looked up, whether her
   // music is on, whether a timer is running, her mood.
   const raining = () => { try { const w = JSON.parse(localStorage.getItem("nessariWeather") || "null"); return !!w && Date.now() - w.at < 3 * 3600000 && /rain|drizzle|shower|thunder|snow/.test(w.now?.sky || ""); } catch { return false; } };
-  const LIVELY = /juggle|dribble|jump_rope|hula|kickball|handstand|skate|jacks|cartwheel|twirl|dance|pace/;
+  const LIVELY = /juggle|dribble|jump_rope|hula|kickball|handstand|skate|jacks|cartwheel|twirl|dance|pace|wander/;
   // The old man won't do cartwheels and naps at any hour; the puppy can't sit still; the robot doesn't sneeze, yawn or drink coffee.
   const TASTE = {
     oldman: (n, lively) => /cartwheel|handstand|skate|jump_rope|hula|jacks|twirl|juggle|dribble|kickball|flamingo|dance|bubblegum|balloon/.test(n) ? 0 : /nap|grumble/.test(n) ? 3 : /yawn|read|sit|watch|coffee|neck|scratch|look_around|back_ache|tap_foot|hips/.test(n) ? 2.2 : lively ? 0.2 : 1,
@@ -944,7 +965,7 @@
     if (st.mood === "sad" || st.mood === "sleepy" || st.mood === "bored") w *= lively ? 0.2 : 1;
     if (st.mood === "excited" || st.mood === "happy") w *= lively ? 1.6 : 1;
     if (name === "wave_out") w *= (window.Vision?.faces || 0) > 0 ? 2 : 0.3;
-    if (/pace|cartwheel|skate|kickball|cat/.test(name) && Math.min(W, H) < 300) w = 0;       // (no room)
+    if (/pace|wander|cartwheel|skate|kickball|cat/.test(name) && Math.min(W, H) < 300) w = 0;       // (no room)
     return w;
   }
   // one of the things she does (a named one, or whatever she feels like now)
@@ -1022,49 +1043,64 @@
   // ---------- the puppy's ball ----------
   // Sparky always has a ball. It's a thing in his world, not a prop in his hand: it has weight, it bounces off the
   // floor and the sides of the screen, it rolls downhill when the phone is tipped and jumps when the phone is
-  // knocked. A finger can pick it up, carry it about and let go, and a flick throws it: he runs after it, picks it
-  // up (or catches it on the way down) and brings it back. Left alone, playing with it is some of what he finds to
-  // do: a nudge and a chase, a kick, a toss and catch, a pounce, bringing it over to ask for a throw.
-  // Distances are in his own units, from the middle of the floor: x to the right, y up.
-  // (the ball itself, `ball`, and the game being played, `play`, are declared at the top with the rest of his state)
-  const canPlay = () => !st.talking && !steer && fl.from === fl.to && Math.abs(tiltNow) < 16;   // (thinking doesn't stop a game of fetch; having something to say does)
-  const wallX = () => bmap ? Math.max(1, bmap.LW / (2 * bmap.u) - BR) : 6;
-  const reach = () => Math.max(0, wallX() - 1.7);          // how far he can go for it (further than he wanders by himself, and still all on the screen)
+  // knocked.
+  //
+  // His floor has depth. A phone screen is only a couple of dogs wide, so a throw has nowhere to go sideways; but
+  // it can go away from you. Flick the ball up the screen and it flies into the background, getting smaller, and
+  // he runs out after it (getting smaller too) and brings it back.
+  //
+  // A finger can pick the ball up and carry it about. He doesn't take it from you. Hold it to his mouth, though,
+  // and he bites on: a tug of war. Yank it away, or pull it somewhere he can't follow, and it comes free; let go
+  // and he's won it.
+  //
+  // Left alone, playing with it is some of what he finds to do.
+  // Distances are in his own units: x across from the middle, y up from the floor, z back from the glass.
+  // (the ball itself, `ball`, the game being played, `play`, and how far back he is, `depth`, are declared at the top)
+  const canPlay = () => !st.talking && !steer && !steerZ && fl.from === fl.to && Math.abs(tiltNow) < 16;   // (thinking doesn't stop a game of fetch; having something to say does)
+  const wallX = () => bmap ? Math.max(1, bmap.LW / (2 * bmap.u) - BR) : 6;                    // the side of the screen, at the glass
+  const reach = (z = 0) => Math.max(0, wallX() / scaleAt(z) - 1.7);                             // how far across he can go for it, and still be all on the screen
   const between = (a, b) => a + Math.random() * (b - a);
-  const endPlay = () => { play = null; follow = 0; if (ball.held === "mouth") { ball.held = ""; ball.vx = 0; ball.vy = 0; ball.still = false; } };
-  S.ball = () => ({ ...ball, trail: undefined, play: play ? play.name : "", step: play ? play.i : -1, at: offset });   // (for looking at from outside)
+  const awayFrom = () => Math.hypot(ball.x - offset, (ball.z - depth) / 1.6);                   // (a step back covers more ground than it looks)
+  const endPlay = () => { play = null; follow = 0; running = false; if (ball.held === "mouth") { ball.held = ""; ball.vx = ball.vy = ball.vz = 0; ball.still = false; } };
+  S.ball = () => ({ ...ball, trail: undefined, play: play ? play.name : "", step: play ? play.i : -1, at: offset, depth, tug: !!tug });   // (for looking at from outside)
 
   // ---- what he does with it: a short list of steps, played one after another ----
-  //   { go: x }          run there            { chase: true }   run after the ball until he has it (or it's too long)
+  //   { go: x, z }       run there            { chase: true }   run after the ball until he has it (or it's been too long)
   //   { pose, ms, on }   hold a pose that long; `on` happens as it starts
   const side = () => (Math.abs(ball.x) < 1 ? (Math.random() < 0.5 ? -1 : 1) : -Math.sign(ball.x));   // the way with more room
-  const beside = dir => () => clamp(ball.x - dir * 1.15, -reach(), reach());   // standing so that `dir` is the way the ball will go
+  const beside = dir => () => clamp(ball.x - dir * 1.15, -reach(ball.z), reach(ball.z));           // standing so that `dir` is the way the ball will go
+  const atBall = () => ball.z, home = { go: 0, z: 0, speed: 3.5 };
   const crouch = { squat: 0.72, head: 14, la: 58, ra: 58, mouth: 1 }, joy = [{ la: 150, ra: 150, hop: 0.45, mouth: 1 }, { la: 120, ra: 120, mouth: 0.8 }];
-  const retrieve = () => [{ chase: true }, { go: 0, speed: 5.5, carry: true },
-    { pose: { squat: 0.85, head: 16, la: 50, ra: 50, mouth: 1 }, ms: 380 },
-    { pose: { squat: 0.6, head: 10, mouth: 0.6 }, ms: 160, on: () => { const d = offset > 0.5 ? -1 : offset < -0.5 ? 1 : Math.random() < 0.5 ? -1 : 1; Object.assign(ball, { held: "", vx: d * 0.7, vy: 0, still: false }); } },
-    ...[0, 1, 0, 1].map(i => ({ pose: joy[i], ms: 170 })), { pose: { ...sat, la: 30, ra: 30, head: -5, mouth: 0.7 }, ms: 1300, watch: true }];
+  const putDown = () => [{ pose: { squat: 0.85, head: 16, la: 50, ra: 50, mouth: 1 }, ms: 380 },
+    { pose: { squat: 0.6, head: 10, mouth: 0.6 }, ms: 160, on: () => { const d = offset > 0.5 ? -1 : offset < -0.5 ? 1 : Math.random() < 0.5 ? -1 : 1; Object.assign(ball, { held: "", vx: d * 2.2, vy: 0, vz: 0, still: false, freeAt: 0 }); } }];   // (it rolls clear of his feet)
+  const carryHome = () => [{ go: 0, z: 0, speed: 6, carry: true }, ...putDown()];
+  const pleased = () => [...[0, 1, 0, 1].map(i => ({ pose: joy[i], ms: 170 })), { pose: { ...sat, la: 30, ra: 30, head: -5, mouth: 0.7 }, ms: 1300, watch: true }];
+  const retrieve = () => [{ chase: true }, ...carryHome(), ...pleased()];
   const PLAYS = {
     fetch: retrieve,
-    bring: () => [...retrieve().slice(0, -1), { pose: { squat: 0.5, la: 60, lf: 110, ra: 60, rf: 110, head: -10, mouth: 0.8 }, ms: 2400 }],   // "throw it?"
-    nudge: () => { const d = side(); return [{ go: beside(d), speed: 4 }, { pose: { ...crouch, lean: d * 6 }, ms: 320 },
+    bring: () => [{ chase: true }, ...carryHome(), ...[0, 1].map(i => ({ pose: joy[i], ms: 170 })), { pose: { squat: 0.5, la: 60, lf: 110, ra: 60, rf: 110, head: -10, mouth: 0.8 }, ms: 2400 }],   // "throw it?"
+    // he won the tug of war: a shake of it, then it's brought to the middle and put down
+    won: () => [...rep(4, { pose: { headX: -1, head: 10, hop: 0.15, mouth: 0.8, la: 44, ra: 44 }, ms: 110 }, { pose: { headX: 1, head: -10, mouth: 0.8, la: 44, ra: 44 }, ms: 110 }), ...carryHome(), ...pleased()],
+    nudge: () => { const d = side(); return [{ go: beside(d), z: atBall, speed: 4 }, { pose: { ...crouch, lean: d * 6 }, ms: 320 },
       { pose: { squat: 0.6, head: 10, lean: d * 9 }, ms: 140, on: () => Object.assign(ball, { vx: d * between(5, 8), vy: 1.5, still: false }) },
-      { chase: true, pounce: true, max: 4000 }, { pose: { squat: 0.8, la: 72, ra: 72, head: 12, mouth: 0.6 }, ms: 900, on: () => { ball.vx = 0; } }, { go: 0, speed: 3.5 }]; },
-    kick: () => { const d = side(), k = d > 0 ? "r" : "l"; return [{ go: beside(d), speed: 4 }, { pose: { [k + "l"]: -24, la: 50, ra: 50 }, ms: 200 },
-      { pose: { [k + "fl"]: 0.85, [k + "l"]: 34, la: 70, ra: 40, lean: -d * 4, hop: 0.12 }, ms: 220, on: () => Object.assign(ball, { vx: d * between(7, 11), vy: between(9, 14), still: false }) },
-      { pose: { head: -6, la: 40, ra: 40, mouth: 0.6 }, ms: 1500, watch: true }, ...(Math.random() < 0.6 ? retrieve() : [{ go: 0, speed: 3.5 }])]; },
-    toss: () => [{ chase: true }, { pose: { head: 6, mouth: 0.6 }, ms: 350 },
-      { pose: { head: -18, hop: 0.35, la: 70, ra: 70, mouth: 1 }, ms: 200, on: () => Object.assign(ball, { held: "", vx: between(-1.2, 1.2), vy: between(15, 18), still: false }) },
+      { chase: true, pounce: true, max: 4000 }, { pose: { squat: 0.8, la: 72, ra: 72, head: 12, mouth: 0.6 }, ms: 900, on: () => { ball.vx = ball.vz = 0; } }, home]; },
+    kick: () => { const d = side(), k = d > 0 ? "r" : "l"; return [{ go: beside(d), z: atBall, speed: 4 }, { pose: { [k + "l"]: -24, la: 50, ra: 50 }, ms: 200 },
+      { pose: { [k + "fl"]: 0.85, [k + "l"]: 34, la: 70, ra: 40, lean: -d * 4, hop: 0.12 }, ms: 220, on: () => Object.assign(ball, { vx: d * between(3, 8), vy: between(9, 13), vz: between(3, 13), still: false }) },
+      { pose: { head: -6, la: 40, ra: 40, mouth: 0.6 }, ms: 1500, watch: true }, ...(Math.random() < 0.7 ? retrieve() : [home])]; },
+    toss: () => [{ chase: true }, { go: 0, z: 0, speed: 5, carry: true }, { pose: { head: 6, mouth: 0.6 }, ms: 350 },
+      { pose: { head: -18, hop: 0.35, la: 70, ra: 70, mouth: 1 }, ms: 200, on: () => Object.assign(ball, { held: "", vx: between(-1.2, 1.2), vy: between(15, 18), vz: 0, still: false, freeAt: 0 }) },
       ...retrieve()],
-    pounce: () => { const d = Math.sign(ball.x - offset) || 1; return [{ go: () => clamp(ball.x - d * 2.3, -reach(), reach()), speed: 3.5 },
+    pounce: () => { const d = Math.sign(ball.x - offset) || 1; return [{ go: () => clamp(ball.x - d * 2.3, -reach(ball.z), reach(ball.z)), z: atBall, speed: 3.5 },
       ...rep(4, { pose: { squat: 0.62, lean: 5, head: 10, la: 64, ra: 64 }, ms: 130 }, { pose: { squat: 0.62, lean: -5, head: 10, la: 64, ra: 64 }, ms: 130 }),
-      { go: () => clamp(ball.x, -reach(), reach()), speed: 11, leap: true }, { pose: { squat: 0.55, la: 80, ra: 80 }, ms: 160, on: () => Object.assign(ball, { vx: (Math.random() < 0.5 ? -1 : 1) * between(6, 10), vy: between(3, 6), still: false }) },
-      { pose: { la: 104, ra: 104, eyes: 1, head: -6, mouth: 0.8 }, ms: 600, watch: true }, { pose: { head: 8 }, ms: 900, watch: true }, { go: 0, speed: 3.5 }]; }
+      { go: () => clamp(ball.x, -reach(ball.z), reach(ball.z)), z: atBall, speed: 11, leap: true }, { pose: { squat: 0.55, la: 80, ra: 80 }, ms: 160, on: () => Object.assign(ball, { vx: (Math.random() < 0.5 ? -1 : 1) * between(6, 10), vy: between(3, 6), still: false }) },
+      { pose: { la: 104, ra: 104, eyes: 1, head: -6, mouth: 0.8 }, ms: 600, watch: true }, { pose: { head: 8 }, ms: 900, watch: true }, home]; }
   };
   function startPlay(name) {
-    if (!hasBall() || !canPlay() || !PLAYS[name] || ball.held === "finger") return false;
+    if (!hasBall() || !canPlay() || !PLAYS[name] || ball.held === "finger" || ball.held === "tug") return false;
     if (gest) endGest();
-    play = { name, steps: PLAYS[name](), i: -1, t0: 0, pose: null }; slid = false; nextStep(performance.now()); wake(1200);
+    let steps = PLAYS[name]();
+    if (!/fetch|bring|won|toss/.test(name) && ball.z > 3) steps = [{ chase: true }, ...carryHome(), ...steps];   // (it's a long way off: he has it back here first)
+    play = { name, steps, i: -1, t0: 0, pose: null }; slid = false; parked = false; nextStep(performance.now()); wake(1200);
     return true;
   }
   function nextStep(t) {
@@ -1073,124 +1109,181 @@
     const s = play.steps[play.i]; play.t0 = t; play.pose = s.pose || null;
     try { s.on && s.on(); } catch (e) { console.error(e); }
   }
-  // one frame of a game: -> the pose it wants
+  // a run across the floor, sideways and back: -> true once he's there
+  function runTo(toX, toZ, speed, dt) {
+    const dx = toX - offset, dz = toZ - depth, d = Math.hypot(dx, dz / 1.6), stepLen = speed * (hot() ? 0.5 : 1) * dt;
+    if (d <= Math.max(0.12, stepLen)) { offset = toX; depth = toZ; return true; }
+    offset += dx / d * stepLen; depth = Math.max(0, depth + dz / d * stepLen * 1.6);
+    running = true; follow = Math.abs(dx) > 0.4 ? Math.sign(dx) : 0;
+    return false;
+  }
+  // one frame of a game
   function playFrame(t, dt) {
-    const s = play.steps[play.i], run = (to, speed) => {
-      const d = to - offset, stepLen = speed * (hot() ? 0.5 : 1) * dt;
-      if (Math.abs(d) <= Math.max(0.12, stepLen)) { offset = to; return true; }
-      offset += Math.sign(d) * stepLen; follow = Math.sign(d); return false;
-    };
-    follow = 0;
+    const s = play.steps[play.i];
+    follow = 0; running = false;
     if (s.chase) {
-      const to = clamp(ball.x, -reach(), reach()), near = Math.abs(ball.x - offset), n = bmap?.nose;
+      const near = awayFrom(), n = bmap?.nose, loose = t - ball.freeAt > 450;      // (a ball just let go of gets its throw before he gets it)
       if (ball.held === "mouth") return nextStep(t);
       // it comes down past his nose: he jumps and has it
-      if (!s.pounce && n && near < 0.9 && ball.vy < -2 && ball.y > n.y - 1.4 && ball.y < n.y + 1.2) { ball.held = "mouth"; play.steps.splice(play.i + 1, 0, { pose: { hop: 0.7, head: -12, mouth: 1, la: 120, ra: 120 }, ms: 220 }); return nextStep(t); }
-      // or it's on the floor within reach: down he goes for it
-      if (near < (Math.abs(offset) >= reach() - 0.05 ? 2.1 : 1.3) && ball.y < 1.5 && Math.abs(ball.vy) < 5) {    // (in a corner he leans for it)
+      if (!s.pounce && loose && n && near < 0.9 && ball.vy < -2 && ball.y > n.y - 1.4 && ball.y < n.y + 1.2) { ball.held = "mouth"; play.steps.splice(play.i + 1, 0, { pose: { hop: 0.7, head: -12, mouth: 1, la: 120, ra: 120 }, ms: 220 }); return nextStep(t); }
+      // or it's on the floor within reach: down he goes for it (in a corner he leans for it)
+      if (loose && near < (Math.abs(offset) >= reach(depth) - 0.05 ? 2.1 : 1.3) && ball.y < 1.5 && Math.abs(ball.vy) < 5) {
         if (s.pounce) return nextStep(t);
         play.steps.splice(play.i + 1, 0, { pose: { ...crouch, lean: Math.sign(ball.x - offset) * (near > 1.3 ? 12 : 5) }, ms: 260 }, { pose: { squat: 0.4, head: 6, mouth: 0.6 }, ms: 120, on: () => { ball.held = "mouth"; } });
         return nextStep(t);
       }
-      if (t - play.t0 > (s.max || 9000)) return s.pounce ? nextStep(t) : endPlay();        // (it got away from him)
-      run(to, 7.5);
-      play.pose = follow ? null : { head: ball.y > 5 ? -10 : 4, mouth: 0.6 };
+      if (t - play.t0 > (s.max || 12000)) return s.pounce ? nextStep(t) : endPlay();        // (it got away from him)
+      runTo(clamp(ball.x, -reach(ball.z), reach(ball.z)), clamp(ball.z, 0, DEEP), 7.5, dt);
+      play.pose = running ? null : { head: ball.y > 5 ? -10 : 4, mouth: 0.6 };
     } else if (s.go != null) {
-      const to = typeof s.go === "function" ? s.go() : s.go;
-      if (run(to, s.speed || 5)) return nextStep(t);
-      if (t - play.t0 > 6000) return nextStep(t);
+      const to = typeof s.go === "function" ? s.go() : s.go, z = typeof s.z === "function" ? s.z() : s.z || 0;
+      if (runTo(to, clamp(z, 0, DEEP), s.speed || 5, dt)) return nextStep(t);
+      if (t - play.t0 > 9000) return nextStep(t);
       play.pose = s.leap ? { hop: 0.9, la: 130, ra: 130, squat: 0.2, mouth: 1 } : null;
     } else if (t - play.t0 >= s.ms * (hot() ? 1.5 : 1)) return nextStep(t);
+  }
+  // the tug of war, a frame of it: he has the ball in his teeth and your finger has the other side
+  function tugFrame(t, dt) {
+    const n = bmap.nose || { x: offset, y: 8.5 }, ex = ball.fx - n.x, ey = ball.fy - n.y;
+    if (Math.abs(ex) > 0.35) tug.dir = -Math.sign(ex);                        // he pulls away from the finger
+    const heave = 0.25 + 0.5 * (0.5 + 0.5 * Math.sin((t - tug.t0) / 150));    // and heaves on it, again and again
+    const want = clamp(ball.fx + tug.dir * heave - (n.x - offset), -reach(), reach());
+    offset += clamp(want - offset, -9 * dt, 9 * dt); slid = false;            // he's pulled along, as fast as he can scrabble
+    tug.up = clamp((ball.fy - 8.6) / 2.2, -1, 1);                             // up on his toes for it, or down on his haunches
+    tug.far = Math.hypot(ex, ey) > 2.7 ? tug.far + dt : 0;
+    if (tug.far > 0.09 || !canPlay()) {                                       // yanked away, or pulled where he can't follow: it comes out
+      const d = Math.sign(ex) || 1; tug = null;
+      Object.assign(ball, { held: "finger", x: ball.fx, y: ball.fy, grabAt: t, nearAt: 0 });
+      if (canPlay()) { S.gesture(d > 0 ? "shove_r" : "shove_l"); if (gest) gest.idle = true; }
+    }
   }
   // the ball itself, and whatever he's doing about it: called every frame. -> true while any of it is moving
   function ballFrame(t, falling) {
     const dt = Math.min(0.1, Math.max(0, (t - (lastPhys || t)) / 1000)); lastPhys = t;
     if (!bmap) return false;
+    let live = false;
     if (play && (!canPlay() || gest)) endPlay();
+    if (ball.held === "tug") { if (!tug) ball.held = "finger"; else { follow = 0; running = false; tugFrame(t, dt); return true; } }
     if (play) playFrame(t, dt);
-    else if (ball.held === "finger" && canPlay() && !gest) {                 // you have it: he keeps under it
-      const to = clamp(ball.x, -reach(), reach()), d = to - offset;
-      if (Math.abs(d) > 2) { offset += Math.sign(d) * Math.min(Math.abs(d) - 1.6, 6 * (hot() ? 0.5 : 1) * dt); follow = Math.sign(d); slid = false; } else follow = 0;
-    } else follow = 0;
-    const wall = wallX();
+    else {
+      follow = 0; running = false;
+      if (!parked && (depth > 0.01 || Math.abs(offset) > reach() + 0.05)) { if (canPlay() && !gest) runTo(clamp(offset, -reach(), reach()), 0, 6, dt); else depth = Math.max(0, depth - 12 * dt); live = true; }   // out there with nothing to do: back he comes
+      else if (ball.held === "finger" && canPlay() && !gest) {
+        // you have it. He keeps near it and watches, and doesn't take it; hold it to his mouth and he bites on.
+        const n = bmap.nose, near = n ? Math.hypot(ball.x - n.x, ball.y - n.y) : 9;
+        if (near < 1.25 && t - ball.grabAt > 350) { if (!ball.nearAt) ball.nearAt = t; else if (t - ball.nearAt > 180) { ball.held = "tug"; ball.fx = ball.x; ball.fy = ball.y; tug = { t0: t, dir: Math.sign(offset - ball.x) || 1, far: 0, up: 0 }; return true; } }
+        else ball.nearAt = 0;
+        const to = clamp(ball.x, -reach(), reach()), d = to - offset;
+        if (Math.abs(d) > 2.4) { offset += Math.sign(d) * Math.min(Math.abs(d) - 2, 6 * (hot() ? 0.5 : 1) * dt); follow = Math.sign(d); running = true; slid = false; }
+      }
+    }
     if (ball.held === "finger") return true;
-    if (ball.held === "mouth") { if (!play) { ball.held = ""; ball.still = false; } else { ball.vx = ball.vy = 0; return true; } }   // (nothing holds it in his mouth but a game)
-    if (ball.still) { if (Math.abs(tiltNow) >= 6 && !falling && Math.abs(ball.x) < wall - 0.01) ball.still = false; else return !!play; }
+    if (ball.held === "mouth") { if (!play) { ball.held = ""; ball.still = false; } else { ball.vx = ball.vy = ball.vz = 0; return true; } }   // (nothing holds it in his mouth but a game)
+    const k = scaleAt(ball.z), wall = wallX() / k;
+    if (ball.still) { if (Math.abs(tiltNow) >= 6 && !falling && Math.abs(ball.x) < wall - 0.01) ball.still = false; else return live || !!play; }
     const G = 30, slope = Math.sin(rad(tiltNow));
     ball.vy = clamp(ball.vy - G * dt, -45, 45); ball.vx = clamp(ball.vx, -45, 45);
-    ball.x += ball.vx * dt; ball.y += ball.vy * dt;
-    if (ball.y <= BR) { ball.y = BR; if (ball.vy < -3.5) { ball.vy = -ball.vy * 0.6; ball.vx *= 0.88; } else ball.vy = 0; }      // the floor
-    const top = bmap.ground / bmap.u - BR; if (ball.y > top && ball.vy > 0) { ball.y = top; ball.vy = -ball.vy * 0.55; }                 // the top of the screen
+    ball.x += ball.vx * dt; ball.y += ball.vy * dt; ball.z += ball.vz * dt;
+    if (ball.y <= BR) { ball.y = BR; if (ball.vy < -3.5) { ball.vy = -ball.vy * 0.6; ball.vx *= 0.88; ball.vz *= 0.88; } else ball.vy = 0; }   // the floor
+    const top = (bmap.ground / bmap.u - HORIZON * (1 - k)) / k - BR; if (ball.y > top && ball.vy > 0 && ball.z < 1) { ball.y = top; ball.vy = -ball.vy * 0.55; }   // the top of the screen (only up at the glass)
     const down = ball.y <= BR && ball.vy === 0;
-    if (down) { ball.vx += G * 0.45 * slope * dt; ball.vx *= Math.exp(-1.4 * dt); }                                           // it rolls downhill, and slows by itself
+    if (down) { const f = Math.exp(-1.4 * dt); ball.vx = (ball.vx + G * 0.45 * slope * dt) * f; ball.vz *= f; }                // it rolls downhill, and slows by itself
     if (Math.abs(ball.x) >= wall) {                                                                                           // the sides of the screen
       const into = Math.sign(ball.x) === Math.sign(slope) && Math.abs(slope) >= 0.1;                                          // (leaning on it, downhill: it settles there)
       ball.x = Math.sign(ball.x) * wall; ball.vx = Math.abs(ball.vx) < (down && into ? 2.2 : 0.6) ? 0 : -ball.vx * 0.68;
     }
+    if (ball.z <= 0 && ball.vz <= 0) { ball.z = 0; ball.vz = Math.abs(ball.vz) < 0.8 ? 0 : -ball.vz * 0.5; }                    // the glass
+    if (ball.z >= DEEP && ball.vz > 0) { ball.z = DEEP; ball.vz = -ball.vz * 0.35; }                                           // as far back as the floor goes
     ball.spin += ball.vx * dt / BR;
-    if (down && Math.abs(ball.vx) < 0.15 && (Math.abs(slope) < 0.1 || Math.abs(ball.x) >= wall - 0.01)) { ball.vx = 0; ball.still = true; }
+    if (down && Math.abs(ball.vx) < 0.15 && Math.abs(ball.vz) < 0.15 && (Math.abs(slope) < 0.1 || Math.abs(ball.x) >= wall - 0.01)) { ball.vx = ball.vz = 0; ball.still = true; }
     return true;
   }
-  // his pose, as far as the ball has a say: a game's pose, running, and his eyes on it
+  // his pose, as far as the ball has a say: a game's pose, running, tugging, and his eyes on it
   function ballPose() {
     const t = performance.now(), ph = Math.floor(t / 150) % 2;
+    if (ball.held === "tug" && tug) {
+      const q = Math.floor(t / 110) % 2, up = tug.up || 0;
+      Object.assign(goal, { lean: tug.dir * 10, la: 36, lf: 34, ra: 36, rf: 34, mouth: 0.8, eyes: 0, headX: -tug.dir * 0.5, head: q ? 8 : -8, squat: up < 0 ? 0.15 + Math.min(0.75, -up * 0.75) : 0.22 * (1 - up), hop: up > 0 ? up * 0.5 : 0, [q ? "lfl" : "rfl"]: 0.22 });
+      return;
+    }
     if (play && play.pose) Object.assign(goal, play.pose);
-    if (follow) Object.assign(goal, { headX: follow, [ph ? "lfl" : "rfl"]: 0.5, la: ph ? 44 : 4, ra: ph ? 4 : 44, lean: follow * 4, hop: 0.08, mouth: 0.6 }, play?.steps[play.i]?.leap ? play.pose : {});
+    if (running) Object.assign(goal, { headX: follow, [ph ? "lfl" : "rfl"]: 0.5, la: ph ? 44 : 4, ra: ph ? 4 : 44, lean: follow * 4, hop: 0.08, mouth: 0.6 }, play?.steps[play.i]?.leap ? play.pose : {});
     if (ball.held === "mouth") goal.mouth = Math.max(goal.mouth || 0, 0.7);
     const watching = ball.held === "finger" || (!ball.still && !ball.held) || play?.steps[play.i]?.watch;
-    if (!watching || follow) return;
+    if (!watching || running) return;
     const d = ball.x - offset, up = ball.y - (bmap?.nose?.y || 6);
     goal.headX = clamp(Math.round(d / 2.4 * 2) / 2, -1, 1); goal.eyeX = clamp(Math.round(d / 4 * 4) / 4, -1, 1); goal.eyeY = up > 1.5 ? -1 : up < -3 ? 1 : 0;
     if (up > 2.5) goal.head = Math.min(goal.head || 0, -9);
     if (ball.held === "finger" && !play) Object.assign(goal, { squat: 0.14, la: 52, ra: 52, mouth: 0.7, bob: 1 });        // "throw it!"
   }
-  // drawn last, in front of him; and where it is on the screen is noted, for a finger
-  function drawBall(FM, LW, ground, u, parts, AV, INK, THICK) {
-    const inv = FM.inverse(), toU = (cx, cy) => { const p = new DOMPoint((cx - offX) * dpr, (cy - offY) * dpr).matrixTransform(inv); return { x: (p.x - LW / 2) / u, y: (ground - p.y) / u }; };
-    const nose = parts.find(p => p.n === "nose") || parts.find(p => p.n === "mouth"), mouth = parts.find(p => p.n === "mouth");
-    bmap = { inv, LW, ground, u, toU, nose: nose ? toU(nose.x, nose.y) : null };
-    if (ball.held === "mouth" && mouth) { const m = toU(mouth.x, mouth.y); ball.x = m.x; ball.y = Math.max(BR, m.y - 0.15); }
-    const r = BR * u, bx = LW / 2 + ball.x * u, by = ground - ball.y * u;
+  // The ball, painted. Where it is on the screen is noted, for a finger. (`at`: a place on the screen to paint it
+  // instead of where its own x, y, z put it: in his mouth.)
+  function paintBall(FM, LW, ground, u, AV, INK, THICK, at = null) {
+    const k = at ? at.k : scaleAt(ball.z), gy = ground - HORIZON * u * (1 - k), r = BR * u * k;
+    const bx = at ? at.x : LW / 2 + ball.x * u * k, by = at ? at.y : gy - ball.y * u * k;
     ctx.save(); ctx.setTransform(FM);
-    if (AV) { const k = clamp(1 - (ball.y - BR) / 9, 0.3, 1); ctx.fillStyle = "rgba(70,84,110,0.3)"; ctx.beginPath(); ctx.ellipse(bx, ground + u * 0.1, r * 1.05 * k, r * 0.3 * k, 0, 0, TAU); ctx.fill(); }
+    if (AV && !at) { const h = clamp(1 - (ball.y - BR) / 9, 0.3, 1); ctx.fillStyle = "rgba(70,84,110,0.3)"; ctx.beginPath(); ctx.ellipse(bx, gy + u * 0.1 * k, r * 1.05 * h, r * 0.3 * h, 0, 0, TAU); ctx.fill(); }
     ctx.translate(bx, by); ctx.rotate(ball.spin);
     ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU);
-    if (AV) { const g = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r); g.addColorStop(0, "#eef77a"); g.addColorStop(0.6, "#c4dc34"); g.addColorStop(1, "#7f9a14"); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = "#3d4a0a"; ctx.lineWidth = u * 0.07; ctx.stroke(); ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.lineWidth = u * 0.07; }
-    else { ctx.fillStyle = "#000"; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = THICK; ctx.stroke(); }
+    if (AV) { const g = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r); g.addColorStop(0, "#eef77a"); g.addColorStop(0.6, "#c4dc34"); g.addColorStop(1, "#7f9a14"); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = "#3d4a0a"; ctx.lineWidth = u * 0.07 * k; ctx.stroke(); ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.lineWidth = u * 0.07 * k; }
+    else { ctx.fillStyle = "#000"; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = Math.max(0.7, THICK * k); ctx.stroke(); }
     ctx.beginPath(); ctx.arc(-r * 1.05, 0, r * 0.95, -0.72, 0.72); ctx.stroke(); ctx.beginPath(); ctx.arc(r * 1.05, 0, r * 0.95, Math.PI - 0.72, Math.PI + 0.72); ctx.stroke();   // its seam
     ctx.restore(); ctx.strokeStyle = ctx.fillStyle = INK; ctx.lineWidth = THICK;
     const m = FM; S.ballAt = { x: (m.a * bx + m.c * by + m.e) / dpr + offX, y: (m.b * bx + m.d * by + m.f) / dpr + offY, r: r * Math.hypot(m.a, m.b) / dpr };
   }
+  // after he's drawn: where his nose and mouth ended up (for catching, carrying and tugging), and the ball, if it
+  // wasn't behind him
+  function ballAfter(FM, LW, ground, u, parts, AV, INK, THICK, drawn) {
+    const inv = FM.inverse(), px = (cx, cy) => new DOMPoint((cx - offX) * dpr, (cy - offY) * dpr).matrixTransform(inv);
+    // a place on the screen, as a place on his floor at distance z (a finger is always at the glass)
+    const toU = (cx, cy, z = 0) => { const p = px(cx, cy), k = scaleAt(z); return { x: (p.x - LW / 2) / (u * k), y: (ground - HORIZON * u * (1 - k) - p.y) / (u * k) }; };
+    const nose = parts.find(p => p.n === "nose") || parts.find(p => p.n === "mouth"), mouth = parts.find(p => p.n === "mouth");
+    bmap = { inv, LW, ground, u, toU, nose: nose ? toU(nose.x, nose.y, zDog) : null };
+    if ((ball.held === "mouth" || ball.held === "tug") && mouth) {
+      const p = px(mouth.x, mouth.y), k = scaleAt(zDog), w = toU(mouth.x, mouth.y, zDog);
+      Object.assign(ball, { x: w.x, y: Math.max(BR, w.y - 0.15), z: zDog });
+      return paintBall(FM, LW, ground, u, AV, INK, THICK, { x: p.x, y: p.y + BR * u * k * 0.25, k });
+    }
+    if (!drawn) paintBall(FM, LW, ground, u, AV, INK, THICK);
+  }
   // ---- a finger on it (face.js asks, before it treats a touch as a touch on him) ----
   S.ballGrab = (x, y) => {
-    const b = S.ballAt; if (!hasBall() || !b || !bmap || fl.from !== fl.to || ball.held === "finger") return false;
-    if (Math.hypot(x - b.x, y - b.y) > Math.max(b.r + 14, 28)) return false;
-    if (play) play = null; follow = 0;
-    const p = bmap.toU(x, y); Object.assign(ball, { held: "finger", vx: 0, vy: 0, still: false, trail: [[performance.now(), p.x, p.y]] });
+    const b = S.ballAt; if (!hasBall() || !b || !bmap || fl.from !== fl.to || ball.held === "finger" || ball.held === "tug") return false;
+    const d = Math.hypot(x - b.x, y - b.y); if (d > Math.max(b.r + 14, 28)) return false;
+    if (d > b.r + 2 && ball.held !== "mouth" && S.zoneAt(x, y)) return false;     // (beside the ball but on his foot: that's his foot)
+    const p = bmap.toU(x, y), t = performance.now(), his = ball.held === "mouth" && depth < 0.3 && canPlay();
+    play = null; follow = 0; running = false;
+    if (his) { Object.assign(ball, { held: "tug", fx: p.x, fy: p.y, trail: [[t, p.x, p.y]] }); tug = { t0: t, dir: Math.sign(offset - p.x) || 1, far: 0, up: 0 }; }   // it's in his mouth: he doesn't just hand it over
+    else Object.assign(ball, { held: "finger", x: p.x, y: Math.max(BR, p.y), z: 0, vx: 0, vy: 0, vz: 0, still: false, grabAt: t, nearAt: 0, trail: [[t, p.x, p.y]] });
     lastPhys = 0; wake(800);
     return true;
   };
   S.ballDrag = (x, y) => {
-    if (ball.held !== "finger" || !bmap) return;
+    if ((ball.held !== "finger" && ball.held !== "tug") || !bmap) return;
     const p = bmap.toU(x, y), t = performance.now(), wall = wallX();
-    ball.x = clamp(p.x, -wall, wall); ball.y = clamp(p.y, BR, bmap.ground / bmap.u - BR);
-    ball.trail.push([t, ball.x, ball.y]); while (ball.trail.length > 2 && t - ball.trail[0][0] > 110) ball.trail.shift();
+    const fx = clamp(p.x, -wall, wall), fy = clamp(p.y, BR, bmap.ground / bmap.u - BR);
+    if (ball.held === "tug") { ball.fx = fx; ball.fy = fy; } else { ball.x = fx; ball.y = fy; ball.z = 0; }
+    ball.trail.push([t, fx, fy]); while (ball.trail.length > 2 && t - ball.trail[0][0] > 110) ball.trail.shift();
     wake(600);
   };
   S.ballDrop = () => {
+    const t = performance.now();
+    if (ball.held === "tug") { tug = null; ball.held = "mouth"; ball.trail = []; lastPhys = 0; wake(1500); if (!startPlay("won")) ball.held = ""; return; }   // you let go: it's his
     if (ball.held !== "finger") return;
-    const tr = ball.trail, a = tr[0], b = tr[tr.length - 1], t = performance.now(), dt = (b[0] - a[0]) / 1000;
+    const tr = ball.trail, a = tr[0], b = tr[tr.length - 1], dt = (b[0] - a[0]) / 1000;
     const moving = dt > 0.015 && t - b[0] < 90;            // (a finger that stopped before it lifted just lets go)
-    Object.assign(ball, { held: "", still: false, vx: moving ? clamp((b[1] - a[1]) / dt, -40, 40) : 0, vy: moving ? clamp((b[2] - a[2]) / dt, -40, 40) : 0, trail: [] });
+    let vx = moving ? clamp((b[1] - a[1]) / dt, -40, 40) : 0, vy = moving ? clamp((b[2] - a[2]) / dt, -40, 40) : 0, vz = 0;
+    if (vy > 5) { vz = vy * 0.9; vy = vy * 0.42 + 3; vx *= 0.7; }     // flicked up the screen: that's away from you, into the background
+    Object.assign(ball, { held: "", still: false, vx, vy, vz, z: 0, trail: [], freeAt: t });
     lastPhys = 0; wake(1500);
-    if (Math.hypot(ball.vx, ball.vy) > 5 || Math.abs(ball.x - offset) > 2.2 || ball.y > 3.5) startPlay("fetch");
+    if (Math.hypot(vx, vy, vz) > 5 || Math.abs(ball.x - offset) > 2.2 || ball.y > 3.5) startPlay("fetch");
   };
-  // "fetch", "play ball": it comes in from the side, as if thrown from off the screen
+  // "fetch", "play ball": thrown for him, out into the background
   S.throwBall = () => {
-    if (!hasBall() || ball.held === "finger") return false;
+    if (!hasBall() || ball.held === "finger" || ball.held === "tug") return false;
     if (play) endPlay();
-    const d = offset > 0 ? -1 : offset < 0 ? 1 : Math.random() < 0.5 ? -1 : 1;
-    Object.assign(ball, { held: "", x: -d * (wallX() - 0.2), y: between(5, 8), vx: d * between(6, 11), vy: between(2, 7), still: false }); lastPhys = 0; wake(1500);
+    const d = Math.random() < 0.5 ? -1 : 1;
+    Object.assign(ball, { held: "", x: clamp(offset + d * 1.5, -wallX(), wallX()), y: 4.5, z: 0, vx: d * between(0.5, 3.5), vy: between(9, 12), vz: between(13, 21), still: false, freeAt: performance.now() }); lastPhys = 0; wake(1500);
     return startPlay("fetch") || true;
   };
 
@@ -1201,8 +1294,11 @@
     sense(t);
     const falling = fl.from !== fl.to;
     if (gest && gest.idle && (st.talking || st.thinking)) endGest();      // she drops what she was doing when there's something to say
-    if (steer && gest && gest.idle) endGest();                             // being walked somewhere: she stops what she was doing
-    if (steer && !gest && !falling) { slid = false; const f0 = frameOf(fl.to), lim = Math.max(0, f0.LW / (2 * f0.u) - 1.8); offset = clamp(offset + steer * 0.2, -lim, lim); activeUntil = Math.max(activeUntil, t + 300); lastBusy = t; }
+    if ((steer || steerZ) && gest && gest.idle) endGest();                 // being walked somewhere: she stops what she was doing
+    if ((steer || steerZ) && !gest && !falling) {
+      slid = false; if (steerZ) { depth = clamp(depth - steerZ * 0.5, 0, DEEP); parked = depth > 0; }                 // away from the glass, or back to it
+      const f0 = frameOf(fl.to), lim = Math.max(0, f0.LW / (2 * f0.u) - 1.8) / scaleAt(depth); offset = clamp(offset + steer * 0.2, -lim, lim); activeUntil = Math.max(activeUntil, t + 300); lastBusy = t;
+    }
     else if (!falling && !steer && Math.abs(tiltNow) >= 16) {                          // downhill she goes
       if (gest && gest.idle) endGest();
       const f0 = frameOf(fl.to), lim = Math.max(0, f0.LW / (2 * f0.u) - 1.8), a = Math.abs(tiltNow), was = atWall;
@@ -1214,6 +1310,10 @@
     }
     else if (gest && offset) offset = Math.abs(offset) < 0.05 ? 0 : offset * 0.7;     // (her own pastimes happen in the middle, where their props are)
     else if (offset && slid && !steer && !falling) { offset = Math.abs(offset) < 0.14 ? 0 : offset - Math.sign(offset) * 0.14; if (!offset) slid = false; activeUntil = Math.max(activeUntil, t + 300); lastBusy = t; }   // level again: back to the middle, a step at a time
+    if (gest && depth > 0 && !play) { depth = depth < 0.05 ? 0 : depth * 0.75; parked = false; }   // (and at the front)
+    if (!depth) parked = false;
+    { const out = zDog > 0.3 || depth > 0.3 || (hasBall() && ball.z > 0.6), now = out ? 1 : 0, dtf = Math.min(0.1, (t - (floorAt || t)) / 1000); floorAt = t;      // the floor's lines come and go with it
+      if (floorShow !== now) { floorShow = Math.abs(now - floorShow) < 0.04 ? now : floorShow + (now - floorShow) * Math.min(1, 5 * dtf); activeUntil = Math.max(activeUntil, t + 200); } }
     if (Math.abs(tiltNow) < 16) atWall = false;
     if (gest && t >= gest.until) { if (++gest.i >= gest.frames.length) endGest(); else gest.until = t + gest.frames[gest.i][0] * 1000 * (gest.slow || 1); }
     ballLive = hasBall() ? ballFrame(t, falling) : (play = null, false);

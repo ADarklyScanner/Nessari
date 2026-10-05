@@ -41,8 +41,8 @@
     const down = g.buttons.map(b => !!(b && (b.pressed || b.value > 0.5)));
     for (let i = 0; i < down.length; i++) if (down[i] && !was[i]) P.press(i);
     was = down;
-    const x = g.axes?.[0] || 0;
-    if (Math.abs(x) > 0.3) { steering = true; window.Stick?.steer?.(x); } else if (steering) { steering = false; window.Stick?.steer?.(0); }
+    const x = g.axes?.[0] || 0, y = g.axes?.[1] || 0;      // (the left stick: across, and up for away into the background)
+    if (Math.abs(x) > 0.3 || Math.abs(y) > 0.3) { steering = true; window.Stick?.steer?.(Math.abs(x) > 0.3 ? x : 0, Math.abs(y) > 0.3 ? y : 0); } else if (steering) { steering = false; window.Stick?.steer?.(0, 0); }
     // a ringing timer buzzes in his hands
     if (window.Quick?.ringing && Date.now() - buzzAt > 1300) { buzzAt = Date.now(); try { g.vibrationActuator?.playEffect?.("dual-rumble", { duration: 500, strongMagnitude: 0.9, weakMagnitude: 0.6 })?.catch?.(() => {}); } catch {} }
   }

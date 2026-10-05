@@ -2,6 +2,14 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-05 · v0.59 · The floor has depth: throw it into the background, tug of war, and everyone can walk back
+You said the screen isn't big enough to throw anything, that he grabs the ball from you instead of letting you throw it, and that a tug of war would suit the moment you're still holding it.
+- **Flick it up the screen and it goes away from you**, into the background: the ball gets smaller and higher as it flies, lands out there and rolls. Sparky runs out after it, getting smaller too, and carries it back to the front. A flick sideways or down stays at the front, as before. Faint floor lines appear while anything is out there, so distance reads as distance.
+- **He no longer takes it out of your hand.** While you hold it he keeps a little way off and watches. After you let go the ball gets its throw first: he can't catch it or pick it up for the first half second.
+- **Tug of war.** Hold the ball to his mouth for a moment and he bites on. He leans back and heaves, and gets pulled along as you move, up on his toes or down on his haunches. Yank it away, or pull it somewhere he can't follow, and it comes out of his mouth and is yours to throw. Let go and he's won it: a shake of it, then he puts it down in the middle. Putting a finger on the ball while he's carrying it starts a tug too.
+- **"Fetch"** now throws it out into the background for him. His own kick can send it out there as well, and he goes and gets it.
+- **Everyone can go back and forward now.** Gus, Robot and Nessari's stick figure are drawn smaller and higher the further back they stand, the same way. For now they use it for one new pastime, wandering off into the background, having a look round and coming back. A controller's left stick walks whoever it is away (up) and back (down).
+
 ## 2026-10-05 · v0.58 · Sparky has a ball
 Just the ball, nothing else added.
 - **It's always there.** A tennis ball on his floor, in his colour body and in light mode. It has weight: it bounces off the floor and the edges of the screen, rolls downhill when the phone is tipped, and jumps when the phone is knocked.
