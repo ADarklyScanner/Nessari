@@ -738,10 +738,10 @@ function bodyReport() {
   const nothingYet = !link.connected && !t.installed && !body.parts.some(p => p.installed);
   if (nothingYet) {
     // Her body, for now, is what's on the screen. In light mode that's a whole figure that stands, walks and gestures.
-    const fig = window.Stick?.look?.() === "avatar" ? ({ woman: "a gunmetal robot in colour, with a wide head, an aerial with a blue light on it, and your face (two square eyes and a bar of a mouth) on the dark screen at its front",
+    const fig = window.Stick?.on && Stick.look() === "avatar" ? ({ robot: "a gunmetal robot in colour, with a wide head, an aerial with a blue light on it, and your face (two square eyes and a bar of a mouth) on the dark screen at its front",
         oldman: "an old brass robot in colour, with a bent aerial, glasses and a moustache on the screen that is your face, rivets, a patch plate on your chest, and a cane",
         puppy: "a robot dog in colour, standing up on its hind legs: a brown plated coat, dark floppy ears, amber eyes, a black nose, a black collar with a paw tag, a pale chest plate, blue rings of light at the joints, and a tail that wags",
-        robot: "a plain slate-grey box robot in colour, with a square head, bolts for ears, a dial and vents on your chest, and your face on the screen at its front" })[figureOf()]
+      })[figureOf()]
       : { woman: "a stick-figure woman", oldman: "a stick-figure old man with a cane", puppy: "a stick-figure puppy", robot: "a stick-figure box robot" }[window.Stick?.on ? figureOf() : ""];
     return (fig ? `Your body is on the phone's screen: ${fig}. It stands, walks about the screen, gestures and keeps itself busy, and it falls to whichever edge of the phone is down. It can't touch anything in the room. `
       : "Your body for now is the phone: a face on its screen. ")

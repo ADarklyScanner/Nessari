@@ -2,18 +2,22 @@
 
 Newest first. She reads this herself after an update.
 
-## 2026-10-04 · v0.49 · Two looks, not three
-Face mode and avatar mode are one thing now. For Gus, Sparky and Robot they already were the same picture, so having both was a mode that did nothing.
-- There are two looks: **light mode** (the stick figure) and the **colour body**. "Avatar mode", "colour mode" and "face mode" all mean the colour body.
-- The Colour avatar box in Settings is gone. Light mode on or off is the only switch.
-- Nessari's old drawn face is no longer one of the looks; her face is the one on her robot's screen. The old one is still in the code if you want it back.
+## 2026-10-04 · v0.50 · Her face is her avatar
+I got v0.49 wrong: you didn't want her face gone, you wanted it to be what "avatar" means for her, so one command works for all four.
+- **Two looks: light mode and avatar.** "Avatar mode" (or "face mode", same thing) shows each personality's own: **Nessari's full face**, and Gus, Sparky and Robot in their colour bodies. "Light mode" is the stick figure for all of them.
+- **Robot now has the body from your 3D model** (gunmetal, blue lights, face on the screen). That's what you asked for in the first place: the robot's coloured form. The slate box I made up for it is gone.
+- Switching personality changes the look at once: go from Nessari to Sparky and her face gives way to the dog; come back and her face returns.
+- When the phone is hot, whoever is on drops to the stick figure and gets their avatar back when it cools.
+- Settings has one switch for this, Light mode.
+
+## 2026-10-04 · v0.49 · (undone by v0.50)
+Merged face mode into avatar mode by dropping her face. That was a misreading; v0.50 puts her face back as her avatar.
 
 ## 2026-10-04 · v0.48 · Every personality has every look
 You pointed out that if the look is one setting, each of them needs all of the looks. They didn't: in colour, Gus, Sparky and Robot were all Nessari's robot with a different light. Now each has its own colour body.
 - **Sparky** is the robot dog from your sheet: brown plated coat, dark floppy ears that lift when he listens or jumps, amber eyes, a dark muzzle and black nose, the black collar with the paw tag, the pale chest plate, blue rings of light at the knees and elbows, black paws with pale toes, and a tail that wags. His tongue is out when he's pleased. He stands up on his hind legs, because all four share one two-legged skeleton; a four-legged dog would need its own skeleton and all its own moves, which I haven't built.
 - **Gus** is an old brass robot: bent aerial, glasses and a moustache on his screen, heavy brows, rivets, a patch plate bolted on his chest, and his cane.
-- **Robot** is a plain slate box: square head, bolts for ears, and a dial on its chest whose needle moves with its voice.
-- **Nessari** is the robot from her model, as before.
+- **Robot** was a plain slate box (replaced in v0.50 by the robot from the model).
 - Switching personality now changes the look at once.
 
 ## 2026-10-04 · v0.47 · Separate saves, a switch button, and her robot body in colour

@@ -241,17 +241,17 @@ and cost nothing. The ones marked (net) need internet.
   stick figure. `public/pad.js`.
 - **Room watch**: "watch the room" ... "I'm back". `public/watch.js`.
 
-## Colour bodies (avatar mode)
-Outside light mode each personality has its own body in colour, drawn on the same skeleton as the stick figures, so it stands, walks, gestures and keeps itself busy the same way:
+## Avatars (the look outside light mode)
+There are two looks: light mode (a stick figure) and the avatar. Each personality has its own avatar:
 
-| Who | Colour body |
+| Who | Avatar |
 |---|---|
-| Nessari | the robot from the model made of her: gunmetal, a wide head with a dark screen for a face, square eyes, an aerial with a blue light, ear rings, a badge and three bars on her chest, gripper hands |
+| Nessari | her full face |
+| Robot | the robot from the 3D model made for it: gunmetal, a wide head with a dark screen for a face, square eyes, an aerial with a blue light, ear rings, a badge and three bars on its chest, gripper hands |
 | Sparky | a robot dog, from the sheet drawn of his dog: brown plated coat, dark floppy ears, amber eyes, a black collar with a paw tag, a pale chest plate, blue rings at the joints, a wagging tail. He stands on his hind legs |
 | Gus | an old brass robot: bent aerial, glasses, a moustache, rivets, a patch plate, his cane |
-| Robot | a plain slate box: square head, bolts for ears, a dial and vents on its chest |
 
-The robots' faces are on their screens and change with their mood; the lights jump with their voice. There are two looks: this one and light mode. Say **"avatar mode"** ("colour mode" and "face mode" mean the same) or **"light mode"** for the stick figure, or tick Settings › **Light mode**. When the phone is hot she drops to the stick figure and comes back when it has cooled. These are drawn flat (2D), not 3D models on screen.
+The three bodies are drawn flat (2D) on the same skeleton as the stick figures, so they stand, walk, gesture and keep themselves busy the same way; the robots' faces are on their screens and change with their mood. Say **"avatar mode"** ("face mode" and "colour mode" mean the same) or **"light mode"**, or tick Settings › **Light mode**. Switching personality changes the look at once. When the phone is hot, whoever is on drops to the stick figure and gets their avatar back once it has cooled.
 
 ## Light mode (stick figure)
 Say **"light mode"** (or "stick figure") and she becomes a stick-figure woman on a pure black screen, with a small face. She shows the same moods, talking, listening, thinking and gestures, with far less drawing: about 3 frames a second standing still and 12 while moving, against 30 for her full face. Everything else leaves the screen except the chat box and one tiny grey dot in the corner, which brings her buttons back (and hides them again). Her colour can be changed ("make the stick figure purple"). **"Face mode"** brings the face back. Settings > Look and screen has the switch, and one for letting her change to the stick figure by herself while the phone is hot.

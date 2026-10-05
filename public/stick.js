@@ -44,18 +44,18 @@
   // model he made of her: steel body, dark face screen, glowing eyes, chest bars and aerial. Same skeleton and the
   // same moves; only the drawing differs. Each personality has its own colour body (below) and moves it its own way.
   S.skin = "stick";
-  // Each personality has its own colour body:
-  //   Nessari  the robot from the model made of her: gunmetal, blue lights, her face on its screen
+  // Each personality has its own avatar, the look it has outside light mode:
+  //   Nessari  her full face (face.js). It isn't drawn here: for her this figure steps aside.
+  //   Robot    the robot from the 3D model: gunmetal, blue lights, its face on its screen
   //   Sparky   a robot dog, from the sheet drawn of his dog: brown plated coat, dark floppy ears, amber eyes,
   //            a black collar with a paw tag, a cream chest plate, blue rings at the joints. It stands up on its
   //            hind legs, because every figure here shares one two-legged skeleton.
   //   Gus      an old brass robot: bent aerial, glasses, a moustache, rivets, his cane
-  //   Robot    a plain slate box: square head, bolts for ears, a dial and vents on its chest
-  const GLOW = { woman: [79, 180, 255], oldman: [255, 176, 64], puppy: [64, 160, 255], robot: [205, 238, 255] };
+  const GLOW = { woman: [79, 180, 255], oldman: [255, 176, 64], puppy: [64, 160, 255], robot: [79, 180, 255] };
   const AVK = {}; for (const k in KINDS) AVK[k] = { ...KINDS[k], head: k === "puppy" ? 1.08 : 1, spine: k === "puppy" ? 3.7 : 4.0, size: k === "puppy" ? 0.9 : Math.max(0.9, KINDS[k].size) };
   const PAL = {
     woman:  { edge: "#0d0f13", dark: "#2a2f37", mid: "#434a55", lite: "#77808c", shine: "#b4bcc8", screen: "#05070b" },
-    robot:  { edge: "#0c0e12", dark: "#39424f", mid: "#5d6979", lite: "#93a0b1", shine: "#d3dbe6", screen: "#06090d" },
+    robot:  { edge: "#0d0f13", dark: "#2a2f37", mid: "#434a55", lite: "#77808c", shine: "#b4bcc8", screen: "#05070b" },
     oldman: { edge: "#120d07", dark: "#3a2d1c", mid: "#63502f", lite: "#9a7f4d", shine: "#d4b87c", screen: "#0a0805" },
     puppy:  { edge: "#140b05", dark: "#5c3519", mid: "#9a5c2d", lite: "#bd7a40", shine: "#e2a567", screen: "#0a0806" }
   };
@@ -333,7 +333,7 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
     const who = kindName(), AV = S.skin === "avatar", kn = AV ? "avatar" : who, K = AV ? AVK[who] : KINDS[who];
-    const STEEL = PAL[who], DOG = AV && who === "puppy", OLD = AV && who === "oldman", BOX = AV && who === "robot";
+    const STEEL = PAL[who], DOG = AV && who === "puppy", OLD = AV && who === "oldman";
     const f = floorNow(t), LW = f.LW, LH = f.LH, u = f.u * K.size;  // everything below is drawn as if her floor were at the bottom
     ctx.translate(W / 2, H / 2); ctx.rotate(rad(f.rot)); ctx.translate(-LW / 2, -LH / 2);
     const bounce = cur.bob ? Math.abs(Math.sin(t / 260)) * cur.bob * u * 0.35 : 0;
@@ -447,13 +447,6 @@
       joint({ x: 0, y: -u * 0.5 }, u * 0.3);                              // (its waist: a ball, like its neck)
       rbox(-u * 1.3, -u * 0.3, u * 2.6, u * 0.62, u * 0.2, STEEL.lite, STEEL.edge);
       rbox(-u * 1.16, -u * 0.24, u * 2.32, u * 0.1, u * 0.05, STEEL.shine);
-      if (BOX) {                                           // a dial whose needle moves with its voice, and three vents
-        const d = { x: -u * 0.5, y: -th + u * 0.9 }, na = -0.9 + (st.talking ? st.kick * 1.6 : st.thinking ? 0.9 + 0.5 * Math.sin(t / 200) : 0.3);
-        ctx.beginPath(); ctx.arc(d.x, d.y, u * 0.42, 0, TAU); ctx.fillStyle = STEEL.screen; ctx.fill(); ctx.strokeStyle = STEEL.edge; ctx.lineWidth = u * 0.07; ctx.stroke();
-        ctx.strokeStyle = glow(1); ctx.lineWidth = u * 0.08; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + Math.sin(na) * u * 0.32, d.y - Math.cos(na) * u * 0.32); ctx.stroke();
-        for (const k of [0, 1, 2]) rbox(u * 0.18, -th + u * (0.62 + k * 0.28), u * 0.7, u * 0.12, u * 0.05, STEEL.dark);
-        for (const [x, y] of [[-0.95, 0.25], [0.95, 0.25], [-0.95, th / u - 1.05], [0.95, th / u - 1.05]]) { ctx.beginPath(); ctx.arc(u * x, -th + u * y, u * 0.07, 0, TAU); ctx.fillStyle = STEEL.shine; ctx.fill(); }
-      } else {
       if (OLD) {                                           // a patch plate bolted over an old dent, and rivets
         ctx.save(); ctx.translate(u * 0.42, -th + u * 2.3); ctx.rotate(0.14); rbox(-u * 0.5, -u * 0.38, u * 1.0, u * 0.76, u * 0.08, STEEL.lite, STEEL.edge);
         for (const [x, y] of [[-0.36, -0.25], [0.36, -0.25], [-0.36, 0.25], [0.36, 0.25]]) { ctx.beginPath(); ctx.arc(u * x, u * y, u * 0.06, 0, TAU); ctx.fillStyle = STEEL.dark; ctx.fill(); }
@@ -468,7 +461,6 @@
         const a = st.talking ? clamp(0.45 + st.kick * (1 - i * 0.22) + 0.18 * Math.sin(t / 90 + i * 2), 0.3, 1) : st.thinking ? (Math.floor(t / 280) % 3 === i ? 1 : 0.3) : 0.85;
         lamp(bx, by + u * (0.4 + i * 0.3), u * w, u * 0.13, a);
       });
-      }
       ctx.restore(); pen();
     } else if (kn === "woman") {                           // a dress from the waist to just past the hips, her legs coming out of its hem
       const waist = at(u * 2.3, 0);
@@ -588,20 +580,19 @@
       pen();
     } else if (AV) {                                       // a wide steel head: an aerial with a light, a disc for each ear, and a dark screen for a face
       const hw = hr * 1.2, hh = hr * 0.83, on = st.talking || st.listening || (st.thinking && Math.floor(t / 350) % 2);
-      const bend = OLD ? hr * 0.3 : 0, tipY = -hh - hr * (OLD ? 0.36 : 0.42), rad2 = hr * (BOX ? 0.08 : 0.3);      // (the old one's aerial got bent years ago)
+      const bend = OLD ? hr * 0.3 : 0, tipY = -hh - hr * (OLD ? 0.36 : 0.42);      // (the old one's aerial got bent years ago)
       for (const [c, lw] of [[STEEL.edge, u * 0.2], [STEEL.lite, u * 0.1]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.lineJoin = "round"; ctx.beginPath(); ctx.moveTo(0, -hh); ctx.lineTo(0, -hh - hr * 0.2); ctx.lineTo(bend, tipY); ctx.stroke(); }
       ctx.beginPath(); ctx.arc(bend * 1.25, tipY - hr * 0.16, hr * 0.38, 0, TAU); ctx.fillStyle = glow(on ? 0.26 : 0.12); ctx.fill();
       ctx.beginPath(); ctx.arc(bend * 1.25, tipY - hr * 0.16, hr * 0.2, 0, TAU); ctx.fillStyle = glow(on ? 1 : 0.7); ctx.fill();
       for (const sd of [-1, 1]) {
         const x = sd * (hw + hr * 0.02);
-        if (BOX) { rbox(sd > 0 ? hw - hr * 0.02 : -hw - hr * 0.2, -hr * 0.3, hr * 0.22, hr * 0.6, hr * 0.04, STEEL.lite, STEEL.edge); continue; }   // (bolts)
         ctx.beginPath(); ctx.arc(x, 0, hr * 0.36, 0, TAU); ctx.fillStyle = STEEL.lite; ctx.fill(); ctx.strokeStyle = STEEL.edge; ctx.lineWidth = u * 0.07; ctx.stroke();
         ctx.beginPath(); ctx.arc(x, 0, hr * 0.25, 0, TAU); ctx.fillStyle = glow(st.listening ? 1 : 0.6); ctx.fill();
         ctx.beginPath(); ctx.arc(x, 0, hr * 0.15, 0, TAU); ctx.fillStyle = STEEL.dark; ctx.fill();
       }
-      rbox(-hw, -hh, hw * 2, hh * 2, rad2, STEEL.lite, STEEL.edge);
+      rbox(-hw, -hh, hw * 2, hh * 2, hr * 0.3, STEEL.lite, STEEL.edge);
       rbox(-hw + hr * 0.14, -hh + hr * 0.035, hw * 2 - hr * 0.28, hr * 0.06, hr * 0.03, STEEL.shine);
-      rbox(-hw + hr * 0.12, -hh + hr * 0.12, hw * 2 - hr * 0.24, hh * 2 - hr * 0.24, BOX ? hr * 0.05 : hr * 0.22, STEEL.screen, STEEL.edge);
+      rbox(-hw + hr * 0.12, -hh + hr * 0.12, hw * 2 - hr * 0.24, hh * 2 - hr * 0.24, hr * 0.22, STEEL.screen, STEEL.edge);
       // its face is on the screen: square eyes that follow you and change shape with its mood, and a bar of a mouth
       const gx = cur.headX * hr * 0.2, gy = cur.eyeY * hr * 0.1, ox = (cur.eyeX - cur.headX * 0.5) * hr * 0.12, m = st.mood;
       const shut = t - blinkAt < 130 || m === "sleepy" || cur.mouth > 0.6 || cur.eyes > 0.5;
@@ -853,26 +844,26 @@
     addEventListener("resize", () => { if (S.on) { size(); wake(200); } });
   }
   let realPause = null, wantPaused = false;
-  // Two looks, both this file's figure. "stick": the hairline figure on black (light mode). "avatar": each
-  // personality's own body in colour, with her buttons showing. (There used to be a third, Nessari's old drawn face;
-  // the others had no such face, so for them it was the same as the avatar. It's no longer one of the looks.)
-  const SAID = { stick: "You're a stick figure now: a white figure on a black screen, much less work for the phone. Everything else about you is the same.",
-    avatar: "You're in your own body now, in colour." };
-  S.look = () => !S.on ? "face" : S.skin === "avatar" ? "avatar" : "stick";
-  // what the settings ask for: light mode, or else the colour body
+  // Two looks. "stick": the hairline figure on black (light mode). "avatar": what each personality looks like in
+  // colour. For Gus, Sparky and Robot that's this file's figure drawn as their own body. For Nessari it's her full
+  // face, so for her this figure switches off and face.js draws.
+  const hasFace = () => kindName() === "woman";
+  S.look = () => S.on && S.skin === "stick" ? "stick" : "avatar";
+  // what the settings ask for: light mode, or else the avatar
   S.wanted = () => typeof settings !== "undefined" && settings.light ? "stick" : "avatar";
   S.show = (look, why = "") => {
-    if (!SAID[look]) look = "avatar";                       // ("face mode" is the colour body: its face is on it)
-    if (look === S.look()) return look === "stick" ? "You're already the stick figure." : "You're already in your colour body.";
-    const on = look !== "face"; ensureCanvas();
-    S.skin = look === "avatar" ? "avatar" : "stick";
-    document.body.classList.toggle("avatar", look === "avatar");
+    if (look !== "stick") look = "avatar";                  // ("face mode" and "avatar mode" are the same thing)
+    const face = look === "avatar" && hasFace(), on = !face, skin = look === "avatar" ? "avatar" : "stick";
+    if (on === S.on && (!on || skin === S.skin)) return look === "stick" ? "You're already the stick figure." : face ? "Your face is already showing." : "You're already in your colour body.";
+    ensureCanvas(); S.skin = skin;
+    document.body.classList.toggle("avatar", on && skin === "avatar");
     if (on === S.on) {                                      // from one figure to the other: the same engine, drawn differently
-      document.body.classList.toggle("stick-ui", look === "avatar" || (typeof settings !== "undefined" && !!settings.lightUi));
+      document.body.classList.toggle("stick-ui", skin === "avatar" || (typeof settings !== "undefined" && !!settings.lightUi));
       wake(700);
     } else run(on);
-    try { logEvent("auto", { detail: ({ stick: "light mode: stick figure", avatar: "her robot body, in colour", face: "full face back" })[look] + (why ? " (" + why + ")" : "") }); } catch {}
-    return SAID[look];
+    try { logEvent("auto", { detail: (look === "stick" ? "light mode: stick figure" : face ? "her avatar: her full face" : "avatar: its own body, in colour") + (why ? " (" + why + ")" : "") }); } catch {}
+    return look === "stick" ? "You're a stick figure now: a white figure on a black screen, much less work for the phone. Everything else about you is the same."
+      : face ? "Your face is back." : "You're in your own body now, in colour.";
   };
   // (what everything else calls: true is light mode, false is whatever she looks like outside it)
   S.set = (on, why = "") => S.show(on ? "stick" : "avatar", why);
@@ -892,7 +883,7 @@
   let autoOn = false;
   S.auto = hot => {
     const allowed = typeof settings === "undefined" || settings.autoLight !== false;
-    if (hot && allowed && S.look() !== "stick") { autoOn = true; S.show("stick", "the phone is hot"); }
+    if (hot && allowed && S.look() !== "stick") { autoOn = true; S.show("stick", "the phone is hot"); }   // (from her face or from a colour body)
     else if (!hot && autoOn) { autoOn = false; if (S.wanted() !== "stick") S.show(S.wanted(), "the phone has cooled"); }
   };
 
@@ -936,7 +927,7 @@
     if (!hook()) return setTimeout(start, 200);
     quick();
     started = true;
-    if (S.wanted() !== "face") S.show(S.wanted(), "set in Settings");
+    S.show(S.wanted(), "set in Settings");
   };
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", () => setTimeout(start, 0)); else setTimeout(start, 0);
 })();
