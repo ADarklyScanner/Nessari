@@ -8,6 +8,7 @@ You told me the two things: a random sound heard wrong, usually as a dog or musi
 - **Battery.** She no longer says anything when she's plugged in or unplugged, or when the battery drops. The battery and the phone's temperature were also being handed to her brains with every single message, which is why she kept bringing them up, and why taking the temperature remarks out earlier only left the battery. Both are gone from that. One exception: at 5% she says once that the phone is about to switch off. "Read your sensors" still gives you everything.
 - **Her old remarks about both are taken out of what she re-reads**, so she doesn't copy herself.
 - One of her seven "speak up" ideas was "check your sensors and comment". That one is gone too.
+- **"body: none" now reads "body: screen"**, and isn't shown in red. With nothing plugged in, the figure on the screen is her body. She's told so too: in light mode she knows she's a stick figure (a woman, an old man with a cane, a puppy or a box robot) that stands, walks and falls to whichever edge is down, and that it can't touch anything in the room. Before, she was told she was "just a head".
 - Checked here: what she's told at 42% and at 4%, the list of sounds, and the clean-up. I could not play real room noise at her, so the sound part is checked by its rules, not by ear.
 
 ## 2026-10-04 · v0.43 · They talk differently now, and about more than two things

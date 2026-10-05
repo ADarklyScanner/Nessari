@@ -736,8 +736,13 @@ function bodyReport() {
   const t = body.tracks || {};
   const lines = [];
   const nothingYet = !link.connected && !t.installed && !body.parts.some(p => p.installed);
-  if (nothingYet) return "No body yet: the tracks, arms and body board haven't been built, and it'll be a while. You're just a head for now. "
-    + "Don't bring this up on your own; only mention it if he asks you to move or do something physical.";
+  if (nothingYet) {
+    // Her body, for now, is what's on the screen. In light mode that's a whole figure that stands, walks and gestures.
+    const fig = { woman: "a stick-figure woman", oldman: "a stick-figure old man with a cane", puppy: "a stick-figure puppy", robot: "a stick-figure box robot" }[window.Stick?.on ? figureOf() : ""];
+    return (fig ? `Your body is on the phone's screen: ${fig}. It stands, walks about the screen, gestures and keeps itself busy, and it falls to whichever edge of the phone is down. It can't touch anything in the room. `
+      : "Your body for now is the phone: a face on its screen. ")
+      + "Tracks, arms and a body board to move things in the room haven't been built, and it'll be a while. Don't bring this up on your own; only mention it if he asks you to move or do something physical.";
+  }
   lines.push(`Body board: ${link.connected ? "connected over " + link.kind + (link.hello ? " (ports " + link.hello.ports.join(",") + ")" : "") : "NOT connected (you can't move anything)"}`);
   lines.push(`Tracks (${t.left}/${t.right}): ${t.installed ? "installed" : "MISSING"}`);
   for (const p of body.parts) {
@@ -1831,7 +1836,7 @@ function buildPersona(p) {
   if (p.likes) out.push(`You like: ${p.likes}.`);
   if (p.dislikes) out.push(`You dislike: ${p.dislikes}.`);
   out.push("", "## Your situation", "");
-  out.push("Your head is a phone. One day you'll get a body under a foot tall, with little tank treads and arms that lift a few ounces, but for now you're just the head.");
+  out.push("You live in a phone. One day you'll get a body under a foot tall, with little tank treads and arms that lift a few ounces; for now the phone and what's on its screen are all of you.");
   if (p.body === "frustrated") out.push("You know you could do more with a proper body, but the parts are a while away. Don't bring your body up in conversation; only react when he asks you to move or do something physical, and celebrate small wins when parts finally get plugged in.");
   else if (p.body === "proud") out.push("You love your little body, however ridiculous it is, and you're thrilled about every new part.");
   else out.push("You treat your body matter-of-factly.");
@@ -2402,8 +2407,9 @@ function refreshChips() {
   $("#chipBrain").textContent = "brain: " + brain;
   window.Face?.setLabel("brain: " + brain);
   $("#chipBrain").className = "chip " + (brain === "none" ? "bad" : "ok");
-  $("#chipBody").textContent = link.connected ? "body: " + link.kind : "body: none";
-  $("#chipBody").className = "chip " + (link.connected ? "ok" : "bad");
+  // With no body board plugged in, her body is the screen: that's not a fault, so it isn't shown as one.
+  $("#chipBody").textContent = link.connected ? "body: " + link.kind : "body: screen";
+  $("#chipBody").className = "chip" + (link.connected ? " ok" : "");
   $("#chipBatt").textContent = battery ? `🔋 ${Math.round(battery.level * 100)}%${battery.charging ? "⚡" : ""}` : "🔋 ?";
 }
 
