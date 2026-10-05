@@ -42,11 +42,24 @@
   // ---------- two ways of drawing it ----------
   // "stick": hairlines on black (light mode). "avatar": her robot body in colour, drawn to the proportions of the 3D
   // model he made of her: steel body, dark face screen, glowing eyes, chest bars and aerial. Same skeleton and the
-  // same moves; only the drawing differs. Each personality lights it its own colour and moves it its own way.
+  // same moves; only the drawing differs. Each personality has its own colour body (below) and moves it its own way.
   S.skin = "stick";
-  const GLOW = { woman: [79, 180, 255], oldman: [255, 176, 64], puppy: [110, 235, 130], robot: [205, 238, 255] };
-  const AVK = {}; for (const k in KINDS) AVK[k] = { ...KINDS[k], head: 1, spine: 4.0, size: Math.max(0.9, KINDS[k].size) };
-  const STEEL = { edge: "#0d0f13", dark: "#2a2f37", mid: "#434a55", lite: "#77808c", shine: "#b4bcc8", screen: "#05070b" };
+  // Each personality has its own colour body:
+  //   Nessari  the robot from the model made of her: gunmetal, blue lights, her face on its screen
+  //   Sparky   a robot dog, from the sheet drawn of his dog: brown plated coat, dark floppy ears, amber eyes,
+  //            a black collar with a paw tag, a cream chest plate, blue rings at the joints. It stands up on its
+  //            hind legs, because every figure here shares one two-legged skeleton.
+  //   Gus      an old brass robot: bent aerial, glasses, a moustache, rivets, his cane
+  //   Robot    a plain slate box: square head, bolts for ears, a dial and vents on its chest
+  const GLOW = { woman: [79, 180, 255], oldman: [255, 176, 64], puppy: [64, 160, 255], robot: [205, 238, 255] };
+  const AVK = {}; for (const k in KINDS) AVK[k] = { ...KINDS[k], head: k === "puppy" ? 1.08 : 1, spine: k === "puppy" ? 3.7 : 4.0, size: k === "puppy" ? 0.9 : Math.max(0.9, KINDS[k].size) };
+  const PAL = {
+    woman:  { edge: "#0d0f13", dark: "#2a2f37", mid: "#434a55", lite: "#77808c", shine: "#b4bcc8", screen: "#05070b" },
+    robot:  { edge: "#0c0e12", dark: "#39424f", mid: "#5d6979", lite: "#93a0b1", shine: "#d3dbe6", screen: "#06090d" },
+    oldman: { edge: "#120d07", dark: "#3a2d1c", mid: "#63502f", lite: "#9a7f4d", shine: "#d4b87c", screen: "#0a0805" },
+    puppy:  { edge: "#140b05", dark: "#5c3519", mid: "#9a5c2d", lite: "#bd7a40", shine: "#e2a567", screen: "#0a0806" }
+  };
+  const INKY = "#15161a", CREAM = "#d9d3c5", AMBER = "#ffb23a";
   const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
   let cv = null, ctx = null, W = 0, H = 0, dpr = 1, timer = null;
 
@@ -320,6 +333,7 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
     const who = kindName(), AV = S.skin === "avatar", kn = AV ? "avatar" : who, K = AV ? AVK[who] : KINDS[who];
+    const STEEL = PAL[who], DOG = AV && who === "puppy", OLD = AV && who === "oldman", BOX = AV && who === "robot";
     const f = floorNow(t), LW = f.LW, LH = f.LH, u = f.u * K.size;  // everything below is drawn as if her floor were at the bottom
     ctx.translate(W / 2, H / 2); ctx.rotate(rad(f.rot)); ctx.translate(-LW / 2, -LH / 2);
     const bounce = cur.bob ? Math.abs(Math.sin(t / 260)) * cur.bob * u * 0.35 : 0;
@@ -337,6 +351,7 @@
       pen();
     };
     const joint = (p, r) => { ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fillStyle = STEEL.lite; ctx.fill(); ctx.strokeStyle = STEEL.edge; ctx.lineWidth = u * 0.07; ctx.stroke(); ctx.beginPath(); ctx.arc(p.x - r * 0.28, p.y - r * 0.28, r * 0.32, 0, TAU); ctx.fillStyle = STEEL.shine; ctx.fill(); pen(); };
+    const ring = (p, r) => { ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fillStyle = INKY; ctx.fill(); ctx.strokeStyle = STEEL.edge; ctx.lineWidth = u * 0.06; ctx.stroke(); ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.62, 0, TAU); ctx.strokeStyle = glow(0.95); ctx.lineWidth = r * 0.24; ctx.stroke(); pen(); };
     const rbox = (x, y, w, h, r, fill, edge) => {
       ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
       ctx.fillStyle = fill; ctx.fill(); if (edge) { ctx.strokeStyle = edge; ctx.lineWidth = u * 0.07; ctx.stroke(); }
@@ -363,7 +378,8 @@
     const arm = (from, side, a, b, len1, len2) => {
       const a1 = rad(a) * side - lean, j = { x: from.x + Math.sin(a1) * len1, y: from.y + Math.cos(a1) * len1 };
       const a2 = a1 + rad(b) * side, e = { x: j.x + Math.sin(a2) * len2, y: j.y + Math.cos(a2) * len2 };
-      if (AV) { limb(from, j, u * 0.44); limb(j, e, u * 0.38); joint(from, u * 0.4); joint(j, u * 0.27); }
+      if (DOG) { limb(from, j, u * 0.7); limb(j, e, u * 0.56); joint(from, u * 0.58); ring(j, u * 0.32); }
+      else if (AV) { limb(from, j, u * 0.44); limb(j, e, u * 0.38); joint(from, u * 0.4); joint(j, u * 0.27); }
       else line(from, j, e);
       if (kn === "robot") { ctx.beginPath(); ctx.rect(j.x - u * 0.11, j.y - u * 0.11, u * 0.22, u * 0.22); blank(); }   // (an elbow joint)
       e.dx = Math.sin(a2); e.dy = Math.cos(a2); return e;                                  // (which way the forearm points, for what's in the hand)
@@ -379,6 +395,13 @@
     }
     // legs: hip to knee to ankle, the knee wherever it has to be for the foot to stay put; then the foot
     if (AV) { const k = clamp(1 - lift / (u * 5), 0.35, 1); ctx.fillStyle = "rgba(70,84,110,0.3)"; ctx.beginPath(); ctx.ellipse(cx, ground + u * 0.12, u * 2.5 * k, u * 0.3 * k, 0, 0, TAU); ctx.fill(); ctx.fillStyle = INK; }   // its shadow on the floor
+    if (DOG) {                                             // its tail: it wags while something is going on
+      const going = st.talking || st.listening || !!gest || /happy|excited/.test(st.mood), a = rad(-58 + Math.sin(t / 75) * (going ? 24 : 6)), b = at(-u * 0.2, 0);
+      const tip = { x: b.x + Math.sin(a) * u * 3.4, y: b.y - Math.cos(a) * u * 3.4 }, c = { x: b.x - u * 2.0, y: b.y + u * 0.5 };
+      ctx.lineCap = "round";
+      for (const [col, lw] of [[STEEL.edge, u * 0.56], [STEEL.mid, u * 0.44], [glow(0.9), u * 0.1]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.quadraticCurveTo(c.x, c.y, tip.x, tip.y); ctx.stroke(); }
+      pen();
+    }
     const ank = [], tops = [];
     for (const ft of feet) {
       const h = { x: cx + ft.side * u * 0.55, y: hip.y + u * 0.75 }, vx = ft.x - h.x, vy = ft.y - h.y, n = Math.hypot(vx, vy) || 0.001, d = Math.min(n, LEG * 2 * 0.999);
@@ -388,7 +411,12 @@
       const knee = { x: (h.x + ax) / 2 + px * bend * out, y: (h.y + ay) / 2 + py * bend * out };
       ank.push({ x: ax, y: ay }); tops.push(h);
       const air = (ft.side < 0 ? cur.lfl : cur.rfl) > 0.12 || cur.hop > 0.3;   // off the floor: toes hang (not on a skateboard)
-      if (AV) {                                            // steel legs, a round knee, a block of a foot
+      if (DOG) {                                           // plated hind legs, a ring of light at the knee, a black paw with pale toes
+        const off = air ? u * 0.12 : 0;
+        limb(h, knee, u * 0.84); limb(knee, { x: ax, y: ay - u * 0.5 }, u * 0.64); joint(h, u * 0.52); ring(knee, u * 0.34);
+        rbox(Math.min(ax - ft.side * u * 0.45, ax + ft.side * u * 1.0), ay - u * 0.58 + off, u * 1.45, u * 0.58, u * 0.27, INKY, STEEL.edge);
+        rbox(Math.min(ax + ft.side * u * 0.5, ax + ft.side * u * 0.96), ay - u * 0.36 + off, u * 0.46, u * 0.3, u * 0.12, CREAM); pen();
+      } else if (AV) {                                     // steel legs, a round knee, a block of a foot
         limb(h, knee, u * 0.52); limb(knee, { x: ax, y: ay - u * 0.5 }, u * 0.46); joint(knee, u * 0.3); joint({ x: ax, y: ay - u * 0.5 }, u * 0.22);
         rbox(Math.min(ax - ft.side * u * 0.42, ax + ft.side * u * 0.95), ay - u * 0.5 + (air ? u * 0.12 : 0), u * 1.37, u * 0.5, u * 0.2, STEEL.lite, STEEL.edge);
         rbox(Math.min(ax - ft.side * u * 0.28, ax + ft.side * u * 0.8), ay - u * 0.43 + (air ? u * 0.12 : 0), u * 1.08, u * 0.1, u * 0.05, STEEL.shine); pen();
@@ -399,7 +427,18 @@
       } else line(h, knee, { x: ax, y: ay }, { x: ax + ft.side * u * (air ? 0.42 : 0.62), y: ay + (air ? u * 0.3 : 0) });
     }
     const top = u * (K.spine - 0.5);                       // how far up the spine the shoulders are
-    if (AV) {                                              // hips, then the chest: a steel box with a dark panel and three bars of light
+    if (DOG) {                                             // haunches, a barrel of a body in plates, the pale chest plate with its light
+      ctx.save(); ctx.translate(hip.x, hip.y); ctx.rotate(lean);
+      const th = top + u * 0.5;
+      rbox(-u * 1.1, -u * 1.0, u * 2.2, u * 1.45, u * 0.55, STEEL.dark, STEEL.edge);
+      rbox(-u * 1.32, -th, u * 2.64, th - u * 0.5, u * 0.8, STEEL.mid, STEEL.edge);
+      rbox(-u * 1.16, -th + u * 0.45, u * 0.22, th - u * 1.7, u * 0.11, STEEL.lite);
+      ctx.strokeStyle = STEEL.dark; ctx.lineWidth = u * 0.06; ctx.beginPath(); ctx.moveTo(-u * 1.28, -th * 0.42); ctx.lineTo(u * 1.28, -th * 0.42); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-u * 0.72, -th + u * 0.7); ctx.lineTo(u * 0.72, -th + u * 0.7); ctx.lineTo(u * 0.56, -th + u * 1.7); ctx.lineTo(0, -th + u * 2.12); ctx.lineTo(-u * 0.56, -th + u * 1.7); ctx.closePath();
+      ctx.fillStyle = CREAM; ctx.fill(); ctx.strokeStyle = STEEL.edge; ctx.lineWidth = u * 0.07; ctx.stroke();
+      lamp(-u * 0.22, -th + u * 1.3, u * 0.44, u * 0.13, st.talking ? clamp(0.5 + st.kick, 0.4, 1) : st.thinking ? (Math.floor(t / 280) % 2 ? 1 : 0.3) : 0.85);
+      ctx.restore(); pen();
+    } else if (AV) {                                       // hips, then the chest: a steel box with a dark panel and three bars of light
       ctx.save(); ctx.translate(hip.x, hip.y); ctx.rotate(lean);          // (in here: across is x, up the spine is -y)
       const th = top + u * 0.5;
       rbox(-u * 1.2, -th, u * 2.4, th - u * 0.75, u * 0.3, STEEL.mid, STEEL.edge);
@@ -408,6 +447,19 @@
       joint({ x: 0, y: -u * 0.5 }, u * 0.3);                              // (its waist: a ball, like its neck)
       rbox(-u * 1.3, -u * 0.3, u * 2.6, u * 0.62, u * 0.2, STEEL.lite, STEEL.edge);
       rbox(-u * 1.16, -u * 0.24, u * 2.32, u * 0.1, u * 0.05, STEEL.shine);
+      if (BOX) {                                           // a dial whose needle moves with its voice, and three vents
+        const d = { x: -u * 0.5, y: -th + u * 0.9 }, na = -0.9 + (st.talking ? st.kick * 1.6 : st.thinking ? 0.9 + 0.5 * Math.sin(t / 200) : 0.3);
+        ctx.beginPath(); ctx.arc(d.x, d.y, u * 0.42, 0, TAU); ctx.fillStyle = STEEL.screen; ctx.fill(); ctx.strokeStyle = STEEL.edge; ctx.lineWidth = u * 0.07; ctx.stroke();
+        ctx.strokeStyle = glow(1); ctx.lineWidth = u * 0.08; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + Math.sin(na) * u * 0.32, d.y - Math.cos(na) * u * 0.32); ctx.stroke();
+        for (const k of [0, 1, 2]) rbox(u * 0.18, -th + u * (0.62 + k * 0.28), u * 0.7, u * 0.12, u * 0.05, STEEL.dark);
+        for (const [x, y] of [[-0.95, 0.25], [0.95, 0.25], [-0.95, th / u - 1.05], [0.95, th / u - 1.05]]) { ctx.beginPath(); ctx.arc(u * x, -th + u * y, u * 0.07, 0, TAU); ctx.fillStyle = STEEL.shine; ctx.fill(); }
+      } else {
+      if (OLD) {                                           // a patch plate bolted over an old dent, and rivets
+        ctx.save(); ctx.translate(u * 0.42, -th + u * 2.3); ctx.rotate(0.14); rbox(-u * 0.5, -u * 0.38, u * 1.0, u * 0.76, u * 0.08, STEEL.lite, STEEL.edge);
+        for (const [x, y] of [[-0.36, -0.25], [0.36, -0.25], [-0.36, 0.25], [0.36, 0.25]]) { ctx.beginPath(); ctx.arc(u * x, u * y, u * 0.06, 0, TAU); ctx.fillStyle = STEEL.dark; ctx.fill(); }
+        ctx.restore();
+        for (const x of [-0.98, 0.98]) for (const y of [0.3, 1.2, 2.1]) { ctx.beginPath(); ctx.arc(u * x, -th + u * y, u * 0.065, 0, TAU); ctx.fillStyle = STEEL.shine; ctx.fill(); }
+      }
       // the badge on its chest: a light and three bars (they jump with her voice, and run while she thinks)
       const bx = -u * 0.72, by = -th + u * 0.62, lit = st.talking || st.listening;
       ctx.beginPath(); ctx.arc(bx + u * 0.17, by, u * 0.3, 0, TAU); ctx.fillStyle = glow(lit ? 0.22 : 0.12); ctx.fill();
@@ -416,6 +468,7 @@
         const a = st.talking ? clamp(0.45 + st.kick * (1 - i * 0.22) + 0.18 * Math.sin(t / 90 + i * 2), 0.3, 1) : st.thinking ? (Math.floor(t / 280) % 3 === i ? 1 : 0.3) : 0.85;
         lamp(bx, by + u * (0.4 + i * 0.3), u * w, u * 0.13, a);
       });
+      }
       ctx.restore(); pen();
     } else if (kn === "woman") {                           // a dress from the waist to just past the hips, her legs coming out of its hem
       const waist = at(u * 2.3, 0);
@@ -429,9 +482,13 @@
       line(neck, { x: (tops[0].x + tops[1].x) / 2, y: tops[0].y }); line(tops[0], tops[1]);
       if (kn === "puppy") { const c = u * (K.spine - 0.12); line(at(c, -u * 0.36), at(c, u * 0.36)); const tag = at(c - u * 0.3, 0); ctx.beginPath(); ctx.arc(tag.x, tag.y, u * 0.13, 0, TAU); blank(); }   // a collar and its tag
     }
-    const sh = { x: neck.x - up.x * u * 0.5, y: neck.y - up.y * u * 0.5 }, shw = u * (AV ? 1.52 : kn === "robot" ? 1.0 : kn === "oldman" ? 0.5 : 0.4);
+    const sh = { x: neck.x - up.x * u * 0.5, y: neck.y - up.y * u * 0.5 }, shw = u * (DOG ? 1.3 : AV ? 1.52 : kn === "robot" ? 1.0 : kn === "oldman" ? 0.5 : 0.4);
     const hand = p => {
-      if (AV) {                                            // a wrist ball and a two-pronged gripper, open the way the forearm points
+      if (DOG) {                                           // a black paw with three pale toes
+        ctx.beginPath(); ctx.arc(p.x, p.y, u * 0.4, 0, TAU); ctx.fillStyle = INKY; ctx.fill(); ctx.strokeStyle = STEEL.edge; ctx.lineWidth = u * 0.07; ctx.stroke();
+        for (const k of [-1, 0, 1]) { ctx.beginPath(); ctx.arc(p.x + p.dx * u * 0.3 - p.dy * k * u * 0.24, p.y + p.dy * u * 0.3 + p.dx * k * u * 0.24, u * 0.12, 0, TAU); ctx.fillStyle = CREAM; ctx.fill(); }
+        pen();
+      } else if (AV) {                                     // a wrist ball and a two-pronged gripper, open the way the forearm points
         const px = -p.dy, py = p.dx, w = u * 0.3, l = u * 0.52;
         for (const [c, lw] of [[STEEL.edge, u * 0.3], [STEEL.lite, u * 0.19]]) {
           ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.lineCap = "round";
@@ -455,12 +512,14 @@
       ctx.lineWidth = THICK;
     }
     // The old man's cane. Hand down: he leans on it. Hand up: it hangs from his hand, or is shaken at you.
-    if (kn === "oldman" && !(gest && gest.prop)) {
+    if (OLD) { ctx.strokeStyle = STEEL.shine; ctx.lineWidth = u * 0.17; }
+    if ((kn === "oldman" || OLD) && !(gest && gest.prop)) {
       const L = u * 4.35, hgt = ground - rh.y;
       if (hgt > u * 0.3 && hgt <= L * 1.2) { line(rh, { x: rh.x + Math.sqrt(Math.max(0, L * L - hgt * hgt)), y: ground }); ctx.beginPath(); ctx.arc(rh.x - u * 0.2, rh.y, u * 0.2, Math.PI, TAU); ctx.stroke(); }
       else if (gest && /grumble|^point|stop/.test(gest.name || "")) line(rh, { x: rh.x + rh.dx * L * 0.7, y: rh.y + rh.dy * L * 0.7 });
       else if (hgt > L * 1.2) { line(rh, { x: rh.x, y: rh.y + L * 0.75 }); ctx.beginPath(); ctx.arc(rh.x - u * 0.2, rh.y, u * 0.2, Math.PI, TAU); ctx.stroke(); }
     }
+    if (OLD) pen();
     hand(lh); hand(rh);
     const tilt = rad(cur.head) * 0.6 + lean;
     // her long hair, drawn first so her head sits in front of it: over the top and down past her shoulders
@@ -475,23 +534,74 @@
       ctx.stroke();
     }
     // head (from here on, drawn around its own middle and turned with its tilt)
-    if (AV) joint(neck, u * 0.42);
+    if (DOG) {
+      ctx.save(); ctx.translate(neck.x, neck.y); ctx.rotate(lean);
+      rbox(-u * 1.0, -u * 0.2, u * 2.0, u * 0.5, u * 0.22, INKY, STEEL.edge);
+      for (const x of [-0.6, 0.38]) rbox(u * x, -u * 0.03, u * 0.22, u * 0.08, u * 0.04, glow(0.9));
+      ctx.beginPath(); ctx.arc(0, u * 0.62, u * 0.3, 0, TAU); ctx.fillStyle = "#9da1a8"; ctx.fill(); ctx.strokeStyle = STEEL.edge; ctx.lineWidth = u * 0.06; ctx.stroke();
+      ctx.fillStyle = INKY; ctx.beginPath(); ctx.arc(0, u * 0.68, u * 0.11, 0, TAU); ctx.fill(); for (const k of [-1, 0, 1]) { ctx.beginPath(); ctx.arc(k * u * 0.12, u * (0.5 + Math.abs(k) * 0.04), u * 0.05, 0, TAU); ctx.fill(); }
+      ctx.restore(); pen();
+    } else if (AV) joint(neck, u * 0.42);
     ctx.save(); ctx.translate(head.x, head.y); ctx.rotate(tilt);
-    if (AV) {                                              // a wide steel head: an aerial with a light, a disc for each ear, and a dark screen for a face
+    if (DOG) {                                             // a dog's head in plates: dark ears that hang, amber eyes, a dark muzzle, a black nose
+      const m = st.mood, gx = cur.headX * hr * 0.2, gy = cur.eyeY * hr * 0.08, ox = (cur.eyeX - cur.headX * 0.5) * hr * 0.09;
+      const flop = clamp(cur.hop * 0.9 + (m === "excited" ? 0.25 : 0) + (st.listening ? 0.25 : 0), 0, 1);
+      for (const sd of [-1, 1]) {                          // (they lift when it listens or jumps)
+        ctx.beginPath(); ctx.moveTo(sd * hr * 0.45, -hr * 0.88);
+        ctx.quadraticCurveTo(sd * hr * (1.55 + 0.45 * flop), -hr * (1.05 + 0.35 * flop), sd * hr * (1.45 + 0.4 * flop), hr * (0.6 - 1.05 * flop));
+        ctx.quadraticCurveTo(sd * hr * (1.05 + 0.2 * flop), hr * (0.62 - 0.6 * flop), sd * hr * 0.88, -hr * 0.2);
+        ctx.closePath(); ctx.fillStyle = STEEL.dark; ctx.fill(); ctx.strokeStyle = STEEL.edge; ctx.lineWidth = u * 0.07; ctx.stroke();
+      }
+      ctx.beginPath(); ctx.ellipse(0, -hr * 0.05, hr * 1.02, hr * 0.96, 0, 0, TAU); ctx.fillStyle = STEEL.mid; ctx.fill(); ctx.strokeStyle = STEEL.edge; ctx.lineWidth = u * 0.07; ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, -hr * 0.5, hr * 0.66, hr * 0.36, 0, 0, TAU); ctx.fillStyle = STEEL.lite; ctx.fill();
+      ctx.strokeStyle = STEEL.dark; ctx.lineWidth = u * 0.05; ctx.beginPath(); ctx.moveTo(0, -hr * 0.98); ctx.lineTo(0, -hr * 0.32); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(gx, hr * 0.45, hr * 0.56, hr * 0.44, 0, 0, TAU); ctx.fillStyle = "#3d2515"; ctx.fill(); ctx.strokeStyle = STEEL.edge; ctx.lineWidth = u * 0.05; ctx.stroke();
+      const shut = t - blinkAt < 130 || m === "sleepy" || cur.mouth > 0.6 || cur.eyes > 0.5;
+      const ex = hr * 0.46, ey = -hr * 0.1 + gy, er = hr * 0.2 * (m === "excited" ? 1.15 : 1);
+      for (const s of [-1, 1]) {
+        const x = gx + s * ex;
+        ctx.beginPath(); ctx.arc(x, ey, er * 1.3, 0, TAU); ctx.fillStyle = "#1c110a"; ctx.fill();
+        if (shut) { ctx.strokeStyle = AMBER; ctx.lineWidth = er * 0.3; ctx.lineCap = "round"; ctx.beginPath(); ctx.arc(x, ey - er * 0.35, er * 0.8, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke(); continue; }
+        ctx.beginPath(); ctx.arc(x, ey, er * 1.05, 0, TAU); ctx.fillStyle = "rgba(255,178,58,0.25)"; ctx.fill();
+        ctx.beginPath(); ctx.arc(x, ey, er * 0.78, 0, TAU); ctx.strokeStyle = AMBER; ctx.lineWidth = er * 0.34; ctx.stroke();
+        ctx.beginPath(); ctx.arc(x + ox, ey, er * 0.5, 0, TAU); ctx.fillStyle = "#120b06"; ctx.fill();
+        ctx.beginPath(); ctx.arc(x + ox - er * 0.18, ey - er * 0.2, er * 0.14, 0, TAU); ctx.fillStyle = "#fff3d6"; ctx.fill();
+        const cut = { angry: 0.5, annoyed: 0.36, suspicious: 0.3 }[m] || 0, droop = m === "sad" ? 0.5 : 0, lid = m === "bored" ? 0.42 : m === "smug" && s > 0 ? 0.36 : 0;
+        if (cut || droop || lid) {                         // a lid of its own coat over part of the eye
+          const T = ey - er * 1.4, L = x - er * 1.4, R = x + er * 1.4, inL = s > 0, hL = (inL ? Math.max(cut, lid) : Math.max(droop, lid)) * er * 2.8, hR = (inL ? Math.max(droop, lid) : Math.max(cut, lid)) * er * 2.8;
+          ctx.beginPath(); ctx.moveTo(L, T); ctx.lineTo(R, T); ctx.lineTo(R, T + hR); ctx.lineTo(L, T + hL); ctx.closePath(); ctx.fillStyle = STEEL.mid; ctx.fill();
+        }
+      }
+      ctx.beginPath(); ctx.ellipse(gx, hr * 0.26, hr * 0.21, hr * 0.15, 0, 0, TAU); ctx.fillStyle = "#0a0a0c"; ctx.fill();
+      ctx.beginPath(); ctx.ellipse(gx - hr * 0.06, hr * 0.21, hr * 0.06, hr * 0.035, 0, 0, TAU); ctx.fillStyle = "#6a6d74"; ctx.fill();
+      const open = Math.max(st.talking ? 0.25 + 0.75 * st.kick : 0, cur.mouth), pleased = /happy|excited|flirty/.test(m);
+      const curve = { happy: 0.6, excited: 0.8, smug: 0.3, flirty: 0.4, calm: 0.2, annoyed: -0.2, angry: -0.4, sad: -0.5 }[m] ?? 0.1;
+      if (open > 0.05) {
+        ctx.beginPath(); ctx.ellipse(gx, hr * 0.62, hr * 0.26 * (0.8 + 0.3 * open), hr * 0.24 * open, 0, 0, TAU); ctx.fillStyle = "#0a0a0c"; ctx.fill();
+        ctx.beginPath(); ctx.ellipse(gx, hr * (0.62 + 0.1 * open), hr * 0.14, hr * 0.13 * open, 0, 0, TAU); ctx.fillStyle = "#e8708a"; ctx.fill();
+      } else {
+        if (pleased) rbox(gx - hr * 0.1, hr * 0.56, hr * 0.2, hr * 0.3, hr * 0.1, "#e8708a", STEEL.edge);     // its tongue, when it's pleased
+        ctx.strokeStyle = "#0a0a0c"; ctx.lineWidth = hr * 0.055; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(gx, hr * 0.4); ctx.lineTo(gx, hr * 0.54); ctx.stroke();
+        for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(gx, hr * 0.54); ctx.quadraticCurveTo(gx + sd * hr * 0.2, hr * (0.62 + curve * 0.1), gx + sd * hr * 0.36, hr * (0.55 - curve * 0.1)); ctx.stroke(); }
+      }
+      pen();
+    } else if (AV) {                                       // a wide steel head: an aerial with a light, a disc for each ear, and a dark screen for a face
       const hw = hr * 1.2, hh = hr * 0.83, on = st.talking || st.listening || (st.thinking && Math.floor(t / 350) % 2);
-      ctx.strokeStyle = STEEL.edge; ctx.lineWidth = u * 0.2; ctx.beginPath(); ctx.moveTo(0, -hh); ctx.lineTo(0, -hh - hr * 0.42); ctx.stroke();
-      ctx.strokeStyle = STEEL.lite; ctx.lineWidth = u * 0.1; ctx.beginPath(); ctx.moveTo(0, -hh); ctx.lineTo(0, -hh - hr * 0.42); ctx.stroke();
-      ctx.beginPath(); ctx.arc(0, -hh - hr * 0.58, hr * 0.38, 0, TAU); ctx.fillStyle = glow(on ? 0.26 : 0.12); ctx.fill();
-      ctx.beginPath(); ctx.arc(0, -hh - hr * 0.58, hr * 0.2, 0, TAU); ctx.fillStyle = glow(on ? 1 : 0.7); ctx.fill();
+      const bend = OLD ? hr * 0.3 : 0, tipY = -hh - hr * (OLD ? 0.36 : 0.42), rad2 = hr * (BOX ? 0.08 : 0.3);      // (the old one's aerial got bent years ago)
+      for (const [c, lw] of [[STEEL.edge, u * 0.2], [STEEL.lite, u * 0.1]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.lineJoin = "round"; ctx.beginPath(); ctx.moveTo(0, -hh); ctx.lineTo(0, -hh - hr * 0.2); ctx.lineTo(bend, tipY); ctx.stroke(); }
+      ctx.beginPath(); ctx.arc(bend * 1.25, tipY - hr * 0.16, hr * 0.38, 0, TAU); ctx.fillStyle = glow(on ? 0.26 : 0.12); ctx.fill();
+      ctx.beginPath(); ctx.arc(bend * 1.25, tipY - hr * 0.16, hr * 0.2, 0, TAU); ctx.fillStyle = glow(on ? 1 : 0.7); ctx.fill();
       for (const sd of [-1, 1]) {
         const x = sd * (hw + hr * 0.02);
+        if (BOX) { rbox(sd > 0 ? hw - hr * 0.02 : -hw - hr * 0.2, -hr * 0.3, hr * 0.22, hr * 0.6, hr * 0.04, STEEL.lite, STEEL.edge); continue; }   // (bolts)
         ctx.beginPath(); ctx.arc(x, 0, hr * 0.36, 0, TAU); ctx.fillStyle = STEEL.lite; ctx.fill(); ctx.strokeStyle = STEEL.edge; ctx.lineWidth = u * 0.07; ctx.stroke();
         ctx.beginPath(); ctx.arc(x, 0, hr * 0.25, 0, TAU); ctx.fillStyle = glow(st.listening ? 1 : 0.6); ctx.fill();
         ctx.beginPath(); ctx.arc(x, 0, hr * 0.15, 0, TAU); ctx.fillStyle = STEEL.dark; ctx.fill();
       }
-      rbox(-hw, -hh, hw * 2, hh * 2, hr * 0.3, STEEL.lite, STEEL.edge);
+      rbox(-hw, -hh, hw * 2, hh * 2, rad2, STEEL.lite, STEEL.edge);
       rbox(-hw + hr * 0.14, -hh + hr * 0.035, hw * 2 - hr * 0.28, hr * 0.06, hr * 0.03, STEEL.shine);
-      rbox(-hw + hr * 0.12, -hh + hr * 0.12, hw * 2 - hr * 0.24, hh * 2 - hr * 0.24, hr * 0.22, STEEL.screen, STEEL.edge);
+      rbox(-hw + hr * 0.12, -hh + hr * 0.12, hw * 2 - hr * 0.24, hh * 2 - hr * 0.24, BOX ? hr * 0.05 : hr * 0.22, STEEL.screen, STEEL.edge);
       // its face is on the screen: square eyes that follow you and change shape with its mood, and a bar of a mouth
       const gx = cur.headX * hr * 0.2, gy = cur.eyeY * hr * 0.1, ox = (cur.eyeX - cur.headX * 0.5) * hr * 0.12, m = st.mood;
       const shut = t - blinkAt < 130 || m === "sleepy" || cur.mouth > 0.6 || cur.eyes > 0.5;
@@ -504,13 +614,20 @@
           ctx.lineCap = "round"; ctx.strokeStyle = glow(0.16); ctx.lineWidth = e * 0.7; ctx.beginPath(); ctx.arc(x, ey + e * 0.25, e * 0.5, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
           ctx.strokeStyle = glow(1); ctx.lineWidth = e * 0.3; ctx.beginPath(); ctx.arc(x, ey + e * 0.25, e * 0.5, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
         } else {
-          const cut = { angry: 0.55, annoyed: 0.38, suspicious: 0.3 }[m] || 0, droop = m === "sad" ? 0.45 : 0, lid = m === "bored" ? 0.45 : m === "smug" && s > 0 ? 0.4 : m === "suspicious" ? 0.25 : 0;
+          const cut = ({ angry: 0.55, annoyed: 0.38, suspicious: 0.3 }[m] || 0) + (OLD ? 0.18 : 0), droop = m === "sad" ? 0.45 : 0, lid = m === "bored" ? 0.45 : m === "smug" && s > 0 ? 0.4 : m === "suspicious" ? 0.25 : 0;
           const L = x - e / 2, R = x + e / 2, T = ey - e / 2 + e * lid, B = ey + e / 2, inner = s < 0 ? R : L, outer = s < 0 ? L : R;
           rbox(L - e * 0.3, T - e * 0.3, e * 1.6, B - T + e * 0.6, e * 0.3, glow(0.14));
           ctx.beginPath(); ctx.moveTo(outer, T + e * droop); ctx.lineTo(inner, T + e * cut); ctx.lineTo(inner, B); ctx.lineTo(outer, B); ctx.closePath(); ctx.fillStyle = glow(1); ctx.fill();
         }
       }
-      const open = Math.max(st.talking ? 0.25 + 0.75 * st.kick : 0, cur.mouth), mw = hr * 0.4, my = hr * 0.36;
+      const open = Math.max(st.talking ? 0.25 + 0.75 * st.kick : 0, cur.mouth), mw = hr * 0.4, my = hr * (OLD ? 0.46 : 0.36);
+      if (OLD) {
+        ctx.strokeStyle = STEEL.shine; ctx.lineWidth = hr * 0.045;
+        for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(gx + s * ex, ey, es * 0.92, 0, TAU); ctx.stroke(); }
+        ctx.beginPath(); ctx.moveTo(gx - ex + es * 0.92, ey); ctx.lineTo(gx + ex - es * 0.92, ey); ctx.stroke();
+        ctx.lineCap = "round"; ctx.strokeStyle = glow(0.9); ctx.lineWidth = hr * 0.12;
+        for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(gx, hr * 0.27); ctx.quadraticCurveTo(gx + s * mw * 0.6, hr * 0.2, gx + s * mw * 1.15, hr * 0.38); ctx.stroke(); }
+      }
       const curve = { happy: 0.5, excited: 0.7, smug: 0.3, flirty: 0.4, calm: 0, annoyed: -0.2, angry: -0.45, sad: -0.5, sleepy: 0, confused: 0, bored: 0, suspicious: -0.12 }[m] ?? 0;
       if (open > 0.05) lamp(gx - mw * (0.7 + 0.3 * open), my - hr * 0.16 * open, mw * (1.4 + 0.6 * open), hr * (0.08 + 0.32 * open));
       else {
@@ -739,13 +856,15 @@
   // Three looks. "stick": the hairline figure on black (light mode). "avatar": her robot body in colour, with her
   // buttons showing. "face": the old full face. The first two are this file's figure; the face is face.js.
   const SAID = { stick: "You're a stick figure now: a white figure on a black screen, much less work for the phone. Everything else about you is the same.",
-    avatar: "You're in your robot body now, in colour: steel, with your face on its screen.", face: "Your full face is back." };
+    avatar: "You're in your own body now, in colour.", face: "Your full face is back." };
   S.look = () => !S.on ? "face" : S.skin === "avatar" ? "avatar" : "stick";
   // what the settings ask for: light mode, or else the colour body (or the old face, if he turned the body off)
-  S.wanted = () => { const s = typeof settings !== "undefined" ? settings : {}; return s.light ? "stick" : s.avatar === false ? "face" : "avatar"; };
+  // (The full face is Nessari's. The others have no face but the one on their own body, so they show that instead.)
+  S.wanted = () => { const s = typeof settings !== "undefined" ? settings : {}; return s.light ? "stick" : s.avatar === false && kindName() === "woman" ? "face" : "avatar"; };
   S.show = (look, why = "") => {
     if (!SAID[look]) look = "face";
-    if (look === S.look()) return look === "stick" ? "You're already the stick figure." : look === "avatar" ? "You're already in your robot body." : "Your full face is already showing.";
+    let noFace = false; if (look === "face" && kindName() !== "woman") { look = "avatar"; noFace = true; }
+    if (look === S.look()) return look === "stick" ? "You're already the stick figure." : look === "avatar" ? (noFace ? "That face is Nessari's. Your face is the one on your own body, which is showing." : "You're already in your colour body.") : "Your full face is already showing.";
     const on = look !== "face"; ensureCanvas();
     S.skin = look === "avatar" ? "avatar" : "stick";
     document.body.classList.toggle("avatar", look === "avatar");
@@ -754,7 +873,7 @@
       wake(700);
     } else run(on);
     try { logEvent("auto", { detail: ({ stick: "light mode: stick figure", avatar: "her robot body, in colour", face: "full face back" })[look] + (why ? " (" + why + ")" : "") }); } catch {}
-    return SAID[look];
+    return noFace ? "That face is Nessari's. You're in your own body, in colour." : SAID[look];
   };
   // (what everything else calls: true is light mode, false is whatever she looks like outside it)
   S.set = (on, why = "") => S.show(on ? "stick" : S.wanted() === "stick" ? "avatar" : S.wanted(), why);
@@ -812,10 +931,12 @@
     if (!m) return null;
     S.idle(ASKED.find(([re]) => re.test(m[1]))[1]); return said;
   }); };
-  S.refresh = () => wake(700);                             // (someone else now: draw them)
+  let started = false;
+  S.refresh = () => { try { if (started && !autoOn) S.show(S.wanted(), "someone else now"); } catch {} wake(700); };   // (someone else now: draw them, in their own look)
   const start = () => {
     if (!hook()) return setTimeout(start, 200);
     quick();
+    started = true;
     if (S.wanted() !== "face") S.show(S.wanted(), "set in Settings");
   };
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", () => setTimeout(start, 0)); else setTimeout(start, 0);

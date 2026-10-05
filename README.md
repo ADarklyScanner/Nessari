@@ -241,10 +241,17 @@ and cost nothing. The ones marked (net) need internet.
   stick figure. `public/pad.js`.
 - **Room watch**: "watch the room" ... "I'm back". `public/watch.js`.
 
-## Her robot body (colour avatar)
-Outside light mode she is the robot from the model made of her, in colour: a steel body, a wide head with a dark screen for a face, square eyes, an aerial with a light, ear rings, a badge and three bars on her chest, gripper hands. Her face is on the screen and changes with her mood; the bars jump with her voice. It is the same skeleton as the stick figure drawn differently, so it stands, walks, gestures and keeps itself busy the same way. Each personality lights it its own colour (Nessari blue, Gus amber, Sparky green, Robot white) and moves it its own way.
+## Colour bodies (avatar mode)
+Outside light mode each personality has its own body in colour, drawn on the same skeleton as the stick figures, so it stands, walks, gestures and keeps itself busy the same way:
 
-Say **"avatar mode"** ("colour mode", "show me your robot body"), **"light mode"** for the stick figure, or **"face mode"** for the old full face. Settings › **Colour avatar** turns it off. When the phone is hot she drops to the stick figure and comes back when it has cooled. It is drawn flat (2D), not a 3D model on screen.
+| Who | Colour body |
+|---|---|
+| Nessari | the robot from the model made of her: gunmetal, a wide head with a dark screen for a face, square eyes, an aerial with a blue light, ear rings, a badge and three bars on her chest, gripper hands |
+| Sparky | a robot dog, from the sheet drawn of his dog: brown plated coat, dark floppy ears, amber eyes, a black collar with a paw tag, a pale chest plate, blue rings at the joints, a wagging tail. He stands on his hind legs |
+| Gus | an old brass robot: bent aerial, glasses, a moustache, rivets, a patch plate, his cane |
+| Robot | a plain slate box: square head, bolts for ears, a dial and vents on its chest |
+
+The robots' faces are on their screens and change with their mood; the lights jump with their voice. Say **"avatar mode"** ("colour mode", "show me your robot body"), **"light mode"** for the stick figure, or **"face mode"** for the old full face. That face is Nessari's: the others show their colour body instead. Settings › **Colour avatar** turns colour off. When the phone is hot she drops to the stick figure and comes back when it has cooled. These are drawn flat (2D), not 3D models on screen.
 
 ## Light mode (stick figure)
 Say **"light mode"** (or "stick figure") and she becomes a stick-figure woman on a pure black screen, with a small face. She shows the same moods, talking, listening, thinking and gestures, with far less drawing: about 3 frames a second standing still and 12 while moving, against 30 for her full face. Everything else leaves the screen except the chat box and one tiny grey dot in the corner, which brings her buttons back (and hides them again). Her colour can be changed ("make the stick figure purple"). **"Face mode"** brings the face back. Settings > Look and screen has the switch, and one for letting her change to the stick figure by herself while the phone is hot.

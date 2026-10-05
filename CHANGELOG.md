@@ -2,6 +2,14 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-04 · v0.48 · Every personality has every look
+You pointed out that if the look is one setting, each of them needs all of the looks. They didn't: in colour, Gus, Sparky and Robot were all Nessari's robot with a different light. Now each has its own colour body.
+- **Sparky** is the robot dog from your sheet: brown plated coat, dark floppy ears that lift when he listens or jumps, amber eyes, a dark muzzle and black nose, the black collar with the paw tag, the pale chest plate, blue rings of light at the knees and elbows, black paws with pale toes, and a tail that wags. His tongue is out when he's pleased. He stands up on his hind legs, because all four share one two-legged skeleton; a four-legged dog would need its own skeleton and all its own moves, which I haven't built.
+- **Gus** is an old brass robot: bent aerial, glasses and a moustache on his screen, heavy brows, rivets, a patch plate bolted on his chest, and his cane.
+- **Robot** is a plain slate box: square head, bolts for ears, and a dial on its chest whose needle moves with its voice.
+- **Nessari** is the robot from her model, as before.
+- **The old full face is Nessari's.** The others never had one, so in "face mode" they show their own colour body, and she gets her face back when you switch to her. Switching personality now changes the look at once.
+
 ## 2026-10-04 · v0.47 · Separate saves, a switch button, and her robot body in colour
 **Each personality has its own save.** You said you wouldn't want to carry on the same conversation with the puppy, and that you had no choice because they all talk from one memory. They did: the conversation was already separate, but her notes about you, what she had asked and been told, and "the last few times you two talked" were one file shared by all four. Now each has its own:
 - what was said, its notes about you, what it has asked and what you answered, its last few talks, and anything it meant to bring up later.
@@ -10,7 +18,7 @@ Newest first. She reads this herself after an update.
 
 **A switch button under the mute button.** It shows who's on. Tap it and all of them pop up, each with where its save left off ("2 h ago · last thing it said"). Tap one to switch. ↺ beside one starts that one's save over; what was in it is put away in `old-saves`, not thrown out, and the others aren't touched.
 
-**Her robot body, in colour.** Outside light mode she is now the robot from your model: steel body, wide head with the dark screen for a face, square eyes, the aerial with its light, ear rings, the badge and three bars on her chest, gripper hands. Her face is on the screen and changes with her mood (arches when pleased, slanted when angry or sad, a question mark when puzzled or thinking); the bars jump with her voice. She stands, walks, waves, sits and does everything the stick figure does, because it's the same skeleton drawn differently. Each personality lights it its own colour: Nessari blue, Gus amber, Sparky green, Robot white.
+**Her robot body, in colour.** Outside light mode she is now the robot from your model: steel body, wide head with the dark screen for a face, square eyes, the aerial with its light, ear rings, the badge and three bars on her chest, gripper hands. Her face is on the screen and changes with her mood (arches when pleased, slanted when angry or sad, a question mark when puzzled or thinking); the bars jump with her voice. She stands, walks, waves, sits and does everything the stick figure does, because it's the same skeleton drawn differently.
 - Say "avatar mode" (or "colour mode", "show me your robot body"), "light mode" for the stick figure, "face mode" for the old face. Settings › Colour avatar turns it off.
 - When the phone gets hot she drops to the stick figure and comes back when it has cooled.
 - Honest note: this is drawn flat, to the proportions and look of your model and sheets. It is not the 3D file itself spinning on screen. The .glb you sent has no joints or animation in it (the parts are separate blocks with nothing to bend them), so it couldn't walk or wave as it is; and a 3D engine is a lot of work for a phone that already runs hot. If you want true 3D later, the model needs a skeleton first.
