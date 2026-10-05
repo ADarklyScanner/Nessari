@@ -464,7 +464,8 @@ OPEN: one thing worth asking him about next time, or none.)`;
     [/REALLY close|right up against|rushing right at|face-close|\bnear\b|loom/, "close"], [/went black|covered|peekaboo/, "covered"], [/lights just went off|^dark\b/, "dark"], [/lights just came on|^bright\b/, "bright"],
     [/knocked|doorbell/, "door"], [/phone is ringing/, "phone"], [/alarm or siren/, "alarm"], [/glass/, "glass"], [/sneezed/, "sneeze"], [/applause|clapped/, "clap"], [/thunder/, "thunder"], [/crying/, "crying"], [/bang|shouting|slammed|loud/, "loud"],
     [/saw someone or something move|^motion\b/, "motion"], [/^touch\b|poked|tapped|petting|stroking|pressing|swiped|rubb/, "touch"]];
-  const GROUP = { sharp: "gruff", grumpy: "gruff", warm: "soft", eager: "soft", literal: "flat", plain: "flat" };
+  // (A plain-spoken personality gets the short, dry lines: the flat ones read like a report, which is the literal one's way.)
+  const GROUP = { sharp: "gruff", grumpy: "gruff", warm: "soft", eager: "soft", literal: "flat", plain: "gruff" };
   let lastReflex = "";
   // -> a line, or "" when this isn't something she has a reflex for (then a brain answers, as before)
   T.reflex = (topic, what, p) => {

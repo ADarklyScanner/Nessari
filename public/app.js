@@ -2744,6 +2744,12 @@ const hashStr = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { 
 async function warmLocal() {
   if (warming || !status.local || !personality || document.hidden || !quietNow()) return;
   if (window.Power && Power.base >= 4) return;            // the phone is hot: no reading ahead until it has cooled
+  // Who needs the offline brain ready? When an online brain is the one answering him, the offline brain only does
+  // her own remarks, and nobody waits on those: it reads its notes the first time it has something to say. Reading
+  // ahead for it at every start and every change of personality was one to two minutes of full processor for
+  // nothing (his log: 155 s of brain work in 6 minutes, with Claude doing all the answering). So she reads ahead
+  // only when the offline brain is the one that will answer him: no internet, no key, or he chose it.
+  if (settings.brain !== "local" && status.online && (status.hasKey || status.geminiKeyCount > 0)) return;
   if (Date.now() - lastTalk < (window.Power && Power.base >= 2 ? 60000 : 20000)) return;
   if (!window.Agent?.status && Date.now() - bootAt < 10000) return;    // (the first read waits for the Darkly line in her notes, up to 10 s)
   const system = systemPrompt(true), history = window.localWindow ? localWindow(4) : [];

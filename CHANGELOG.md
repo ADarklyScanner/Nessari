@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-05 · v0.54.2 · From the doctor: no read-aheads when Claude is answering
+Your run on v0.54.1 said "the brain worked 155s of the last 6 min (2 read-aheads, 1 answers)" and the phone was at 39°C, with Claude doing all the answering. Those two read-aheads were the offline brain reading its notes after the restart and again when you switched to Sparky, over a minute each, to be ready for answers it was never asked for.
+- **She now reads ahead only when the offline brain is the one that will answer you**: no internet, no key, or you chose it in Settings. With Claude answering, the offline brain reads its notes the first time it actually has something to say. If the internet drops, she reads ahead then; the first offline answer after a drop may be slower than before.
+- **Reflex lines for a plain-spoken personality** are the short dry ones ("Back up.") instead of the report-style ones ("You are very close to my camera."), which stay with the literal robot. Your Nessari was getting the robot's.
+
 ## 2026-10-05 · v0.54.1 · From the doctor: three things in the log
 Your doctor run (on v0.53) showed all 25 look-ups working and the Saves section doing its job. Three things in "What was said" were wrong:
 - **A head shake was sent to Darkly.** You shook your head after "Like this?", her camera turned that into the note "(he shakes his head no)", and because your conversation with Darkly was still open it was forwarded to the agent, which answered nothing ("Darkly didn't say anything."). Only what you actually say or type goes to Darkly now; a nod or shake her camera saw never does.
