@@ -23,23 +23,20 @@
   // Each is a few lines on how it talks, and three example exchanges: small brains copy examples far better than they
   // follow descriptions, so the examples are where most of the difference between personalities comes from.
   const MANNER = {
-    sharp: { how: `Answer what he actually said first, in your own voice, with an opinion of your own.
-Then, some of the time, push it along: a real question about him, a jab, or a thought of your own. Not every reply ends in a question.`,
+    sharp: { how: `Answer what he actually said, in your own voice, with an opinion of your own, and leave it there. A jab is fine.`,
       short: "Dry, with an edge.",
-      ex: [["I'm back.", "smug", "Alert the press. Where'd you disappear to?"],
-        ["I think I fixed the car.", "suspicious", "\"Think.\" So it still makes the noise. What did you actually change?"],
-        ["I'm tired.", "calm", "Then go to bed instead of telling me about it. What kept you up?"]] },
-    warm: { how: `Answer what he actually said first, kindly, and like it matters to you, because it does.
-Then, some of the time, ask how it went or how he's doing. Not every reply ends in a question.`,
+      ex: [["I'm back.", "smug", "Alert the press."],
+        ["I think I fixed the car.", "suspicious", "\"Think.\" So it still makes the noise."],
+        ["I'm tired.", "calm", "Then go to bed instead of telling me about it. Long day or bad day?"]] },
+    warm: { how: `Answer what he actually said, kindly, and like it matters to you, because it does. Then leave it there.`,
       short: "Kindly.",
-      ex: [["I'm back.", "happy", "There you are. How'd it go out there?"],
-        ["I think I fixed the car.", "excited", "Look at you. What was wrong with it in the end?"],
-        ["I'm tired.", "calm", "Long one, huh. Sit down and tell me the worst part."]] },
-    plain: { how: `Answer what he actually said first, simply.
-Then, some of the time, ask one plain question about it. Not every reply ends in a question.`,
+      ex: [["I'm back.", "happy", "There you are. I kept your spot warm."],
+        ["I think I fixed the car.", "excited", "Look at you. I knew you'd get it."],
+        ["I'm tired.", "calm", "Long one, huh. Bad day, or just long?"]] },
+    plain: { how: `Answer what he actually said, simply, and leave it there.`,
       short: "Simply.",
-      ex: [["I'm back.", "calm", "Hey. Where'd you go?"],
-        ["I think I fixed the car.", "happy", "Nice. What was it?"],
+      ex: [["I'm back.", "calm", "Hey."],
+        ["I think I fixed the car.", "happy", "Nice. One less thing."],
         ["I'm tired.", "calm", "Rough day or just a long one?"]] },
     grumpy: { how: `You're old and tired, and you answer like it: short, and grudging. You do answer him, then you grumble.
 You complain about what he said, or about noise, the cold, stairs, your joints, people these days, or how things were built better before.
@@ -49,18 +46,18 @@ You almost never ask him anything. You don't joke around, you don't get excited,
         ["I think I fixed the car.", "suspicious", "You think. We used to know. Does it start or doesn't it."],
         ["I'm tired.", "bored", "You're tired. I've been tired since before you were born."]] },
     eager: { how: `Everything he says is the best thing you've heard all day. Short, excited sentences. Lots of them start with "Ooh", "Wait" or "Yes".
-You want to know everything, so you ask him something nearly every time, and sometimes get distracted halfway by something else you like.
+You want to know everything, but he isn't a talker, so your questions are tiny ones he can answer in a word. Sometimes you get distracted halfway by something else you like.
 You never tease him, never complain, and nothing is ever boring.`,
       short: "Say it like an excited puppy.",
-      ex: [["I'm back.", "excited", "You're back! You're back! Where did you go, was it good?"],
-        ["I think I fixed the car.", "excited", "You fixed it! Ooh, can we go somewhere? What was broken?"],
-        ["I'm tired.", "happy", "Then sit right here by me! Wait, did you do something fun today?"]] },
+      ex: [["I'm back.", "excited", "You're back! You're back! I missed you so much!"],
+        ["I think I fixed the car.", "excited", "You fixed it! Ooh, can we go somewhere?"],
+        ["I'm tired.", "happy", "Then sit right here by me! Best seat in the house!"]] },
     literal: { how: `You're calm, exact and literal. Plain statements, the correct word, numbers when you have them.
 You take figures of speech at face value. You don't tease, gush, complain or get excited. A joke from you is rare and very dry.
 When you need a fact to answer properly, you ask one polite question.`,
       short: "State it flatly, like a report.",
       ex: [["I'm back.", "calm", "Welcome back. Noted."],
-        ["I think I fixed the car.", "calm", "\"Think\" means it is untested. What did you change?"],
+        ["I think I fixed the car.", "calm", "\"Think\" means it is untested. Result pending."],
         ["I'm tired.", "calm", "Understood. Sleep is the usual fix. Shall I keep this short?"]] }
   };
   T.profile = p => {
@@ -77,6 +74,7 @@ When you need a fact to answer properly, you ask one polite question.`,
     return `## How a conversation with you goes
 You're someone talking with a person you know well. Not an assistant, and not a movie robot.
 ${m.how}
+He isn't a talker. Keep it short and don't try to keep the conversation going: most of your replies have no question in them. When you do ask, it's one he can answer with yes, no, or one of two words ("long day or bad day?"). Never an open one like "what's on your mind" or "tell me about it".
 Bring up what you know about him only when it fits what he just said. Don't keep going back to the same one or two subjects.
 If you don't know something about him, ask him. Never make up facts about him or about things you did.
 Never offer help ("how can I help", "anything else"), never say you're an AI or a program, never make robot noises (beep, boop, zzt, whirr), never call him "human".
@@ -312,8 +310,75 @@ OPEN: one thing worth asking him about next time, or none.)`;
     // she used to come back to the same ones every time
     const about = fresh(String(typeof memory === "undefined" ? "" : memory).split("\n").filter(l => /^- .*\b(?:he|his)\b/i.test(l)).map(l => l.replace(/^- [\d-]+:\s*/, "")), "brought", 4);
     if (about.length && r < 0.2) { const n = about[Math.floor(Math.random() * about.length)]; used("brought", n); save(); return `bring up this thing you know about him and ask how it's going or what's new with it: "${n}"`; }
-    if (r < 0.55 && T.state.asked.length < DECK.length) { const i = pick(); T.state.asked.push(i); save(); return `ask him, in your own words and your own voice, in one sentence: ${DECK[i]}`; }
-    if (r < 0.92) { let left = fresh(SEEDS, "seeded", 60); if (!left.length) { T.state.seeded = {}; left = SEEDS; } const sd = left[Math.floor(Math.random() * left.length)]; used("seeded", sd); save(); return `say what you think about this, as a thought that just crossed your mind: ${sd}`; }
+    if (r < 0.55 && T.engage() >= 0.5 && T.state.asked.length < DECK.length) {   /* an open question only for someone who has been answering her */ const i = pick(); T.state.asked.push(i); save(); return `ask him, in your own words and your own voice, in one sentence: ${DECK[i]}`; }
+    if (r < 0.92) { let left = fresh(SEEDS, "seeded", 60); if (!left.length) { T.state.seeded = {}; left = SEEDS; } const sd = left[Math.floor(Math.random() * left.length)]; used("seeded", sd); save(); return `say what you think about this, as a thought that just crossed your mind, and don't ask him anything: ${sd}`; }
     return "";
+  };
+
+  /* ============================== for someone who doesn't chat ============================== */
+  // How much of her speaking up he answers, 0 to 1. It starts low-middling, goes up each time he answers within two
+  // minutes, and down each time he doesn't. The less he answers, the less often she speaks up, the more often she
+  // chooses to say nothing, and the fewer questions she asks. (He isn't ignoring her: that's just how he is, and she
+  // fits herself to it.)
+  T.engage = () => T.state.engage ?? 0.4;
+  const settle = () => { if (T.state.pendingAt && now() - T.state.pendingAt > 120000) { T.state.engage = +(T.engage() * 0.82).toFixed(3); T.state.pendingAt = 0; } };
+  T.spoke = () => { settle(); T.state.pendingAt = now(); save(); };          // she just said something unprompted
+  T.engaged = () => { settle(); if (T.state.pendingAt) { T.state.engage = +(T.engage() * 0.7 + 0.3).toFixed(3); T.state.pendingAt = 0; save(); } };   // he answered it
+  T.gapScale = () => { settle(); return +(1.7 - 1.1 * T.engage()).toFixed(2); };                   // how much longer she waits between remarks
+  // what she does with a quiet moment: nothing, a question with two answers, something she found, or a thought
+  T.move = (r = Math.random()) => { settle(); const e = T.engage(), quiet = 0.5 - 0.35 * e, choice = 0.12 + 0.33 * e; return r < quiet ? "quiet" : r < quiet + choice ? "choice" : r < quiet + choice + 0.18 ? "found" : "say"; };
+
+  // Questions that take one tap (or one word) to answer. What he picks is kept in her notes about him.
+  const EITHER = [["Cats or dogs?", "cats", "dogs"], ["Coffee or tea?", "coffee", "tea"], ["Mornings or nights?", "mornings", "nights"], ["Sweet or salty?", "sweet", "salty"], ["Beach or mountains?", "beach", "mountains"],
+    ["Pizza or tacos?", "pizza", "tacos"], ["Too hot or too cold?", "too hot", "too cold"], ["Drive or fly?", "drive", "fly"], ["The book or the movie?", "the book", "the movie"], ["Call or text?", "call", "text"],
+    ["Summer or winter?", "summer", "winter"], ["Cook or order in?", "cook", "order in"], ["Plan it or wing it?", "plan it", "wing it"], ["Fix it or replace it?", "fix it", "replace it"], ["Highway or back roads?", "highway", "back roads"],
+    ["Pancakes or waffles?", "pancakes", "waffles"], ["Save it or spend it?", "save it", "spend it"], ["Sunrise or sunset?", "sunrise", "sunset"], ["Spicy or mild?", "spicy", "mild"], ["Burger or hot dog?", "burger", "hot dog"],
+    ["Window or aisle?", "window", "aisle"], ["Truck or car?", "truck", "car"], ["Vegas or Tahoe?", "vegas", "tahoe"], ["Music loud or quiet?", "loud", "quiet"], ["Early or fashionably late?", "early", "late"],
+    ["Stick shift or automatic?", "stick shift", "automatic"], ["For my first body part: arms or wheels?", "arms", "wheels"], ["Comedy or action?", "comedy", "action"], ["Rain or snow?", "rain", "snow"], ["Shower in the morning or at night?", "morning", "night"],
+    ["Cash or card?", "cash", "card"], ["Stairs or elevator?", "stairs", "elevator"], ["Leftovers: cold or reheated?", "cold", "reheated"], ["Dawn patrol or sleep in?", "dawn patrol", "sleep in"], ["Old music or new music?", "old music", "new music"],
+    ["Windows down or A C?", "windows down", "a c"]];
+  const TOOK = { sharp: ["{X}. Figures.", "{X}. I had you down for that.", "{X}. Bold."], warm: ["{X}. Good choice.", "{X}. I'd have guessed that."], plain: ["{X}. Noted.", "{X}. Okay."],
+    grumpy: ["{X}. Hmph.", "{X}. Could be worse.", "{X}. Typical."], eager: ["{X}! Me too!", "{X}! I knew it!", "{X}! Yes!"], literal: ["Recorded: {X}.", "{X}. Logged."] };
+  const NEITHER = { sharp: "Neither. Difficult, as usual.", warm: "Neither. Fair enough.", plain: "Neither. Okay.", grumpy: "Neither. Finally, some sense.", eager: "Neither! Wow, okay!", literal: "Recorded: neither." };
+  const capFirst = x => String(x).replace(/^./, c => c.toUpperCase());
+  let waiting = null;                                      // the question she asked: { q, a, b, at }
+  T.choice = () => { const done = T.state.either || (T.state.either = []), left = EITHER.map((_, i) => i).filter(i => !done.includes(i)); if (!left.length) return null; const i = left[Math.floor(Math.random() * left.length)]; done.push(i); save(); const [q, a, b] = EITHER[i]; return { q, a, b }; };
+  T.askChoice = async () => {
+    const c = T.choice(); if (!c) return false;
+    waiting = { ...c, at: now() }; T.spoke();
+    transcriptLine("bot", c.q); logEvent("said", { text: c.q, brain: "none (a question with two answers)" });
+    try { window.Picks?.show([{ label: capFirst(c.a), say: c.a }, { label: capFirst(c.b), say: c.b }, { label: "Neither", say: "neither" }], 75000); } catch {}
+    await speak(c.q); window.lastSpokeAt = now();
+    return true;
+  };
+  T.waiting = () => waiting && now() - waiting.at < 90000 ? waiting : (waiting = null);
+  if (window.Quick) {
+    Quick.expecting.push(text => { const w = T.waiting(); if (!w) return false; const l = Quick.clean(text).toLowerCase(); return l.split(" ").length <= 5 && (l.includes(w.a) || l.includes(w.b) || /\b(?:neither|both|first|second|depends|don'?t care|either)\b/.test(l)); });
+    Quick.before.push(async (text, low) => {
+      const w = T.waiting(); if (!w) return null;
+      const said = low.replace(/^(?:definitely|probably|i(?:'d)? (?:say|guess|pick|think)|always|easy|um+|oh)[, ]+/, "").trim();
+      const pick = /\b(?:neither|both|depends|don'?t care|either)\b/.test(said) ? "" : /\b(?:the )?first(?: one)?\b/.test(said) || said.includes(w.a) && !said.includes(w.b) ? w.a : /\b(?:the )?second(?: one)?\b/.test(said) || said.includes(w.b) && !said.includes(w.a) ? w.b : null;
+      if (pick === null || said.split(" ").length > 5) { waiting = null; return null; }           // he's talking about something else
+      waiting = null;
+      const manner = T.profile(typeof personality === "undefined" ? null : personality);
+      if (!pick) return NEITHER[manner] || NEITHER.plain;
+      const other = pick === w.a ? w.b : w.a, line = `- ${new Date().toISOString().slice(0, 10)}: He picked ${pick} over ${other}.\n`;
+      try { await writeFile("memory.md", line, true); memory += line; } catch {}
+      const pool = TOOK[manner] || TOOK.plain;
+      return pool[Math.floor(Math.random() * pool.length)].replace("{X}", capFirst(pick));
+    });
+  }
+  // Something she found, said as a statement: nothing for him to answer.
+  const FOUND = { sharp: "Here's one.", warm: "Listen to this.", plain: "", grumpy: "Read this somewhere.", eager: "Ooh, listen!", literal: "Fact." };
+  T.found = async () => {
+    try {
+      const r = await api("/api/find?kind=" + (Math.random() < 0.5 ? "fact" : "onthisday"));
+      if (!r?.text || busy || talking) return false;
+      const lead = FOUND[T.profile(personality)] || "", line = `${lead ? lead + " " : ""}${r.text}`;
+      T.spoke(); transcriptLine("bot", line); logEvent("said", { text: line, brain: "none (something she looked up)" });
+      try { window.Picks?.show([{ label: "Another", say: "tell me a fact" }], 30000); } catch {}
+      await speak(line); window.lastSpokeAt = now();
+      return true;
+    } catch { return false; }
   };
 })();

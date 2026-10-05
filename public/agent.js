@@ -141,7 +141,7 @@
     try {
       if (!text || window.Watch?.on || settings.muted && document.hidden) return;
       if (settings.night && typeof nightNow === "function" && nightNow()) return;
-      for (let i = 0; i < 40 && (talking || busy || listening && !window.Hearing?.active); i++) await sleep(1500);
+      for (let i = 0; i < 40 && (talking || busy); i++) await sleep(1500);      // (not "while she's listening": when she always listens, that's always)
       const line = window.Agent.plain ? Agent.plain(text) : text;
       transcriptLine("bot", line); logEvent("said", { text: line, brain: "none (Darkly's trader)" });
       await speak(line); window.lastSpokeAt = Date.now();

@@ -2,6 +2,21 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-04 · v0.46 · Built for someone who doesn't chat
+You sent two answers to "how do you design a chatbot for people who don't chat much, especially to bots", and asked for mine and all three as one thing. Here it is as six rules, and each one is now built into her.
+
+1. **Tap, don't type.** (From the first answer: never a blank box.) After she says something, the two or three things you'd want next are small buttons under it: after the weather, "Tomorrow", "Sunset", "Alerts"; after a recipe, "How to make it", "Save it"; a ringing timer, "Stop", "Snooze 10 minutes". Tap the empty screen in light mode and she shows what she can do right now, by time of day, with anything you've asked for three times or more first. "More" turns the page. The buttons are dim, only appear when there's a reason, and go away by themselves, so the dark screen stays dark. "No more buttons" turns them off.
+2. **She leads, lightly.** (From the second answer: the bot carries the conversation, with things that are easy to answer.) When she starts something it takes one tap: "Cats or dogs?", "Fix it or replace it?", "For my first body part: arms or wheels?", with both answers and "Neither" as buttons. She reacts in three words and writes what you picked in her notes about you, so she gets to know you without you chatting. A word out loud works too. Her own questions come with their answers: "Long day or bad day?" becomes two buttons, a yes-or-no question gets Yes and No, a quiz gets A to D.
+3. **Quiet is a move.** (From the second answer: staying quiet has to be one of her options.) She keeps track of how often you answer when she speaks up. The less you do, the longer she waits, the more often she lets a quiet moment stay quiet, and she stops asking open questions altogether. Answer her and she comes forward a bit. That isn't a judgement on you; she just fits herself to how you are.
+4. **Say less.** (All three.) The answer, then stop. Her brains are told you aren't a talker: most replies have no question in them, and when there is one it can be answered with yes, no or one of two words. The example lines the small brain copies used to end in a question nearly every time; now one in three does.
+5. **One strike.** (From the first answer.) When she can't answer, she says "I couldn't answer that one" once and shows what she can do. No "try again", and no error text read out to you.
+6. **The right moment.** (From the first answer, and mine.) What she offers depends on the time of day, what just happened, and what you actually use. This is also what the morning rundown, the trader's news and the controller from v0.45 are: use that arrives without a conversation.
+
+One thing from the first answer I left out on purpose: it says a bot for reluctant users shouldn't have a personality or say "I". That's right for a support bot. She's a robot on your desk, so her personality stays, but it lives in how she does things (Gus setting a timer like Gus) and not in small talk.
+
+- Sometimes, instead of a thought from her small brain, she now says something she looked up: a fact, or what happened on this day. A statement, nothing to answer.
+- Tested in a browser: the buttons, the one-tap questions, the backing off, and what her brains are told. How it feels on the phone, and whether the buttons sit well on your screen, I can't see from here.
+
 ## 2026-10-04 · v0.45 · Things she's for: look-ups, the news, a morning rundown, Darkly's trades, a controller
 You said you don't really chat, so you're looking for uses. You said yes to all four I listed, then asked for public look-ups too. All of it works without her brain, so it's quick and costs nothing.
 

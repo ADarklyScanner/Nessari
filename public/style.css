@@ -173,3 +173,10 @@ body.stick #agentCard{background:#0a0a0a;border-color:#333}
 #agentLog:empty{display:none}
 #agentChip{position:fixed;left:50%;transform:translateX(-50%);top:calc(62px + env(safe-area-inset-top));z-index:29;background:#1d1430;border:1px solid #6b3fa0;color:#d9c8ff;border-radius:999px;padding:5px 12px;font-size:13px;min-height:0;min-width:0}
 body.stick #agentChip{background:#0a0a0a;border-color:#333;color:#888}
+
+/* ---- things to tap instead of things to say (picks.js) ---- */
+#picks{position:relative;z-index:1;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:94vw;margin-top:8px}
+#picks[hidden]{display:none}
+#picks button{padding:7px 12px;font-size:.88rem;border-radius:999px;background:#1a1028;border:1px solid var(--line,#3a2a55);color:#e8dcff;min-width:44px}
+body.typing #picks{display:none}
+body.stick:not(.stick-ui) #picks button{background:#070707;border-color:#262626;color:#9a9a9a}

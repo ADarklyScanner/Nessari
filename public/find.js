@@ -27,7 +27,7 @@
     }
   }
   const say = async (kind, q, quiet) => { const r = await get(kind, q, quiet); return r ? r.text : null; };
-  F.get = get;
+  F.get = get; F.hasMore = () => !!(last && last.more && now() - last.at < 120000);
 
   // "tell me more" after an answer that had more to it; "save it" after a recipe
   const MORE = /^(?:more|tell me more|go on|keep going|continue|what else|how do (?:i|you) make it|how(?:'s| is) it made|the steps|read (?:me )?(?:the rest|more|the steps))$/;

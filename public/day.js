@@ -42,7 +42,7 @@
     trying = true;
     try {
       await sleep(3500);
-      for (let i = 0; i < 30 && (busy || talking || listening && !window.Hearing?.active); i++) await sleep(1500);   // let her finish whatever she said on seeing him
+      for (let i = 0; i < 30 && (busy || talking); i++) await sleep(1500);   // let her finish whatever she said on seeing him
       if (busy || talking || window.Watch?.on || settings.morningDay === today()) return;
       done();
       const text = await D.rundown();

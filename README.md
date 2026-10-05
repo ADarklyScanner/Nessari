@@ -201,6 +201,25 @@ Settings has her app's extras: the speech service choice (Voice and hearing), hi
 
 The app's code is in `app/`. `app/build.sh` builds `app/nessari-unsigned.apk` on a computer; the phone only signs and installs it. The signing key (`~/.robot-app-key.pem`) never leaves the phone. Keep it, because updates must be signed with the same key.
 
+## Designed for someone who doesn't chat
+
+He doesn't make conversation, least of all with a bot, so she isn't built around one. Six rules (merged from three
+answers to "how do you design a chatbot for people who don't chat much"), and where each lives:
+
+1. **Tap, don't type.** Buttons for what he'd want next, and a tap on the empty screen for what she can do now, his
+   usuals first. `public/picks.js`.
+2. **She leads, lightly.** What she starts takes one tap to answer ("Cats or dogs?") and what he picks goes in her
+   notes. Her own questions come with their answers as buttons. `public/talk.js` (`askChoice`), `public/picks.js`.
+3. **Quiet is a move.** She tracks how often he answers her; the less he does, the less she speaks up and the fewer
+   questions she asks. `Talk.engage`, `Talk.move`, `Talk.gapScale`.
+4. **Say less.** The answer, then stop. Most replies carry no question; the examples her small brain copies mostly
+   don't either. `Talk.voice`.
+5. **One strike.** Not understood: one short line and what she can do, never "try again". `ask()` in `public/app.js`.
+6. **The right moment.** Offers depend on the time, what just happened and what he uses; the rundown, trader news
+   and controller are use that arrives without a conversation.
+
+Her personality stays, in how she does things rather than in small talk.
+
 ## Things she does without a brain
 
 All of these are worked out and answered on the phone (`public/quick.js` and the files beside it), so they're instant

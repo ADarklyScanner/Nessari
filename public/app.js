@@ -1641,6 +1641,7 @@ async function ask(userText, opts = {}) {
     window.inputHeard = !!opts.heard;                     // (heard, not typed: some things are read back before they're acted on)
     let quick = null; try { quick = (await window.Watch?.handle(userText)) || await Quick.handle(userText); } catch (e) { logEvent("error", { where: "quick", detail: e.message }); }
     if (quick) {
+      try { window.Talk?.engaged?.(); if (typeof quick === "string") { window.Picks?.used(userText); window.Picks?.after(userText, quick); } } catch {}   // (what he might want next is there to tap)
       if (typeof quick === "string" && window.Talk?.flavor) quick = Talk.flavor(personality, quick);   // (said the way whoever she is would say it)
       if (!opts.shown) transcriptLine("me", userText);
       logEvent("heard", { text: userText }); lastTalk = Date.now(); window.Mind?.onUserSaid?.(userText);
@@ -1722,8 +1723,10 @@ async function ask(userText, opts = {}) {
   } catch (e) {
     if (gen !== askGen) return;                                        // this turn was cancelled; a newer one is running
     setMood("confused"); failed = true;
-    reply = "My brain just glitched. " + e.message;
+    // One strike: she doesn't ask him to try again, she shows what she can do. (Why it failed goes in the log, not in his ear.)
+    reply = opts.auto ? "" : "I couldn't answer that one.";
     logEvent("error", { where: "ask", detail: e.message });
+    if (!opts.auto) try { window.Picks?.oops(); } catch {}
   }
   if (gen !== askGen) return;
   // Her own chatter: never repeat herself. Too close to something she already said → one more try, then silence.
@@ -1759,6 +1762,7 @@ async function ask(userText, opts = {}) {
     window.Variety?.record(reply, opts.topic || (opts.auto ? "auto" : "chat"));
     transcriptLine("bot", reply);
     logEvent("said", { text: reply, brain, seconds: Math.round((Date.now() - started) / 1000) });
+    try { window.Picks?.after(userText, reply, { brain: true }); } catch {}     // (if she asked something, its answers are there to tap)
   }
   history = history.slice(-60);
   saveConversation();
@@ -2037,7 +2041,8 @@ let nextAuto = 0;
 const AUTO_GAP = { rare: [15, 30], normal: [5, 12], chatty: [2, 5] };   // minutes
 function scheduleAuto() {
   const g = AUTO_GAP[settings.auto];
-  nextAuto = g ? Date.now() + (g[0] + Math.random() * (g[1] - g[0])) * 60000 : Infinity;
+  const scale = window.Talk?.gapScale ? Talk.gapScale() : 1;   // (the less he answers her, the longer she waits)
+  nextAuto = g ? Date.now() + (g[0] + Math.random() * (g[1] - g[0])) * 60000 * scale : Infinity;
 }
 scheduleAuto();
 
@@ -2082,13 +2087,19 @@ function idleTick() {
     if (Mind.S.boredom < 0.35 && Math.random() < 0.7) { scheduleAuto(); return; }   // not bored enough to bother
   }
   const online = status.online && (status.hasKey || status.geminiKeyCount > 0);
+  // What to do with a quiet moment. Often: nothing. Sometimes a question he can answer with one tap, or something
+  // she looked up. Otherwise a thought of her own, from a brain (below).
+  const mv = window.Talk?.move ? Talk.move() : "say";
+  if (mv === "quiet") { logEvent("auto", { detail: "had a quiet moment and left it quiet" }); scheduleAuto(); return; }
+  if (mv === "choice" && canSpeakUp()) { scheduleAuto(); Talk.askChoice().then(ok => { if (ok) lastTalk = Date.now(); }); return; }
+  if (mv === "found" && status.online && canSpeakUp()) { scheduleAuto(); Talk.found().then(ok => { if (ok) lastTalk = Date.now(); }); return; }
   const offlineChatter = settings.chatter !== "brain" && status.local;
   const ideas = online && !offlineChatter ? IDEAS : IDEAS.filter(i => !/camera|sensors/.test(i));   // the offline brain can't see or use tools
   const mine = ideas.filter(i => !/YouTube/.test(i) || personality?.youtube);
   const idea = window.Talk?.idea() || mine[Math.floor(Math.random() * mine.length)];
   const mins = Math.round((Date.now() - lastTalk) / 60000);
   speakUp(`(system: it's been quiet for about ${mins} minutes. Speak up on your own, unprompted. Idea: ${idea}. One or two sentences. Use a tool first if the idea needs one. Don't greet him like it's the first time today.)`,
-    "spoke up on her own: " + idea, "idle:" + idea.split(" ").slice(0, 3).join(" "), "idle").then(ok => { if (ok) scheduleAuto(); });
+    "spoke up on her own: " + idea, "idle:" + idea.split(" ").slice(0, 3).join(" "), "idle").then(ok => { if (ok) { window.Talk?.spoke?.(); scheduleAuto(); } });
 }
 
 // ---- things happening to her ----
