@@ -175,7 +175,7 @@
   // ---------------- what he says to her about it ----------------
   const START = /^(?:(?:i'?m|i am) (?:leaving|heading out|going out|off)[,.!]?\s*(?:so\s+)?)?(?:watch|guard|keep (?:an eye|watch) on|keep watch over|look after|monitor)\s+(?:the |my |this )?(?:room|place|house|apartment|garage|shop|workshop|things|stuff|everything|door)\b.*$|^(?:keep watch|stand guard|guard mode|watch mode|start watching|go on watch)$/i;
   const STOP = /\b(?:i'?m|i am|we'?re) (?:back|home)\b|^(?:stop|quit|end|done) (?:watching|guarding)\b|^stand down\b|^(?:you can )?stop (?:the )?watch\b|\bwhat happened\b|\banything happen\b|\bwhat did (?:you see|i miss)\b/i;
-  const clean = t => String(t).trim().replace(/^(?:(?:hey|ok(?:ay)?|so)[,\s]+)*/i, "").replace(/^nessari[,.!?\s]+/i, "").replace(/^(?:please|can you|could you|would you|will you)\s+/i, "").replace(/[.!?\s]+$/, "");
+  const clean = t => String(t).trim().replace(/^(?:(?:hey|ok(?:ay)?|so)[,\s]+)*/i, "").replace(new RegExp("^(?:" + (window.Quick?.who?.() || "nessari") + ")[,.!?\\s]+", "i"), "").replace(/^(?:please|can you|could you|would you|will you)\s+/i, "").replace(/[.!?\s]+$/, "");
   W.isStop = text => STOP.test(clean(text));
   W.handle = async text => {
     const t = clean(text);

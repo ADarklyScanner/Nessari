@@ -123,6 +123,14 @@
     <label>Name <input id="pName"></label>
     <label>Who she is (one line) <input id="pIdentity"></label>
     <label>Inspired by (characters, people, vibes) <input id="pInspired"></label>
+    <h3>Figure and voice</h3>
+    <label>Stick figure <select id="pFigure"></select></label>
+    <label>Voice <select id="pVoice"></select></label>
+    <p class="muted" id="pVoiceNote"></p>
+    <label class="pick"><span><b>Pitch</b></span><input id="pPitch" type="range" min="0.4" max="2" step="0.02"></label>
+    <label class="pick"><span><b>Speed</b></span><input id="pSpeed" type="range" min="0.6" max="1.6" step="0.02"></label>
+    <div class="row"><button id="pHear" class="ghost" type="button">Hear it</button></div>
+    <p class="muted">Each personality has its own stick figure and voice. Changing the figure brings the voice that goes with it; then pick another, or move the sliders. Settings › Voice still sets the overall speed and pitch for all of them.</p>
     <h3>Traits</h3>
     <div id="pTraits"></div>
     <label>How she feels about her robot body <select id="pBody">

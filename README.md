@@ -283,6 +283,26 @@ likes, dislikes, and free-form notes. The bottom of the tab shows exactly what s
 
 You can also just tell her: "be more sarcastic", "stop swearing", "your name is Bolt now". She changes it herself.
 
+**Each personality has its own stick figure and voice** (Figure and voice, in the builder):
+
+| Who | Figure (light mode) | Voice |
+|---|---|---|
+| Nessari | a woman: long hair, a dress | the one chosen in Settings › Voice |
+| Gus | an old man: glasses, moustache, a cane; slow, naps, shakes the cane | low and slow |
+| Sparky | a puppy: floppy ears, wagging tail, tongue out; fast, chases its tail | high and fast |
+| Robot | a box robot: aerial, square eyes, clamps; does the robot, scans, recharges | flat and even |
+
+The figure can be changed for any personality, and the voice (which of the phone's voices, pitch, speed) with a
+"Hear it" button. Left alone, a voice is picked to suit the figure: a man's for the old man and the robot where the
+phone has one that can be told apart by name (her app sees the whole list; Chrome only offers one voice per accent).
+Pitch and speed always differ. The full face is the same for all of them.
+
+**Changing who she is:** "be Gus", "switch to Sparky", "let me talk to the robot", "bring back Nessari",
+"next personality", "who can you be"; or swipe all the way across her face. Whoever she was is kept in
+`data/personalities/<name>.json`, with anything you changed about them. She answers to whichever name she has
+(always-listening and the instant jobs included). Abilities and her notes about you are shared; each name has its
+own conversation.
+
 Versions work like your Personality Builder folders:
 - **Current:** `data/personality.json`
 - **Archive:** `data/personality-archive/`. Every save, yours or hers, keeps the old version here.

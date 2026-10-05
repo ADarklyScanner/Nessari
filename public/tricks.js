@@ -595,19 +595,51 @@
                     : `Spun ${deg}° ${sign > 0 ? "" : ""}in ${((Date.now() - t0) / 1000).toFixed(1)}s using only vibration.`;
   }
 
-  // ================= personality cycling (swipe all the way across her face) =================
-  async function cyclePersona(dir = 1) {
-    const names = Object.keys(PRESETS);
-    const cur = names.findIndex(n => slugOf(n) === slugOf(personality.name));
-    const next = names[(cur + dir + names.length) % names.length];
+  // ================= who she is: changing personality =================
+  // Swipe all the way across her face for the next one, or say "be Gus", "switch to Sparky", "bring back Nessari".
+  // Whoever she was is kept in personalities/<name>.json, so anything changed about them is still there next time.
+  const cast = () => Object.values(PRESETS);
+  async function becomePersona(name) {
+    const preset = cast().find(p => slugOf(p.name) === slugOf(name));
+    if (slugOf(personality.name) === slugOf(name)) return personality.name;
+    let p = null; try { p = JSON.parse(await readFile(`personalities/${slugOf(name)}.json`)); } catch {}
+    if (!p && preset) p = structuredClone(preset);
+    if (!p) return "";
     try { await writeFile(`personalities/${slugOf(personality.name)}.json`, JSON.stringify(personality, null, 2)); } catch {}
-    let p; try { p = JSON.parse(await readFile(`personalities/${slugOf(next)}.json`)); } catch { p = structuredClone(PRESETS[next]); }
     personality = p;
     await savePersonality();
+    try { if (!$("#tab-persona").hidden) renderPersonaForm(); } catch {}
     Face.effect("glitch_storm", 1); Abilities.sfx("powerup");
+    return personality.name;
+  }
+  async function cyclePersona(dir = 1) {
+    const names = cast().map(p => p.name), cur = names.findIndex(n => slugOf(n) === slugOf(personality.name));
+    const next = await becomePersona(names[((cur < 0 ? (dir > 0 ? -1 : 0) : cur) + dir + names.length) % names.length]);
     speakUp("(system: you just switched into this personality. Say hi in character, one sentence.)", "persona switch");
     return next;
   }
+  const CALLED = [[/^(?:nessari|ness|yourself|normal|your old self|the woman|her)$/, "Nessari"], [/^(?:gus|(?:the )?(?:grumpy )?old (?:man|robot|guy)|(?:the )?grumpy (?:one|robot)|grumpy|the grump|grandpa)$/, "Gus"],
+    [/^(?:sparky|(?:the )?(?:hyper )?pupp?y(?:[- ]?bot)?|the dog)$/, "Sparky"], [/^(?:robot|(?:the )?(?:plain |normal |regular )?robot)$/, "Robot"]];
+  const HELLO = { Nessari: ["I'm back. Miss me?", "It's me again. Obviously."], Gus: ["What. I was napping.", "Gus here. Make it quick."], Sparky: ["Hi! Hi! It's me, Sparky!", "Sparky's here! What are we doing?"], Robot: ["Robot online. How can I help?", "Robot ready."] };
+  const sayWho = () => { const q = window.Quick; if (!q) return setTimeout(sayWho, 300); q.before.push(async (text, low, raw) => {
+    const said = String(raw).toLowerCase().replace(/[^a-z0-9' -]+/g, " ").replace(/\s+/g, " ").trim()
+      .replace(new RegExp("^(?:hey |ok(?:ay)? )?(?:(?:" + (q.who?.() || "nessari") + ") )?(?:please |can you |could you |would you )?"), "").replace(/ (?:please|for me|thanks|thank you)$/, "");
+    if (/^(?:who|what) (?:else )?can you be$|^(?:what|which) (?:personalities|characters|voices) (?:do you have|are there|can you (?:be|do))$|^who else (?:is|lives) in there$/.test(said))
+      return `Right now I'm ${personality.name}. I can be ${cast().map(p => p.name).join(", ").replace(/, ([^,]+)$/, " or $1")}. Say "be ${cast().find(p => p.name !== personality.name).name}", or swipe all the way across my face.`;
+    if (/^(?:(?:next|another|a different|change|switch) (?:personality|character)|(?:be|become) (?:someone|somebody) else)$/.test(said)) {
+      const names = cast().map(p => p.name), cur = names.findIndex(n => slugOf(n) === slugOf(personality.name)), now = await becomePersona(names[(cur + 1) % names.length]);
+      return (HELLO[now] || ["Hello."])[Math.floor(Math.random() * 2)] || "Hello.";
+    }
+    const m = said.match(/^(?:be|become|switch (?:over |back )?to|change (?:to|into)|turn into|bring (?:back|out)|go back to|let me (?:talk|speak) to|i want to (?:talk|speak) to|can i (?:talk|speak) to|i want|put on|give me) (.+?)(?: again| now| for a (?:bit|while|minute))?$/);
+    if (!m) return null;
+    const want = CALLED.find(([re]) => re.test(m[1]))?.[1] || (await api("/api/files?path=personalities").then(j => (j.items || []).map(i => i.name.replace(/\.json$/, "")).find(n => n === slugOf(m[1])) || "", () => ""));
+    if (!want) return null;                                // ("be more sarcastic", "be quiet": not a name, so not this)
+    if (slugOf(want) === slugOf(personality.name)) return `I'm already ${personality.name}.`;
+    const now = await becomePersona(want);
+    if (!now) return null;
+    return (HELLO[now] || [`${now} here.`])[Math.floor(Math.random() * (HELLO[now] || [1]).length)];
+  }); };
+  sayWho();
 
   // ================= changelog =================
   async function checkChangelog() {
@@ -725,7 +757,7 @@
       out.set(r.subarray(ears.ringPos)); out.set(r.subarray(0, ears.ringPos), r.length - ears.ringPos);
       return { data: out, rate: ears.ctx.sampleRate };
     },
-    loadCustom, loadStats, bump, diary, earsStart, earsStop, scanTick, colorNow, colorName, hsv, cyclePersona, checkChangelog,
+    loadCustom, loadStats, bump, diary, earsStart, earsStop, scanTick, colorNow, colorName, hsv, cyclePersona, becomePersona, checkChangelog,
     renderTrickButtons, summary: () => Object.keys(all()).join(", ")
   };
 })();

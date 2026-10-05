@@ -286,8 +286,9 @@
   const CORE = /\b(?:ok|okay|stop|got it|thanks|thank you|alright|all right|enough|quiet|shut up|dismiss|i'?m up|yes|yep|yeah|done|cancel|fine|off|snooze)\b/;
   Q.isAck = text => {
     const low = String(text).toLowerCase().replace(/[^a-z' ]+/g, " ").trim(), words = low.split(/\s+/).filter(Boolean);
-    if (/^(?:hey |ok(?:ay)? )?(?:nessari )?snooze\b/.test(low)) return true;
-    if (words.length > 0 && words.length <= 6 && CORE.test(low) && words.every(w => ACK.has(w))) return true;
+    const mine = new Set(who().split(/[| ]/));
+    if (new RegExp("^(?:hey |ok(?:ay)? )?(?:(?:" + who() + ") )?snooze\\b").test(low)) return true;
+    if (words.length > 0 && words.length <= 6 && CORE.test(low) && words.every(w => ACK.has(w) || mine.has(w))) return true;
     // While something is ringing he shouldn't have to find the right words: "shut that one off", "turn off the one
     // minute timer", "make it stop", "that's enough". (Still not any sentence at all, so the TV doesn't answer for him.)
     return !!Q.ringing && words.length <= 10 && STOP_IT.test(low);
@@ -382,8 +383,11 @@
   }
 
   // ============================== recognizing what he asked ==============================
-  const clean = text => String(text).trim().replace(/^(?:(?:hey|ok(?:ay)?|yo|so|um+|uh+)[,\s]+)*/i, "").replace(/^nessari[,.!?\s]+/i, "")
-    .replace(/^(?:please|can you|could you|would you|will you|i need you to|i want you to|go ahead and)\s+/i, "").replace(/[,\s]*(?:please|nessari|for me|thanks|thank you)[.!?\s]*$/i, "").replace(/[.!?\s]+$/, "").trim();
+  // what she's called: Nessari, and whoever she is at the moment (Gus, Sparky, Robot, or a name he gave her)
+  const who = () => { let n = ""; try { n = String(personality?.name || ""); } catch {} return [...new Set(["nessari", n.toLowerCase().replace(/[^a-z0-9 ]+/g, "").trim()])].filter(Boolean).join("|"); };
+  Q.who = who;
+  const clean = text => { const N = who(); return String(text).trim().replace(/^(?:(?:hey|ok(?:ay)?|yo|so|um+|uh+)[,\s]+)*/i, "").replace(new RegExp("^(?:" + N + ")[,.!?\\s]+", "i"), "")
+    .replace(/^(?:please|can you|could you|would you|will you|i need you to|i want you to|go ahead and)\s+/i, "").replace(new RegExp("[,\\s]*(?:please|(?<!\\b(?:the|a|an|your|my|to|of|is|be|become|back|out|named|called)[,\\s]+)(?:" + N + ")|for me|thanks|thank you)[.!?\\s]*$", "i"), "").replace(/[.!?\s]+$/, "").trim(); };
 
   Q.handle = async raw => {
     if (!loaded) await loadReminders();

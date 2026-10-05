@@ -2,6 +2,20 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-04 · v0.42 · Four personalities, four figures, four voices
+You asked for each personality to have its own stick figure and voice that suit it.
+- **Nessari** is the woman she has been: long hair, a dress, and the voice chosen in Settings.
+- **Gus** (the grumpy old robot) is an old man: bald with a bit of hair at the sides, glasses, heavy brows that never quite relax, a moustache, and a cane. He leans on the cane, hangs it from his hand, or shakes it at you. He moves slowly and stands around longer, naps at any hour, reads, rubs his back. No cartwheels. His voice is low and slow.
+- **Sparky** (the puppy-bot) is a puppy: smaller, with a big head, floppy ears that fly up when it jumps, a patch round one eye, a nose, its tongue out when it's pleased, a collar and a tail that wags. It moves fast and can't stand still for long: chases its tail, begs, pants, goes after the ball and the butterfly. Its voice is high and fast.
+- **Robot** (the plain robot) is a box robot: square head with an aerial whose light comes on when it talks or listens, square eyes, a speaker grille for a mouth, a box body with a dial, clamps for hands and blocks for feet. Its moves snap into place. It does the robot dance, scans the room, and sits down to recharge with a battery filling up over its head. It doesn't sneeze, yawn or drink coffee. Its voice is flat and even.
+- **Changing who she is:** "be Gus", "switch to Sparky", "let me talk to the robot", "bring back Nessari", "next personality". "Who can you be" lists them. Swiping all the way across her face still works too. What you've changed about one of them is kept while she's someone else.
+- **Choosing a voice yourself:** Settings > Personality > Figure and voice has the figure, the voice, pitch and speed for whoever she is now, and a "Hear it" button. Changing the figure brings the voice that goes with it.
+- **About the voices, honestly.** The pitch and speed are certain: the four sound different on any phone. Getting an actual man's voice for Gus and Robot depends on the phone. In her app she can see the phone's whole voice list and picks by the voices' names (Google's ones I know; I have not seen the list on your phone). In Chrome the phone only offers one voice per accent, so there Gus and Sparky are the usual voice made lower and higher, and Robot gets the British one if it's installed. If one of them sounds wrong, pick its voice in the builder.
+- **Fixed: instant jobs only knew the name Nessari.** As Gus, "Gus, set a timer for five minutes" was passed to the brain instead of being done on the spot. Timers, the time, lists and the rest now work under whichever name she has.
+- **Fixed: the swipe only ever went between two of them.** It goes round all four now.
+- Not changed: her full face (when she isn't in light mode) is the same for all four. Abilities and her notes about you are shared; each name keeps its own conversation.
+- Tested in a desktop browser with made-up voice lists. I have not heard any of this on your phone.
+
 ## 2026-10-04 · v0.41 · The stick figure keeps herself busy
 You asked for her to always be doing something when she's just standing there, without making heat.
 - **About forty things now, with props.** She juggles, bounces a ball, jumps rope, spins a hula hoop, reads a book, drinks a coffee, blows a bubble until it pops, plays with a yo-yo, kicks a ball, rides a skateboard across the screen, does a handstand, throws a paper plane, draws a heart in the air, holds a balloon and loses it, hums (notes drift up), sneezes, naps sitting down. A butterfly visits and lands on her hand. A cat walks in and she crouches to pet it. Plus the small ones: rolls her neck, scratches her head, tucks her hair, rocks on her heels, shrugs, and the older stretches, cartwheel and pacing.

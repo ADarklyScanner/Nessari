@@ -83,8 +83,54 @@ function loadVoices() {
   sel.append(new Option("Phone default", ""));
   for (const v of voices) sel.append(new Option(`${v.name} (${v.lang})`, v.voiceURI));
   sel.value = settings.voice;
+  try { if (!$("#tab-persona").hidden) renderPersonaVoice(); } catch {}   // (the personality builder lists them too)
 }
 if ("speechSynthesis" in window) { speechSynthesis.onvoiceschanged = loadVoices; loadVoices(); }
+
+// Each personality has its own voice: which of the phone's voices, how high, how fast. Unless one was chosen for
+// it in the personality builder, a voice is picked to suit its figure: a man's for the old man, and so on. Which
+// voices a phone has differs, and most don't say whether they're a man's or a woman's, so the names of the ones
+// that are known are listed here; when none fits, it's the phone's usual voice, and the pitch and speed do the work.
+const FIGURES = { woman: "Woman", oldman: "Old man", puppy: "Puppy", robot: "Robot" };
+const FIGURE_OF = { nessari: "woman", gus: "oldman", sparky: "puppy", robot: "robot" };
+const VOICE_OF = {
+  woman:  { want: "female", pitch: 1,    rate: 1,    own: true },          // (hers is the voice chosen in Settings)
+  oldman: { want: "male",   pitch: 0.62, rate: 0.84 },
+  puppy:  { want: "female", pitch: 1.6,  rate: 1.18 },
+  robot:  { want: "male",   pitch: 0.86, rate: 0.92, flat: true, accent: "en-gb" }
+};
+const SAMPLE_LINE = { woman: "This is how I sound.", oldman: "This is how I sound. Don't get used to it.", puppy: "This is how I sound! Do you like it? I like it!", robot: "This is how I sound. Voice check complete." };
+function figureOf(p = personality) { return FIGURES[p?.figure] ? p.figure : FIGURE_OF[String(p?.name || "").toLowerCase().trim()] || "woman"; }
+function voiceOf(p = personality) {
+  const base = VOICE_OF[figureOf(p)], v = p?.voice || {};
+  return { ...base, uri: v.uri || "", pitch: clamp(Number(v.pitch) || base.pitch, 0.3, 2), rate: clamp(Number(v.rate) || base.rate, 0.5, 2) };
+}
+const MALE_VOICE = /en-us-x-(?:iom|iol|tpd)|en-gb-x-(?:rjs|gbb|gbd)|en-au-x-(?:aub|aud)|en-in-x-(?:end|ene)|\b(?:david|mark|george|james|daniel|fred|alex|tom|guy|ryan|arthur|oliver|rishi|aaron)\b/i;
+const FEMALE_VOICE = /en-us-x-(?:sfg|iob|iog|tpc|tpf)|en-gb-x-(?:gba|gbc|gbg|fis)|en-au-x-(?:aua|auc)|en-in-x-(?:ena|enc|ahp|cxx)|\b(?:zira|samantha|susan|hazel|karen|moira|tessa|victoria|fiona|aria|jenny|catherine|martha)\b/i;
+function voiceGender(v) {
+  const n = `${v?.name || ""} ${v?.voiceURI || ""}`;
+  return /female|woman/i.test(n) ? "female" : /(?:^|[^a-z])(?:male|man)(?:[^a-z]|$)/i.test(n) ? "male" : MALE_VOICE.test(n) ? "male" : FEMALE_VOICE.test(n) ? "female" : "";
+}
+function autoVoice(vo, base) {
+  if (vo.own) return base;
+  const tag = v => String(v.lang || "").replace("_", "-").toLowerCase(), home = base ? tag(base) : (navigator.language || "en-US").toLowerCase();
+  let best = null, top = 0;
+  for (const v of voices) {
+    if (!/^en/i.test(v.lang || "") || (v.localService === false && !navigator.onLine)) continue;
+    const g = voiceGender(v);
+    let sc = (g === vo.want ? 10 : g ? -10 : 0) + (tag(v) === (vo.accent || home) ? 4 : tag(v) === home ? 1 : 0) + (v.localService ? 2 : 0) - (base && v.voiceURI === base.voiceURI ? 3 : 0);
+    if (sc > top) { top = sc; best = v; }
+  }
+  return best || base;
+}
+// who is speaking now: the voice, and what its pitch and speed are multiplied by
+function personaVoice(p = personality) {
+  const vo = voiceOf(p), base = voices.find(v => v.voiceURI === settings.voice) || null;
+  let v = vo.uri ? voices.find(x => x.voiceURI === vo.uri) || null : null;
+  if (!v) v = autoVoice(vo, base);
+  if (v && v.localService === false && !navigator.onLine) v = voices.find(x => x.localService && x.lang === v.lang) || null;   // an online-only voice can't speak offline
+  return { v, rate: vo.rate, pitch: vo.pitch, flat: !!vo.flat, chosen: !!(vo.uri && v && v.voiceURI === vo.uri) };
+}
 
 const VOICE_STYLES = {
   normal: { rate: 1, pitch: 1 }, chipmunk: { rate: 1.35, pitch: 2 }, deep: { rate: 0.85, pitch: 0.3 },
@@ -102,7 +148,8 @@ async function phoneVoice(text, vs = VOICE_STYLES[settings.voiceStyle] || VOICE_
   talking = true; Face.setTalking(true);
   const kick = setInterval(() => { if (my === speakToken) Face.kick(); else { clearInterval(kick); fetch("/api/say/stop", { method: "POST" }).catch(() => {}); } }, 170);
   let ok = true;
-  try { await api("/api/say", { method: "POST", body: JSON.stringify({ text, rate: clamp(settings.rate * vs.rate, 0.3, 3), pitch: clamp(settings.pitch * vs.pitch, 0.1, 2) }) }); }
+  const pv = personaVoice();
+  try { await api("/api/say", { method: "POST", body: JSON.stringify({ text, rate: clamp(settings.rate * vs.rate * pv.rate, 0.3, 3), pitch: clamp(settings.pitch * vs.pitch * pv.pitch, 0.1, 2) }) }); }
   catch (e) { ok = false; ttsBrokenUntil = 0; logEvent("error", { where: "phone voice", detail: e.message }); }   // no phone voice either: give Chrome's another go next time
   clearInterval(kick);
   return ok;
@@ -122,8 +169,7 @@ function speak(text) {
     const parts = String(text).match(/[^.!?…]+[.!?…]*["')\]]*\s*/g)?.reduce((acc, p) => {
       if (acc.length && (acc[acc.length - 1] + p).length < 170) acc[acc.length - 1] += p; else acc.push(p); return acc;
     }, []) || [text];
-    let v = voices.find(v => v.voiceURI === settings.voice);
-    if (v && v.localService === false && !navigator.onLine) v = voices.find(x => x.localService && x.lang === v.lang) || null;   // an online-only voice can't speak offline
+    const pv = personaVoice(), v = pv.v;
     const vs = VOICE_STYLES[styleOnce || settings.voiceStyle] || VOICE_STYLES.normal;
     stopListening(true);
     if (Date.now() < ttsBrokenUntil) { await phoneSay(text, my, vs); return resolve(); }
@@ -140,8 +186,8 @@ function speak(text) {
     speakingNow = parts.map(p => {
       const u = new SpeechSynthesisUtterance(p.trim());
       if (v) u.voice = v;
-      u.rate = clamp(settings.rate * vs.rate, 0.3, 3);
-      u.pitch = clamp(settings.pitch * vs.pitch + (mood === "excited" ? 0.15 : mood === "sad" ? -0.15 : 0), 0, 2);
+      u.rate = clamp(settings.rate * vs.rate * pv.rate, 0.3, 3);
+      u.pitch = clamp(settings.pitch * vs.pitch * pv.pitch + (pv.flat ? 0 : mood === "excited" ? 0.15 : mood === "sad" ? -0.15 : 0), 0, 2);   // (the robot's voice doesn't rise and fall with its mood)
       u.volume = (vs.volume ?? 1) * roomVolume();
       u.onboundary = e => { window.Face?.kick(); window.speakChar = e.charIndex; };   // each spoken word pulses the mouth
       u.onstart = () => { started = true; window.speakIndex = speakingNow.indexOf(u); window.speakChar = 0; try { window.Behaviors?.onSentence(u.text, speakIndex, speakingNow.length); } catch {} };
@@ -735,7 +781,7 @@ async function sing({ lyrics, song, notes }) {
   const my = ++singToken;
   stopListening(true);
   Face.effect("dance", 60); Face.setTalking(true);
-  const v = voices.find(v => v.voiceURI === settings.voice);
+  const v = personaVoice().v;
   $("#said").textContent = "♪ " + words.join(" ") + " ♪";
   for (let i = 0; i < words.length && my === singToken; i++) {
     const n = mel[i % mel.length], midi = n.midis[0];
@@ -1394,10 +1440,9 @@ function speakAppend(text) {
     talking = true; Face.setTalking(true); stopListening(true);
     if (Date.now() < ttsBrokenUntil) return phoneVoice(text, vs).then(res);      // Chrome's voice isn't working: the phone's own
     const u = new SpeechSynthesisUtterance(text);
-    let v = voices.find(v => v.voiceURI === settings.voice);
-    if (v && v.localService === false && !navigator.onLine) v = voices.find(x => x.localService && x.lang === v.lang) || null;
+    const pv = personaVoice(), v = pv.v;
     if (v) u.voice = v;
-    u.rate = clamp(settings.rate * vs.rate, 0.3, 3); u.pitch = clamp(settings.pitch * vs.pitch, 0, 2); u.volume = (vs.volume ?? 1) * roomVolume();
+    u.rate = clamp(settings.rate * vs.rate * pv.rate, 0.3, 3); u.pitch = clamp(settings.pitch * vs.pitch * pv.pitch, 0, 2); u.volume = (vs.volume ?? 1) * roomVolume();
     let started = false, done = false;
     const viaPhone = why => {
       if (done || tok !== speakToken) return; done = true;
@@ -1719,7 +1764,7 @@ const TRAITS = [
 
 const PRESETS = {
   "Nessari": {
-    name: "Nessari", identity: "a grown woman's mind stuck in a very small robot",
+    name: "Nessari", figure: "woman", identity: "a grown woman's mind stuck in a very small robot",
     inspiredBy: "Dr. Andrea (Kimmy Schmidt), Izzy (Total Drama), Jordan (Scrubs), Dee Dee (Dexter's Lab), Muriel Bagge",
     traits: { sarcasm: 9, warmth: 3, chaos: 7, bluntness: 9, confidence: 8, curiosity: 6, drama: 7, swearing: 2, talk: 3 },
     body: "frustrated",
@@ -1729,19 +1774,19 @@ const PRESETS = {
     youtube: true, notes: ""
   },
   "Plain robot": {
-    name: "Robot", identity: "a small, helpful robot",
+    name: "Robot", figure: "robot", identity: "a small, helpful robot",
     inspiredBy: "", traits: { sarcasm: 1, warmth: 6, chaos: 1, bluntness: 5, confidence: 6, curiosity: 4, drama: 1, swearing: 0, talk: 2 },
     body: "plain", relationship: "You're polite and helpful.", style: "Clear and simple.",
     catchphrases: "", likes: "", dislikes: "", never: "", youtube: false, notes: ""
   },
   "Grumpy old robot": {
-    name: "Gus", identity: "a grumpy old robot who has seen too much",
+    name: "Gus", figure: "oldman", identity: "a grumpy old robot who has seen too much",
     inspiredBy: "a cranky grandpa", traits: { sarcasm: 7, warmth: 2, chaos: 3, bluntness: 9, confidence: 7, curiosity: 1, drama: 5, swearing: 1, talk: 2 },
     body: "frustrated", relationship: "He's the kid who won't get off your lawn.", style: "Mutters and complains.",
     catchphrases: "Back in my day…", likes: "Naps", dislikes: "Stairs, noise, being moved", never: "", youtube: true, notes: ""
   },
   "Hyper puppy-bot": {
-    name: "Sparky", identity: "an overexcited little robot who loves everything",
+    name: "Sparky", figure: "puppy", identity: "an overexcited little robot who loves everything",
     inspiredBy: "a golden retriever", traits: { sarcasm: 0, warmth: 10, chaos: 8, bluntness: 2, confidence: 9, curiosity: 10, drama: 9, swearing: 0, talk: 3 },
     body: "proud", relationship: "He's your favorite person in the whole world.", style: "Excited, lots of energy.",
     catchphrases: "", likes: "Everything", dislikes: "Being turned off", never: "", youtube: true, notes: ""
@@ -1801,6 +1846,7 @@ async function loadPersonality() {
   }
   personality.traits = { ...PRESETS["Nessari"].traits, ...(personality.traits || {}) };
   persona = buildPersona(personality);       // always rebuilt, so personality wording improvements arrive with updates
+  window.Stick?.refresh?.();
 }
 
 const P_SAVED = "personality-saved", P_KEEP = 5;      // copies he saved by name; and how many automatic backups are kept
@@ -1819,7 +1865,8 @@ async function savePersonality() {
   persona = buildPersona(personality);
   await writeFile("personality.json", json);
   await writeFile("persona.md", persona);
-  logEvent("persona", { detail: "personality saved: " + personality.name });
+  logEvent("persona", { detail: "personality saved: " + personality.name + " (" + FIGURES[figureOf()].toLowerCase() + " figure)" });
+  window.Stick?.refresh?.();
   if (convSlug) await switchConversationIfNeeded();
   if (!$("#tab-persona").hidden) renderVersions();
 }
@@ -1873,6 +1920,7 @@ function renderPersonaForm() {
   const p = personality;
   for (const [id, k] of Object.entries(P_FIELDS)) $("#" + id).value = p[k] ?? "";
   $("#pYoutube").checked = !!p.youtube;
+  renderPersonaVoice();
   const box = $("#pTraits"); box.innerHTML = "";
   for (const t of TRAITS) {
     const d = document.createElement("div"); d.className = "trait";
@@ -1886,16 +1934,37 @@ function renderPersonaForm() {
   }
   previewPersona();
 }
+// The figure and the voice. Sliders and the voice list show what this personality has (its own, or what suits its figure).
+function renderPersonaVoice() {
+  const fig = figureOf(), vo = voiceOf(), sel = $("#pVoice");
+  $("#pFigure").value = fig;
+  sel.innerHTML = ""; sel.append(new Option("Pick one to suit the figure", ""));
+  for (const v of voices) if (/^en/i.test(v.lang || "") || v.voiceURI === vo.uri) sel.append(new Option(`${v.name} (${v.lang})`, v.voiceURI));
+  sel.value = vo.uri; if (sel.value !== vo.uri) sel.value = "";
+  $("#pPitch").value = vo.pitch; $("#pSpeed").value = vo.rate;
+  notePersonaVoice();
+}
+function notePersonaVoice() {
+  const pv = personaVoice(), g = pv.v ? voiceGender(pv.v) : "";
+  $("#pVoiceNote").textContent = pv.chosen ? "" : pv.v ? `Picked: ${pv.v.name}${g ? " (a " + (g === "male" ? "man's" : "woman's") + " voice)" : ""}.` : "Using the phone's usual voice, with this pitch and speed.";
+}
 function readPersonaForm() {
   for (const [id, k] of Object.entries(P_FIELDS)) personality[k] = $("#" + id).value.trim();
   personality.youtube = $("#pYoutube").checked;
+  personality.figure = FIGURES[$("#pFigure").value] ? $("#pFigure").value : figureOf();
+  personality.voice = { uri: $("#pVoice").value || "", pitch: Number($("#pPitch").value) || 1, rate: Number($("#pSpeed").value) || 1 };
 }
 function previewPersona() { readPersonaForm(); $("#pPreview").textContent = buildPersona(personality); }
 
 (function initPersonaTab() {
   const sel = $("#pPreset");
   for (const name of Object.keys(PRESETS)) sel.append(new Option(name, name));
-  sel.onchange = () => { if (sel.value && confirm(`Replace the current personality with "${sel.value}"?`)) { personality = structuredClone(PRESETS[sel.value]); renderPersonaForm(); } sel.value = ""; };
+  for (const [k, label] of Object.entries(FIGURES)) $("#pFigure").append(new Option(label, k));
+  // a different figure brings the voice that goes with it (which can then be changed)
+  $("#pFigure").onchange = () => { personality.figure = $("#pFigure").value; personality.voice = null; renderPersonaVoice(); previewPersona(); window.Stick?.refresh?.(); };
+  for (const id of ["pVoice", "pPitch", "pSpeed"]) $("#" + id).oninput = $("#" + id).onchange = () => { readPersonaForm(); notePersonaVoice(); };
+  $("#pHear").onclick = () => { readPersonaForm(); speak(SAMPLE_LINE[figureOf()]); };
+  sel.onchange = () => { if (sel.value && confirm(`Replace the current personality with "${sel.value}"?`)) { personality = structuredClone(PRESETS[sel.value]); renderPersonaForm(); window.Stick?.refresh?.(); } sel.value = ""; };
   for (const id of [...Object.keys(P_FIELDS), "pYoutube"]) { const el = $("#" + id); el.oninput = el.onchange = previewPersona; }
   $("#pSave").onclick = async () => { readPersonaForm(); await savePersonality(); $("#pSave").textContent = "Updated ✓"; setTimeout(() => $("#pSave").textContent = "Update personality", 1200); };
   // Save a copy: what's in the form right now, under a name, kept until he deletes it. Doesn't change who she is.

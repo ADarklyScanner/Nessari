@@ -26,6 +26,19 @@
     settings.lightColor = name; saveSettings(); const sel = document.querySelector("#setLightColor"); if (sel) sel.value = name;
     wake(300); return `Your stick figure is ${name} now.`;
   };
+  // ---------- who it is: each personality has its own figure ----------
+  // size: how big; head: how big the head is for the body; spine: how long the back is; ease: how quickly it moves
+  // into a pose (the old man is slow, the robot snaps); slow: how long each move takes; rest: how it stands.
+  const KINDS = {
+    woman:  { size: 1,    head: 1,    spine: 4.2, ease: 0.38, slow: 1,    pace: 1,   rest: {} },
+    oldman: { size: 0.97, head: 1,    spine: 3.8, ease: 0.26, slow: 1.3,  pace: 1.5, rest: { la: 16, ra: 30, rf: 6, squat: 0.04, lean: 3, head: 5 } },
+    puppy:  { size: 0.8,  head: 1.2,  spine: 3.5, ease: 0.5,  slow: 0.85, pace: 0.8, rest: { la: 32, ra: 32, ll: 12, rl: 12 } },
+    robot:  { size: 1,    head: 1,    spine: 4.2, ease: 0.6,  slow: 1,    pace: 1,   rest: { la: 12, lf: 0, ra: 12, rf: 0, ll: 6, rl: 6 } }
+  };
+  S.kinds = Object.keys(KINDS);
+  // (S.kind, when set, wins: for trying one out. Otherwise it's whoever the personality says.)
+  const kindName = () => { let k = S.kind; if (!k) { try { k = typeof figureOf === "function" ? figureOf() : ""; } catch { k = ""; } } return KINDS[k] ? k : "woman"; };
+  S.who = kindName;
   const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
   let cv = null, ctx = null, W = 0, H = 0, dpr = 1, timer = null;
 
@@ -126,9 +139,20 @@
     hips: { small: true, frames: [[0.4, akimbo], [2.2, { ...akimbo, headX: 1 }], [1.4, { ...akimbo, headX: -1 }], [0.3, {}]] },
     rock: { small: true, frames: [...rep(4, [0.4, { hop: 0.12, lean: 2 }], [0.4, { lean: -2 }]), [0.3, {}]] },
     scratch: { small: true, frames: [[0.3, { ra: 128, rf: 105, head: 8 }], ...rep(4, [0.15, { ra: 131, rf: 112, head: 8 }], [0.15, { ra: 125, rf: 98, head: 8 }]), [0.3, {}]] },
-    tuck: { small: true, frames: [[0.35, { la: 122, lf: 112, head: -5 }], [0.5, { la: 126, lf: 120, head: -5 }], [0.3, {}]] },
+    tuck: { only: "woman", small: true, frames: [[0.35, { la: 122, lf: 112, head: -5 }], [0.5, { la: 126, lf: 120, head: -5 }], [0.3, {}]] },
     shrug: { small: true, frames: GEST.shrug },
     wave_out: { small: true, frames: GEST.wave },
+    // the old man's
+    grumble: { only: "oldman", ms: 90, frames: [[0.35, { ra: 118, rf: 30, head: -6, lean: -3 }], ...rep(5, [0.17, { ra: 128, rf: 8, head: -6 }], [0.17, { ra: 110, rf: 48, head: -6 }]), [0.6, { ra: 60, rf: 20, head: 6 }], [0.3, {}]] },
+    back_ache: { only: "oldman", small: true, frames: [[0.5, { la: 34, lf: -150, lean: -7, head: -12 }], [1.6, { la: 34, lf: -150, lean: -8, head: -14, mouth: 0.4 }], [0.5, {}]] },
+    // the puppy's
+    chase_tail: { only: "puppy", ms: 80, frames: [...[0, 1, 2, 3, 4, 5, 6, 7].map(i => [0.15, { spin: 90 * (i + 1), dx: Math.sin(i * 1.57) * 0.35, la: 55, ra: 55, hop: 0.1 }]), [0.5, { spin: 720, head: 10, la: 40, ra: 40 }], [0.3, { spin: 720 }]] },
+    pant: { only: "puppy", small: true, frames: [[0.3, { la: 40, ra: 40, hop: 0.15, mouth: 0.5 }], ...rep(5, [0.16, { la: 44, ra: 44, hop: 0.2, mouth: 0.55 }], [0.16, { la: 40, ra: 40, mouth: 0.4 }]), [0.3, {}]] },
+    beg: { only: "puppy", small: true, frames: [[0.3, { squat: 0.5, la: 60, lf: 110, ra: 60, rf: 110, head: -8 }], [1.6, { squat: 0.5, la: 62, lf: 112, ra: 62, rf: 112, head: -10 }], [0.3, {}]] },
+    // the robot's
+    robot_dance: { only: "robot", ms: 90, frames: [...rep(3, [0.4, { la: 90, lf: -90, ra: 90, rf: 90, headX: -1, lean: 4 }], [0.4, { la: 90, lf: 90, ra: 90, rf: -90, headX: 1, lean: -4 }]), [0.4, { la: 90, lf: 0, ra: 90, rf: 0 }], [0.3, {}]] },
+    scan: { only: "robot", prop: "scan", ms: 100, small: true, frames: [[0.3, { headX: -1 }], [1.3, { headX: 1 }], [1.3, { headX: -1 }], [0.3, {}]] },
+    recharge: { only: "robot", prop: "battery", ms: 500, calm: true, frames: [[0.6, { ...sat, la: 20, ra: 20 }], [9, { ...sat, la: 22, ra: 22, head: 8, eyes: 1 }], [0.4, { squat: 0.35 }], [0.3, {}]] },
     // a jolt to the phone, and being tapped
     stumble: { hidden: true, frames: [[0.12, { la: 110, ra: 95, lean: 9, lfl: 0.5 }], [0.2, { la: 95, ra: 112, lean: -8, rfl: 0.5 }], [0.25, { la: 80, ra: 80, lean: 4 }], [0.3, {}]] },
     giggle: { hidden: true, frames: [...rep(3, [0.12, { hop: 0.2, la: 45, ra: 45, head: 6 }], [0.12, { la: 40, ra: 40, head: -6 }]), [0.3, {}]] }
@@ -174,6 +198,10 @@
     cup(c, J, s) { const u = J.u, x = J.rh.x, y = J.rh.y; J.line({ x: x - u * 0.28, y: y - u * 0.3 }, { x: x - u * 0.2, y: y + u * 0.25 }, { x: x + u * 0.2, y: y + u * 0.25 }, { x: x + u * 0.28, y: y - u * 0.3 }, { x: x - u * 0.28, y: y - u * 0.3 });
       if (y > J.head.y + J.hr) for (const o of [-0.1, 0.1]) { c.beginPath(); c.moveTo(x + o * u, y - u * 0.4); c.quadraticCurveTo(x + o * u + Math.sin(s * 3 + o * 20) * u * 0.18, y - u * 0.7, x + o * u, y - u * 1.0); c.stroke(); } },
     achoo(c, J, s) { if (s < 0.6 || s > 1.0) return; const x = J.head.x, y = J.head.y + J.hr * 0.5, k = (s - 0.6) / 0.4; for (const a of [-0.5, 0, 0.5]) J.line({ x: x + Math.sin(a) * J.u * (0.9 + k), y: y + Math.cos(a) * J.u * (0.9 + k) }, { x: x + Math.sin(a) * J.u * (1.3 + k * 1.4), y: y + Math.cos(a) * J.u * (1.3 + k * 1.4) }); },
+    scan(c, J, s) { const a = Math.sin((s - 0.3) * TAU / 2.6 - Math.PI / 2) * 1.0, x = J.head.x, y = J.head.y; c.globalAlpha = 0.55;
+      for (const d of [-0.12, 0, 0.12]) J.line({ x: x + Math.sin(a + d) * J.hr * 1.15, y: y + J.hr * 0.1 + Math.cos(a + d) * J.hr * 0.3 }, { x: x + Math.sin(a + d) * J.u * 5, y: y + J.hr * 0.1 + Math.cos(a + d) * J.u * 2.2 }); c.globalAlpha = 1; },
+    battery(c, J, s) { const u = J.u, x = J.head.x + J.hr * 1.5, y = J.head.y - J.hr * 1.5, w = u * 1.5, h = u * 0.75, n = Math.min(4, Math.floor(s / 2.1) + 1);
+      c.strokeRect(x, y, w, h); c.strokeRect(x + w, y + h * 0.3, u * 0.12, h * 0.4); for (let i = 0; i < n; i++) c.fillRect(x + u * 0.12 + i * (w - u * 0.12) / 4, y + u * 0.12, (w - u * 0.12) / 4 - u * 0.1, h - u * 0.24); },
     notes(c, J, s) { for (let i = 0; i < 3; i++) { const ph = (s / 2.4 + i / 3) % 1; c.globalAlpha = 1 - ph; c.font = `${Math.round(J.u * 0.85)}px system-ui, sans-serif`; c.fillText(i % 2 ? "♪" : "♫", J.head.x + J.hr * (1.2 + ph) + Math.sin(ph * 6) * J.u * 0.2, J.head.y - J.hr * (0.3 + ph * 2.4)); } c.globalAlpha = 1; }
   };
   Object.assign(GEST, Object.fromEntries(Object.entries(ACTS).filter(([k]) => !GEST[k]).map(([k, a]) => [k, a.frames])));
@@ -189,7 +217,7 @@
 
   function target() {
     const m = MOOD_POSE[st.mood] || {};
-    Object.assign(goal, REST, { headX: 0 }, m);
+    Object.assign(goal, REST, KINDS[kindName()].rest, { headX: 0 }, m);
     if (st.thinking && !gest) Object.assign(goal, { ra: 30, rf: 150, head: 9 });
     if (st.listening && !st.talking && !gest) Object.assign(goal, { head: (goal.head || 0) - 7, lean: (goal.lean || 0) - 2 });
     if (gest) Object.assign(goal, gest.frames[gest.i][1]);
@@ -206,13 +234,14 @@
     goal.eyeX = eyeGoal.x; goal.eyeY = eyeGoal.y;
     goal.tilt = tiltNow;                                    // she leans against the tilt of the phone, to stay upright
   }
-  const endGest = () => { gest = null; for (const k of ["spin", "roll"]) if (cur[k] > 180) cur[k] -= 360; };   // (a full turn ends where it began)
+  const endGest = () => { gest = null; for (const k of ["spin", "roll"]) cur[k] = ((cur[k] + 180) % 360 + 360) % 360 - 180; };   // (a full turn, or two, ends where it began)
   S.gesture = name => {
     if (!S.on) return;
     const frames = GEST[name]; if (!frames) return;
     if (gest) endGest();
-    gest = { frames, i: 0, until: performance.now() + frames[0][0] * 1000, name, t0: performance.now(), ms: ACTS[name]?.ms || 80, prop: ACTS[name]?.prop || "" };
-    wake(frames.reduce((a, f) => a + f[0], 0) * 1000 + 600);
+    const slow = KINDS[kindName()].slow;
+    gest = { frames, i: 0, until: performance.now() + frames[0][0] * 1000 * slow, name, t0: performance.now(), ms: ACTS[name]?.ms || 80, prop: ACTS[name]?.prop || "", slow };
+    wake(frames.reduce((a, f) => a + f[0], 0) * 1000 * slow + 600);
   };
 
   // ---------- drawing ----------
@@ -277,10 +306,11 @@
     S.frames++; lastDraw = t;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
-    const f = floorNow(t), LW = f.LW, LH = f.LH, u = f.u;  // everything below is drawn as if her floor were at the bottom
+    const kn = kindName(), K = KINDS[kn];
+    const f = floorNow(t), LW = f.LW, LH = f.LH, u = f.u * K.size;  // everything below is drawn as if her floor were at the bottom
     ctx.translate(W / 2, H / 2); ctx.rotate(rad(f.rot)); ctx.translate(-LW / 2, -LH / 2);
     const bounce = cur.bob ? Math.abs(Math.sin(t / 260)) * cur.bob * u * 0.35 : 0;
-    const breathe = Math.sin(t / 1700) * u * 0.05;
+    const breathe = kn === "robot" ? 0 : Math.sin(t / 1700) * u * 0.05;
     const cx = LW / 2 + cur.dx * u, ground = LH * f.gf;
     const INK = ink(), THICK = Math.max(1, u * 0.04);      // hairlines
     ctx.strokeStyle = ctx.fillStyle = INK; ctx.lineWidth = THICK; ctx.lineCap = ctx.lineJoin = "round";
@@ -300,48 +330,83 @@
     for (const ft of feet) { const dx = Math.abs(ft.x - (cx + ft.side * u * 0.55)), reach = Math.sqrt(Math.max(0, (LEG * 2 * 0.998) ** 2 - dx * dx)); hipY = Math.max(hipY, ft.y - reach - u * 0.75); }
     const hip = { x: cx, y: hipY };
     const lean = rad(cur.lean), up = { x: Math.sin(lean), y: -Math.cos(lean) };
-    const neck = { x: hip.x + up.x * u * 4.2, y: hip.y + up.y * u * 4.2 + breathe };
-    const hr = u * 1.55, head = { x: neck.x + up.x * hr + Math.sin(rad(cur.head)) * hr * 0.25 + cur.headX * u * 0.25, y: neck.y + up.y * hr };
+    const neck = { x: hip.x + up.x * u * K.spine, y: hip.y + up.y * u * K.spine + breathe };
+    const hr = u * 1.55 * K.head, head = { x: neck.x + up.x * hr + Math.sin(rad(cur.head)) * hr * 0.25 + cur.headX * u * 0.25, y: neck.y + up.y * hr };
     // an arm: from the shoulder, the upper arm at angle a (0 = hanging down her side, positive = out), then the forearm bent by b
     const arm = (from, side, a, b, len1, len2) => {
       const a1 = rad(a) * side - lean, j = { x: from.x + Math.sin(a1) * len1, y: from.y + Math.cos(a1) * len1 };
       const a2 = a1 + rad(b) * side, e = { x: j.x + Math.sin(a2) * len2, y: j.y + Math.cos(a2) * len2 };
-      line(from, j, e); return e;
+      line(from, j, e);
+      if (kn === "robot") { ctx.beginPath(); ctx.rect(j.x - u * 0.11, j.y - u * 0.11, u * 0.22, u * 0.22); blank(); }   // (an elbow joint)
+      e.dx = Math.sin(a2); e.dy = Math.cos(a2); return e;                                  // (which way the forearm points, for what's in the hand)
     };
-    // She's a she: a dress from the waist to just past the hips, with her legs coming out of its hem.
-    const across = { x: -up.y, y: up.x };                 // sideways, at right angles to her spine
+    const blank = () => { ctx.fillStyle = "#000"; ctx.fill(); ctx.stroke(); ctx.fillStyle = INK; };   // an outline nothing shows through
+    const across = { x: -up.y, y: up.x };                 // sideways, at right angles to the spine
     const at = (along, side) => ({ x: hip.x + up.x * along + across.x * side, y: hip.y + up.y * along + across.y * side });
-    const waist = at(u * 2.3, 0), hemL = at(-u * 0.75, -u * 1.75), hemR = at(-u * 0.75, u * 1.75);
+    const poly = (...p) => { ctx.beginPath(); ctx.moveTo(p[0].x, p[0].y); for (let i = 1; i < p.length; i++) ctx.lineTo(p[i].x, p[i].y); ctx.closePath(); blank(); };
+    // the puppy's tail, behind everything: it wags while something is going on (and only then, so it costs no extra drawing)
+    if (kn === "puppy") {
+      const going = st.talking || st.listening || !!gest || /happy|excited/.test(st.mood), a = rad(-38 + Math.sin(t / 75) * (going ? 26 : 6)), b = at(-u * 0.6, 0);
+      ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.quadraticCurveTo(b.x - u * 1.1, b.y + u * 0.1, b.x + Math.sin(a) * u * 2.5, b.y - Math.cos(a) * u * 2.5); ctx.stroke();
+    }
     // legs: hip to knee to ankle, the knee wherever it has to be for the foot to stay put; then the foot
-    const ank = [];
+    const ank = [], tops = [];
     for (const ft of feet) {
       const h = { x: cx + ft.side * u * 0.55, y: hip.y + u * 0.75 }, vx = ft.x - h.x, vy = ft.y - h.y, n = Math.hypot(vx, vy) || 0.001, d = Math.min(n, LEG * 2 * 0.999);
       const ax = h.x + vx / n * d, ay = h.y + vy / n * d;  // (the ankle: short of the foot only if it's out of reach)
       const bend = Math.sqrt(Math.max(0, LEG * LEG - d * d / 4)), px = vy / n, py = -vx / n;
-      const out = (px * ft.side - py * 0.3) >= (-px * ft.side + py * 0.3) ? 1 : -1;       // knees go outward (and up, when she sits)
+      const out = (px * ft.side - py * 0.3) >= (-px * ft.side + py * 0.3) ? 1 : -1;       // knees go outward (and up, when sitting)
       const knee = { x: (h.x + ax) / 2 + px * bend * out, y: (h.y + ay) / 2 + py * bend * out };
-      ank.push({ x: ax, y: ay });
+      ank.push({ x: ax, y: ay }); tops.push(h);
       const air = (ft.side < 0 ? cur.lfl : cur.rfl) > 0.12 || cur.hop > 0.3;   // off the floor: toes hang (not on a skateboard)
-      line(h, knee, { x: ax, y: ay }, { x: ax + ft.side * u * (air ? 0.42 : 0.62), y: ay + (air ? u * 0.3 : 0) });
+      if (kn === "robot") {                                // a block for a foot, a square for a knee
+        line(h, knee, { x: ax, y: ay });
+        ctx.beginPath(); ctx.rect(knee.x - u * 0.11, knee.y - u * 0.11, u * 0.22, u * 0.22); blank();
+        ctx.beginPath(); ctx.rect(Math.min(ax - ft.side * u * 0.18, ax + ft.side * u * 0.66), ay - u * 0.26, u * 0.84, u * 0.26); blank();
+      } else line(h, knee, { x: ax, y: ay }, { x: ax + ft.side * u * (air ? 0.42 : 0.62), y: ay + (air ? u * 0.3 : 0) });
     }
-    line(neck, waist);
-    ctx.beginPath(); ctx.moveTo(waist.x, waist.y); ctx.lineTo(hemL.x, hemL.y); ctx.lineTo(hemR.x, hemR.y); ctx.closePath(); ctx.fillStyle = "#000"; ctx.fill(); ctx.stroke(); ctx.fillStyle = INK;
-    const sh = { x: neck.x - up.x * u * 0.5, y: neck.y - up.y * u * 0.5 };
-    const hand = p => { ctx.beginPath(); ctx.arc(p.x, p.y, u * 0.19, 0, TAU); ctx.fillStyle = "#000"; ctx.fill(); ctx.stroke(); ctx.fillStyle = INK; };
-    const shL = { x: sh.x - across.x * u * 0.4, y: sh.y - across.y * u * 0.4 }, shR = { x: sh.x + across.x * u * 0.4, y: sh.y + across.y * u * 0.4 };
-    line(shL, shR);
+    const top = u * (K.spine - 0.5);                       // how far up the spine the shoulders are
+    if (kn === "woman") {                                  // a dress from the waist to just past the hips, her legs coming out of its hem
+      const waist = at(u * 2.3, 0);
+      line(neck, waist); poly(waist, at(-u * 0.75, -u * 1.75), at(-u * 0.75, u * 1.75));
+    } else if (kn === "robot") {                           // a box, with a dial and three vents
+      poly(at(top, -u * 1.0), at(top, u * 1.0), at(-u * 0.75, u * 0.82), at(-u * 0.75, -u * 0.82));
+      line(neck, at(top, 0));
+      const dial = at(top - u * 1.0, -u * 0.4); ctx.beginPath(); ctx.arc(dial.x, dial.y, u * 0.26, 0, TAU); ctx.stroke(); line(dial, { x: dial.x + u * 0.16, y: dial.y - u * 0.16 });
+      for (const d of [0.75, 1.0, 1.25]) line(at(top - u * d, u * 0.12), at(top - u * d, u * 0.62));
+    } else {                                               // trousers: a spine down to the hips
+      line(neck, { x: (tops[0].x + tops[1].x) / 2, y: tops[0].y }); line(tops[0], tops[1]);
+      if (kn === "puppy") { const c = u * (K.spine - 0.12); line(at(c, -u * 0.36), at(c, u * 0.36)); const tag = at(c - u * 0.3, 0); ctx.beginPath(); ctx.arc(tag.x, tag.y, u * 0.13, 0, TAU); blank(); }   // a collar and its tag
+    }
+    const sh = { x: neck.x - up.x * u * 0.5, y: neck.y - up.y * u * 0.5 }, shw = u * (kn === "robot" ? 1.0 : kn === "oldman" ? 0.5 : 0.4);
+    const hand = p => {
+      if (kn === "robot") {                                // a clamp, open the way the forearm points
+        const px = -p.dy, py = p.dx, w = u * 0.2, l = u * 0.34;
+        line({ x: p.x - px * w + p.dx * l, y: p.y - py * w + p.dy * l }, { x: p.x - px * w, y: p.y - py * w }, { x: p.x + px * w, y: p.y + py * w }, { x: p.x + px * w + p.dx * l, y: p.y + py * w + p.dy * l });
+      } else { ctx.beginPath(); ctx.arc(p.x, p.y, u * (kn === "puppy" ? 0.24 : 0.19), 0, TAU); blank(); }
+    };
+    const shL = { x: sh.x - across.x * shw, y: sh.y - across.y * shw }, shR = { x: sh.x + across.x * shw, y: sh.y + across.y * shw };
+    if (kn !== "robot") line(shL, shR);
     const lh = arm(shL, -1, cur.la, cur.lf, u * 2.1, u * 1.85);
     const rh = arm(shR, 1, cur.ra, cur.rf, u * 2.1, u * 1.85);
-    // fingers held up when she counts
+    // fingers held up when counting
     if (shown > 0 && gest && gest.frames === GEST.count) {
       ctx.lineWidth = Math.max(0.8, u * 0.03);
       for (let i = 0; i < shown; i++) { const a = -0.9 + (i + 0.5) * (1.8 / shown), ex = rh.x + Math.sin(a) * u * 0.9, ey = rh.y - Math.cos(a) * u * 0.9; line(rh, { x: ex, y: ey }); }
       ctx.lineWidth = THICK;
     }
+    // The old man's cane. Hand down: he leans on it. Hand up: it hangs from his hand, or is shaken at you.
+    if (kn === "oldman" && !(gest && gest.prop)) {
+      const L = u * 4.35, hgt = ground - rh.y;
+      if (hgt > u * 0.3 && hgt <= L * 1.2) { line(rh, { x: rh.x + Math.sqrt(Math.max(0, L * L - hgt * hgt)), y: ground }); ctx.beginPath(); ctx.arc(rh.x - u * 0.2, rh.y, u * 0.2, Math.PI, TAU); ctx.stroke(); }
+      else if (gest && /grumble|^point|stop/.test(gest.name || "")) line(rh, { x: rh.x + rh.dx * L * 0.7, y: rh.y + rh.dy * L * 0.7 });
+      else if (hgt > L * 1.2) { line(rh, { x: rh.x, y: rh.y + L * 0.75 }); ctx.beginPath(); ctx.arc(rh.x - u * 0.2, rh.y, u * 0.2, Math.PI, TAU); ctx.stroke(); }
+    }
     hand(lh); hand(rh);
-    // long hair, drawn first so her head sits in front of it: over the top and down past her shoulders
-    {
-      const tl = rad(cur.head) * 0.6 + lean, hx = (a, r) => ({ x: head.x + Math.sin(a + tl) * r, y: head.y - Math.cos(a + tl) * r });
+    const tilt = rad(cur.head) * 0.6 + lean;
+    // her long hair, drawn first so her head sits in front of it: over the top and down past her shoulders
+    if (kn === "woman") {
+      const tl = tilt, hx = (a, r) => ({ x: head.x + Math.sin(a + tl) * r, y: head.y - Math.cos(a + tl) * r });
       ctx.beginPath();
       const s0 = hx(-2.45, hr * 2.05), s1 = hx(2.45, hr * 2.05);
       ctx.moveTo(s0.x, s0.y);
@@ -350,27 +415,72 @@
       const c1 = hx(1.75, hr * 1.5); ctx.quadraticCurveTo(c1.x, c1.y, s1.x, s1.y);
       ctx.stroke();
     }
-    // head
-    ctx.beginPath(); ctx.arc(head.x, head.y, hr, 0, TAU); ctx.fillStyle = "#000"; ctx.fill(); ctx.stroke(); ctx.fillStyle = INK;
-    const tilt = rad(cur.head) * 0.6 + lean;
+    // head (from here on, drawn around its own middle and turned with its tilt)
     ctx.save(); ctx.translate(head.x, head.y); ctx.rotate(tilt);
-    const gx = cur.headX * hr * 0.28, gy = cur.eyeY * hr * 0.12, ox = (cur.eyeX - cur.headX * 0.5) * hr * 0.13;   // ox: her eyes, on top of where her head is turned
-    const blink = t - blinkAt < 130 || st.mood === "sleepy" || cur.mouth > 0.6 || cur.eyes > 0.5;
-    const ex = hr * 0.38, ey = -hr * 0.12 + gy, er = hr * 0.1;
-    ctx.lineWidth = Math.max(0.9, u * 0.035);
-    for (const s of [-1, 1]) {
-      if (blink) { ctx.beginPath(); ctx.moveTo(gx + s * ex - er * 1.3, ey); ctx.lineTo(gx + s * ex + er * 1.3, ey); ctx.stroke(); }
-      else { ctx.beginPath(); ctx.arc(gx + ox + s * ex, ey, st.mood === "excited" ? er * 1.35 : er, 0, TAU); ctx.fill(); }
-      // brows carry most of the mood
-      const b = { angry: 0.45, annoyed: 0.3, suspicious: 0.22, sad: -0.4, confused: s > 0 ? -0.35 : 0.2, smug: s > 0 ? -0.3 : 0, flirty: s > 0 ? -0.3 : 0 }[st.mood];
-      if (b !== undefined) { const bx = gx + s * ex, by = ey - hr * 0.3; ctx.beginPath(); ctx.moveTo(bx - s * er * 1.7, by + b * hr * 0.2); ctx.lineTo(bx + s * er * 1.7, by - b * hr * 0.2); ctx.stroke(); }
+    if (kn === "robot") {                                  // a box with an aerial and two bolts for ears
+      const a = hr * 0.92, r = hr * 0.22;
+      line({ x: 0, y: -a }, { x: 0, y: -a - hr * 0.5 });
+      ctx.beginPath(); ctx.arc(0, -a - hr * 0.63, hr * 0.13, 0, TAU);
+      if (st.talking || st.listening || (st.thinking && Math.floor(t / 350) % 2)) ctx.fill(); else blank();      // (its light is on while it talks or listens)
+      for (const sd of [-1, 1]) { ctx.beginPath(); ctx.rect(sd > 0 ? a : -a - hr * 0.16, -hr * 0.25, hr * 0.16, hr * 0.5); blank(); }
+      ctx.beginPath(); ctx.moveTo(-a + r, -a); ctx.arcTo(a, -a, a, a, r); ctx.arcTo(a, a, -a, a, r); ctx.arcTo(-a, a, -a, -a, r); ctx.arcTo(-a, -a, a, -a, r); ctx.closePath(); blank();
+    } else {
+      if (kn === "puppy") {                                // floppy ears, which fly up when it jumps
+        const flop = clamp(cur.hop * 0.9 + (st.mood === "excited" ? 0.25 : 0) + (st.listening ? 0.2 : 0), 0, 1);
+        for (const sd of [-1, 1]) {
+          ctx.beginPath(); ctx.moveTo(sd * hr * 0.62, -hr * 0.78);
+          ctx.quadraticCurveTo(sd * hr * (1.55 + 0.5 * flop), -hr * (0.95 + 0.3 * flop), sd * hr * (1.32 + 0.45 * flop), hr * (0.62 - 1.0 * flop));
+          ctx.quadraticCurveTo(sd * hr * (1.0 + 0.2 * flop), hr * (0.5 - 0.6 * flop), sd * hr * 0.97, -hr * 0.2);
+          ctx.closePath(); blank();
+        }
+      }
+      ctx.beginPath(); ctx.arc(0, 0, hr, 0, TAU); blank();
+      if (kn === "oldman") for (const sd of [-1, 1]) for (const a of [1.7, 1.95, 2.2]) line({ x: sd * Math.sin(a) * hr, y: -Math.cos(a) * hr }, { x: sd * Math.sin(a) * hr * 1.24, y: -Math.cos(a) * hr * 1.24 });   // what's left of his hair
     }
-    // mouth: a curve for the mood, opening with each word while she talks (or wide, for a yawn)
-    const open = Math.max(st.talking ? 0.25 + 0.75 * st.kick : 0, cur.mouth), mw = hr * 0.42, my = hr * 0.42;
-    const curve = { happy: 0.5, excited: 0.7, smug: 0.3, flirty: 0.4, calm: 0.18, annoyed: -0.15, angry: -0.4, sad: -0.5, sleepy: 0, confused: -0.1, bored: -0.05, suspicious: -0.12 }[st.mood] ?? 0.15;
-    ctx.beginPath();
-    if (open > 0.05) { ctx.ellipse(gx, my, mw * (0.55 + 0.2 * open), hr * 0.3 * open, 0, 0, TAU); ctx.fill(); }
-    else { ctx.moveTo(gx - mw, my - curve * hr * 0.12); ctx.quadraticCurveTo(gx + (st.mood === "smug" || st.mood === "flirty" ? mw * 0.4 : 0), my + curve * hr * 0.42, gx + mw, my - curve * hr * 0.12 * (st.mood === "smug" ? 2.2 : 1)); ctx.stroke(); }
+    const gx = cur.headX * hr * 0.28, gy = cur.eyeY * hr * 0.12, ox = (cur.eyeX - cur.headX * 0.5) * hr * 0.13;   // ox: the eyes, on top of where the head is turned
+    const blink = t - blinkAt < 130 || st.mood === "sleepy" || cur.mouth > 0.6 || cur.eyes > 0.5;
+    const ex = hr * 0.38, ey = -hr * 0.12 + gy, er = hr * (kn === "puppy" ? 0.125 : 0.1), FINE = Math.max(0.9, u * 0.035);
+    ctx.lineWidth = FINE;
+    if (kn === "puppy") { ctx.beginPath(); ctx.arc(gx - ex, ey, er * 2.7, 0, TAU); ctx.stroke(); }   // a patch round one eye
+    for (const s of [-1, 1]) {
+      const big = st.mood === "excited" ? 1.35 : 1;
+      if (blink) { ctx.beginPath(); ctx.moveTo(gx + s * ex - er * 1.3, ey); ctx.lineTo(gx + s * ex + er * 1.3, ey); ctx.stroke(); }
+      else if (kn === "robot") ctx.fillRect(gx + ox + s * ex - er * 1.2 * big, ey - er * 1.2 * big, er * 2.4 * big, er * 2.4 * big);   // square eyes
+      else { ctx.beginPath(); ctx.arc(gx + ox + s * ex, ey, er * big, 0, TAU); ctx.fill(); }
+      // brows carry most of the mood (the old man's are heavy, and never quite relax)
+      let b = { angry: 0.45, annoyed: 0.3, suspicious: 0.22, sad: -0.4, confused: s > 0 ? -0.35 : 0.2, smug: s > 0 ? -0.3 : 0, flirty: s > 0 ? -0.3 : 0 }[st.mood];
+      if (kn === "oldman") { b = (b ?? 0) + 0.2; ctx.lineWidth = FINE * 2.2; }
+      if (b !== undefined) { const bx = gx + s * ex, by = ey - hr * (kn === "oldman" ? 0.36 : 0.3), bl = er * (kn === "oldman" ? 2.3 : 1.7); ctx.beginPath(); ctx.moveTo(bx - s * bl, by + b * hr * 0.2); ctx.lineTo(bx + s * bl, by - b * hr * 0.2); ctx.stroke(); }
+      ctx.lineWidth = FINE;
+      if (kn === "oldman") { ctx.beginPath(); ctx.arc(gx + s * ex, ey, er * 2.5, 0, TAU); ctx.stroke(); line({ x: gx + s * (ex + er * 2.5), y: ey }, { x: s * hr * 0.97, y: ey - hr * 0.08 }); }   // glasses
+    }
+    if (kn === "oldman") line({ x: gx - ex + er * 2.5, y: ey }, { x: gx + ex - er * 2.5, y: ey });
+    // mouth: a curve for the mood, opening with each word (or wide, for a yawn)
+    const open = Math.max(st.talking ? 0.25 + 0.75 * st.kick : 0, cur.mouth), mw = hr * 0.42, my = hr * (kn === "oldman" ? 0.56 : kn === "puppy" ? 0.5 : 0.42);
+    const curve = ({ happy: 0.5, excited: 0.7, smug: 0.3, flirty: 0.4, calm: 0.18, annoyed: -0.15, angry: -0.4, sad: -0.5, sleepy: 0, confused: -0.1, bored: -0.05, suspicious: -0.12 }[st.mood] ?? 0.15) - (kn === "oldman" ? 0.3 : 0);
+    if (kn === "robot") {                                  // a speaker grille: a slot that opens, with bars
+      const h = open > 0.05 ? hr * (0.12 + 0.36 * open) : 0, c = curve * hr * 0.14;
+      if (h) { ctx.beginPath(); ctx.rect(gx - mw, my - h / 2, mw * 2, h); blank(); for (const k of [-0.5, 0, 0.5]) line({ x: gx + k * mw, y: my - h / 2 }, { x: gx + k * mw, y: my + h / 2 }); }
+      else line({ x: gx - mw, y: my - c }, { x: gx - mw * 0.55, y: my + c }, { x: gx + mw * 0.55, y: my + c }, { x: gx + mw, y: my - c });
+    } else if (kn === "puppy") {                           // a nose, a dog's mouth under it, and its tongue out when it's pleased
+      const ny = hr * 0.17;
+      ctx.beginPath(); ctx.ellipse(gx, ny, hr * 0.14, hr * 0.1, 0, 0, TAU); ctx.fill();
+      if (open > 0.05) { ctx.beginPath(); ctx.ellipse(gx, my + hr * 0.05, mw * (0.5 + 0.2 * open), hr * 0.28 * open, 0, 0, TAU); ctx.fill(); }
+      else {
+        line({ x: gx, y: ny }, { x: gx, y: my - hr * 0.06 });
+        for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(gx, my - hr * 0.06); ctx.quadraticCurveTo(gx + sd * mw * 0.45, my + hr * (0.1 + curve * 0.2), gx + sd * mw * 0.95, my - hr * (0.08 + curve * 0.12)); ctx.stroke(); }
+        if (/happy|excited|calm|smug|flirty/.test(st.mood)) { ctx.beginPath(); ctx.ellipse(gx + hr * 0.06, my + hr * 0.04, hr * 0.11, hr * 0.24, 0, 0, Math.PI); blank(); }
+      }
+    } else {
+      if (kn === "oldman") {                               // a moustache over it
+        ctx.lineWidth = FINE * 2.4;
+        for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(gx, hr * 0.3); ctx.quadraticCurveTo(gx + sd * mw * 0.55, hr * 0.24, gx + sd * mw * 1.15, hr * 0.44); ctx.stroke(); }
+        ctx.lineWidth = FINE;
+      }
+      ctx.beginPath();
+      if (open > 0.05) { ctx.ellipse(gx, my, mw * (0.55 + 0.2 * open), hr * 0.3 * open, 0, 0, TAU); ctx.fill(); }
+      else { ctx.moveTo(gx - mw, my - curve * hr * 0.12); ctx.quadraticCurveTo(gx + (st.mood === "smug" || st.mood === "flirty" ? mw * 0.4 : 0), my + curve * hr * 0.42, gx + mw, my - curve * hr * 0.12 * (st.mood === "smug" ? 2.2 : 1)); ctx.stroke(); }
+    }
     ctx.restore();
     ctx.restore();                                         // (out of the turn and the roll: the signs below stay the right way up)
     S.at = fl.to === 0 && fl.from === 0 ? { x: cx, y: ground - u * 5, w: u * 2.8, h: u * 5.6 } : null;
@@ -381,7 +491,7 @@
         ringFill: (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = "#000"; ctx.fill(); ctx.stroke(); ctx.fillStyle = INK; },
         dot: (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); } };
       ctx.lineWidth = THICK; ctx.textAlign = "center";
-      try { PROPS[gest.prop](ctx, J, (t - gest.t0) / 1000); } catch (e) { gest.prop = ""; console.error(e); }
+      try { PROPS[gest.prop](ctx, J, (t - gest.t0) / 1000 / (gest.slow || 1)); } catch (e) { gest.prop = ""; console.error(e); }
       ctx.globalAlpha = 1; ctx.fillStyle = INK;
     }
     // small signs: listening, thinking, sleeping, no brain
@@ -420,11 +530,19 @@
   // music is on, whether a timer is running, her mood.
   const raining = () => { try { const w = JSON.parse(localStorage.getItem("nessariWeather") || "null"); return !!w && Date.now() - w.at < 3 * 3600000 && /rain|drizzle|shower|thunder|snow/.test(w.now?.sky || ""); } catch { return false; } };
   const LIVELY = /juggle|dribble|jump_rope|hula|kickball|handstand|skate|jacks|cartwheel|twirl|dance|pace/;
+  // The old man won't do cartwheels and naps at any hour; the puppy can't sit still; the robot doesn't sneeze, yawn or drink coffee.
+  const TASTE = {
+    oldman: (n, lively) => /cartwheel|handstand|skate|jump_rope|hula|jacks|twirl|juggle|dribble|kickball|flamingo|dance|bubblegum|balloon/.test(n) ? 0 : /nap|grumble/.test(n) ? 3 : /yawn|read|sit|watch|coffee|neck|scratch|look_around|back_ache|tap_foot|hips/.test(n) ? 2.2 : lively ? 0.2 : 1,
+    puppy: (n, lively) => /read|coffee|watch|neck|umbrella|hips|tap_foot/.test(n) ? 0.15 : lively || /butterfly|chase_tail|cat|plane|balloon|pant|beg/.test(n) ? 2.5 : 1,
+    robot: (n, lively) => /sneeze|yawn|coffee|bubblegum|nap|scratch|stretch|hum/.test(n) ? 0 : /robot_dance|scan|recharge/.test(n) ? 3.5 : /look_around|watch/.test(n) ? 2 : 1
+  };
   function weightOf(name, smallOnly) {
     const a = ACTS[name]; if (!a || a.hidden || lately.includes(name) || (smallOnly && !a.small)) return 0;
+    const kn = kindName(); if (a.only && a.only !== kn) return 0;
     const h = new Date().getHours(), night = h >= 22 || h < 6, morning = h >= 6 && h < 10, lively = LIVELY.test(name);
     let w = a.small ? 1.5 : 1;
-    if (night) w *= name === "nap" ? 7 : /yawn|read/.test(name) ? 3 : lively ? 0.25 : 1; else if (name === "nap") w *= 0.3;
+    if (TASTE[kn]) w *= TASTE[kn](name, lively);
+    if (night) w *= /^(nap|recharge)$/.test(name) ? 7 : /yawn|read/.test(name) ? 3 : lively ? 0.25 : 1; else if (name === "nap" && kn !== "oldman") w *= 0.3;
     if (morning && /coffee|stretch/.test(name)) w *= 4;
     if (name === "umbrella") w *= raining() ? 8 : 0.2;
     if (window.Jobs?.musicOn?.()) w *= /dance|hum|sway|hula/.test(name) ? 5 : 0.6;
@@ -452,14 +570,15 @@
   const hot = () => !!(window.Power && Power.base >= 4), warm = () => window.Power?.level === "warm";
   const nextGap = () => {
     const busy = !(typeof settings !== "undefined" && settings.lightBusy === false);
-    return hot() ? 40000 + Math.random() * 50000 : !busy ? 18000 + Math.random() * 34000 : warm() ? 6000 + Math.random() * 9000 : 2500 + Math.random() * 5500;
+    return KINDS[kindName()].pace * (hot() ? 40000 + Math.random() * 50000 : !busy ? 18000 + Math.random() * 34000 : warm() ? 6000 + Math.random() * 9000 : 2500 + Math.random() * 5500);
   };
   // a tap on her: she reacts
   if (typeof document !== "undefined") document.addEventListener("pointerdown", e => {
     if (!S.on || !S.at || fl.from !== fl.to || e.target.closest?.("button, input, textarea, select, a, #panel, #agentCard")) return;
     if (Math.abs(e.clientX - S.at.x) > S.at.w || Math.abs(e.clientY - S.at.y) > S.at.h) return;
     if (gest && !gest.idle) return;
-    S.gesture(["giggle", "startle", "twirl", "wave", "shrug"][Math.floor(Math.random() * 5)]); if (gest) gest.idle = true;
+    const how = { oldman: ["grumble", "startle", "shrug", "shake"], puppy: ["giggle", "twirl", "chase_tail", "cheer", "wave"], robot: ["startle", "wave", "nod", "robot_dance"] }[kindName()] || ["giggle", "startle", "twirl", "wave", "shrug"];
+    S.gesture(how[Math.floor(Math.random() * how.length)]); if (gest) gest.idle = true;
   }, true);
   let joltAt = 0;
   function frame() {
@@ -468,7 +587,7 @@
     sense(t);
     const falling = fl.from !== fl.to;
     if (gest && gest.idle && (st.talking || st.thinking)) endGest();      // she drops what she was doing when there's something to say
-    if (gest && t >= gest.until) { if (++gest.i >= gest.frames.length) endGest(); else gest.until = t + gest.frames[gest.i][0] * 1000; }
+    if (gest && t >= gest.until) { if (++gest.i >= gest.frames.length) endGest(); else gest.until = t + gest.frames[gest.i][0] * 1000 * (gest.slow || 1); }
     // Left standing, she finds something to do: a few seconds' pause, then the next thing. A warm phone gets longer
     // pauses; a hot one only the small things, and rarely.
     if (gest || st.talking || st.thinking || falling) lastBusy = t;
@@ -483,7 +602,8 @@
     target();
     let moving = false;
     let body = false;                                      // (her eyes and head turning alone don't need twelve frames a second)
-    for (const k in goal) { const d = goal[k] - cur[k]; if (Math.abs(d) > 0.02) { cur[k] += d * (k === "eyeX" || k === "eyeY" ? 0.6 : 0.38); moving = true; if (k !== "eyeX" && k !== "eyeY" && k !== "headX") body = true; } else cur[k] = goal[k]; }
+    const ease = KINDS[kindName()].ease;
+    for (const k in goal) { const d = goal[k] - cur[k]; if (Math.abs(d) > 0.02) { cur[k] += d * (k === "eyeX" || k === "eyeY" ? 0.6 : ease); moving = true; if (k !== "eyeX" && k !== "eyeY" && k !== "headX") body = true; } else cur[k] = goal[k]; }
     st.kick *= 0.62;
     const lively = moving || gest || falling || st.talking || st.thinking || cur.bob > 0.01 || t < activeUntil;
     S.busy = moving ? "moving" : gest ? "gesture" : st.talking ? "talking" : st.thinking ? "thinking" : cur.bob > 0.01 ? "bouncing" : t < activeUntil ? "woken" : "";
@@ -557,17 +677,18 @@
     return true;
   }
   // "do a cartwheel", "sit down", "stretch": done on the spot while she's the stick figure
-  const ASKED = [[/cartwheel/, "cartwheel"], [/twirl|spin/, "twirl"], [/stretch/, "stretch"], [/nap|sleep/, "nap"], [/sit( down)?|take a seat/, "sit"], [/jumping jacks?/, "jacks"], [/jump rope|skip/, "jump_rope"], [/pace|walk around|go for a walk/, "pace"], [/yawn/, "yawn"], [/dance/, "dance"],
+  const ASKED = [[/robot/, "robot_dance"], [/tail/, "chase_tail"], [/cane|fist/, "grumble"], [/recharge/, "recharge"], [/scan/, "scan"], [/beg/, "beg"], [/cartwheel/, "cartwheel"], [/twirl|spin/, "twirl"], [/stretch/, "stretch"], [/nap|sleep/, "nap"], [/sit( down)?|take a seat/, "sit"], [/jumping jacks?/, "jacks"], [/jump rope|skip/, "jump_rope"], [/pace|walk around|go for a walk/, "pace"], [/yawn/, "yawn"], [/dance/, "dance"],
     [/stand on one (leg|foot)|flamingo/, "flamingo"], [/juggl/, "juggle"], [/dribble|bounce (a|the) ball/, "dribble"], [/balloon/, "balloon"], [/hula/, "hula"], [/read/, "read"], [/kick/, "kickball"], [/bubble/, "bubblegum"], [/heart/, "draw_heart"],
     [/yo-?yo/, "yoyo"], [/handstand/, "handstand"], [/skate/, "skate"], [/umbrella/, "umbrella"], [/coffee/, "coffee"], [/cat|kitty/, "cat"], [/plane/, "plane"], [/hum|whistle|sing to yourself/, "hum"]];
   const quick = () => { if (!window.Quick) return; Quick.after.push(async (text, low) => {
     if (!S.on) return null;
     const said = ["Watch.", "Fine.", "Here goes.", "Like this?"][Math.floor(Math.random() * 4)];
     if (/^(?:do something|show me something|entertain me|do a trick|what can you do with your body|amuse me)$/.test(low)) { S.idle(); return said; }
-    const m = low.match(/^(?:do (?:a |an |some |the |your )?|go |have a |give me a |show me (?:a |your )?|take a |play with (?:a |the |your )?|blow a |draw (?:me )?a |throw a |ride (?:a |your )?|pet (?:a |the |your )?|get (?:a |your )?|can you )?(cartwheel|twirl|spin|stretch|nap|sit down|sit|take a seat|jumping jacks?|jump rope|skip rope|pace|walk around|go for a walk|yawn|dance|little dance|stand on one (?:leg|foot)|flamingo|juggle|juggling|dribble|bounce (?:a|the) ball|balloon|hula(?: hoop)?|read(?: a book)?|kick (?:a|the) ball|kickball|bubble(?: ?gum)?|heart|yo-?yo|handstand|skateboard|skate|umbrella|coffee|cat|kitty|paper (?:air)?plane|hum|whistle)(?: for me| around| trick)?$/);
+    const m = low.match(/^(?:do (?:a |an |some |the |your )?|go |have a |give me a |show me (?:a |your )?|take a |play with (?:a |the |your )?|blow a |draw (?:me )?a |throw a |ride (?:a |your )?|pet (?:a |the |your )?|get (?:a |your )?|can you )?(cartwheel|twirl|spin|stretch|nap|sit down|sit|take a seat|jumping jacks?|jump rope|skip rope|pace|walk around|go for a walk|yawn|dance|little dance|stand on one (?:leg|foot)|flamingo|juggle|juggling|dribble|bounce (?:a|the) ball|balloon|hula(?: hoop)?|read(?: a book)?|kick (?:a|the) ball|kickball|bubble(?: ?gum)?|heart|yo-?yo|handstand|skateboard|skate|umbrella|coffee|cat|kitty|paper (?:air)?plane|hum|whistle|the robot|robot dance|chase your tail|shake your cane|shake your fist|recharge|scan the room|beg)(?: for me| around| trick)?$/);
     if (!m) return null;
     S.idle(ASKED.find(([re]) => re.test(m[1]))[1]); return said;
   }); };
+  S.refresh = () => wake(700);                             // (someone else now: draw them)
   const start = () => {
     if (!hook()) return setTimeout(start, 200);
     quick();

@@ -252,7 +252,7 @@
   const mine = s => String(s).replace(/\bYou see\b/g, "I see").replace(/\bto your (left|right)\b/g, "to my $1").replace(/\bin front of you\b/g, "in front of me").replace(/\blooking right at you\b/g, "looking right at me")
     .replace(/\bYour camera eyes are off[^.]*\./, "My camera eyes are switched off. It's in Settings, Senses.").replace(/\bVision isn't running\b/, "My eyes aren't running").replace(/\s*Blinks counted so far: \d+\./, "").trim();
   Q.after.push(async (text, lowClean, raw) => {
-    const low = String(raw).toLowerCase().replace(/^(?:hey[,\s]+)?nessari[,.!?\s]+/, "").replace(/[.!?\s]+$/, "").trim();   // (as he said it: "can you…" is the question here, not politeness)
+    const low = String(raw).toLowerCase().replace(new RegExp("^(?:hey[,\\s]+)?(?:" + (window.Quick?.who?.() || "nessari") + ")[,.!?\\s]+"), "").replace(/[.!?\s]+$/, "").trim();   // (as he said it: "can you…" is the question here, not politeness)
     // ("what do you see" stays with her brain: online it takes a picture and describes the whole scene)
     if (/^(?:can you see me|do you see me|where am i|are you looking at me|can you see (?:my face|anyone|anybody)|do you see (?:anyone|anybody|a face|my face)|where(?:'s| is) my face)$/.test(low))
       return window.Vision?.describe ? mine(Vision.describe()) : "My eyes aren't running.";
