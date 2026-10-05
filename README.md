@@ -102,6 +102,7 @@ Settings › Phone › Darkly Agent links her to your Darkly Agent (its address 
 - **In Darkly's chat** you can ask for things on the robot: "what's on the robot's shopping list", "have the robot remind me at six to call Mom", "tell her to say dinner's ready". The agent can only ask for the named actions listed in `darkly.js`. It can't open apps or tap the screen.
 - **She asks first** before anything that changes something (out loud, and Yes / No on screen), unless you've ticked "always allow" for that action. She always asks before sending notifications or location, and whenever the agent asked right after reading something off the web.
 - **Say "ask Darkly …"** to her and she puts it to the agent and reads back the answer.
+- **On a schedule.** Say it once: "every two hours ask Darkly what's going on", "every weekday at 9 ask Darkly for today's plan", "check on Darkly every hour". She reads it back and waits for a yes; from then on she asks Darkly those exact words at those times and says what it answers. "What did Darkly say" repeats the last report, "what's scheduled for Darkly" lists them, "stop asking Darkly" ends them. Never more often than every 15 minutes; an every-so-often check is skipped during quiet hours; reports are kept in `data/darkly-reports.json` and aren't put in what her brains re-read. Her brains still can't message Darkly on their own: only your words do, said then or scheduled by you.
 - Her app has to be open for any of it. `robot-doctor` shows whether she's linked.
 
 ## Things she just does

@@ -135,7 +135,9 @@
     return { at: d.getTime(), repeat, from, to };
   };
   Q.repeatsOn = (repeat, d) => repeat === "daily" || (repeat === "weekdays" ? d.getDay() >= 1 && d.getDay() <= 5 : DAYS[d.getDay()] === repeat);
-  Q.nextAfter = (r, now = Date.now()) => { const d = new Date(r.at); do d.setDate(d.getDate() + 1); while (d.getTime() <= now || !Q.repeatsOn(r.repeat, d)); return d.getTime(); };
+  // (repeat "every:120" is every 120 minutes from when it was set; the rest are days at a clock time)
+  const everyMin = r => { const m = /^every:(\d+)$/.exec(r.repeat || ""); return m ? Math.max(1, +m[1]) : 0; };
+  Q.nextAfter = (r, now = Date.now()) => { const n = everyMin(r); if (n) { let at = r.at; do at += n * 60000; while (at <= now); return at; } const d = new Date(r.at); do d.setDate(d.getDate() + 1); while (d.getTime() <= now || !Q.repeatsOn(r.repeat, d)); return d.getTime(); };
 
   // ---- saying times and lengths of time ----
   Q.clock = ms => { const d = new Date(ms); let h = d.getHours(); const ap = h < 12 ? "AM" : "PM"; h = h % 12 || 12; return d.getMinutes() ? `${h}:${pad(d.getMinutes())} ${ap}` : `${h} ${ap}`; };
@@ -257,7 +259,10 @@
     if (due) ring(due); else arm();
   }
   const line = r => r.kind === "timer" ? `Time's up${r.label && r.label !== "timer" ? ": " + r.label : ""}.` : r.kind === "alarm" ? `It's ${Q.clock(r.at)}.${r.label ? " " + yours(r.label) + "." : " Time to get up."}` : `Reminder: ${yours(r.label) || "you asked me to remind you about something"}.`;
+  // A scheduled job (agent.js: "every two hours ask Darkly ...") doesn't ring: it's done, and the next one is set.
+  Q.jobs = {};
   async function ring(r) {
+    if (Q.jobs[r.kind]) { r.rang = 1; const job = Q.jobs[r.kind]; done(r); try { await job(r); } catch (e) { try { logEvent("error", { where: "scheduled " + r.kind, detail: e.message }); } catch {} } return arm(); }
     r.rang = (r.rang || 0) + 1; Q.ringing = r;
     try { window.Dark?.on && Dark.wake("an alarm"); } catch {}
     try { Face.effect("strobe", 3); Abilities.vibrate("alarm"); await Abilities.sfx("alarm"); } catch {}
@@ -343,7 +348,9 @@
     }
     arm();
   }
-  const describe = r => `${r.kind === "timer" ? (r.label && r.label !== "timer" ? r.label + " timer" : "a timer") + ", " + Q.span((r.at - Date.now()) / 1000) + " left" : (r.kind === "alarm" ? "an alarm" : `"${r.label}"`) + " " + Q.whenWords(r.at) + (r.repeat ? `, ${r.repeat === "daily" ? "every day" : r.repeat === "weekdays" ? "every weekday" : "every " + r.repeat}` : "")}`;
+  const everyWords = r => { const n = everyMin(r); return n ? (n % 60 ? `every ${n} minutes` : n === 60 ? "every hour" : `every ${n / 60} hours`) : r.repeat === "daily" ? "every day" : r.repeat === "weekdays" ? "every weekday" : r.repeat ? "every " + r.repeat : ""; };
+  Q.everyWords = everyWords;
+  const describe = r => r.kind === "darkly" ? `asking Darkly "${r.label}" ${everyWords(r) || Q.whenWords(r.at)}${r.repeat ? ", next " + Q.whenWords(r.at) : ""}` : `${r.kind === "timer" ? (r.label && r.label !== "timer" ? r.label + " timer" : "a timer") + ", " + Q.span((r.at - Date.now()) / 1000) + " left" : (r.kind === "alarm" ? "an alarm" : `"${r.label}"`) + " " + Q.whenWords(r.at) + (r.repeat ? `, ${r.repeat === "daily" ? "every day" : r.repeat === "weekdays" ? "every weekday" : "every " + r.repeat}` : "")}`;
 
   // the list on the Settings > Reminders page
   function renderReminders() {

@@ -2,6 +2,15 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-05 · v0.55 · Schedules for Darkly
+She told you she can't talk to Darkly unless you tell her to. That is still true of her brains, on purpose (they don't get to message your trading agent on a whim), but you can now tell her once and have it happen on a schedule.
+- **Say it:** "every two hours ask Darkly what's going on", "ask Darkly how the trader is doing every hour", "every weekday at 9 ask Darkly for today's plan", "ask Darkly at 5 pm how the day went", or just "check on Darkly every hour" (she asks for a short status).
+- **She reads it back and waits for a yes** ("Every 2 hours, I'll ask Darkly: 'what's going on'. Okay?"). After that, those exact words go to Darkly at those times, and she says what it answers.
+- **"What did Darkly say"** repeats the last report. **"What's scheduled for Darkly"** lists them (they're also on the Timers and reminders page). **"Stop asking Darkly"** ends them.
+- Limits: never more often than every 15 minutes. An every-so-often check is skipped during quiet hours (a clock time you chose is kept). While she's watching the room the report is kept but not said. A scheduled question doesn't open the back-and-forth with Darkly, so what you say next isn't passed on. Reports aren't put in what her brains re-read.
+- When you ask her to keep an eye on Darkly, she now tells you these phrases instead of just saying she can't.
+- Each scheduled question is a request to your agent on Railway, so it costs whatever one question to Darkly costs you there.
+
 ## 2026-10-05 · v0.54.2 · From the doctor: no read-aheads when Claude is answering
 Your run on v0.54.1 said "the brain worked 155s of the last 6 min (2 read-aheads, 1 answers)" and the phone was at 39°C, with Claude doing all the answering. Those two read-aheads were the offline brain reading its notes after the restart and again when you switched to Sparky, over a minute each, to be ready for answers it was never asked for.
 - **She now reads ahead only when the offline brain is the one that will answer you**: no internet, no key, or you chose it in Settings. With Claude answering, the offline brain reads its notes the first time it actually has something to say. If the internet drops, she reads ahead then; the first offline answer after a drop may be slower than before.

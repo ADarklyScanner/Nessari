@@ -162,7 +162,7 @@
     return `Yes, I'm linked to Darkly Agent${nick() && !/^\d/.test(nick()) ? ", the one at " + nick() : ""}. Say "ask Darkly" and what you want, and I'll pass it on and read you the answer. It can ask me for things too, and I check with you before I do anything that changes something.`;
   };
   // one line for her brains, so they don't deny knowing it
-  A.line = () => A.status?.configured ? `You're linked to Darkly Agent${nick() ? ` (he may also call it "${nick()}")` : ""}, his own assistant app that runs his trading, leads and schedules. When he says "ask Darkly ...", that is passed on for you and the answer comes back, and for a couple of minutes afterwards his replies go to it too. You can't call it yourself, and you don't know what it knows: if he wants something from it, tell him to say "ask Darkly" and then what he wants. It can ask you to do things, and you check with him first.` : "";
+  A.line = () => A.status?.configured ? `You're linked to Darkly Agent${nick() ? ` (he may also call it "${nick()}")` : ""}, his own assistant app that runs his trading, leads and schedules. When he says "ask Darkly ...", that is passed on for you and the answer comes back, and for a couple of minutes afterwards his replies go to it too. You can't message it on your own, and you don't know what it knows. If he wants something from it now, he says "ask Darkly" and then what he wants. If he wants it checked regularly, he can set a schedule by saying it, for example "every two hours ask Darkly what's going on" or "every weekday at 9 ask Darkly for today's plan"; you then ask it those exact words at those times and tell him what it says. "What did Darkly say" repeats the last report, "stop asking Darkly" ends the schedules. If he asks you to keep an eye on Darkly, tell him those phrases. It can ask you to do things, and you check with him first.` : "";
   // "how did Darkly do today", "any trades today": the trader's own numbers, read straight off, no brain and no AI call
   if (window.Quick) Quick.before.push(async (text, low) => {
     if (!/^(?:how(?:'s| is| did| are) (?:darkly|the (?:auto ?)?trader|(?:my |the )?(?:trading|trades|stocks|portfolio|account))(?: do(?:ing)?| go(?:ing)?| look(?:ing)?)?(?: today)?|(?:any|what) trades(?: today)?|did (?:darkly|the trader) (?:trade|buy|sell)(?: anything)?(?: today)?|what did (?:darkly|the trader) (?:do|trade|buy|sell)(?: today)?|darkly'?s day|what(?:'s| is) (?:my|the) account at)$/.test(low)) return null;
@@ -205,12 +205,12 @@
   }
   const endThread = () => { A.thread.until = 0; chip(); };
   setInterval(chip, 5000);
-  async function toDarkly(message) {
+  async function toDarkly(message, { thread = true } = {}) {
     if (!A.status?.configured) return "Darkly Agent isn't connected on this phone yet. It's in Settings, Phone, Darkly Agent.";
     $("#heard").textContent = "asking Darkly…";
     let r; try { r = await api("/api/darkly/ask", { method: "POST", body: JSON.stringify({ message }) }); } catch (e) { return e.message; } finally { try { $("#heard").textContent = ""; } catch {} }
     const full = plain(r.reply); if (!full) return "Darkly didn't say anything.";
-    A.thread.until = Date.now() + (/\?\s*$/.test(full) ? 180000 : 120000); chip();
+    if (thread) { A.thread.until = Date.now() + (/\?\s*$/.test(full) ? 180000 : 120000); chip(); }
     const bits = full.split(/(?<=[.!?])\s+/); let out = "";
     for (const b of bits) { if (out.length + b.length > 520) break; out += (out ? " " : "") + b; }
     out = out.trim() || full.slice(0, 500);
@@ -221,8 +221,91 @@
     }
     return out;
   }
+  // ---- on a schedule: "every two hours ask Darkly what's going on", "every weekday at 9 ask Darkly for the plan" ----
+  // Her brains still can't message Darkly on their own. A schedule is his instruction, given once: the exact words
+  // he said are what's sent, at the times he said, and she reads the schedule back and waits for a yes before it
+  // counts. What Darkly answers is said out loud (kept quiet at night and while she's watching the room) and kept
+  // in a short list of reports; like the trader's news, it isn't put in what her brains re-read. A scheduled
+  // question doesn't open the back-and-forth with Darkly, so what he says next is not passed on.
+  const REPORTS = "darkly-reports.json", STATUS_Q = "What's going on? A short status: the trader, anything waiting on me, anything that went wrong.";
+  A.reports = [];
+  (async () => { try { const j = await loadJson(REPORTS, []); if (Array.isArray(j)) A.reports = j; } catch {} })();
+  const keep = (asked, reply) => { A.reports.push({ t: Date.now(), asked, reply: String(reply).slice(0, 4000) }); A.reports = A.reports.slice(-20); writeFile(REPORTS, JSON.stringify(A.reports, null, 1)).catch(() => {}); };
+  async function scheduled(r) {
+    if (!A.status?.configured) return;
+    const h = new Date().getHours(), night = settings.night && (h >= 23 || h < 7), interval = /^every:/.test(r.repeat || "");
+    if (interval && night) return;                            // (a round-the-clock check doesn't run, or cost anything, while he's asleep)
+    for (let i = 0; i < 60 && ((typeof busy !== "undefined" && busy) || (typeof talking !== "undefined" && talking)); i++) await sleep(1000);
+    const reply = await toDarkly(r.label, { thread: false });
+    keep(r.label, reply);
+    const line = "Darkly: " + reply;
+    transcriptLine("bot", line); logEvent("said", { text: line.slice(0, 300), brain: "none (Darkly, on his schedule)" });
+    if (night || window.Watch?.on) return;
+    try { window.Dark?.on && Dark.wake("Darkly's report"); } catch {}
+    try { await speak(reply); window.lastSpokeAt = Date.now(); } catch {}
+  }
+  const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, eight: 8, ten: 10, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, "forty five": 45, "forty-five": 45 };
+  const DARK = "dark ?l(?:y|ey|ee|ie)(?: agent)?";
+  // -> { message, at, repeat, words } when the sentence is a schedule for Darkly, else null
+  A.schedule = (text, now = Date.now()) => {
+    const low = String(text).toLowerCase().replace(/[.!?]+$/, "").trim();
+    const v = low.match(new RegExp("\\b(?:(?:ask|tell|have|get|ping) (?:the )?" + DARK + "[,:]?(?: to\\b)?|(?:check(?:[- ]?(?:up|in))?(?: up)?(?: on| in on| in with| with)|report (?:on|from)|update (?:on|from))(?: the)? " + DARK + ")"));
+    if (!v) return null;
+    const isAsk = /^(?:ask|tell|have|get|ping)/.test(v[0]), head = low.slice(0, v.index).trim(), tail = low.slice(v.index + v[0].length).trim();
+    // when: "every two hours", "hourly", or a clock time / "in 20 minutes" ("today" in "any trades today" is part of the question)
+    const sched = s => {
+      const iv = s.match(/\b(?:every|each) (?:(\d+|an?|one|two|three|four|five|six|eight|ten|twelve|fifteen|twenty|thirty|forty[- ]five|half an?) )?(minutes?|mins?|hours?|hrs?)\b|\b(hourly)\b/);
+      if (iv) {
+        const n = iv[3] ? 1 : /half/.test(iv[1] || "") ? 0.5 : iv[1] ? (NUM[iv[1]] || +iv[1] || 1) : 1, mins = Math.max(15, Math.round(n * (iv[3] || /^h/.test(iv[2]) ? 60 : 1)));   // (never more often than every 15 minutes)
+        return { at: now + mins * 60000, repeat: "every:" + mins, from: iv.index, to: iv.index + iv[0].length, words: mins % 60 ? `every ${mins} minutes` : mins === 60 ? "every hour" : `every ${mins / 60} hours` };
+      }
+      const w = Quick.when(s, now); if (!w || !(w.repeat || /\b(?:at (?:\d|noon|midday|midnight|half|quarter)|in (?:\d|an?\b|one|two|five|ten|half))/.test(s.slice(w.from, w.to)))) return null;
+      if (s.slice(w.from, w.to).split(/\s+/).length > 7) return null;       // (two time words far apart: the words between them are the question, not a time)
+      return { at: w.at, repeat: w.repeat, from: w.from, to: w.to, words: w.repeat ? (w.repeat === "daily" ? "every day" : w.repeat === "weekdays" ? "every weekday" : "every " + w.repeat) + " at " + Quick.clock(w.at) : Quick.whenWords(w.at) };
+    };
+    // the schedule comes before "ask Darkly", or at one end of what follows it
+    let s, message;
+    if (head) {
+      s = sched(head); if (!s) return null;
+      if (!/^(?:and|then|please|can you|could you|i want you to|you (?:can|should)|schedule(?: a| an)?(?: task| check| check[- ]?up)?(?: to)?|\s)*$/.test((head.slice(0, s.from) + " " + head.slice(s.to)).trim())) return null;
+      message = tail;
+    } else {
+      s = sched(tail); if (!s) return null;
+      if (s.from > 1 && s.to < tail.length - 1 && !/^every:/.test(s.repeat)) return null;   // (a time in the middle of the question belongs to the question)
+      message = (tail.slice(0, s.from) + " " + tail.slice(s.to)).replace(/\s+/g, " ").trim();
+    }
+    message = message.replace(/^(?:and|then)\s+/, "").replace(/\s+and$/, "").trim();
+    if (!isAsk || /^(?:(?:and )?(?:tell|let) me (?:know )?)?(?:what(?:'s| is) (?:going on|happening|up))?$/.test(message)) message = isAsk && !message ? "" : (isAsk ? message : STATUS_Q);
+    if (!message) return null;
+    return { message, at: s.at, repeat: s.repeat, words: s.words };
+  };
   let nested = false;
   if (window.Quick) {
+    Quick.jobs.darkly = scheduled;
+    Quick.before.push(async (text, low, raw) => {
+      // what Darkly last reported
+      if (new RegExp("^(?:what did " + DARK + " (?:say|report)|(?:any (?:word|news|report|update)s? from|(?:last|latest) (?:report|update) from|what(?:'s| is) the (?:latest|last) from) " + DARK + "|" + DARK + "(?:'s)? (?:last |latest )?reports?)$").test(low)) {
+        const r = A.reports[A.reports.length - 1]; return r ? `${Quick.whenWords(r.t)[0].toUpperCase() + Quick.whenWords(r.t).slice(1)}, Darkly said: ${r.reply.slice(0, 600)}` : "Darkly hasn't reported anything yet.";
+      }
+      // what's scheduled, and stopping it
+      const mine = () => Quick.reminders.filter(r => r.kind === "darkly");
+      if (new RegExp("^(?:what(?:'s| is| are)? (?:scheduled|(?:my |the )?" + DARK + " (?:schedules?|checks?|tasks?))(?: (?:for|with) " + DARK + ")?|what (?:do|are) you (?:ask(?:ing)?|check(?:ing)?) " + DARK + "(?: for| about)?)$").test(low)) {
+        const l = mine(); return l.length ? "Scheduled for Darkly: " + l.map(r => `"${r.label}" ${Quick.everyWords(r) || Quick.whenWords(r.at)}`).join("; ") + "." : "Nothing is scheduled for Darkly.";
+      }
+      if (new RegExp("^(?:stop|cancel|quit|no more|turn off|delete|remove|clear) (?:asking |checking (?:on |in (?:on |with ))?|pinging |(?:all )?(?:the |my )?)" + DARK + "(?:'s)?(?: (?:schedules?|checks?|check[- ]?ups?|tasks?|reports?|updates?))?$").test(low)) {
+        const l = mine(); l.forEach(r => Quick.remove(r)); return l.length ? `Okay, I've stopped ${l.length === 1 ? "that" : "all " + l.length}.` : "Nothing was scheduled for Darkly.";
+      }
+      const s = A.schedule(text); if (!s) return null;
+      if (!A.status?.configured) return "Darkly Agent isn't connected on this phone yet. It's in Settings, Phone, Darkly Agent.";
+      // read back, and a yes before it counts: from then on these words go to Darkly without him being asked again
+      const line = `${s.words[0].toUpperCase() + s.words.slice(1)}, I'll ask Darkly: "${s.message}". Okay?`;
+      transcriptLine("bot", line); card(line); const answer = hear(30000, true);
+      try { await speak(line); window.lastSpokeAt = Date.now(); } catch {}
+      const ok = await answer;
+      if (!ok) return ok === false ? "Okay, not scheduled." : "I didn't hear a yes, so I didn't schedule it.";
+      Quick.add({ at: s.at, label: s.message, kind: "darkly", repeat: s.repeat });
+      return `Scheduled. Say "stop asking Darkly" to end it.`;
+    });
     // a reply while the conversation with Darkly is open
     Quick.before.push(async (text, low, raw) => {
       if (nested || !inThread() || A.waiting || Quick.ringing) return null;
