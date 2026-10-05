@@ -140,6 +140,12 @@
     thumbup: { amusement: 0.2 }, thumbdown: { irritation: 0.1 }, ily: { amusement: 0.3 }
   };
   function perceive(key, what, { base = 0.6, recoverMin = 10, important = false, source = "SAW", minutes = 0 } = {}) {
+    // A loud noise in the seconds after she says something is him reacting to it (a laugh at her joke got "That was
+    // loud."), and a noise while she's talking is mostly herself. Neither is an event to remark on.
+    if (/^(?:shout$|sound-)/.test(key) && ((typeof talking !== "undefined" && talking) || Date.now() - (window.lastSpokeAt || 0) < 8000)) {
+      if (key === "shout") try { window.Variety?.feedback(0.6, "a loud reaction to what she said"); } catch {}
+      return { sal: 0, acted: "nothing" };
+    }
     const family = key.replace(/^touch-.*/, "touch").replace(/^code-.*/, "code").replace(/^battery\d+/, "battery").replace(/^sound-.*/, "sound");   // (all sounds share one allowance of remarks)
     nudge(STATE_EFFECTS[family] || STATE_EFFECTS[key] || { alertness: 0.05 });
     if (!/^touch/.test(key)) lastEngaged = nowMs();

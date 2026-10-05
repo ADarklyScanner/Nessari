@@ -2344,7 +2344,11 @@ const cooldown = {};
 // still, and she was remarking on it all day. With her figure up she says nothing about any of it; as a face she
 // may mention falling over or being stood up, a few times an hour at most.
 const BODY_DEALS = /^(?:shake|tip|untip|caught)$/;
+// Things that are simply how it is when the phone is in his hand (his face right up at her camera) or that come
+// round all day (someone being loud) are remarked on seldom, however often they happen. Her body still reacts.
+const SELDOM = { "face-close": 30, shout: 10 };          // minutes between remarks
 function react(key, what, minutes = 2, important = false) {
+  if (SELDOM[key]) { if (cooldown[key] && Date.now() - cooldown[key] < SELDOM[key] * 60000) return; cooldown[key] = Date.now(); }
   if (BODY_DEALS.test(key)) {
     if (key === "shake" || key === "caught") { window.Stick?.shaken?.(); return; }
     if (window.Stick?.on) return;

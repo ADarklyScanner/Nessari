@@ -2,6 +2,12 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-05 · v0.54.1 · From the doctor: three things in the log
+Your doctor run (on v0.53) showed all 25 look-ups working and the Saves section doing its job. Three things in "What was said" were wrong:
+- **A head shake was sent to Darkly.** You shook your head after "Like this?", her camera turned that into the note "(he shakes his head no)", and because your conversation with Darkly was still open it was forwarded to the agent, which answered nothing ("Darkly didn't say anything."). Only what you actually say or type goes to Darkly now; a nod or shake her camera saw never does.
+- **"You are very close to my camera." twice in two minutes.** With the phone in your hand your face is always close. She still flinches, but says it at most once in half an hour.
+- **"That was loud." after her own joke.** A loud noise in the seconds after she says something is you reacting to it (a laugh), so it's no longer remarked on; it counts as you liking what she said. Same for noise while she's talking.
+
 ## 2026-10-05 · v0.54 · How she runs, saves and thinks: an audit, and the fixes
 Three audits of the whole program (every timer, every file write, everything that reaches a brain), then the fixes. Nothing was removed; things were merged, paced, gated or made safer. The biggest wins are heat.
 

@@ -226,6 +226,9 @@
     // a reply while the conversation with Darkly is open
     Quick.before.push(async (text, low, raw) => {
       if (nested || !inThread() || A.waiting || Quick.ringing) return null;
+      // Only what he actually said or typed goes to Darkly. A nod or a shake of the head that her camera saw arrives
+      // here as a note in brackets ("(he shakes his head no)"); that is for her, never for the agent.
+      if (/^\s*\(/.test(String(raw))) return null;
       const said = String(raw).trim().toLowerCase().replace(/[.!?,]+$/, "");
       if (/^(?:thanks|thank you|that'?s all|that is all|never ?mind|forget it|stop|done|ok(?:ay)?,? thanks|ok(?:ay)?,? thank you|bye|we'?re done|end|that'?s it)$/.test(said)) { endThread(); return "Okay."; }
       if (!text) return null;
