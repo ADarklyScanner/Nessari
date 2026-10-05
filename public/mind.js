@@ -297,10 +297,16 @@
   }
   function activeLoops() { world.loops = world.loops.filter(l => l.until > nowMs()); return world.loops; }
   function triggerLoops(when) {
-    const due = activeLoops().filter(l => l.when === when);
+    // Something she meant to bring up is brought up twice at most, hours apart, then dropped. It used to stay until
+    // it was crossed off, which only the online brain can do, so the small one kept coming back to it ("we still need
+    // that place fixed") with no idea what it was about. On the small brain it's said once and let go.
+    const due = activeLoops().filter(l => l.when === when && nowMs() - (l.saidAt || 0) > 6 * 3600000);
     if (!due.length || !canSpeakUp()) return;
     const l = due[0];
     lastSpontaneous = nowMs();
+    l.saidAt = nowMs(); l.said = (l.said || 0) + 1;
+    const small = settings.chatter !== "brain" && status.local;
+    if (small || l.said >= 2) world.loops = world.loops.filter(x => x !== l);
     speakUp(`(system: ${when === "next_seen" ? "he's back after being away" : when === "internet_back" ? "your internet is back" : "now is a good moment"}. You had this unfinished business: "${l.text}". Bring it up naturally, briefly ("Oh, before I forget…"). Use close_open_loop if it's resolved.)`, "open loop: " + l.text, "loop", "idle");
     l.when = "anytime";                                               // mentioned once; stays until closed or expired
     saveWorld();

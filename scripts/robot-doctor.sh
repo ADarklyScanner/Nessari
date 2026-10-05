@@ -130,6 +130,10 @@ done
 # --- heat: what is working right now ---
 # Three seconds of each of her programs' processor time. With nobody talking to her, the brain and the hearing
 # should read 0%: anything else is heat for nothing.
+# Look-ups: each public service she asks, tried once (they change without notice)
+if curl -s -m 4 -o /dev/null https://www.google.com/generate_204 2>/dev/null; then
+  curl -s -m 30 "http://127.0.0.1:3000/api/find?check=1" 2>/dev/null | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{const r=JSON.parse(d);const n=r.ok.length+r.bad.length;if(!r.bad.length)console.log(`  \u2714 Look-ups: all ${n} work`+(r.skipped.length?` (${r.skipped.join(", ")} need "my town is ...")`:""));else{console.log(`  ! Look-ups: ${r.ok.length} of ${n} work. Not working:`);for(const b of r.bad)console.log(`      ${b.kind}: ${b.why}`);}}catch{console.log("  (could not check the look-ups)");}})'
+fi
 # Darkly Agent: is she linked to it, and can she reach it
 DK=$(curl -s -m 5 http://127.0.0.1:3000/api/darkly/status 2>/dev/null)
 if echo "$DK" | grep -q '"configured":true'; then

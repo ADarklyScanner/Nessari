@@ -301,6 +301,7 @@
     <p class="muted" id="appOffer" hidden>She has her own app, so she doesn't need Chrome: in Termux, type <b>robot-app</b>.</p>
     <h3>Notifications</h3>
     <div class="group">
+      <label class="check"><span><b>Morning rundown</b><small>The first time she sees you each morning: today's weather, what's on your reminders, and what Darkly is holding if it's linked. Once a day. "Good morning" or "what's my day" asks for it any time.</small></span><input id="setMorning" type="checkbox"></label>
       <label class="check"><span><b>Say new notifications out loud</b><small>As they arrive on this phone: which app, and what it says. Anyone in the room hears them. They stay on the phone and aren't sent to her brain. Or say "announce my notifications" / "stop announcing".</small></span><input id="setAnnounce" type="checkbox"></label>
       <p class="muted">Needs the Termux:API app with notification access: Android Settings &gt; Notifications &gt; Device &amp; app notifications &gt; Termux:API.</p>
     </div>
@@ -356,6 +357,9 @@
 <script src="phone.js"></script>
 <script src="talk.js"></script>
 <script src="agent.js"></script>
+<script src="day.js"></script>
+<script src="find.js"></script>
+<script src="pad.js"></script>
 <script type="module" src="vision.js"></script>
 </body>
 </html>

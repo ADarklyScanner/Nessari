@@ -221,6 +221,9 @@
     if (st.thinking && !gest) Object.assign(goal, { ra: 30, rf: 150, head: 9 });
     if (st.listening && !st.talking && !gest) Object.assign(goal, { head: (goal.head || 0) - 7, lean: (goal.lean || 0) - 2 });
     if (gest) Object.assign(goal, gest.frames[gest.i][1]);
+    // walked by hand (a controller's stick): she steps that way, and stays where she's left until she does something else
+    if (steer && !gest) { const ph = Math.floor(performance.now() / 240) % 2; Object.assign(goal, { headX: Math.sign(steer), [ph ? "lfl" : "rfl"]: 0.45, la: ph ? 28 : 2, ra: ph ? 2 : 28 }); }
+    goal.dx = (goal.dx || 0) + offset;
     // Her gaze drifts all the time. The figure follows it in half steps and at most once every four seconds,
     // so a wandering eye doesn't keep the whole figure redrawing.
     // Her eyes go where she's looking straight away (in quarter steps, so a jittering gaze doesn't keep her
@@ -234,6 +237,8 @@
     goal.eyeX = eyeGoal.x; goal.eyeY = eyeGoal.y;
     goal.tilt = tiltNow;                                    // she leans against the tilt of the phone, to stay upright
   }
+  let steer = 0, offset = 0;
+  S.steer = x => { steer = Math.abs(x) < 0.25 ? 0 : clamp(x, -1, 1); if (steer) wake(500); };
   const endGest = () => { gest = null; for (const k of ["spin", "roll"]) cur[k] = ((cur[k] + 180) % 360 + 360) % 360 - 180; };   // (a full turn, or two, ends where it began)
   S.gesture = name => {
     if (!S.on) return;
@@ -587,6 +592,9 @@
     sense(t);
     const falling = fl.from !== fl.to;
     if (gest && gest.idle && (st.talking || st.thinking)) endGest();      // she drops what she was doing when there's something to say
+    if (steer && gest && gest.idle) endGest();                             // being walked somewhere: she stops what she was doing
+    if (steer && !gest && !falling) { const f0 = frameOf(fl.to), lim = Math.max(0, f0.LW / (2 * f0.u) - 1.8); offset = clamp(offset + steer * 0.2, -lim, lim); activeUntil = Math.max(activeUntil, t + 300); lastBusy = t; }
+    else if (gest && offset) offset = Math.abs(offset) < 0.05 ? 0 : offset * 0.7;     // (her own pastimes happen in the middle, where their props are)
     if (gest && t >= gest.until) { if (++gest.i >= gest.frames.length) endGest(); else gest.until = t + gest.frames[gest.i][0] * 1000 * (gest.slow || 1); }
     // Left standing, she finds something to do: a few seconds' pause, then the next thing. A warm phone gets longer
     // pauses; a hot one only the small things, and rarely.

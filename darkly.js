@@ -68,7 +68,7 @@ export function saveConf(url, passcode) {
 }
 export function forget() { try { fs.rmSync(FILE, { force: true }); } catch {} st.registered = false; st.ok = false; }
 
-const st = { ok: false, registered: false, lastOk: 0, lastError: "", toPage: [], waiters: [], pageAt: 0, inFlight: new Map(), fails: 0, readings: [], asked: 0, done: 0 };
+const st = { ok: false, registered: false, lastOk: 0, lastError: "", news: [], toPage: [], waiters: [], pageAt: 0, inFlight: new Map(), fails: 0, readings: [], asked: 0, done: 0 };
 let deps = { log: () => {}, hw: () => null, pageState: () => ({}) }, timer = null;
 
 async function call(pathname, { method = "GET", body, ms = 15000, headers = {} } = {}) {
@@ -147,13 +147,76 @@ async function pushReadings() {
   await call("/sensor-reading", { method: "POST", body: { readings: out.slice(-20) } }).catch(() => {});
 }
 
+// ---- what the auto-trader did, for her to say out loud ----
+// Read-only. She asks the agent's own trading page for its numbers (the same request its Stocks tab makes: no AI
+// call, nothing that costs money), every few minutes while the US market is open and once after the close. A newly
+// filled order becomes one sentence; after the close, one line on the day. Nothing here can place, change or cancel
+// an order: it only ever sends a GET.
+const NEWS_EVERY = (Number(process.env.ROBOT_DARKLY_TRADES) || 300) * 1000;
+let news = null;
+const newsFile = () => path.join(deps.dataDir || os.tmpdir(), "darkly-news.json");
+function newsState() {
+  if (!news) { try { news = JSON.parse(fs.readFileSync(newsFile(), "utf8")); } catch { news = {}; } news = { on: true, init: false, seen: [], closeDay: "", ...news }; }
+  return news;
+}
+const saveNews = () => { try { fs.writeFileSync(newsFile(), JSON.stringify(news)); } catch {} };
+// New York's clock, whatever this phone's is set to
+export function nyNow(d = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "2-digit", minute: "2-digit", year: "numeric", month: "2-digit", day: "2-digit", hourCycle: "h23" }).formatToParts(d).map(x => [x.type, x.value]));
+  return { day: `${p.year}-${p.month}-${p.day}`, weekday: !/Sat|Sun/.test(p.weekday), mins: Number(p.hour) * 60 + Number(p.minute) };
+}
+const money = n => { const a = Math.abs(Number(n) || 0); return "$" + (a >= 1000 ? Math.round(a).toLocaleString("en-US") : a.toFixed(2)); };
+const shares = q => Number(q) === 1 ? "1 share" : `${+Number(q).toFixed(4)} shares`;
+const andList = l => l.length < 2 ? l.join("") : l.slice(0, -1).join(", ") + " and " + l[l.length - 1];
+export const tradeLine = o => `${o.side === "sell" ? "sold" : "bought"} ${shares(o.filledQty || o.qty || 0)} of ${o.symbol}${o.filledAvgPrice ? " at " + money(o.filledAvgPrice) : ""}`;
+const filledOn = (d, day) => (d.orders || []).filter(o => o.status === "filled" && o.filledAt && nyNow(new Date(o.filledAt)).day === day);
+export function dayLine(d, day = nyNow().day) {
+  const a = d.account || {}, pnl = Number(a.dayPnl) || 0, n = filledOn(d, day).length, pos = d.positions || [];
+  return `Darkly's day${d.mode === "PAPER" ? ", on paper" : ""}: ${Math.abs(pnl) < 0.005 ? "flat" : (pnl > 0 ? "up " : "down ") + money(pnl) + (a.dayPnlPercent ? `, ${Math.abs(a.dayPnlPercent)} percent` : "")}. `
+    + `${n ? (n === 1 ? "One trade" : n + " trades") : "No trades"} today. ${pos.length ? "Holding " + andList(pos.slice(0, 6).map(p => p.symbol)) + (pos.length > 6 ? " and " + (pos.length - 6) + " more" : "") : "Holding nothing"}. Account at ${money(a.equity)}.`;
+}
+// What's new since last time: -> the sentences to say (and the state is brought up to date).
+export function newsFrom(s, d, ny, closeDue = false) {
+  const out = [], filled = (d.orders || []).filter(o => o.status === "filled" && o.id);
+  if (!s.init) { s.init = true; s.seen = filled.map(o => o.id); }           // the first look: what's already there isn't news
+  const fresh = filled.filter(o => !s.seen.includes(o.id)).reverse();        // (the agent lists newest first)
+  if (fresh.length) {
+    s.seen = [...s.seen, ...fresh.map(o => o.id)].slice(-300);
+    out.push(fresh.length <= 3 ? `Darkly ${andList(fresh.map(tradeLine))}.` : `Darkly made ${fresh.length} trades: ${fresh.slice(0, 2).map(tradeLine).join(", ")}, and ${fresh.length - 2} more.`);
+  }
+  if (closeDue && s.closeDay !== ny.day) {
+    s.closeDay = ny.day;
+    if (filledOn(d, ny.day).length || Math.abs(Number(d.account?.dayPnl) || 0) >= 0.005) out.push(dayLine(d, ny.day));   // (a holiday, or nothing held and nothing done: nothing to say)
+  }
+  return out;
+}
+function tell(text, kind) {
+  st.news.push({ id: "n" + Date.now() + Math.random().toString(36).slice(2, 6), text, kind, at: Date.now() }); st.news = st.news.slice(-10);
+  deps.log({ kind: "auto", where: "darkly", detail: "trader news for her to say: " + text.slice(0, 160) });
+  if (st.waiters.length) st.waiters.shift()([]);            // her page is waiting: it gets this now
+}
+async function newsTick(force = false) {
+  const s = newsState(); if (!s.on || !conf()) return 0;
+  const ny = nyNow(), open = ny.weekday && ny.mins >= 570 && ny.mins <= 965, closeDue = ny.weekday && ny.mins >= 968 && ny.mins < 1140 && s.closeDay !== ny.day;   // 9:30 to 4:05; the day's line between 4:08 and 7
+  if (!force && !open && !closeDue) return 0;
+  const d = await call("/trading-data", { ms: 25000 });
+  const lines = newsFrom(s, d, ny, closeDue || force === "close");
+  saveNews();
+  lines.forEach((l, i) => tell(l, i === lines.length - 1 && /Darkly's day/.test(l) ? "day" : "trade"));
+  return lines.length;
+}
+const freshNews = () => { const now = Date.now(); const out = st.news.filter(n => now - n.at < (n.kind === "day" ? 6 : 2) * 3600000); st.news = []; return out; };   // (an hours-old trade isn't said late)
+
 const loop = async () => { let wait = 60000; try { wait = await poll(); } catch {} timer = setTimeout(loop, wait); };
 const kick = (ms = 100) => { clearTimeout(timer); timer = setTimeout(loop, ms); };
-export function init(d) { deps = { ...deps, ...d }; kick(4000); }
+export function init(d) {
+  deps = { ...deps, ...d }; kick(4000);
+  setInterval(() => newsTick().catch(e => { if (e.message !== st.newsError) deps.log({ kind: "error", where: "darkly", detail: "trader news: " + e.message }); st.newsError = e.message; }), NEWS_EVERY).unref?.();
+}
 
 export function status() {
   const c = conf();
-  return { configured: !!c, host: c ? new URL(c.url).host : "", connected: !!c && st.ok, lastOk: st.lastOk, lastError: st.lastError, asked: st.asked, done: st.done, actions: ACTIONS.map(a => ({ id: a.id, effect: a.effect, description: a.description, alwaysConfirm: !!a.alwaysConfirm })) };
+  return { configured: !!c, host: c ? new URL(c.url).host : "", connected: !!c && st.ok, trades: newsState().on, lastOk: st.lastOk, lastError: st.lastError, asked: st.asked, done: st.done, actions: ACTIONS.map(a => ({ id: a.id, effect: a.effect, description: a.description, alwaysConfirm: !!a.alwaysConfirm })) };
 }
 
 // The routes her page uses (all of them only from this phone: the server refuses outside callers before this).
@@ -172,15 +235,25 @@ export async function handle(p, req, res, { send, readBody, url }) {
   if (p === "/api/darkly/connect" && req.method === "DELETE") { forget(); return send(res, 200, status()); }
   if (p === "/api/darkly/next") {                          // held open until Darkly asks for something (or 25 s pass)
     st.pageAt = Date.now();
-    if (st.toPage.length) return send(res, 200, { commands: st.toPage.splice(0) });
+    if (st.toPage.length || st.news.length) return send(res, 200, { commands: st.toPage.splice(0), news: freshNews() });
     const cmds = await new Promise(resolve => {
       const w = c => { clearTimeout(t); resolve(c); }, t = setTimeout(() => { st.waiters = st.waiters.filter(x => x !== w); resolve([]); }, 25000);
       st.waiters.push(w); res.on("close", () => { clearTimeout(t); st.waiters = st.waiters.filter(x => x !== w); resolve(null); });
     });
     st.pageAt = Date.now();
     if (cmds === null) return;                             // her page went away
-    return send(res, 200, { commands: cmds });
+    return send(res, 200, { commands: cmds, news: freshNews() });
   }
+  // the trader's numbers, in a sentence, when he asks ("how did Darkly do today"); and the switch for her saying trades
+  if (p === "/api/darkly/trading" && req.method === "GET") {
+    try {
+      if (url.searchParams.get("check")) return send(res, 200, { queued: await newsTick(url.searchParams.get("check") === "close" ? "close" : true) });
+      const d = await call("/trading-data", { ms: 25000 }), pos = d.positions || [];
+      return send(res, 200, { day: dayLine(d), mode: d.mode, equity: d.account?.equity ?? null, positions: pos.length,
+        morning: `Darkly is holding ${pos.length ? andList(pos.slice(0, 5).map(x => x.symbol)) + (pos.length > 5 ? " and " + (pos.length - 5) + " more" : "") : "nothing"}, with the account at ${money(d.account?.equity)}.` });
+    } catch (e) { return send(res, 400, { error: e.message }); }
+  }
+  if (p === "/api/darkly/trades" && req.method === "POST") { const b = await readBody(req, 1024); newsState().on = !!b.on; saveNews(); return send(res, 200, status()); }
   if (p === "/api/darkly/result" && req.method === "POST") {
     const b = await readBody(req, 64 * 1024);
     const t = st.inFlight.get(b.commandId); if (!t) return send(res, 410, { error: "too late" });

@@ -13,6 +13,7 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import * as phone from "./phone.js";
 import * as darkly from "./darkly.js";
+import * as lookups from "./lookups.js";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.ROBOT_DATA || path.join(ROOT, "data");
@@ -992,6 +993,33 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { title: j.title, kind: j.type, text: j.extract, source: "Wikipedia" });
     }
 
+    // ---- look-ups from public services (lookups.js): a definition, a price, a score, a recipe... ----
+    if (p === "/api/find") {
+      const kind = String(url.searchParams.get("kind") || ""), q = String(url.searchParams.get("q") || "").slice(0, 300);
+      let place = null; try { place = JSON.parse(fs.readFileSync(path.join(DATA, "place.json"), "utf8")); } catch {}
+      if (url.searchParams.get("check")) return send(res, 200, await lookups.check({ place }));
+      if (!kind) return send(res, 200, { kinds: lookups.KINDS });
+      if (!place && /^(?:sun|air|alerts|quakes)$/.test(kind)) place = await placeFromPhone().catch(() => null);
+      try { return send(res, 200, await lookups.find(kind, q, { place })); }
+      catch (e) { if (e.detail) log({ kind: "error", where: "find", detail: e.detail }); return send(res, /couldn't reach/.test(e.message) ? 502 : 404, { error: e.message }); }
+    }
+
+    // ---- the news: headlines from Google News' public feed (no key), a topic or the front page ----
+    if (p === "/api/news") {
+      const q = String(url.searchParams.get("q") || "").trim().slice(0, 80);
+      const base = process.env.ROBOT_NEWS_URL || "https://news.google.com";
+      const feed = q ? `${base}/rss/search?q=${encodeURIComponent(q + " when:7d")}&hl=en-US&gl=US&ceid=US:en` : `${base}/rss?hl=en-US&gl=US&ceid=US:en`;
+      const xml = await timedFetch(feed, { headers: { "user-agent": "NessariRobot/1.0 (personal robot)" } }, 9000).then(r => r.ok ? r.text() : "").catch(() => "");
+      if (!xml) return send(res, 502, { error: "The news didn't answer." });
+      const un = t => String(t || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+      const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 15).map(m => {
+        const title = un((m[1].match(/<title>([\s\S]*?)<\/title>/) || [])[1]), source = un((m[1].match(/<source[^>]*>([\s\S]*?)<\/source>/) || [])[1]);
+        return { title: source && title.endsWith(" - " + source) ? title.slice(0, -(source.length + 3)) : title, source, at: Date.parse((m[1].match(/<pubDate>([^<]*)/) || [])[1] || "") || 0 };
+      }).filter(i => i.title);
+      if (!items.length) return send(res, 404, { error: q ? `I found no news about "${q}".` : "I found no headlines." });
+      return send(res, 200, { topic: q, items: items.slice(0, 6) });
+    }
+
     // ---- his music: the audio files in the phone's Music folder (jobs.js plays them through her page) ----
     if (p === "/api/music") return send(res, 200, musicList());
     if (p === "/api/music/file") {
@@ -1084,7 +1112,7 @@ phone.init({ dataDir: DATA, apiKeys, geminiKeys, geminiModels, timedFetch, log, 
   CLAUDE_URL: process.env.ROBOT_CLAUDE_URL || "https://api.anthropic.com/v1/messages" });
 // Listens on all interfaces so the optional remote page works; everything except /remote is refused
 // for other devices (see the isLocal check at the top of the handler).
-darkly.init({ log, hw: () => hwCache.data });
+darkly.init({ log, hw: () => hwCache.data, dataDir: DATA });
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`Darkly robot brain on http://127.0.0.1:${PORT}  (files: ${DATA})`);
   log({ kind: "boot", port: PORT });

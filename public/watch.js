@@ -62,7 +62,7 @@
     if (last && last.kind === kind && now() - last.t < 20000 && kind !== "person") return;   // the same thing again within seconds is one event
     const who = /^person-/.test(key) ? (String(what).match(/^(.+?) just came into view/) || [])[1] : "";
     const e = record(kind, who ? `${who} came into view` : words || mine(what), who ? { who } : {});
-    if (kind === "person" || kind === "close" || kind === "moved") photo(e);
+    if (kind === "person" || kind === "close" || kind === "moved" || (kind === "sound" && /knock|doorbell|glass|alarm|slam|bang|crying/.test(e.text))) photo(e);   // (someone at the door gets a picture too)
     if (kind === "person" || kind === "moved") challenge();
   };
   // her tracker calls this with how much of the picture changed (0..1)

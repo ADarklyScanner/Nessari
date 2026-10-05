@@ -201,6 +201,27 @@ Settings has her app's extras: the speech service choice (Voice and hearing), hi
 
 The app's code is in `app/`. `app/build.sh` builds `app/nessari-unsigned.apk` on a computer; the phone only signs and installs it. The signing key (`~/.robot-app-key.pem`) never leaves the phone. Keep it, because updates must be signed with the same key.
 
+## Things she does without a brain
+
+All of these are worked out and answered on the phone (`public/quick.js` and the files beside it), so they're instant
+and cost nothing. The ones marked (net) need internet.
+
+- **Timers, reminders, alarms, lists, notes, sums, conversions, the time.** `public/quick.js`, `public/jobs.js`.
+- **Weather and Wikipedia** (net). `public/phone.js`.
+- **Look-ups** (net): definitions, synonyms, spelling, translation, currency, crypto and stock prices, sports scores,
+  sunset, air quality, weather alerts, earthquakes, the time elsewhere, holidays, recipes and drinks, the lottery, TV
+  schedules, who's in space, countries, this day in history, facts, quotes, dad jokes, a quiz. `lookups.js` (her
+  server asks the public service and makes the sentence) and `public/find.js` (which sentence means which look-up).
+  None needs a key. `robot-doctor` tries each one and lists any that have stopped working.
+- **The news** (net): "any news", "AI news", "news about X". Google News' public feed, through `/api/news`. `public/day.js`.
+- **Morning rundown**: weather, today's reminders and Darkly's holdings, once, when she first sees him in the morning;
+  or "good morning" / "what's my day". `public/day.js`.
+- **Darkly's trader** (net, if linked): new trades and the day's result said out loud; "how did Darkly do today".
+  Read-only, from the agent's `/trading-data`. `darkly.js`.
+- **A game controller as a remote**: listen, stop, repeat, the time, volume, next/back, personalities, and walking the
+  stick figure. `public/pad.js`.
+- **Room watch**: "watch the room" ... "I'm back". `public/watch.js`.
+
 ## Light mode (stick figure)
 Say **"light mode"** (or "stick figure") and she becomes a stick-figure woman on a pure black screen, with a small face. She shows the same moods, talking, listening, thinking and gestures, with far less drawing: about 3 frames a second standing still and 12 while moving, against 30 for her full face. Everything else leaves the screen except the chat box and one tiny grey dot in the corner, which brings her buttons back (and hides them again). Her colour can be changed ("make the stick figure purple"). **"Face mode"** brings the face back. Settings > Look and screen has the switch, and one for letting her change to the stick figure by herself while the phone is hot.
 

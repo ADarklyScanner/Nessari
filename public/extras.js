@@ -48,6 +48,8 @@
     { name: "screen", description: "Turn your screen dark (pure black; you keep seeing, hearing and talking, it just saves the display and the battery) or bring your face back. Use when he says 'go dark', 'screen off', 'lights out', 'screen on', 'show your face'. Also switches how you look: 'light' = a simple stick figure of you on black (light mode, much less work for the phone), 'face' = your full face. With 'light' you can also give a colour for the figure.", input_schema: obj({ state: { type: "string", enum: ["dark", "on", "light", "face"] }, color: { type: "string", enum: ["white", "gray", "dim", "purple", "pink", "red", "orange", "yellow", "green", "cyan", "blue"] } }, ["state"]) },
     { name: "where_am_i", description: "Check the phone's location and tell which remembered place you're at or near (or that it's somewhere new).", input_schema: obj() },
     { name: "weather", description: "The real weather outside right now and the forecast for today and the next two days (needs internet). Leave place empty for where he lives.", input_schema: obj({ place: { type: "string", description: "A town, only if he asks about somewhere else" } }) },
+    { name: "find", description: "Look something up from a public service (needs internet). kind is one of: define, synonyms, money, crypto, stock, scores, quakes, joke, fact, quote, onthisday, holiday, sun, air, alerts, timein, recipe, drink, lottery, show, space, translate, country. query depends on the kind: a word; amount|from|to for money; a coin; a ticker or company; league or league|team for scores; a city for timein; a dish; a drink; powerball or mega; a show; text|language for translate; a country. Use it instead of guessing prices, scores, times or facts.", input_schema: obj({ kind: { type: "string" }, query: { type: "string" } }, ["kind"]) },
+    { name: "news", description: "Current news headlines (needs internet): leave topic empty for the front page, or give one (\"AI\", \"Reno\", a company, a team). Use it when he asks what's new, what's happening or for news, instead of saying you have no news feed. Returns titles and where they're from.", input_schema: obj({ topic: { type: "string" } }) },
     { name: "look_up", description: "Look something up on Wikipedia (needs internet): a person, place, thing or event. Use it when he asks about a fact you aren't sure of. Returns the article's summary.", input_schema: obj({ query: { type: "string" } }, ["query"]) }
   ];
   const NAMES = new Set(E.tools.map(t => t.name));
@@ -89,6 +91,8 @@
     if (name === "hum_back") return window.AudioSmarts ? await AudioSmarts.humBack(input.seconds || 6, input.instrument || "flute") : "FAILED: not loaded.";
     if (name === "remember_place") return await rememberPlace(input.name);
     if (name === "where_am_i") return await whereAmI();
+    if (name === "find") return window.Find ? await Find.tool(input) : "FAILED: not loaded.";
+    if (name === "news") return window.Day ? await Day.tool(input) : "FAILED: not loaded.";
     if (name === "weather" || name === "look_up") return window.Phone ? await Phone.tool(name, input) : "FAILED: not loaded.";
     return "Unknown tool " + name;
   };

@@ -125,6 +125,7 @@
       try {
         if (!A.status?.configured) { await refresh(); if (!A.status?.configured) { await nap(60000); continue; } }
         const r = await api("/api/darkly/next");
+        for (const n of r.news || []) await announce(n.text);
         for (const cmd of r.commands || []) {
           const out = await run(cmd);
           A.log.unshift({ at: Date.now(), what: cmd.actionId, outcome: out.declined ? "you said no" : out.ok ? "done" : out.error }); A.log = A.log.slice(0, 12);
@@ -134,6 +135,19 @@
       } catch { await sleep(8000); }
     }
   }
+  // Something the trader did, said in the room. She waits for a gap, doesn't interrupt herself, and says nothing
+  // while she's watching the room or it's her quiet hours. It isn't added to what her brains re-read.
+  async function announce(text) {
+    try {
+      if (!text || window.Watch?.on || settings.muted && document.hidden) return;
+      if (settings.night && typeof nightNow === "function" && nightNow()) return;
+      for (let i = 0; i < 40 && (talking || busy || listening && !window.Hearing?.active); i++) await sleep(1500);
+      const line = window.Agent.plain ? Agent.plain(text) : text;
+      transcriptLine("bot", line); logEvent("said", { text: line, brain: "none (Darkly's trader)" });
+      await speak(line); window.lastSpokeAt = Date.now();
+    } catch (e) { try { logEvent("error", { where: "darkly", detail: "couldn't say the trader's news: " + e.message }); } catch {} }
+  }
+  A.announce = announce;
   async function refresh() { try { A.status = await api("/api/darkly/status"); } catch {} render(); if (A.status?.configured) wakeUp?.(); return A.status; }
   A.refresh = refresh; A.run = run;
 
@@ -148,6 +162,12 @@
   };
   // one line for her brains, so they don't deny knowing it
   A.line = () => A.status?.configured ? `You're linked to Darkly Agent${nick() ? ` (he may also call it "${nick()}")` : ""}, his own assistant app that runs his trading, leads and schedules. When he says "ask Darkly ...", that is passed on for you and the answer comes back, and for a couple of minutes afterwards his replies go to it too. You can't call it yourself, and you don't know what it knows: if he wants something from it, tell him to say "ask Darkly" and then what he wants. It can ask you to do things, and you check with him first.` : "";
+  // "how did Darkly do today", "any trades today": the trader's own numbers, read straight off, no brain and no AI call
+  if (window.Quick) Quick.before.push(async (text, low) => {
+    if (!/^(?:how(?:'s| is| did| are) (?:darkly|the (?:auto ?)?trader|(?:my |the )?(?:trading|trades|stocks|portfolio|account))(?: do(?:ing)?| go(?:ing)?| look(?:ing)?)?(?: today)?|(?:any|what) trades(?: today)?|did (?:darkly|the trader) (?:trade|buy|sell)(?: anything)?(?: today)?|what did (?:darkly|the trader) (?:do|trade|buy|sell)(?: today)?|darkly'?s day|what(?:'s| is) (?:my|the) account at)$/.test(low)) return null;
+    if (!A.status?.configured) return "Darkly Agent isn't connected on this phone. Settings, Phone, Darkly Agent.";
+    try { return (await api("/api/darkly/trading")).day; } catch (e) { return "I couldn't get that from Darkly: " + e.message; }
+  });
   if (window.Quick) Quick.before.push(async (text, low) => {
     const name = `(?:the )?(?:dark ?l(?:y|ey|ee|ie)(?: agent)?|my agent|the agent${nick() ? "|" + nick().replace(/[^a-z0-9 ]/gi, "") : ""})`;
     if (new RegExp(`^(?:are you|you|is it|are we) (?:still )?(?:connected|linked|hooked up|talking|paired|synced)(?: up)? (?:to|with) ${name}\\b.*$`, "i").test(low)
@@ -237,6 +257,13 @@
     document.querySelector("#agentState").textContent = !s.configured ? "Not connected." : s.connected ? `Connected to ${s.host}. It has asked for ${s.asked} thing${s.asked === 1 ? "" : "s"} since she started.` : `Set up for ${s.host}, but not reachable right now${s.lastError ? ": " + s.lastError : "."}`;
     document.querySelector("#agentForm").hidden = !!s.configured; document.querySelector("#btnAgentOff").hidden = !s.configured;
     const list = document.querySelector("#agentAllow"); list.innerHTML = ""; list.hidden = !s.configured;
+    {                                                      // her saying what the trader did
+      const l = document.createElement("label"); l.className = "check";
+      l.innerHTML = `<span><b>Say what the trader does</b><small>When Darkly's auto-trader buys or sells, she says so, and after the market closes she gives the day's result in one line. She only reads its numbers; she can't trade. "How did Darkly do today" asks any time.</small></span><input type="checkbox">`;
+      const c = l.querySelector("input"); c.checked = s.trades !== false;
+      c.onchange = async () => { try { A.status = await api("/api/darkly/trades", { method: "POST", body: JSON.stringify({ on: c.checked }) }); } catch {} };
+      list.appendChild(l);
+    }
     for (const a of (s.actions || []).filter(a => a.effect === "write")) {
       const l = document.createElement("label"); l.className = "check";
       l.innerHTML = `<span><b></b><small></small></span><input type="checkbox">`;

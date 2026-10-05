@@ -2,6 +2,38 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-04 · v0.45 · Things she's for: look-ups, the news, a morning rundown, Darkly's trades, a controller
+You said you don't really chat, so you're looking for uses. You said yes to all four I listed, then asked for public look-ups too. All of it works without her brain, so it's quick and costs nothing.
+
+**Look-ups (needs internet).** Ask her directly:
+- Words: "define ephemeral", "another word for happy", "how do you spell rhythm", "how do you say good morning in Spanish".
+- Money: "how much is 100 dollars in euros", "what's bitcoin at", "what's Apple stock at", "how's the market doing".
+- Sport: "NFL scores", "did the Raiders win", "when do the 49ers play".
+- Here and now: "when is sunset", "how's the air quality", "any weather alerts", "any earthquakes", "what time is it in Tokyo", "when's the next holiday".
+- Food and TV: "recipe for chicken tacos" (then "tell me more" for the steps, or "save it" and she'll walk you through it step by step), "how do you make a margarita", "when is the next episode of Severance".
+- Odds and ends: "Powerball numbers", "who's in space", "what's the capital of Japan", "what happened on this day", "tell me a fact", "give me a quote", "tell me a dad joke", "quiz me" (she asks, you answer A to D).
+- "What can you look up" lists them. Her online brain can use every one too, so it should stop saying it has no way to check.
+- **Honest warning: none of these could be tried against the real services from where I build her.** I wrote them to the shape I know each service answers in and tested against stand-ins. Some will be wrong. So `robot-doctor` now tries every one and prints which don't work; send me that and I'll fix them. "Check your look-ups" says the same out loud.
+
+**The news.** "Any news", "any good AI news lately", "news about the Raiders", "what's happening with Nvidia". Four headlines and where each is from. (You asked her for AI news and she said she had no news feed. Now she does, and her online brain has it as a tool.)
+
+**Morning rundown.** The first time she sees you each morning she says the day: today's weather, what's on your reminders, and what Darkly is holding. Once a day, mornings only, not while she's watching the room. "Good morning", "what's my day" or "brief me" gives it any time. Settings > Phone has the switch.
+
+**Darkly's trader, said out loud.** When the auto-trader buys or sells, she says so ("Darkly bought 2 shares of NVDA at $131.07"), and a few minutes after the close she gives the day in one line: up or down, how many trades, what it's holding, the account. "How did Darkly do today" asks any time. She reads the same numbers page Darkly's own Stocks tab reads, every five minutes while the market is open: no AI call, nothing that costs, and it can only read. She can't place, change or cancel anything. It isn't said while she's watching the room, and the switch is in Settings > Phone > Darkly Agent.
+
+**A controller as her remote.** Pair a PlayStation controller with the phone and press a button:
+- ✕ listen to the next thing you say (twice quickly: always listening on or off). ○ stop a ringing timer, her talking, or listening. □ say that again. △ the time.
+- D-pad up and down: volume. D-pad right and left: next and back (the next step of a list she's walking you through, or the next song).
+- R1 and L1: the next or previous personality. Options: always listening on or off. Share: the stick figure does something. The left stick walks the stick figure.
+- A ringing timer buzzes the controller, if the phone lets a page do that.
+- Tested with a made-up controller in a browser. On your phone I don't know yet whether her app passes the buttons through (Chrome should). If ○ sends her app to the background instead of stopping her, tell me: that's the phone treating it as Back, and the fix is in her app.
+
+**Room watch.** It already logged movement, people and sounds with pictures ("watch the room", then "I'm back"). Two changes: my sound fix an hour ago had cut the watch off from sounds, which is put right; and a knock, doorbell, alarm or breaking glass now gets a picture taken.
+
+**From your doctor photo:**
+- "Cannot read properties of null (reading 'distance')": she could fail to answer at all when a face had been counted but not yet measured. Fixed.
+- "Before I forget... we still need that place fixed!": that was the small brain bringing up an old note-to-self it couldn't make sense of, and such notes stayed until crossed off, which only the online brain can do. Now they're brought up twice at most, hours apart, and the small brain says one once and lets it go.
+
 ## 2026-10-04 · v0.44 · No more dogs that aren't there, and no more battery talk
 You told me the two things: a random sound heard wrong, usually as a dog or music, and the battery level.
 - **Sounds.** A sound model listens to the room once a second, and she remarked on anything it was 30% sure of. That is how a chair scraping became a dog and a fan became music, and each kind could come up again every ten minutes. Now guesses under 45% are thrown away, a remark needs 60%, and a sound that goes on (an alarm, a phone ringing) has to be heard twice running. She only says something about a knock, a doorbell, an alarm, a phone ringing, glass breaking, crying, a sneeze, applause, a slam, thunder or a loud bang. A dog, a cat, music, singing, laughing, footsteps, doors, keys, whistling and coughing are noticed quietly and never remarked on. All sounds together share one small allowance of remarks.

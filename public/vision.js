@@ -602,7 +602,8 @@ async function initAudio() {
         // and a fan became music, several times an hour. Now: only sounds worth a remark, only when the model is
         // sure, and for sounds that go on (an alarm, a phone ringing) only once it has heard them twice running.
         const sure = c.score >= 0.6, oneOff = /knocked|doorbell|glass|sneezed|bang|slammed/.test(what);
-        if (SOUND_SAY.test(what) && sure && soundRun === (oneOff ? 1 : 2)) {
+        if (window.Watch?.on) { if (sure && soundRun === (oneOff ? 1 : 2)) react("sound-" + what, what, 1); }   // watching the room: every sound she's sure of is written down
+        else if (SOUND_SAY.test(what) && sure && soundRun === (oneOff ? 1 : 2)) {
           if (window.Mind) Mind.perceive("sound-" + what, what, { base, recoverMin: 30, source: "HEARD" }); else react("sound-" + what, what, 30);
         } else if (sure && soundRun === 2) window.Mind?.event("sound", what, { source: "HEARD", salience: 0.2 });   // noticed, not remarked on
       }
@@ -616,7 +617,7 @@ async function initAudio() {
 function describe() {
   if (!V.available) return `Vision isn't running: ${V.error || "starting up"}.`;
   if (!settings.track) return "Your camera eyes are off (Settings > Eyes follow movement).";
-  if (!V.faces) return `You see no faces right now.${V.gesture ? " A hand is showing: " + V.gesture : ""}`;
+  if (!V.faces || !V.main) return `You see no faces right now.${V.gesture ? " A hand is showing: " + V.gesture : ""}`;   // (a face counted but not measured yet is no face: this used to stop her answering at all)
   return `You see ${V.faces} face${V.faces > 1 ? "s" : ""}. The closest is ${V.main.distance}, ${rawX(V.main.x) < -0.3 ? "to your left" : rawX(V.main.x) > 0.3 ? "to your right" : "in front of you"}, `
     + `${V.expression}, ${V.lookingAtMe ? "looking right at you" : "looking away"}. `
     + `${V.gesture ? "Hand sign: " + V.gesture + ". " : ""}${V.fingers != null ? V.handsNow() + " " : ""}${V.posture ? "Body: " + V.posture + ". " : ""}Blinks counted so far: ${V.blinks}.`;
