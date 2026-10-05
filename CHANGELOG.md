@@ -2,6 +2,23 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-04 · v0.51 · Touching the figure, and gravity
+**Touch.** In light mode and in the colour bodies, a tap was still being read against her old face's layout, which is why almost anywhere came out as "ow, my eye". Each body now has its own touch map, and it follows the body: wherever she is standing, leaning or sitting, a finger lands on what it looks like it lands on.
+- Parts: eyes, nose (the dog), mouth, ears, aerial (the robots), top of the head, head, shoulders, arms, hands, chest, belly, legs, feet, tail (the dog).
+- A tap beside her is not a touch at all.
+- Petting is not poking: a slow stroke across her face is petting her head, not a finger in her eye.
+- Her body answers: a hand to the poked eye and a lean away; a high five for a tapped hand; the foot lifted; a look round at a tapped shoulder; a squirm for tickling; leaning in when petted; a wobble for the aerial; the dog goes after his tail.
+- A quick swipe across her is a shove: she staggers that way and catches herself.
+- Each has its own instant line, in that personality's manner ("High five. Fine.", "Off the foot.", "Hey. Don't shove.").
+- Touches between the status chips at the top now reach her (the chip row was catching them).
+
+**Gravity.** She now deals with the phone being tipped instead of talking about it.
+- A little tilt: she leans against it, arms a bit out. More: arms right out, feet apart. More still: she can't hold it, windmills her arms and shuffles downhill until she is against the side of the screen, one arm out to hold herself off it. Steeper: she sits down and slides. Level again: she walks back to the middle.
+- Her feet stay on the real floor on a slope, the downhill one lower.
+- A nudge sends her a step that way; a hard knock sits her down; shaken again and again, she gets dizzy.
+- Turned right over, she falls to the new floor flailing and lands on her bottom.
+- **She no longer says anything about being picked up, carried, shaken, tipped or stood back up** while her figure is showing. A phone in a hand never stays still, and that was most of what she said. As a face she may mention falling over, a few times an hour at most.
+
 ## 2026-10-04 · v0.50 · Her face is her avatar
 I got v0.49 wrong: you didn't want her face gone, you wanted it to be what "avatar" means for her, so one command works for all four.
 - **Two looks: light mode and avatar.** "Avatar mode" (or "face mode", same thing) shows each personality's own: **Nessari's full face**, and Gus, Sparky and Robot in their colour bodies. "Light mode" is the stick figure for all of them.

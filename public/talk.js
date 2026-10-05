@@ -404,7 +404,7 @@ OPEN: one thing worth asking him about next time, or none.)`;
   // instead: instantly, in her manner, for nothing. (With the big brain online she still answers them herself.)
   // Three ways of saying each: gruff (sharp, grumpy), soft (warm, eager), flat (literal, plain).
   const R = {
-    hurt:    { gruff: ["Ow. Seriously?", "Hey! Watch it.", "That was my face.", "Ow. Rude."], soft: ["Ow! Careful!", "Whoa! Easy!", "Eep! That hurt!"], flat: ["That was unnecessary.", "Impact noted.", "Please don't."] },
+    hurt:    { gruff: ["Ow. Seriously?", "Hey! Watch it.", "Ow. Rude."], soft: ["Ow! Careful!", "Whoa! Easy!", "Eep! That hurt!"], flat: ["That was unnecessary.", "Impact noted.", "Please don't."] },
     eye:     { gruff: ["That's my eye.", "Ow. My eye.", "Quit poking."], soft: ["Hey! My eye!", "Eep! Not the eye!"], flat: ["That was my eye.", "Please avoid the eyes."] },
     fell:    { gruff: ["Great. I'm on my side.", "A little help.", "And down I go."], soft: ["Oops! I fell over!", "Help! I'm down!"], flat: ["I have fallen over.", "Tipped over. A hand, please."] },
     upright: { gruff: ["About time.", "Thanks. I suppose."], soft: ["Thank you!", "Much better!"], flat: ["Upright again. Thank you."] },
@@ -412,6 +412,17 @@ OPEN: one thing worth asking him about next time, or none.)`;
     moved:   { gruff: ["Where are we going.", "I was comfortable.", "Put me down gently."], soft: ["Whee!", "Ooh, are we going somewhere?", "Up we go!"], flat: ["I'm being moved.", "New position noted."] },
     down:    { gruff: ["Finally.", "Solid ground."], soft: ["Landed!", "Here's nice!"], flat: ["Set down."] },
     touch:   { gruff: ["What.", "Yes?", "Hands."], soft: ["Hi!", "That tickles!", "Hello!"], flat: ["Yes?", "I felt that."] },
+    pet:     { gruff: ["Fine. That's nice.", "Don't stop.", "Hm. Acceptable.", "A little to the left."], soft: ["Aww!", "That's nice!", "More, more!", "Mmm, right there!"], flat: ["That is pleasant.", "Petting received.", "Continue."] },
+    tickle:  { gruff: ["Stop. That tickles.", "Quit it.", "I'm not laughing."], soft: ["Hee hee! Stop!", "That tickles!", "No fair!"], flat: ["That tickles. Apparently.", "Involuntary movement."] },
+    push:    { gruff: ["Hey. Don't shove.", "Whoa. I'm standing here.", "Do that again. I dare you."], soft: ["Whoa! Wobbly!", "Whee! Careful!", "Oof! Nearly went over!"], flat: ["Balance recovered.", "Please don't push."] },
+    hand:    { gruff: ["High five. Fine.", "There. Happy?"], soft: ["High five!", "Up top!", "Yes! Again!"], flat: ["High five completed.", "Hand contact noted."] },
+    foot:    { gruff: ["That's my foot.", "Off the foot."], soft: ["Hee! My foot!", "My toes!"], flat: ["That is my foot."] },
+    shoulder:{ gruff: ["What.", "Yes? I'm right here."], soft: ["Yes? Hi!", "You rang?"], flat: ["Yes?", "You have my attention."] },
+    head:    { gruff: ["Knock it off.", "Nobody's home.", "That's my head."], soft: ["Bonk!", "Hi up there!"], flat: ["That is my head."] },
+    belly:   { gruff: ["Oof. That's my stomach.", "Hands off the middle."], soft: ["Oof! My tummy!", "Hee! Poke!"], flat: ["That is my torso."] },
+    nose:    { gruff: ["Did you just boop me.", "Boop yourself."], soft: ["Boop!", "Hee! My nose!"], flat: ["Boop registered."] },
+    tail:    { gruff: ["Leave the tail.", "That's attached."], soft: ["My tail!", "Hey! That's my tail!"], flat: ["That is my tail."] },
+    aerial:  { gruff: ["Leave the aerial alone.", "That's attached, you know."], soft: ["Boing!", "My antenna!"], flat: ["That is my aerial."] },
     seen:    { gruff: ["Oh. You.", "There you are.", "Look who it is."], soft: ["Hi! You're here!", "There you are!"], flat: ["Hello.", "I see you."] },
     named:   { gruff: ["Oh. {name}.", "{name}. Hi."], soft: ["{name}! Hi!", "Hi, {name}!"], flat: ["Hello, {name}."] },
     left:    { gruff: ["Fine. Go.", "Bye, then."], soft: ["Bye! Come back!", "Aw, bye!"], flat: ["Goodbye."] },
@@ -430,7 +441,10 @@ OPEN: one thing worth asking him about next time, or none.)`;
     thunder: { gruff: ["Thunder."], soft: ["Ooh, thunder!"], flat: ["That was thunder."] },
     crying:  { gruff: ["Is someone crying?"], soft: ["Oh no, is someone crying?"], flat: ["I hear crying."] }
   };
-  const WHICH = [[/poked your (?:left |right )?eye|in the eye/, "eye"], [/sudden loud bang|^bang\b|^shout\b/, "loud"], [/impact|hard hit|dropped|free fall|slap|flick/, "hurt"], [/stood you back up/, "upright"], [/fell (?:over|flat)|\btip\b/, "fell"], [/upside/, "upside"],
+  const WHICH = [[/poked your (?:left |right )?eye|in the eye/, "eye"],
+    [/shoved you|pushed you down|flicked you upward/, "push"], [/tickling/, "tickle"], [/booped/, "nose"], [/your tail\b/, "tail"], [/your aerial\b/, "aerial"],
+    [/petting you|gently stroking|scratching your|rubbing your/, "pet"], [/(?:hand|paw)\b.*high five|tapped (?:you )?on your (?:left |right )?(?:hand|paw)/, "hand"],
+    [/on your (?:left |right )?(?:foot|leg)\b/, "foot"], [/on (?:the|your) (?:left |right )?(?:shoulder|arm|ear)\b/, "shoulder"], [/on the (?:top of the )?head\b/, "head"], [/on the (?:belly|chest)\b/, "belly"], [/on the nose\b/, "nose"], [/sudden loud bang|^bang\b|^shout\b/, "loud"], [/impact|hard hit|dropped|free fall|slap|flick/, "hurt"], [/stood you back up/, "upright"], [/fell (?:over|flat)|\btip\b/, "fell"], [/upside/, "upside"],
     [/set back down|putdown/, "down"], [/picked you up|shook you|\bshake\b|tilt|carried|moved somewhere|scene-new|being held/, "moved"], [/^(.+?) just came into view/, "named"], [/face just appeared|faces just appeared|face-arrive|face-count|you now see/, "seen"], [/walked away|face-left/, "left"],
     [/REALLY close|right up against|rushing right at|face-close|\bnear\b|loom/, "close"], [/went black|covered|peekaboo/, "covered"], [/lights just went off|^dark\b/, "dark"], [/lights just came on|^bright\b/, "bright"],
     [/knocked|doorbell/, "door"], [/phone is ringing/, "phone"], [/alarm or siren/, "alarm"], [/glass/, "glass"], [/sneezed/, "sneeze"], [/applause|clapped/, "clap"], [/thunder/, "thunder"], [/crying/, "crying"], [/bang|shouting|slammed|loud/, "loud"],

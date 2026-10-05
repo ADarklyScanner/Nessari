@@ -61,7 +61,7 @@
   };
   const INKY = "#15161a", CREAM = "#d9d3c5", AMBER = "#ffb23a";
   const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
-  let cv = null, ctx = null, W = 0, H = 0, dpr = 1, timer = null;
+  let cv = null, ctx = null, W = 0, H = 0, dpr = 1, timer = null, offX = 0, offY = 0;
 
   // ---------- what she is doing (fed by the hooks at the bottom) ----------
   const st = { mood: "calm", talking: false, listening: false, thinking: false, offline: false, kick: 0, lookX: 0, lookY: 0, lookUntil: 0 };
@@ -244,6 +244,23 @@
     if (gest) Object.assign(goal, gest.frames[gest.i][1]);
     // walked by hand (a controller's stick): she steps that way, and stays where she's left until she does something else
     if (steer && !gest) { const ph = Math.floor(performance.now() / 240) % 2; Object.assign(goal, { headX: Math.sign(steer), [ph ? "lfl" : "rfl"]: 0.45, la: ph ? 28 : 2, ra: ph ? 2 : 28 }); }
+    // Gravity. The phone is tipped, so her floor is a slope, and she deals with it instead of talking about it:
+    //   a little      she leans against it (below), arms a bit out
+    //   more          arms right out and swaying, feet apart, knees bent
+    //   more still    she can't hold it: windmilling arms, feet scrabbling, shuffling downhill
+    //   against the side of the screen: one arm out to hold herself off it
+    //   steeper yet   she sits down and slides
+    // Level again, she walks back to the middle.
+    const steep = Math.abs(tiltNow), dn = Math.sign(tiltNow);
+    if (!gest && !steer && fl.from === fl.to) {
+      const ph = Math.floor(performance.now() / (steep >= 26 ? 170 : 330)) % 2;
+      if (steep >= 38) Object.assign(goal, { squat: 0.78, la: 96 + (ph ? 22 : -8), ra: 96 + (ph ? -8 : 22), ll: 26, rl: 26, head: -dn * 9, mouth: atWall ? 0 : 0.7 });
+      else if (steep >= 16 && atWall) Object.assign(goal, { [dn > 0 ? "ra" : "la"]: 86, [dn > 0 ? "rf" : "lf"]: 0, [dn > 0 ? "la" : "ra"]: 48, lean: dn * 5, squat: 0.12, ll: 14, rl: 14 });
+      else if (steep >= 26) Object.assign(goal, { la: ph ? 152 : 58, ra: ph ? 58 : 152, [ph ? "lfl" : "rfl"]: 0.5, lean: -dn * 8, squat: 0.16, head: -dn * 6, mouth: 0.5 });
+      else if (steep >= 16) Object.assign(goal, { la: 74 + (ph ? 10 : -10), ra: 74 + (ph ? -10 : 10), ll: 17, rl: 17, squat: 0.1, lean: -dn * 3 });
+      else if (steep >= 9) Object.assign(goal, { la: 42, ra: 42, ll: 13, rl: 13 });
+      else if (offset) { const ph2 = Math.floor(performance.now() / 240) % 2; Object.assign(goal, { headX: -Math.sign(offset), [ph2 ? "lfl" : "rfl"]: 0.45, la: ph2 ? 28 : 2, ra: ph2 ? 2 : 28 }); }   // walking back
+    }
     goal.dx = (goal.dx || 0) + offset;
     // Her gaze drifts all the time. The figure follows it in half steps and at most once every four seconds,
     // so a wandering eye doesn't keep the whole figure redrawing.
@@ -258,9 +275,28 @@
     goal.eyeX = eyeGoal.x; goal.eyeY = eyeGoal.y;
     goal.tilt = tiltNow;                                    // she leans against the tilt of the phone, to stay upright
   }
-  let steer = 0, offset = 0;
+  let steer = 0, offset = 0, atWall = false;
   S.steer = x => { steer = Math.abs(x) < 0.25 ? 0 : clamp(x, -1, 1); if (steer) wake(500); };
   const endGest = () => { gest = null; for (const k of ["spin", "roll"]) cur[k] = ((cur[k] + 180) % 360 + 360) % 360 - 180; };   // (a full turn, or two, ends where it began)
+  // what her body does when it's touched (see S.touched). _l and _r are sides of the screen.
+  Object.assign(GEST, {
+    ow_l: [[0.1, { la: 55, lf: 150, lean: 7, hop: 0.3, head: 10, eyes: 1 }], [0.9, { la: 55, lf: 150, lean: 5, head: 10, eyes: 1 }], [0.3, {}]],
+    ow_r: [[0.1, { ra: 55, rf: 150, lean: -7, hop: 0.3, head: -10, eyes: 1 }], [0.9, { ra: 55, rf: 150, lean: -5, head: -10, eyes: 1 }], [0.3, {}]],
+    high_l: [[0.14, { la: 150, lf: 8 }], [0.1, { la: 158, lf: 0, hop: 0.2 }], [0.5, { la: 150, lf: 8 }], [0.25, {}]],
+    high_r: [[0.14, { ra: 150, rf: 8 }], [0.1, { ra: 158, rf: 0, hop: 0.2 }], [0.5, { ra: 150, rf: 8 }], [0.25, {}]],
+    foot_l: [[0.12, { lfl: 1.0, la: 70, ra: 55, lean: 5 }], [0.55, { lfl: 1.0, la: 62, ra: 62, lean: 5 }], [0.25, {}]],
+    foot_r: [[0.12, { rfl: 1.0, ra: 70, la: 55, lean: -5 }], [0.55, { rfl: 1.0, ra: 62, la: 62, lean: -5 }], [0.25, {}]],
+    shove_l: [[0.12, { lean: -13, la: 60, ra: 108, rfl: 0.6, dx: -0.7 }], [0.2, { lean: 7, la: 104, ra: 70, lfl: 0.45, dx: -1.2 }], [0.25, { lean: -3, la: 75, ra: 75, dx: -1.2 }], [0.6, { dx: 0 }]],
+    shove_r: [[0.12, { lean: 13, ra: 60, la: 108, lfl: 0.6, dx: 0.7 }], [0.2, { lean: -7, ra: 104, la: 70, rfl: 0.45, dx: 1.2 }], [0.25, { lean: 3, la: 75, ra: 75, dx: 1.2 }], [0.6, { dx: 0 }]],
+    squash: [[0.12, { squat: 0.5, la: 70, ra: 70, head: 8 }], [0.4, { squat: 0.5, la: 70, ra: 70, head: 8 }], [0.15, { hop: 0.4 }], [0.25, {}]],
+    petted: [[0.3, { head: 9, eyes: 1, squat: 0.06, lean: 2 }], ...rep(2, [0.4, { head: -6, eyes: 1, squat: 0.06, lean: -2 }], [0.4, { head: 9, eyes: 1, squat: 0.06, lean: 2 }]), [0.3, {}]],
+    tickled: [...rep(5, [0.1, { hop: 0.25, la: 35, lf: 125, ra: 35, rf: 125, head: 7, lean: 4 }], [0.1, { la: 35, lf: 125, ra: 35, rf: 125, head: -7, lean: -4 }]), [0.3, {}]],
+    // gravity: hitting the side of the screen, being knocked onto her bottom, being shaken silly
+    thud: [[0.08, { squat: 0.3, la: 120, ra: 120, head: 12, eyes: 1 }], [0.25, { squat: 0.2, la: 70, ra: 70, eyes: 1 }], [0.2, {}]],
+    knocked: [[0.12, { squat: 0.9, la: 130, ra: 130, lfl: 0.3, rfl: 0.3, head: -10, eyes: 1, mouth: 0.8 }], [0.7, { squat: 0.9, la: 62, ra: 62, ll: 24, rl: 24, head: 7, eyes: 1 }], [0.25, { squat: 0.9, la: 62, ra: 62, ll: 24, rl: 24, head: -7 }], [0.4, { squat: 0.4, la: 40, ra: 40 }], [0.3, {}]],
+    dizzy: [...rep(3, [0.32, { lean: 9, head: -11, la: 55, ra: 30, eyes: 1, lfl: 0.15 }], [0.32, { lean: -9, head: 11, la: 30, ra: 55, eyes: 1, rfl: 0.15 }]), [0.3, { squat: 0.15 }], [0.3, {}]],
+    boing: [[0.07, { head: 15 }], [0.08, { head: -13 }], [0.08, { head: 10 }], [0.08, { head: -7 }], [0.08, { head: 4 }], [0.2, {}]]
+  });
   S.gesture = name => {
     if (!S.on) return;
     const frames = GEST[name]; if (!frames) return;
@@ -275,6 +311,7 @@
     if (!cv) return;
     dpr = Math.min(3, window.devicePixelRatio || 1);       // hairlines want the screen's real pixels
     W = cv.clientWidth; H = cv.clientHeight;
+    try { const r = cv.getBoundingClientRect(); offX = r.left; offY = r.top; } catch {}
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   }
   const rad = d => d * Math.PI / 180;
@@ -285,7 +322,7 @@
   // already reads to know when she's been tipped over.
   const DOWN = [0, 90, 180, -90], ROT = [0, -90, 180, 90];   // where down points on screen (0 = bottom edge), and how far her drawing is turned for it
   const fl = { from: 0, to: 0, t0: 0, dur: 620 };
-  let tiltNow = 0, cand = -1, candSince = 0;
+  let tiltNow = 0, cand = -1, candSince = 0, flipped = false;
   const frameOf = i => {
     const side = i % 2 === 1, LW = side ? H : W, LH = side ? W : H;
     return { rot: ROT[i], LW, LH, gf: i === 0 ? 0.64 : i === 2 ? 0.9 : 0.93,           // (on the bottom edge she stands clear of her captions and the chat box)
@@ -295,7 +332,7 @@
   function floorNow(t) {
     const b = frameOf(fl.to); if (fl.from === fl.to) return b;
     const e = clamp((t - fl.t0) / fl.dur, 0, 1), k = e * e, a = frameOf(fl.from);          // she falls: slow, then fast
-    if (e >= 1) { fl.from = fl.to; S.gesture("land"); return b; }
+    if (e >= 1) { fl.from = fl.to; S.gesture(flipped ? "knocked" : "land"); flipped = false; return b; }
     return { rot: turnTo(a.rot, b.rot, k), LW: lerp(a.LW, b.LW, k), LH: lerp(a.LH, b.LH, k), gf: lerp(a.gf, b.gf, k), u: lerp(a.u, b.u, k) };
   }
   S.floor = () => ["bottom", "right", "top", "left"][fl.to];
@@ -304,7 +341,12 @@
     const off = typeof settings !== "undefined" && settings.lightTurn === false;
     let g = null; try { g = typeof grav !== "undefined" ? grav : null; } catch {}
     if (S.gravity) g = S.gravity;                          // (for testing without a phone)
-    try { if (typeof motion !== "undefined" && motion && g && Math.hypot(motion.x - g.x, motion.y - g.y, motion.z - g.z) > 6) S.jolt = true; } catch {}
+    try {
+      if (typeof motion !== "undefined" && motion && g) {
+        const jx = motion.x - g.x, big = Math.hypot(jx, motion.y - g.y, motion.z - g.z);
+        if (big > 6) { S.jolt = true; S.joltBig = Math.max(S.joltBig || 0, big); S.joltDir = fl.to === 0 && Math.abs(jx) > 2.5 ? -Math.sign(jx) : 0; }   // (she goes the way the phone was pushed out from under her)
+      }
+    } catch {}
     let want = fl.to, tilt = tiltNow;
     if (off || !g || (screen.orientation?.angle || 0) !== 0) { want = 0; tilt = 0; }       // (if the phone turns the page itself, the bottom of the page is already down)
     else {
@@ -321,7 +363,8 @@
       else if (t - candSince > 300 && fl.from === fl.to) {                                 // held, not a jolt
         fl.from = fl.to; fl.to = want; fl.t0 = t; cand = -1; tiltNow = 0;
         if (gest) endGest();
-        gest = { frames: [[fl.dur / 1000, { la: 125, ra: 125, ll: 24, rl: 24, hop: 0.5, head: -8 }]], i: 0, until: t + fl.dur, name: "fall" };
+        const q = fl.dur / 4000; flipped = Math.abs(fl.from - fl.to) === 2; offset = 0; atWall = false;
+        gest = { frames: [[q, { la: 150, ra: 70, ll: 26, rl: 8, hop: 0.5, head: -8, mouth: 0.8 }], [q, { la: 70, ra: 150, ll: 8, rl: 26, hop: 0.5, head: 8, mouth: 0.8 }], [q, { la: 150, ra: 70, ll: 26, rl: 8, hop: 0.5, head: -8, mouth: 0.8 }], [q, { la: 110, ra: 110, ll: 20, rl: 20, hop: 0.3, mouth: 0.8 }]], i: 0, until: t + fl.dur / 4, name: "fall" };
         wake(fl.dur + 900);
         try { logEvent("auto", { detail: "stick figure: the " + S.floor() + " edge is her floor now" }); } catch {}
       }
@@ -342,6 +385,11 @@
     const INK = ink(), THICK = Math.max(1, u * 0.04);      // hairlines
     ctx.strokeStyle = ctx.fillStyle = INK; ctx.lineWidth = THICK; ctx.lineCap = ctx.lineJoin = "round";
     const line = (...p) => { ctx.beginPath(); ctx.moveTo(p[0].x, p[0].y); for (let i = 1; i < p.length; i++) ctx.lineTo(p[i].x, p[i].y); ctx.stroke(); };
+    // Her touch map. As each part is drawn, where it ended up on the screen is noted (through whatever turn, lean,
+    // tilt or fall is in force), so a finger lands on what it looks like it lands on, wherever she is and however
+    // she's standing.
+    const parts = [], mark = (n, p, r) => { const m = ctx.getTransform(); parts.push({ n, x: (m.a * p.x + m.c * p.y + m.e) / dpr + offX, y: (m.b * p.x + m.d * p.y + m.f) / dpr + offY, r: r * Math.hypot(m.a, m.b) / dpr }); };
+    const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }), hers = sd => sd < 0 ? "right " : "left ";     // (her right is the left of the screen)
     // the colour body's parts: a steel limb, a joint, a box with rounded corners, and its light
     const GL = GLOW[who], glow = a => `rgba(${GL[0]},${GL[1]},${GL[2]},${a})`;
     const pen = () => { ctx.strokeStyle = ctx.fillStyle = INK; ctx.lineWidth = THICK; };
@@ -367,7 +415,10 @@
     }
     // feet: where they are on the floor (or in the air), then hips as high as her legs allow
     const LEG = u * 1.84, lift = cur.hop * u * 1.2 + bounce;
-    const feet = [-1, 1].map(side => ({ side, x: cx + side * u * (0.55 + 0.045 * (side < 0 ? cur.ll : cur.rl)), y: ground - lift - (side < 0 ? cur.lfl : cur.rfl) * u }));
+    // (On a slope her body is upright but the floor isn't: each foot is put down where the floor actually is under it,
+    // the downhill one lower, and her knees take up the difference.)
+    const slopeK = Math.abs(cur.tilt) > 0.3 ? Math.tan(rad(cur.tilt * 0.85)) : 0;
+    const feet = [-1, 1].map(side => { const x = cx + side * u * (0.55 + 0.045 * (side < 0 ? cur.ll : cur.rl)); return { side, x, y: ground + (x - cx) * slopeK - lift - (side < 0 ? cur.lfl : cur.rfl) * u }; });
     let hipY = ground - u * (4.4 - 3.1 * cur.squat) - lift;
     for (const ft of feet) { const dx = Math.abs(ft.x - (cx + ft.side * u * 0.55)), reach = Math.sqrt(Math.max(0, (LEG * 2 * 0.998) ** 2 - dx * dx)); hipY = Math.max(hipY, ft.y - reach - u * 0.75); }
     const hip = { x: cx, y: hipY };
@@ -382,6 +433,7 @@
       else if (AV) { limb(from, j, u * 0.44); limb(j, e, u * 0.38); joint(from, u * 0.4); joint(j, u * 0.27); }
       else line(from, j, e);
       if (kn === "robot") { ctx.beginPath(); ctx.rect(j.x - u * 0.11, j.y - u * 0.11, u * 0.22, u * 0.22); blank(); }   // (an elbow joint)
+      mark(hers(side) + "arm", mid(from, j), u * 0.55); mark(hers(side) + "arm", j, u * 0.55); mark(hers(side) + "arm", mid(j, e), u * 0.5);
       e.dx = Math.sin(a2); e.dy = Math.cos(a2); return e;                                  // (which way the forearm points, for what's in the hand)
     };
     const blank = () => { ctx.fillStyle = "#000"; ctx.fill(); ctx.stroke(); ctx.fillStyle = INK; };   // an outline nothing shows through
@@ -394,7 +446,11 @@
       ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.quadraticCurveTo(b.x - u * 1.1, b.y + u * 0.1, b.x + Math.sin(a) * u * 2.5, b.y - Math.cos(a) * u * 2.5); ctx.stroke();
     }
     // legs: hip to knee to ankle, the knee wherever it has to be for the foot to stay put; then the foot
-    if (AV) { const k = clamp(1 - lift / (u * 5), 0.35, 1); ctx.fillStyle = "rgba(70,84,110,0.3)"; ctx.beginPath(); ctx.ellipse(cx, ground + u * 0.12, u * 2.5 * k, u * 0.3 * k, 0, 0, TAU); ctx.fill(); ctx.fillStyle = INK; }   // its shadow on the floor
+    if (AV) {                                              // its shadow, on the floor (which stays where it is when she leans against a tilt)
+      const k = clamp(1 - lift / (u * 5), 0.35, 1);
+      ctx.save(); ctx.translate(cx, ground); ctx.rotate(rad(cur.tilt * 0.85));
+      ctx.fillStyle = "rgba(70,84,110,0.3)"; ctx.beginPath(); ctx.ellipse(0, u * 0.12, u * 2.5 * k, u * 0.3 * k, 0, 0, TAU); ctx.fill(); ctx.restore(); ctx.fillStyle = INK;
+    }
     if (DOG) {                                             // its tail: it wags while something is going on
       const going = st.talking || st.listening || !!gest || /happy|excited/.test(st.mood), a = rad(-58 + Math.sin(t / 75) * (going ? 24 : 6)), b = at(-u * 0.2, 0);
       const tip = { x: b.x + Math.sin(a) * u * 3.4, y: b.y - Math.cos(a) * u * 3.4 }, c = { x: b.x - u * 2.0, y: b.y + u * 0.5 };
@@ -410,6 +466,8 @@
       const out = (px * ft.side - py * 0.3) >= (-px * ft.side + py * 0.3) ? 1 : -1;       // knees go outward (and up, when sitting)
       const knee = { x: (h.x + ax) / 2 + px * bend * out, y: (h.y + ay) / 2 + py * bend * out };
       ank.push({ x: ax, y: ay }); tops.push(h);
+      mark(hers(ft.side) + "leg", mid(h, knee), u * 0.6); mark(hers(ft.side) + "leg", knee, u * 0.6); mark(hers(ft.side) + "leg", mid(knee, { x: ax, y: ay }), u * 0.55);
+      mark(hers(ft.side) + "foot", { x: ax + ft.side * u * 0.3, y: ay - u * 0.2 }, u * 0.75);
       const air = (ft.side < 0 ? cur.lfl : cur.rfl) > 0.12 || cur.hop > 0.3;   // off the floor: toes hang (not on a skateboard)
       if (DOG) {                                           // plated hind legs, a ring of light at the knee, a black paw with pale toes
         const off = air ? u * 0.12 : 0;
@@ -427,6 +485,8 @@
       } else line(h, knee, { x: ax, y: ay }, { x: ax + ft.side * u * (air ? 0.42 : 0.62), y: ay + (air ? u * 0.3 : 0) });
     }
     const top = u * (K.spine - 0.5);                       // how far up the spine the shoulders are
+    mark("belly", at(u * 0.8, 0), u * 1.3); mark("chest", at(u * 2.7, 0), u * 1.35);
+    if (who === "puppy") { mark("tail", at(u * 0.9, -u * 2.0), u * 0.8); mark("tail", at(u * 1.9, -u * 2.6), u * 0.7); }
     if (DOG) {                                             // haunches, a barrel of a body in plates, the pale chest plate with its light
       ctx.save(); ctx.translate(hip.x, hip.y); ctx.rotate(lean);
       const th = top + u * 0.5;
@@ -497,6 +557,7 @@
     if (kn !== "robot" && !AV) line(shL, shR);
     const lh = arm(shL, -1, cur.la, cur.lf, u * 2.1, u * 1.85);
     const rh = arm(shR, 1, cur.ra, cur.rf, u * 2.1, u * 1.85);
+    mark("right shoulder", shL, u * 0.5); mark("left shoulder", shR, u * 0.5); mark("right hand", lh, u * 0.55); mark("left hand", rh, u * 0.55);
     // fingers held up when counting
     if (shown > 0 && gest && gest.frames === GEST.count) {
       ctx.lineWidth = Math.max(0.8, u * 0.03);
@@ -535,6 +596,17 @@
       ctx.restore(); pen();
     } else if (AV) joint(neck, u * 0.42);
     ctx.save(); ctx.translate(head.x, head.y); ctx.rotate(tilt);
+    {
+      const bot = AV && !DOG, wide = bot ? 1.25 : 1.1;      // (a robot's head is a wide box with its face on a screen)
+      mark("head", { x: 0, y: 0 }, hr * wide); mark("top of your head", { x: 0, y: -hr * 0.72 }, hr * 0.5);
+      for (const sd of [-1, 1]) {
+        mark(hers(sd) + "eye", { x: sd * hr * (bot ? 0.52 : 0.42), y: -hr * 0.14 }, hr * 0.27);
+        if (who === "puppy" || bot || kn === "robot") mark(hers(sd) + "ear", { x: sd * hr * (who === "puppy" ? 1.3 : bot ? 1.25 : 1.0), y: who === "puppy" ? hr * 0.1 : 0 }, hr * 0.4);
+      }
+      if (who === "puppy") mark("nose", { x: 0, y: hr * 0.24 }, hr * 0.2);
+      mark("mouth", { x: 0, y: hr * (who === "puppy" ? 0.62 : 0.42) }, hr * 0.22);
+      if (bot || kn === "robot") mark("aerial", { x: 0, y: -hr * 1.45 }, hr * 0.42);
+    }
     if (DOG) {                                             // a dog's head in plates: dark ears that hang, amber eyes, a dark muzzle, a black nose
       const m = st.mood, gx = cur.headX * hr * 0.2, gy = cur.eyeY * hr * 0.08, ox = (cur.eyeX - cur.headX * 0.5) * hr * 0.09;
       const flop = clamp(cur.hop * 0.9 + (m === "excited" ? 0.25 : 0) + (st.listening ? 0.25 : 0), 0, 1);
@@ -716,6 +788,7 @@
     // "no brain" only when there truly is none to answer with (her server has stopped, or there's neither an offline
     // brain nor a reachable online one). It used to show whenever her last line came from the offline brain, which,
     // since her own remarks come from it, was nearly always.
+    S.parts = parts;
     let none = false; try { none = typeof status !== "undefined" && !status.local && !(status.online && (status.hasKey || status.geminiKeyCount > 0)); } catch {}
     if (none) { ctx.globalAlpha = 0.6; ctx.fillText("no brain", LW / 2, Math.min(LH - u * 0.4, ground + u * 1.3)); ctx.globalAlpha = 1; }
   }
@@ -783,15 +856,49 @@
     const busy = !(typeof settings !== "undefined" && settings.lightBusy === false);
     return KINDS[kindName()].pace * (hot() ? 40000 + Math.random() * 50000 : !busy ? 18000 + Math.random() * 34000 : warm() ? 6000 + Math.random() * 9000 : 2500 + Math.random() * 5500);
   };
-  // a tap on her: she reacts
-  if (typeof document !== "undefined") document.addEventListener("pointerdown", e => {
-    if (!S.on || !S.at || fl.from !== fl.to || e.target.closest?.("button, input, textarea, select, a, #panel, #agentCard")) return;
-    if (Math.abs(e.clientX - S.at.x) > S.at.w || Math.abs(e.clientY - S.at.y) > S.at.h) return;
-    if (gest && !gest.idle) return;
-    const how = { oldman: ["grumble", "startle", "shrug", "shake"], puppy: ["giggle", "twirl", "chase_tail", "cheer", "wave"], robot: ["startle", "wave", "nod", "robot_dance"] }[kindName()] || ["giggle", "startle", "twirl", "wave", "shrug"];
-    S.gesture(how[Math.floor(Math.random() * how.length)]); if (gest) gest.idle = true;
-  }, true);
-  let joltAt = 0;
+  // ---------- being touched ----------
+  // What a finger is on. Small things first (an eye, the nose, a hand), then limbs, then the head and the trunk.
+  // Nothing under the finger: null, and the touch isn't for her.
+  const TIERS = [["left eye", "right eye", "nose", "aerial", "mouth"], ["left hand", "right hand", "left foot", "right foot", "tail", "left ear", "right ear"],
+    ["left shoulder", "right shoulder"], ["left arm", "right arm", "left leg", "right leg"], ["top of your head"], ["head"], ["chest", "belly"]];
+  S.zoneAt = (x, y) => {
+    const P = S.parts; if (!S.on || !P || !P.length) return null;
+    for (let i = 0; i < TIERS.length; i++) {               // (within a kind, whichever is nearest: a stick figure's shoulders are a finger's width apart)
+      let best = null, by = Infinity; const slop = i === 0 ? 2 : i === 1 ? 5 : 9;
+      for (const p of P) if (TIERS[i].includes(p.n)) { const d = Math.hypot(x - p.x, y - p.y); if (d <= p.r + slop && d - p.r < by) { by = d - p.r; best = p.n; } }
+      if (best) return best;
+    }
+    return null;
+  };
+  // What her body does. A poke in the eye: a hand goes to it and she leans away. A hand tapped: a high five. A foot:
+  // she lifts it. A shoulder: she looks round. Petted: she leans into it. Tickled: she squirms. Pushed: she staggers
+  // that way and catches herself. Each personality does the in-between ones its own way.
+  const SOFT = { woman: "giggle", oldman: "grumble", puppy: "pant", robot: "nod" };
+  S.touched = (kind, zone, extra = "") => {
+    if (!S.on || !zone || fl.from !== fl.to) return;
+    const scr = /^right /.test(zone) ? "l" : /^left /.test(zone) ? "r" : "", k = kindName(), part = zone.replace(/^(?:left|right) /, "");
+    let g = "";
+    if (kind === "hold") return;
+    if (kind === "swipe") g = extra === "left" ? "shove_l" : extra === "right" ? "shove_r" : extra === "up" ? "startle" : "squash";
+    else if (kind === "slap") g = Math.random() < 0.5 ? "shove_l" : "shove_r";
+    else if (kind === "tickle" || ((kind === "scratch" || kind === "rub") && /belly|chest|foot/.test(part))) g = k === "oldman" ? "grumble" : "tickled";
+    else if (/stroke|rub|scratch/.test(kind)) g = part === "tail" ? "chase_tail" : "petted";
+    else if (/squish|stretch|boop/.test(kind)) g = SOFT[k];
+    else if (part === "eye") g = "ow_" + scr;
+    else if (part === "nose" || part === "mouth") g = k === "puppy" ? "giggle" : "shake";
+    else if (part === "aerial") g = "boing";
+    else if (part === "hand") g = "high_" + scr;
+    else if (part === "foot" || part === "leg") g = "foot_" + scr;
+    else if (part === "shoulder" || part === "arm" || part === "ear") g = scr === "l" ? "look_left" : "look_right";
+    else if (part === "tail") g = "chase_tail";
+    else if (part === "belly") g = k === "oldman" ? "grumble" : "tickled";
+    else if (/head/.test(part)) g = kind === "double_tap" ? "boing" : "nod";
+    else g = "startle";
+    if (!GEST[g]) g = "startle";
+    S.gesture(g); if (gest) gest.idle = true;
+    return g;
+  };
+  let joltAt = 0, joltN = 0;
   function frame() {
     const t = performance.now();
     if (document.hidden || window.Dark?.on) return next(1500);   // nobody can see her: draw nothing
@@ -800,7 +907,18 @@
     if (gest && gest.idle && (st.talking || st.thinking)) endGest();      // she drops what she was doing when there's something to say
     if (steer && gest && gest.idle) endGest();                             // being walked somewhere: she stops what she was doing
     if (steer && !gest && !falling) { const f0 = frameOf(fl.to), lim = Math.max(0, f0.LW / (2 * f0.u) - 1.8); offset = clamp(offset + steer * 0.2, -lim, lim); activeUntil = Math.max(activeUntil, t + 300); lastBusy = t; }
+    else if (!falling && !steer && Math.abs(tiltNow) >= 16) {                          // downhill she goes
+      if (gest && gest.idle) endGest();
+      const f0 = frameOf(fl.to), lim = Math.max(0, f0.LW / (2 * f0.u) - 1.8), a = Math.abs(tiltNow), was = atWall;
+      offset = clamp(offset + Math.sign(tiltNow) * (a >= 38 ? 0.5 : a >= 26 ? 0.2 : 0.045), -lim, lim);
+      atWall = Math.abs(offset) >= lim - 0.01 && Math.sign(offset) === Math.sign(tiltNow);
+      if (atWall && !was && a >= 26 && !gest) { S.gesture("thud"); if (gest) gest.idle = true; }
+      if (!atWall) activeUntil = Math.max(activeUntil, t + 300);
+      lastBusy = t;
+    }
     else if (gest && offset) offset = Math.abs(offset) < 0.05 ? 0 : offset * 0.7;     // (her own pastimes happen in the middle, where their props are)
+    else if (offset && !steer && !falling) { offset = Math.abs(offset) < 0.14 ? 0 : offset - Math.sign(offset) * 0.14; activeUntil = Math.max(activeUntil, t + 300); lastBusy = t; }   // level again: back to the middle, a step at a time
+    if (Math.abs(tiltNow) < 16) atWall = false;
     if (gest && t >= gest.until) { if (++gest.i >= gest.frames.length) endGest(); else gest.until = t + gest.frames[gest.i][0] * 1000 * (gest.slow || 1); }
     // Left standing, she finds something to do: a few seconds' pause, then the next thing. A warm phone gets longer
     // pauses; a hot one only the small things, and rarely.
@@ -810,8 +928,14 @@
       S.idle("", hot());
     }
     // the phone got a knock or a shake: she loses her footing for a moment
-    if (S.jolt && t - joltAt > 6000 && (!gest || gest.idle) && !falling) { joltAt = t; S.gesture("stumble"); if (gest) gest.idle = true; }
-    S.jolt = false;
+    // (a nudge sends her a step that way; a hard one sits her down; shaken again and again, she's dizzy)
+    if (S.jolt && t - joltAt > 1400 && (!gest || gest.idle) && !falling) {
+      joltN = t - joltAt < 5000 ? joltN + 1 : 1; joltAt = t;
+      S.gesture(S.joltBig > 15 ? "knocked" : joltN >= 3 ? "dizzy" : S.joltDir < 0 ? "shove_l" : S.joltDir > 0 ? "shove_r" : "stumble");
+      if (joltN >= 3) joltN = 0;
+      if (gest) gest.idle = true;
+    }
+    S.jolt = false; S.joltBig = 0;
     if (t >= blinkNext) { blinkAt = t; blinkNext = t + 2200 + Math.random() * 3800; wake(260); }
     target();
     let moving = false;
@@ -922,6 +1046,7 @@
     S.idle(ASKED.find(([re]) => re.test(m[1]))[1]); return said;
   }); };
   let started = false;
+  S.shaken = () => { S.jolt = true; S.joltBig = Math.max(S.joltBig || 0, 8); wake(600); };
   S.refresh = () => { try { if (started && !autoOn) S.show(S.wanted(), "someone else now"); } catch {} wake(700); };   // (someone else now: draw them, in their own look)
   const start = () => {
     if (!hook()) return setTimeout(start, 200);

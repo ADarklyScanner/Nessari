@@ -253,6 +253,11 @@ There are two looks: light mode (a stick figure) and the avatar. Each personalit
 
 The three bodies are drawn flat (2D) on the same skeleton as the stick figures, so they stand, walk, gesture and keep themselves busy the same way; the robots' faces are on their screens and change with their mood. Say **"avatar mode"** ("face mode" and "colour mode" mean the same) or **"light mode"**, or tick Settings › **Light mode**. Switching personality changes the look at once. When the phone is hot, whoever is on drops to the stick figure and gets their avatar back once it has cooled.
 
+## Touching her figure, and gravity
+In light mode and in a colour body, each figure has a touch map that follows it as it moves: eyes, nose, ears, aerial, head, shoulders, arms, hands, chest, belly, legs, feet, tail. A tap beside her isn't a touch. Petting (a slow stroke) and poking (a tap) are told apart, and her body answers each: a hand to a poked eye, a high five, a lifted foot, a look round at a tapped shoulder, a squirm when tickled, leaning in when petted. A quick swipe across her is a shove, and she staggers.
+
+She also deals with the phone being tipped: she leans, braces, loses her footing and slides to the low side, sits and slides when it's steep, and walks back when it's level. A knock sends her a step; a hard one sits her down. She says nothing about being picked up or moved while her figure is showing.
+
 ## Light mode (stick figure)
 Say **"light mode"** (or "stick figure") and she becomes a stick-figure woman on a pure black screen, with a small face. She shows the same moods, talking, listening, thinking and gestures, with far less drawing: about 3 frames a second standing still and 12 while moving, against 30 for her full face. Everything else leaves the screen except the chat box and one tiny grey dot in the corner, which brings her buttons back (and hides them again). Her colour can be changed ("make the stick figure purple"). **"Face mode"** brings the face back. Settings > Look and screen has the switch, and one for letting her change to the stick figure by herself while the phone is hot.
 

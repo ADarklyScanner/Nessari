@@ -898,7 +898,11 @@
   }
 
   // Zones are named from HER point of view: the eye on your left is her right eye.
+  // While the figure is up (light mode, or a colour body) it's the figure that's being touched, not this face:
+  // stick.js says what's under the finger, or null when the finger isn't on it at all.
+  const figure = () => !!window.Stick?.on;
   function zoneAt(x, y) {
+    if (figure()) return window.Stick.zoneAt(x, y);
     const hz = window.Hands?.hit?.(x, y); if (hz) return hz;
     const fx = (x - CX) / U, fy = (y - CY) / U, her = fx < 0 ? "right" : "left";
     if (Math.hypot(Math.abs(fx) - 0.42, fy + 0.12) < 0.33) return her + " eye";
@@ -925,7 +929,7 @@
         rev: 0, lastDx: 0, lastDy: 0, ang: 0, lastA: null, minX: e.clientX, maxX: e.clientX, minY: e.clientY, maxY: e.clientY,
         pinch0: null, pinch1: null, live: null };
       gest.timer = setTimeout(() => {
-        if (gest && gest.maxP === 1 && gest.dist < 25) { gest.held = true; react("hold"); Face.onTouch?.("hold", zoneAt(gest.x, gest.y)); }
+        if (gest && gest.maxP === 1 && gest.dist < 25) { gest.held = true; const z = zoneAt(gest.x, gest.y); if (!figure()) react("hold"); Face.onTouch?.("hold", z || "screen"); }
       }, 650);
     }
     gest.maxP = Math.max(gest.maxP, ptrs.size);
@@ -951,7 +955,11 @@
     lookAtScreen(e.clientX, e.clientY, 800);
     // live feedback while the finger is still moving
     const live = Math.abs(gest.ang) > Math.PI * 1.6 ? "rub" : gest.rev >= 5 ? "scratch" : gest.dist > 90 ? "stroke" : null;
-    if (live && gest.live !== live) { gest.live = live; react(zoneAt(gest.x, gest.y) === "chin" && live === "scratch" ? "chin" : live); }
+    if (live && gest.live !== live) {
+      gest.live = live;
+      if (figure()) { const z = zoneAt(gest.x, gest.y) || zoneAt(e.clientX, e.clientY); if (z && live !== "stroke") window.Stick.touched(live, z); }   // (a stroke may still turn out to be a push)
+      else react(zoneAt(gest.x, gest.y) === "chin" && live === "scratch" ? "chin" : live);
+    }
     if (gest.live && trans) trans.until = nowMs() + 500;
   });
   const end = e => {
@@ -988,6 +996,18 @@
     }
     else kind = "stroke";
     if (kind !== "tap" && kind !== "double_tap") taps = [];
+    if (figure()) {
+      const across = kind === "swipe" && /all the way/.test(extra);
+      // (a finger that started beside her and ran onto her still touched her: the first part of her it crossed)
+      let z = zone; if (!z) for (let i = 0; i < g2.path.length && !z; i += 3) z = zoneAt(g2.path[i][0], g2.path[i][1]);
+      if (across || !z) { if (across) Face.onTouch?.("swipe", "screen", extra); return; }       // not on her: nothing felt
+      if (/stroke|rub|scratch/.test(kind) && /eye|nose|mouth/.test(z)) z = "head";              // petting her face is petting her head
+      if (kind === "tap" && z === "nose") { kind = "boop"; window.Abilities?.sfx("boop"); }
+      if (kind === "slap") window.Abilities?.sfx("rimshot");
+      window.Stick.touched(kind, z, extra);
+      Face.onTouch?.(kind, z, extra);
+      return;
+    }
 
     // the visual reaction depends on where, too
     let visual = kind;

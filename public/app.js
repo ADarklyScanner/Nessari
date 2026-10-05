@@ -2138,7 +2138,17 @@ function idleTick() {
 
 // ---- things happening to her ----
 const cooldown = {};
+// Being picked up, carried, tilted, shaken, tipped over and stood back up is something her body deals with
+// (stick.js: she braces, slides, staggers, falls), not something she announces. A phone in a hand never stays
+// still, and she was remarking on it all day. With her figure up she says nothing about any of it; as a face she
+// may mention falling over or being stood up, a few times an hour at most.
+const BODY_DEALS = /^(?:shake|tip|untip|caught)$/;
 function react(key, what, minutes = 2, important = false) {
+  if (BODY_DEALS.test(key)) {
+    if (key === "shake" || key === "caught") { window.Stick?.shaken?.(); return; }
+    if (window.Stick?.on) return;
+    minutes = Math.max(minutes, 20); important = false;
+  }
   if (window.Mind) return Mind.perceive(key, what, { minutes, important });
   if (!settings.react) return;
   if (settings.night && nightNow() && !important) return;
@@ -2214,6 +2224,22 @@ const TOUCH_VERB = {
   stretch: z => `he's stretching your face apart with two fingers`,
   boop: z => z === "nose" ? "he just booped you on the nose" : `he two-finger booped your ${z}`
 };
+// The same, when it's her whole figure that's touched (light mode, or a colour body) and not just a face.
+function bodyTouch(kind, zone, extra) {
+  const z = figureOf() === "puppy" ? zone.replace(/hand/, "paw") : zone, on = /shoulder|head|nose|belly|chest/.test(z) ? "on the" : "your";
+  const where = on === "on the" ? `on the ${z.replace(/^top of your head$/, "top of the head")}` : `your ${z}`;
+  if (kind === "swipe") return extra === "left" || extra === "right" ? `he shoved you to the ${extra}, and you staggered and caught your balance` : extra === "down" ? "he pushed you down by the " + z.replace(/^top of your /, "") : "he flicked you upward";
+  if (kind === "slap") return "he just slapped you with his whole hand and you staggered";
+  if (kind === "tickle" || ((kind === "scratch" || kind === "rub") && /belly|chest|foot/.test(z))) return `he's tickling your ${z.replace(/^top of your /, "")}`;
+  if (kind === "stroke" || kind === "rub" || kind === "scratch") return `he's petting you, gently ${kind === "scratch" ? "scratching" : kind === "rub" ? "rubbing" : "stroking"} ${z === "top of your head" ? "the top of your head" : "your " + z}`;
+  if (kind === "boop") return z === "nose" ? "he just booped you on the nose" : `he two-finger booped your ${z}`;
+  if (kind === "squish") return `he pinched your ${z.replace(/^top of your /, "")}`;
+  if (kind === "stretch") return `he's pulling at your ${z.replace(/^top of your /, "")}`;
+  if (kind === "hold") return `he's pressing and holding his finger on your ${z.replace(/^top of your /, "")}`;
+  if (/eye/.test(z)) return `he poked your ${z}`;
+  if (/hand|paw/.test(z)) return `he tapped your ${z}, like a high five`;
+  return `he ${kind === "double_tap" ? "tapped twice" : "tapped you"} ${kind === "double_tap" ? where.replace(/^your /, "on your ") : where.replace(/^your /, "on your ")}`;
+}
 const recentTouches = [];
 let lastTouchTalk = 0;
 if (window.Face) Face.onTouch = (kind, zone = "face", extra = "") => {
@@ -2222,11 +2248,12 @@ if (window.Face) Face.onTouch = (kind, zone = "face", extra = "") => {
   if (talking && /mouth/.test(zone) && (kind === "tap" || kind === "hold" || kind === "double_tap") && window.shush?.("a finger on your mouth")) return;   // shush
   if (kind === "hold" && settings.listen === "push" && !listening && !busy) { Abilities.sfx("beep"); startListening(); return; }   // press and hold = talk
   if (kind === "swipe" && /all the way/.test(extra)) { Tricks.cyclePersona(extra.startsWith("left") ? -1 : 1); return; }
+  if (zone === "screen") return;                           // (the finger wasn't on her)
   const felt = window.Mind ? Mind.touch(kind, zone) : null;      // irritation/amusement accumulate and fade; repeats escalate
   if (!settings.react) return;
   const same = recentTouches.filter(x => x.kind === kind).length;
   const streak = same >= 3 ? ` That's the ${same}${same === 3 ? "rd" : "th"} time in the last minute.` : "";
-  const desc = (TOUCH_VERB[kind] || (z => `he touched your ${z}`))(zone, extra);
+  const desc = window.Stick?.on ? bodyTouch(kind, zone, extra) : (TOUCH_VERB[kind] || (z => `he touched your ${z}`))(zone, extra);
   const base = { slap: 0.95, tickle: 0.7, scratch: 0.6, stroke: 0.55, boop: 0.6, tap: /eye/.test(zone) ? 0.8 : 0.5, double_tap: 0.55, hold: 0.45, squish: 0.6, stretch: 0.55, rub: 0.5, swipe: 0.35 }[kind] ?? 0.5;
   if (window.Mind) Mind.perceive(`touch-${kind}-${zone}`, `${desc}.${streak}`, { base, recoverMin: 3, source: "FELT" });
   else if (canSpeakUp()) speakUp(`(system: ${desc}.${streak} React out loud in character, one short sentence.)`, `touched: ${kind} ${zone}`);

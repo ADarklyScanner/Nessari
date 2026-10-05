@@ -203,3 +203,6 @@ body.stick #whoBtn{background:#070707;border-color:#262626}
 body.stick #whoPop{background:#060606;border-color:#262626;color:#bdbdbd}
 body.stick .who-row.now .who-pick{border-color:#2e2e2e;background:#0d0d0d}
 body.typing #whoBtn,body.panel-open #whoBtn,body.panel-open #whoPop{display:none}
+/* the row of status chips is as wide as the screen but mostly empty: a touch between the chips goes through to her */
+#chips{pointer-events:none}
+#chips .chip{pointer-events:auto}
