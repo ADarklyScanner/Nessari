@@ -14,6 +14,9 @@
   // warm: she quietly eases off before the phone gets hot, instead of running flat out until it is.
   const SLOW = { normal: 1, warm: 2, saver: 4, critical: 8 };
 
+  // How often her face is drawn: less when the phone is warm, and least while her eyes are resting (nobody is looking).
+  P.applyFps = () => { try { const f = P.base >= 4 ? 15 : P.base >= 2 ? 20 : 30; window.Face?.fps?.(window.Eyes?.resting ? 10 : f); } catch {} };
+
   // ---------------- power level ----------------
   const drain = [];                                    // [time, level] while discharging
   function powerTick() {
@@ -36,7 +39,7 @@
       const quiet = level === "warm" || (P.level === "warm" && level === "normal");     // easing off a little isn't worth an announcement
       if (hotNow && SLOW[level] < SLOW.saver) P.coolSince = now();                      // just came back down: warm-ups wait a while after this
       P.level = level; P.base = SLOW[level]; P.why = why;
-      try { window.Face?.fps?.(P.base >= 4 ? 15 : P.base >= 2 ? 20 : 30); } catch {}
+      P.applyFps();
       try { if (temp != null || thermal) window.Stick?.auto(P.base >= 4 && /hot/.test(why)); } catch {}   // hot: the stick figure takes over from the full face
       // She never talks about it. Heat is her business to manage, not his to hear about: she eases off, switches
       // to the stick figure when it's bad, and writes it in the log. (She used to announce it, and it became the
@@ -105,7 +108,8 @@
     say(s.online && (s.hasKey || s.geminiKeyCount > 0), "online brain: reachable", !s.online ? "online brain: no internet (fine, the offline brain covers it)" : "online brain: no key");
     say(s.hearing === "ready" || s.hearing === "slow", "offline hearing: installed", "offline hearing: NOT installed (run robot-hearing-setup)");
     say(typeof voices !== "undefined" && voices.length > 0, `voice: ${typeof voices !== "undefined" && voices.some(v => v.localService) ? "works offline" : "available"}`, "voice: no voices found in the browser (she'll use the phone's own voice)");
-    say(!!(typeof camStream !== "undefined" && camStream), "camera: on", "camera: off");
+    if (window.Eyes?.resting) ok.push("camera: resting while nobody is about (it opens when it's needed)");
+    else say(!!(typeof camStream !== "undefined" && camStream), "camera: on", "camera: off");
     say(V?.available, `vision: running (${V?.engineInfo?.().mode === "worker" ? "in the background" : "on the page"}${V?.frameMs ? ", " + V.frameMs + " ms a look" : ""})`, "vision: NOT running" + (V?.error ? ` (${V.error})` : ""));
     say(V?.hearing, "sound recognition: running", "sound recognition: not running");
     say(!!window.AR, "marker tags: ready", "marker tags: reader didn't load");

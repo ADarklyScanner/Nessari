@@ -235,6 +235,26 @@ async function powerSavingOff() {
   if (cappedCool(st.cap)) return `FAILED: The battery saver reads off, but the phone is still holding its processor to ${st.cap.lowest} percent with no heat warning, so a power-saving setting of Samsung's is still on. By hand: Settings, Battery, Power saving, off. And search Settings for Performance profile: Standard.`;
   return st.cap.lowest != null && st.cap.lowest < 90 ? `Battery saver is off. The processor is still held to ${st.cap.lowest} percent, and that part is heat.` : `Battery saver is off${st.cap.lowest != null ? ", and the processor is back to full speed" : ""}.`;
 }
+// ---- what is using the processor, on the whole phone ----
+// Asked by her page at telling moments (her eyes open for a while; her eyes resting for a while), so her log holds a
+// before and an after for the camera's driver, which was the busiest thing on his phone. Percent of one core.
+// Only when her phone controls are already connected: this is never worth reconnecting for.
+const NAMES = [[/libllama-server\.so/, "her brain"], [/libwhisper-server\.so/, "her hearing"], [/llama-server/, "her brain (in Termux)"], [/whisper-server/, "her hearing (in Termux)"], [/camera\.provider/, "the camera's driver"], [/^cameraserver/, "Android's camera service"], [/^com\.darkly\.nessari$/, "her app"],
+  [/^com\.google\.android\.webview/, "her page (drawing and eyes)"], [/audio\.service|^audioserver/, "sound"], [/^com\.termux$|^node$/, "Termux (her server)"], [/^system_server/, "Android itself"], [/surfaceflinger/, "the screen's compositor"]];
+export async function busiest() {
+  if (!serial || task?.state === "running") return null;
+  const o = (await shell("top -b -q -n 2 -d 2 -m 10 -o %CPU,ARGS -s 1", 15000)).out || "";
+  const seen = new Map();
+  for (const line of o.split("\n")) {
+    const m = line.trim().match(/^(\d+(?:\.\d+)?)\s+(\S+)/); if (!m) continue;
+    const raw = m[2].replace(/:.*/, ""), name = (NAMES.find(n => n[0].test(raw)) || [0, raw.slice(0, 40)])[1];
+    seen.set(name, Math.round(+m[1]));                    // (the second reading of each replaces the first, which top fills with averages since boot)
+  }
+  const top = [...seen].filter(x => x[1] >= 5 && !/^top$/.test(x[0])).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const cap = await processorCap().catch(() => null);
+  return { top, camera: seen.get("the camera's driver") || 0, temp: cap?.temp ?? null, heat: cap?.heat ?? null, caps: cap?.all || [] };
+}
+
 // ---- power saving that comes on by itself ----
 // The phone's power saving had been switched on for a long time without anyone noticing: it doesn't bite while the
 // phone is charging, which is nearly always, so her brain was fast on the charger and at half speed off it, and it

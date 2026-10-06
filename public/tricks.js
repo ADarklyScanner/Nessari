@@ -466,8 +466,8 @@
   }
   // What color is in the middle of her view right now?
   async function ensureVideo() {
-    if (videoEl()) return true;
-    try { await camOn(); } catch { return false; }
+    if (camStream && videoEl()) return true;
+    try { await camReady(); } catch { return false; }             // (her eyes may have been resting: the camera opens, and gets a moment to settle)
     for (let i = 0; i < 30 && !videoEl(); i++) await sleep(100);
     return !!videoEl();
   }
@@ -779,7 +779,7 @@
     if (name === "what_color") { await ensureVideo(); const c = colorNow(); return c ? `Mostly ${c.name} (${Math.round(c.share * 100)}% of the middle of your view).` : "FAILED: camera isn't on."; }
     if (name === "scan_code") {
       if (!detector) return "FAILED: this browser can't read codes.";
-      if (!camStream) { try { await camOn(); } catch { return "FAILED: no camera."; } }
+      try { await camSharp(); } catch { return "FAILED: no camera."; }      // (a code needs the sharp picture)
       for (let i = 0; i < 10; i++) { const r = await scanOnce(); if (r.length) { bump("codes"); return r.map(c => `${c.format}: ${c.rawValue}`).join("\n"); } await sleep(500); }
       return "No code found.";
     }

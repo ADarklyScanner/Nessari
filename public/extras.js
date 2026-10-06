@@ -100,7 +100,7 @@
 
   // ---- reading text offline (tesseract on the phone, through her server) ----
   async function readText() {
-    try { await camOn(); } catch { return "FAILED: no camera."; }
+    try { await camSharp(); } catch { return "FAILED: no camera."; }      // (small print needs the sharp picture)
     const v = $("#cam"); for (let i = 0; i < 20 && !v.videoWidth; i++) await sleep(100);
     if (!v.videoWidth) return "FAILED: camera gave no picture.";
     const c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext("2d").drawImage(v, 0, 0);

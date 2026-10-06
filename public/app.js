@@ -9,7 +9,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /* ================= settings ================= */
 const DEFAULTS = { brain: "auto", listen: "push", wake: "", voice: "", rate: 1.05, pitch: 1.1, facing: "user", tipStop: true,
-  auto: "normal", chatter: "offline", hearing: "auto", faces: true, tags: true, nfc: false, autoPhoto: false, offListen: true, lockCard: true, hands: true, attend: "name", morning: true, watchAlarm: "off", announce: false, bright: null, lightIdle: true, lightBusy: true, lightTurn: true, agentAllow: {}, rundownAt: "", rundownOnMorning: true, light: false, autoLight: true, lightColor: "white", lightUi: false, react: true, night: true, autoMove: false, track: true, ears: true, qr: true, vision: true, eyeMode: "motion", muted: false, voiceStyle: "normal", selfTalk: false, quietUntil: 0 };
+  auto: "normal", chatter: "offline", hearing: "auto", faces: true, tags: true, nfc: false, autoPhoto: false, offListen: true, lockCard: true, hands: true, restEyes: true, attend: "name", morning: true, watchAlarm: "off", announce: false, bright: null, lightIdle: true, lightBusy: true, lightTurn: true, agentAllow: {}, rundownAt: "", rundownOnMorning: true, light: false, autoLight: true, lightColor: "white", lightUi: false, react: true, night: true, autoMove: false, track: true, ears: true, qr: true, vision: true, eyeMode: "motion", muted: false, voiceStyle: "normal", selfTalk: false, quietUntil: 0 };
 const hadSettings = localStorage.getItem("robot-settings") !== null;
 let settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("robot-settings") || "{}") };
 if (!hadSettings && window.NessariApp) settings.listen = "always";
@@ -913,7 +913,7 @@ async function uploadMedia(blob, kind, label) {
   return j.shown;
 }
 async function takePhoto(label = "") {
-  await camOn(); const v = $("#cam");
+  await camSharp(); const v = $("#cam");
   for (let i = 0; i < 20 && !v.videoWidth; i++) await sleep(100);
   if (!v.videoWidth) return "FAILED: camera gave no picture.";
   const c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight;
@@ -926,6 +926,7 @@ let recording = false;
 async function recordMedia(kind, seconds, label) {
   if (recording) return "FAILED: already recording.";
   const secs = clamp(+seconds || 10, 1, kind === "voice" ? 120 : 60);
+  if (kind === "video") { try { await camSharp(secs * 1000 + 10000); } catch {} }      // (before the recording starts: it keeps the picture it began with)
   recording = true; window.Tricks?.earsStop(); stopListening(true);
   let mic = null;
   try {
@@ -1065,7 +1066,7 @@ function sensorReport(full = false) {
     tipped ? "You are TIPPED OVER" : orient && pose && pose !== "unknown" ? `Pose: ${pose === "flat" ? "lying flat (resting)" : pose}` : "",
     light != null ? `The room is ${light < 3 ? "dark" : light < 40 ? "dim" : "lit"}` : "",
     `On your screen: ${lookNow()}`,
-    `Camera ${camStream ? "on" : "off"}`,
+    `Camera ${camStream ? "on" : Eyes.resting ? "resting, since nobody is about (it opens the moment it is needed)" : "off"}`,
     `Internet ${status.online ? "yes" : "no"}`,
     `Time ${new Date().toLocaleString()}`
   ].filter(Boolean).join("\n");
@@ -1075,33 +1076,165 @@ function sensorReport(full = false) {
     orient ? `Compass ${f(orient.compass)}°, tilt front/back ${f(orient.tiltFrontBack)}°, side ${f(orient.tiltSide)}°${tipped ? " — TIPPED OVER" : ""}, pose: ${pose === "flat" ? "lying flat (resting)" : pose}` : "Orientation unknown",
     motion ? `Accel x${f(motion.x)} y${f(motion.y)} z${f(motion.z)}` : "",
     light != null ? `Light ${f(light)} lux` : "",
-    `Camera ${camStream ? "on" : "off"}`,
+    `Camera ${camStream ? "on" : Eyes.resting ? "resting, since nobody is about (it opens the moment it is needed)" : "off"}`,
     `Internet ${status.online ? "yes" : "no"}`,
     `Time ${new Date().toLocaleString()}`
   ].filter(Boolean).join("\n");
 }
 
 /* ================= camera ================= */
-let camStream = null;
-async function camOn() {
+// Heat. On his phone the busiest thing of all was the camera's own driver: more than a whole processor core, for
+// as long as her eyes were open, whether or not anyone was there. Two things are done about it.
+//   Small by default. Her eyes work on small pictures (480 wide for faces, 64 for movement), so the camera is opened
+//     at 640x480, a third of the pixels it used to deliver. A photo, text to read or "look at this" gets a sharp
+//     picture for the moment it needs one (camSharp), and the camera goes back to small 20 seconds later.
+//   Resting her eyes. Nobody about for a while: the camera is switched off, and she takes a look every so often
+//     instead (Eyes, below).
+let camStream = null, camOpening = null, camWide = false, camSharpUntil = 0, camSettleUntil = 0, camAskedAt = 0, camSaid = "";
+function camWant(wide) {
+  const which = settings.cameraId ? { deviceId: { exact: settings.cameraId } } : { facingMode: settings.facing };
+  return wide ? { ...which, width: { ideal: 1280 }, frameRate: { ideal: 15 } }       // 15 frames a second is more than her eyes use; 30 was heat for nothing
+    : { ...which, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 15 } };
+}
+// quiet: her own look while her eyes are resting. Anything else is something that needs the camera, and wakes her.
+async function camOn(quiet) {
+  if (!quiet) camAskedAt = Date.now();
   if (camStream) return camStream;
-  const video = settings.cameraId ? { deviceId: { exact: settings.cameraId }, width: { ideal: 1280 }, frameRate: { ideal: 15 } } : { facingMode: settings.facing, width: { ideal: 1280 }, frameRate: { ideal: 15 } };   // 15 frames a second is more than her eyes use; 30 was heat for nothing
-  try { camStream = await navigator.mediaDevices.getUserMedia({ video, audio: false }); }
-  catch (e) { if (!settings.cameraId) throw e; settings.cameraId = ""; return camOn(); }   // that camera's gone: fall back
+  if (!camOpening) camOpening = camOpen().finally(() => { camOpening = null; });
+  return camOpening;
+}
+async function camOpen() {
+  const wide = Date.now() < camSharpUntil;
+  let st;
+  try { st = await navigator.mediaDevices.getUserMedia({ video: camWant(wide), audio: false }); }
+  catch (e) { if (!settings.cameraId) throw e; settings.cameraId = ""; st = await navigator.mediaDevices.getUserMedia({ video: camWant(wide), audio: false }); }   // that camera's gone: fall back
+  camStream = st; camWide = wide;
+  camSettleUntil = Date.now() + 2000;                    // its first frames brighten and darken as it finds its exposure: not movement
   // which way is this camera facing? (mirroring for eye-tracking depends on it)
-  const f = camStream.getVideoTracks()[0]?.getSettings?.().facingMode;
-  if (f === "user" || f === "environment") settings.facing = f;
+  const track = camStream.getVideoTracks()[0], mine = camStream, got = track?.getSettings?.() || {};
+  if (got.facingMode === "user" || got.facingMode === "environment") settings.facing = got.facingMode;
+  const size = got.width ? `${got.width}x${got.height}${got.frameRate ? ` at ${Math.round(got.frameRate)} a second` : ""}` : "";
+  if (size && size !== camSaid) { camSaid = size; logEvent("auto", { where: "eyes", detail: `camera opened at ${size}${wide ? " (sharp, for a photo or reading)" : ""}` }); }
   // if Android takes the camera away (another app, a glitch), take it back
-  const track = camStream.getVideoTracks()[0], mine = camStream;
   if (track) track.onended = () => { if (camStream !== mine) return; camStream = null; logEvent("error", { where: "camera", detail: "camera stopped by itself; restarting it" });
-    setTimeout(() => { if (!camStream && settings.track) camOn().catch(() => {}); }, 2000); };
+    setTimeout(() => { if (!camStream && settings.track && !Eyes.resting && !document.hidden) camOn(true).catch(() => {}); }, 2000); };
   $("#cam").srcObject = camStream; await $("#cam").play().catch(() => {});
   $("#btnCam").textContent = "Camera off";
+  for (const pc of Object.values(lives)) { try { pc.getSenders().find(x => x.track?.kind === "video")?.replaceTrack(track); } catch {} }   // anyone watching live follows along
   return camStream;
 }
 function camOff() { camStream?.getTracks().forEach(t => t.stop()); camStream = null; $("#btnCam").textContent = "Camera on"; }
+// The camera on and past its first second or two (for anything that reads one frame: a colour, a face to remember).
+async function camReady() { await camOn(); while (Date.now() < camSettleUntil) await sleep(100); return camStream; }
+// A sharp picture, for the next little while: the camera is opened again at full size if it isn't already.
+// (Not in the middle of a recording, which holds the picture it started with.)
+async function camSharp(ms = 20000) {
+  camAskedAt = Date.now(); camSharpUntil = Math.max(camSharpUntil, Date.now() + ms);
+  if (camStream && (camWide || recording)) return camStream;
+  if (camOpening) { try { await camOpening; } catch {} if (camStream && camWide) return camStream; }
+  camOff(); await camOn();
+  const v = $("#cam"); for (let i = 0; i < 20 && !v.videoWidth; i++) await sleep(100);
+  await sleep(900);                                      // a moment to find its exposure, or the photo is dark
+  return camStream;
+}
+
+// ---- resting her eyes ----
+// Nobody about (no face, nothing moving, nothing said to her, no touch) for a few minutes: the camera goes off and
+// she takes a look every so often instead, a few seconds each, long enough to see a face or someone moving. A
+// touch, a word for her, her own talking, or anything that asks for the camera opens her eyes at once. Speech she
+// can hear gets a look straight away, so "he was looking at me when he said it" still works by the time the
+// sentence has been worked out. The hotter the phone, the sooner she rests and the further apart the looks.
+// What it costs: someone who walks up without a sound can go unnoticed until her next look.
+const Eyes = window.Eyes = { resting: false, peeking: false, peekFrom: 0, since: 0, looks: 0, hidden: false };
+let eyesAboutAt = Date.now(), eyesTouchAt = 0, eyesNextLook = 0, eyesLookEnd = 0, eyesLookOver = 0, eyesBigMoveAt = 0, eyesHiddenFor = 0, eyesHeardSeen = 0;
+addEventListener("pointerdown", () => { eyesTouchAt = Date.now(); }, true);
+const eyesHot = () => (window.Power?.base || 1) >= 4, eyesWarm = () => (window.Power?.base || 1) >= 2;
+// Why her eyes should be open right now ("" = nobody about).
+function eyesWanted(t) {
+  const within = (x, ms) => x && t - x < ms;
+  if (settings.restEyes === false) return "resting is switched off";
+  if (talking || busy) return "she is talking or thinking";
+  if (recording) return "recording";
+  if (Object.keys(lives).length) return "someone is watching live";
+  if (window.Watch?.on) return "watching the room";
+  if ((settings.eyeMode || "motion") !== "motion") return "following a light or a colour";
+  if (t < camSharpUntil || within(camAskedAt, 20000)) return "something asked for the camera";
+  if (within(eyesTouchAt, 60000)) return "a touch";
+  if (within(hearState.lastForMeAt, 90000)) return "something said to her";
+  if (within(window.lastSpokeAt, 60000)) return "she spoke";
+  if (within(window.Vision?.sawAt, 20000)) return "a face or a hand";
+  if (within(eyesBigMoveAt, 15000)) return "something moving";
+  return "";
+}
+// The screen is the other warm thing she runs. With her eyes resting nobody is looking at it, so in her own app
+// the backlight goes down with them and her face is drawn less often; both come back the moment her eyes open.
+function eyesDim(on) {
+  try { window.Power?.applyFps?.(); } catch {}
+  if (!window.NessariNative || window.Dark?.on) return;
+  try { NessariNative.brightness(on ? Math.min(0.12, (settings.bright || 100) / 100) : settings.bright ? settings.bright / 100 : -1); } catch {}
+}
+function eyesTick() {
+  const t = Date.now();
+  if (!settings.track) { if (Eyes.resting) { Eyes.resting = Eyes.peeking = false; eyesDim(false); } return; }
+  // Her page isn't on the screen: she can't look anyway (every loop that reads the camera stops), so it is closed.
+  if (document.hidden) {
+    if (camStream && ++eyesHiddenFor > 20 && !recording && !Object.keys(lives).length) { camOff(); Eyes.hidden = true; }
+    return;
+  }
+  eyesHiddenFor = 0;
+  if (Eyes.hidden) { Eyes.hidden = false; if (!Eyes.resting && trackTimer) camOn(true).catch(() => {}); }
+  if (!trackTimer) return;                               // her eyes never started (no permission yet)
+  // back to a small picture once nothing needs a sharp one
+  if (camStream && camWide && t > camSharpUntil && !recording && !camOpening) { camOff(); camOn(true).catch(() => {}); return; }
+  const why = eyesWanted(t);
+  if (why) {
+    eyesAboutAt = t;
+    if (Eyes.resting) {
+      const mins = Math.round((t - Eyes.since) / 60000);
+      logEvent("auto", { where: "eyes", detail: `eyes open again after ${mins < 1 ? "under a minute" : mins + " min"} of rest (${Eyes.looks} look${Eyes.looks === 1 ? "" : "s"}): ${why}` });
+      Eyes.resting = Eyes.peeking = false; eyesDim(false);
+      if (!camStream) camOn(true).catch(() => {});
+    }
+    return;
+  }
+  if (!Eyes.resting) {
+    const after = eyesHot() ? 45000 : eyesWarm() ? 90000 : 180000;
+    if (camStream && t - eyesAboutAt > after) {
+      Eyes.resting = true; Eyes.peeking = false; Eyes.since = t; Eyes.looks = 0; eyesNextLook = t + eyesGap(); eyesLookOver = t;
+      camOff(); eyesDim(true);
+      logEvent("auto", { where: "eyes", detail: `resting her eyes: nobody about for ${Math.round(after / 1000)}s. Camera off${window.NessariNative ? ", screen dimmed" : ""}, a look every ${Math.round(eyesGap() / 1000)}s at first, less often the longer nobody comes${eyesHot() ? " (the phone is hot)" : eyesWarm() ? " (the phone is warm)" : ""}` });
+    }
+    return;
+  }
+  // resting. Speech she can hear right now gets a look at once (not more often than every 12 seconds: a TV talks all evening).
+  const hearing = !!(window.Hearing?.active && /^(?:hearing|working)$/.test(Hearing.state)) || (hearState.lastHeardAt > eyesHeardSeen);
+  eyesHeardSeen = hearState.lastHeardAt;
+  if (Eyes.peeking) {
+    if (hearing) eyesLookEnd = Math.max(eyesLookEnd, t + 3000);                 // (kept open while the sentence is still being said or worked out)
+    if (t >= eyesLookEnd || t - Eyes.peekFrom >= 30000) { Eyes.peeking = false; eyesLookOver = t; eyesNextLook = t + eyesGap(); camOff(); }
+    return;
+  }
+  if (t >= eyesNextLook || (hearing && t - eyesLookOver > 12000)) {
+    Eyes.peeking = true; Eyes.peekFrom = t; Eyes.looks++; eyesLookEnd = t + (eyesHot() ? 6500 : 5000);
+    camOn(true).catch(() => { Eyes.peeking = false; eyesNextLook = Date.now() + eyesGap(); });
+  }
+}
+// How long between looks: close together at first (he may be back in a minute), further apart the longer nobody
+// comes, and half as often again when the phone is hot.
+const eyesGap = () => { const rested = Date.now() - Eyes.since; return (rested < 5 * 60000 ? 25000 : rested < 30 * 60000 ? 40000 : 60000) * (eyesHot() ? 1.5 : 1); };
+// So there is a before and an after to compare: once her eyes have been open, or resting, for 40 seconds, her server
+// is asked what is using the processor (through her phone controls) and writes it in her log. Each at most every half hour.
+let eyesSteady = 0, eyesSteadyAs = "", eyesMeasured = {};
+function eyesMeasure() {
+  const as = document.hidden || Eyes.peeking || camOpening ? "" : Eyes.resting ? "her eyes resting, camera off" : camStream && !camWide ? `her eyes open, camera ${camSaid}` : "";
+  if (as !== eyesSteadyAs) { eyesSteadyAs = as; eyesSteady = 0; return; }
+  if (!as || ++eyesSteady !== 40 || Date.now() - (eyesMeasured[as] || 0) < 30 * 60000) return;
+  eyesMeasured[as] = Date.now();
+  fetch("/api/phone/busiest", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ note: as }) }).catch(() => {});
+}
+setInterval(() => { try { eyesTick(); eyesMeasure(); } catch (e) { console.error(e); } }, 1000);
 async function snapshot() {
-  await camOn(); const v = $("#cam");
+  await camSharp(); const v = $("#cam");
   for (let i = 0; i < 20 && !v.videoWidth; i++) await sleep(100);
   if (!v.videoWidth) throw new Error("camera gave no picture");
   const w = 768, h = Math.round(v.videoHeight * w / v.videoWidth);
@@ -2645,6 +2778,7 @@ function trackTick() {
   if (document.hidden || !camStream) return;
   if (trackVid.srcObject !== camStream) { trackVid.srcObject = camStream; trackVid.play().catch(() => {}); prevFrame = null; return; }
   if (trackVid.readyState < 2) return;
+  if (Date.now() < camSettleUntil) { prevFrame = null; return; }      // just opened: its picture is still finding its brightness
   // Hot, low on battery or the brain at work: take every slow-th turn only.
   const slow = window.Power?.slow || 1; if (slow > 1 && trackN++ % slow) return;
   // The camera is paced down to 4 frames a second at rest (vision.js) while this runs 10 times a second: a frame
@@ -2680,6 +2814,7 @@ function trackTick() {
     }
     const frac = n / gray.length;
     window.lastMotion = { frac, t: performance.now() };
+    if (frac > 0.03 && frac < 0.5) eyesBigMoveAt = Date.now();      // enough of the picture to be a person, not a flicker (what keeps resting eyes open: see Eyes)
     try { window.Watch?.motion(frac); } catch {}             // watching the room: movement gets written down (watch.js)
     // ignore tiny noise, and whole-picture changes (lights flicking, the robot itself moving)
     if (frac > 0.006 && frac < 0.5) {
@@ -2950,7 +3085,7 @@ function renderStatus() {
     [HOST + " lets her use", `microphone: ${perms.mic}${perms.micFail ? " (but opening it was refused)" : ""} · camera: ${perms.cam}${perms.camFail ? " (but opening it was refused)" : ""}`],
     ["Screen", window.Dark ? Dark.status() : "?"],
     ["Her app", inApp ? (() => { const i = NessariNative.info(); return `version ${i.version} · speech service: ${(NessariNative.recognizer || i.recognizer || "not used yet").split("/")[0]} · voice: ${i.voice} · ${i.unrestricted ? "allowed to run with the screen off" : "Android may pause her with the screen off (Settings > Phone and app)"}`; })() : "not in use (this is a browser). robot-app in Termux installs it"],
-    ["Heat", (() => { const t = hw?.battery?.temperature, w = status.brainWork; return (t != null ? `battery ${t.toFixed(0)}°C` : "temperature unknown") + ` · senses at ${window.Power ? "1/" + Power.slow : "?"} speed${window.Power?.why ? " (" + Power.why + ")" : ""} · eyes: ${window.Vision?.mode || "off"}` + (w ? ` · brain worked ${w.seconds}s of the last ${w.minutes} min (${w.warms} read-aheads, ${w.answers} answers)` : ""); })()],
+    ["Heat", (() => { const t = hw?.battery?.temperature, w = status.brainWork; return (t != null ? `battery ${t.toFixed(0)}°C` : "temperature unknown") + ` · senses at ${window.Power ? "1/" + Power.slow : "?"} speed${window.Power?.why ? " (" + Power.why + ")" : ""} · eyes: ${Eyes.resting ? `resting for ${Math.round((Date.now() - Eyes.since) / 60000)} min (${Eyes.looks} looks)` : (window.Vision?.mode || "off") + (camStream ? `, camera ${camSaid}` : ", camera off")}` + (w ? ` · brain worked ${w.seconds}s of the last ${w.minutes} min (${w.warms} read-aheads, ${w.answers} answers)` : ""); })()],
     ["Brain's processor share", status.cores ? `cores ${status.cores.allowed} (${status.cores.fastAllowed} of this phone's ${status.cores.fast} fast cores) while her page is showing` : "?"],
     ["Brain mode", settings.brain],
     ["Body", link.connected ? link.kind + (link.hello ? " ✓" : " (silent)") : "not connected"],
@@ -3080,7 +3215,7 @@ function onSettingChange(key) {
   if (key === "hands") window.Hands?.show(settings.hands);
   if (key === "lockCard") settings.lockCard ? window.Dark?.startCard() : window.Dark?.stopCard();
   if (key === "hearing") { stopListening(); window.Hearing?.stop(); if (settings.listen === "always") setTimeout(startListening, 400); }
-  if (key === "facing" && camStream) { camOff(); camOn().catch(() => {}); }
+  if (key === "facing" && camStream) { camOff(); camOn(true).catch(() => {}); }
   if (key === "ears") { if (settings.ears) Tricks.earsStart(); else if (!window.Hearing?.active) Tricks.earsStop(); }
   if (key === "track") { if (settings.track) startTracking(); else { stopTracking(); camOff(); } }
   refreshChips();
@@ -3093,7 +3228,7 @@ bindSetting("#setLightColor", "lightColor"); bindSetting("#setLightIdle", "light
 for (const id of ["#setRate", "#setPitch"]) { const el = $(id), b = el.closest("label").querySelector("b"), base = b.textContent, show = () => { b.textContent = `${base}: ${(+el.value).toFixed(2)}`; }; el.addEventListener("input", show); show(); } bindSetting("#setLockCard", "lockCard"); bindSetting("#setAutoPhoto", "autoPhoto"); bindSetting("#setListen", "listen"); bindSetting("#setWake", "wake");
 bindSetting("#setVoice", "voice"); bindSetting("#setRate", "rate", Number); bindSetting("#setPitch", "pitch", Number);
 bindSetting("#setFacing", "facing"); bindSetting("#setTipStop", "tipStop");
-bindSetting("#setTrack", "track"); bindSetting("#setVision", "vision"); bindSetting("#setEars", "ears"); bindSetting("#setQr", "qr");
+bindSetting("#setTrack", "track"); bindSetting("#setRestEyes", "restEyes"); bindSetting("#setVision", "vision"); bindSetting("#setEars", "ears"); bindSetting("#setQr", "qr");
 bindSetting("#setAuto", "auto"); bindSetting("#setReact", "react"); bindSetting("#setNight", "night"); bindSetting("#setAutoMove", "autoMove");
 $("#btnTestHearing").onclick = async () => { $("#btnTestHearing").disabled = true; $("#panel").hidden = true; document.body.classList.remove("panel-open"); try { await hearingTest(); } finally { $("#btnTestHearing").disabled = false; } };
 $("#btnFull").onclick = () => document.documentElement.requestFullscreen?.().catch(() => {});

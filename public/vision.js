@@ -111,7 +111,7 @@ V.embedTexts = async texts => {
 };
 V.engineInfo = () => engine ? { mode: engine.mode, have: engine.have, hearing: !!engine.audio, frameMs: V.frameMs } : { mode: "none", error: V.error };
 
-function video() { const v = window.trackVid; return v && v.readyState >= 2 ? v : null; }
+function video() { const v = window.trackVid; return v && v.readyState >= 2 && (typeof camStream === "undefined" || camStream) ? v : null; }   // (camera off, her eyes resting: the last frame is still in there, and isn't worth reading again)
 
 // How hard to look. Studying an empty room nine times a second, around the clock, was most of what her eyes
 // cost (and a good share of the heat). So:
@@ -133,7 +133,7 @@ function attention() {
 // The camera itself is paced to match: a camera streaming flat out is warm work even when nobody looks at the frames.
 let camRate = 0, camFor = null;
 function camPace(mode) {
-  let want = mode === "full" ? 15 : mode === "calm" ? 8 : 4;
+  let want = mode === "full" || window.Eyes?.peeking ? 15 : mode === "calm" ? 8 : 4;      // (a look while her eyes rest is short: it gets the frames to see with)
   // Hot, low, or the brain at work: the camera itself slows too, not just how often she looks at its frames.
   const Pw = window.Power; if (Pw) { if (Pw.base >= 4) want = Math.min(want, 4); else if (Pw.slow > 1) want = Math.min(want, 8); }
   const track = typeof camStream !== "undefined" && camStream ? camStream.getVideoTracks()[0] : null;
@@ -146,10 +146,11 @@ async function loop() {
   // Hot or low on battery: look less often. But not while someone is in front of her and the phone is merely warm:
   // on a phone that is warm all day, that made her lose his face between every look.
   let slow = window.Power?.slow || 1; if (slow === 2 && Date.now() - faceAt < 4000) slow = 1;
+  const peek = !!window.Eyes?.peeking; if (peek) slow = 1;      // resting eyes taking a look: a few seconds to find a face, so no dawdling
   if (slow > 1 && loopN++ % slow) return;
   const mode = V.mode = attention();
   camPace(mode);
-  if (Date.now() - lastLook < (mode === "full" ? 0 : mode === "calm" ? 300 : 950)) return;
+  if (Date.now() - lastLook < (mode === "full" ? 0 : mode === "calm" || peek ? 300 : 950)) return;
   const v = video(); if (!v || v.currentTime === lastVideoTime) return;
   lastVideoTime = v.currentTime; tick++; lookGap = lastLook ? Math.min(4000, Date.now() - lastLook) : 400; lastLook = Date.now();
   const busyPhone = slowMs > 70 || slow > 1;              // the phone is struggling or saving energy: run the extras less often
@@ -159,8 +160,8 @@ async function loop() {
   try {
     const { res, ms } = await engine.frame(v, now(), want);
     slowMs = slowMs * 0.9 + ms * 0.1; V.frameMs = Math.round(slowMs);
-    if (res.face) { if (res.face.faceLandmarks?.length) { if (Date.now() - faceAt > 12000) faceFrom = Date.now(); faceAt = Date.now(); } onFaces(res.face); }
-    if (res.hand) { if (res.hand.landmarks?.length) handAt = Date.now(); onHands(res.hand); }
+    if (res.face) { if (res.face.faceLandmarks?.length) { if (Date.now() - faceAt > 12000) faceFrom = Date.now(); faceAt = V.sawAt = Date.now(); } onFaces(res.face); }
+    if (res.hand) { if (res.hand.landmarks?.length) handAt = V.sawAt = Date.now(); onHands(res.hand); }
     if (res.pose) onPose(res.pose);
     if (res.obj) onObjects(res.obj);
     if (res.embed) onScene(res.embed);

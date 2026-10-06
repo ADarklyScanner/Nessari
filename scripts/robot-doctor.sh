@@ -323,6 +323,16 @@ fi
 LOG="$DIR/data/logs/robot-log.jsonl"
 CORELINE=$(grep -h 'lets her brain use cores' "$LOG" 2>/dev/null | tail -1 | sed 's/.*"t":"\([^"]*\)".*"detail":"\(.*\)"}$/\2 (noted \1)/; s/\\"/"/g' | cut -c1-230)
 [ -n "$CORELINE" ] && echo "  her server's last note on cores: $CORELINE"
+# Her eyes: the camera is the hottest thing she runs, so it is opened small and switched off when nobody is about
+# (public/app.js, Eyes). What it has been doing, and what her server measured with her eyes open and resting.
+if grep -q '"where":"eyes"' "$LOG" 2>/dev/null; then
+  echo "  her eyes, most recent last:"
+  grep -h '"where":"eyes"' "$LOG" | tail -4 | sed 's/.*"t":"\([^"]*\)".*"detail":"\(.*\)"}$/     \1 \2/; s/\\"/"/g' | cut -c1-200
+fi
+if grep -q '"kind":"heat"' "$LOG" 2>/dev/null; then
+  echo "  what was using the processor, as her server measured it (of one core):"
+  for k in "her eyes open" "her eyes resting"; do grep -h '"kind":"heat"' "$LOG" | grep "$k" | tail -1 | sed 's/.*"t":"\([^"]*\)".*"detail":"\(.*\)"}$/     \1 \2/; s/\\"/"/g' | cut -c1-330; done
+fi
 SPEEDLINE=$(grep -h '"detail":"robot-speed:' "$LOG" 2>/dev/null | tail -1 | sed 's/.*"t":"\([^"]*\)".*"detail":"\([^"]*\)".*/\1 \2/' | cut -c1-260)
 [ -n "$SPEEDLINE" ] && echo "  last robot-speed: $SPEEDLINE"
 if grep -q '"kind":"phone"' "$LOG" 2>/dev/null; then

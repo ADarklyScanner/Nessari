@@ -1008,6 +1008,11 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, await phone.runTask(body.goal, { maxSteps: Math.min(40, body.maxSteps || 25) }));
     }
     if (p === "/api/phone/stop" && req.method === "POST") return send(res, 200, { stopped: phone.stop() });
+    if (p === "/api/phone/busiest" && req.method === "POST") {         // what is using the processor right now, written in her log with what she was doing (her page asks: eyes open, eyes resting)
+      const body = await readBody(req), b = await phone.busiest().catch(() => null);
+      if (b && b.top.length) log({ kind: "heat", detail: `${String(body.note || "now").slice(0, 80)}: ${b.top.map(x => `${x[0]} ${x[1]}%`).join(", ")} of one core${b.temp != null ? `; battery ${b.temp}°C` : ""}${b.caps.length ? `, processor allowed ${b.caps.join("/")}%` : ""}` });
+      return send(res, 200, b || { top: [] });
+    }
     if (p.startsWith("/api/hearing/") && await ears.handle(req, res, url, send)) return;      // her own app running her hearing (hearhost.js)
     if (p.startsWith("/api/brain/")) {                      // her own app running her brain (brainhost.js)
       if (p === "/api/brain/tune" && req.method === "POST") return send(res, 200, await host.tune(benchOnce, async () => (await localState(0)) === "ok"));

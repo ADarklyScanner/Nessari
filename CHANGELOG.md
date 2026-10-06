@@ -2,6 +2,41 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-06 · v0.75 · Heat: her camera opens small, and her eyes rest when nobody is about
+You said heat next, and that the phone has been hot for over a year, so better, not perfect. This goes after the two warmest things she runs that aren't her brain: the camera and the screen.
+
+**The camera**
+- In your check-up the camera's own driver was the busiest thing on the phone: 110% and then 183% of a core, for as long as her eyes were open, whether anyone was there or not. I had already slowed how often she looks at its pictures. That doesn't slow the camera.
+- It now opens at 640x480, a third of the pixels it was delivering. Her eyes don't need more: faces are found on a picture 480 wide and movement on one 64 wide.
+- A photo, a video, text to read, a code to scan or "look at this" gets the sharp picture it had before. The camera is reopened large for that and goes back to small 20 seconds later. That adds about a second and a half before the photo.
+
+**Resting her eyes**
+- Nobody about for three minutes (no face, nothing big moving, nothing said to her, no touch): the camera is switched off. Sooner on a warm phone: 90 seconds, and 45 when it's hot.
+- She then takes a look every so often, five seconds each: every 25 seconds at first, 40 after five minutes, a minute after half an hour, and half as often again while the phone is hot.
+- What opens her eyes at once: a touch, anything said to her, her own talking, or anything that needs the camera. A voice she can hear gets a look straight away, so "he was looking at me when he said it" still works by the time the sentence is worked out. With a TV talking all evening that is at most one look every 12 seconds.
+- While her eyes rest, in her own app the screen dims and her face is drawn 10 times a second. Both come back when her eyes open.
+- With her page off the screen (you're in Termux) the camera closes after 20 seconds. She couldn't look then anyway.
+- It can be switched off: Settings > Seeing > "Rest her eyes when nobody is about".
+
+**What it costs**
+- Someone who walks up without a sound can go unnoticed until her next look: up to 25 seconds at first, up to a minute after a long absence, a minute and a half on a hot phone.
+- With the small picture she will know a face, a printed tag or a code from less far away than before.
+- Her face is dim when you walk in, until she notices you.
+
+**So we can see what it did**
+- Once her eyes have been open for 40 seconds, and once they have been resting for 40, her server looks at what is using the processor and writes it in her log, each at most every half hour. The check-up prints the latest of each, so there is a before and an after for the camera's driver. It also prints what her eyes have been doing.
+- That is the measurement I couldn't take from here. If the small picture hasn't brought the driver down much, the resting will still show, and I'll know to look elsewhere for the rest.
+
+**Not run on the phone**
+- Tested here in a real browser with stand-in cameras: it opens at 640x480, a photo is taken at 1280x720 and it goes back; with nothing moving she rests, looks, and closes again; a voice gets a look that lasts while the voice does and no second one within 12 seconds; a touch, typing to her and a job that needs the camera each open her eyes; something big moving during a look opens them; her page off the screen closes the camera and coming back opens it; switched off in Settings she never rests. The jobs test from 0.66 still passes.
+- Not tested: how much cooler any of it makes your phone, which is the point. A stand-in camera has no driver to get hot. Also not tested: how long your camera takes to settle after opening. I've allowed two seconds before she trusts what she sees, so a camera finding its brightness isn't taken for someone moving. If she starts reacting to nobody every half minute, that allowance is too short: tell me and switch the setting off meanwhile.
+- The screen dimming and her eyes resting only help when nobody is with her. While you're talking to her the camera is on, small.
+
+**After `robot-update`:**
+1. `robot-app`, if you haven't run it since 0.74. This version doesn't change her app.
+2. Talk to her for a minute, then leave her alone for five.
+3. `robot-doctor`. Send me everything under "Heat": it now has "her eyes" and "what was using the processor".
+
 ## 2026-10-06 · v0.74 · Her hearing runs inside her own app too
 Your check-up says the move worked. Her brain is running inside her own app, Android has it in its "top-app" group with all eight cores, and `robot-tune` finished for the first time: 46.9 tokens a second reading and 9.6 writing, with her on the screen. The last time that was measured with her brain in Termux it was 16 and 3. That is with the phone at 40°C and its fast cores held to 53%, so a cool phone should do better still.
 

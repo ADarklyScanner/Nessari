@@ -118,7 +118,7 @@
   }
 
   // ---------------- tools ----------------
-  const video = async () => { try { await camOn(); } catch { return null; } const v = window.trackVid && trackVid.readyState >= 2 ? trackVid : $("#cam"); for (let i = 0; i < 20 && !v.videoWidth; i++) await sleep(100); return v.videoWidth ? v : null; };
+  const video = async () => { try { await camReady(); await sleep(250); } catch { return null; } const v = window.trackVid && trackVid.readyState >= 2 ? trackVid : $("#cam"); for (let i = 0; i < 20 && !v.videoWidth; i++) await sleep(100); return v.videoWidth ? v : null; };
   P.remember = async (name, notes) => {
     name = String(name || "").trim().replace(/[.!?]+$/, "").slice(0, 30); if (!name) return "FAILED: who is it? Give a name.";
     if (!(await loadLib())) return "FAILED: the face recognizer didn't load (" + P.error + ").";
