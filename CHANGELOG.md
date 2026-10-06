@@ -2,6 +2,32 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-06 · v0.71 · She checks the phone before saying a switch is off
+You told her "turn off battery saver". She said "Battery saver is off." You looked: it was still on. You switched it off by hand and the check-up went from reading 22 and writing 3 to reading 33 and writing 6, with every core back at 100%.
+
+**So it was power saving**
+- That's the cap from v0.70 confirmed: with Power saving off, all three groups of cores read 100%.
+- The phone's own settings show why it hit her so hard: the option "Limit CPU speed to 70%" is switched on inside Power saving. You can untick it there (Settings, Battery, Power saving), so that if Power saving ever comes on again it doesn't touch the processor.
+- Her log of what she did on the phone shows it wasn't her who switched it on: her only power action all day is the one at 9:35 that did nothing. It came on some time between 2:13 and 6:05 this morning. I don't know what did it.
+
+**Why she said "off" when it wasn't**
+- The command she used did nothing, and she never looked afterwards. She said what she had asked for, not what the phone did. As far as I know Android ignores that command while the phone is on the charger, which is where she lives.
+- Now every switch is read back from the phone after it's set (Wi-Fi, Bluetooth, mobile data, airplane mode, location, dark mode, do not disturb, battery saver, auto rotate), and what she says is what it read. If the phone didn't do it, she says so: "I told the phone to switch Wi-Fi off and it is still on."
+- Power saving off is tried three ways, checking after each: Android's command, the setting itself, and the switch on the phone's own Power saving screen. Then she reads how fast the processor is allowed to run. "Battery saver is off, and the processor is back to full speed" means she saw both.
+- If the switch reads off but the processor is still held back with no heat warning, she says that instead, and where to look.
+
+**She watches for it**
+- On a phone that's hers (after `robot-dedicate`), she looks every ten minutes. If Power saving has come on and you didn't ask for it, she notes the time and switches it off. The time will be in the check-up under "What she did on the phone", which is how we find out what's doing it.
+- If you ask her for battery saver, she leaves it on until you ask for it off.
+- If she can't get it off, she says so in her log and leaves it for six hours instead of opening Settings all day.
+
+**Still open**
+- 33 and 6 is not yet the 38 and 9 of last night. Two of the four fast cores were parked when it was measured.
+- The check-up's last line under Heat says that with her page on the screen, Android lets her brain use only the four slow cores. The check-up measures with Termux on the screen, so her speed in real use is lower than its number. That line now shows when it was noted. It's the next thing to look at.
+- `robot-speed` is the test for the v0.66 change you suspected, and now it can run on a phone that isn't capped.
+
+**Not run on the phone.** Tested against a stand-in phone that behaves the way yours did: the command ignored on the charger; the setting honoured, or ignored so that only the switch in Settings works, or nothing working at all; and the other switches, including one the phone refuses.
+
 ## 2026-10-06 · v0.70 · It wasn't heat: the phone has its processor capped
 Your two check-ups on v0.68 measured what I had only guessed at, and the guess was wrong.
 

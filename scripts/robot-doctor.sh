@@ -244,7 +244,7 @@ if [ -n "$PCTL" ]; then
 fi
 
 LOG="$DIR/data/logs/robot-log.jsonl"
-CORELINE=$(grep -h 'lets her brain use cores' "$LOG" 2>/dev/null | tail -1 | sed 's/.*"detail":"\([^"]*\)".*/\1/' | cut -c1-200)
+CORELINE=$(grep -h 'lets her brain use cores' "$LOG" 2>/dev/null | tail -1 | sed 's/.*"t":"\([^"]*\)".*"detail":"\([^"]*\)".*/\2 (noted \1)/' | cut -c1-230)
 [ -n "$CORELINE" ] && echo "  her server's last note on cores: $CORELINE"
 SPEEDLINE=$(grep -h '"detail":"robot-speed:' "$LOG" 2>/dev/null | tail -1 | sed 's/.*"t":"\([^"]*\)".*"detail":"\([^"]*\)".*/\1 \2/' | cut -c1-260)
 [ -n "$SPEEDLINE" ] && echo "  last robot-speed: $SPEEDLINE"

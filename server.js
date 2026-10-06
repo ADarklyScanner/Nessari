@@ -1298,6 +1298,10 @@ phone.init({ dataDir: DATA, apiKeys, geminiKeys, geminiModels, timedFetch, log, 
 // Listens on all interfaces so the optional remote page works; everything except /remote is refused
 // for other devices (see the isLocal check at the top of the handler).
 darkly.init({ log, hw: () => hwCache.data, dataDir: DATA, writeAtomic });
+// On a phone that is hers (robot-dedicate has been run), power saving has no business being on: it caps the processor
+// her brain runs on. She looks every ten minutes and switches it back off if it has come on unasked (phone.js).
+const powerLook = () => { if (fs.existsSync(path.join(DATA, ".disabled-packages")) && !tuning()) phone.powerWatch().catch(() => {}); };
+setTimeout(powerLook, 90 * 1000).unref?.(); setInterval(powerLook, 10 * 60 * 1000).unref?.();
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`Darkly robot brain on http://127.0.0.1:${PORT}  (files: ${DATA})`);
   log({ kind: "boot", port: PORT });

@@ -33,6 +33,7 @@ export async function ensureAdb() {
 }
 const adb = (args, ms, binary) => sh("adb", ["-s", serial, ...args], ms, binary);
 const shell = (cmd, ms = 15000) => adb(["shell", cmd], ms);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 const q = s => "'" + String(s).replace(/'/g, "'\\''") + "'";
 
 let screen = { w: 1080, h: 2340 };
@@ -187,14 +188,86 @@ const SWITCH_NAMES = { "wi-fi": "wifi", "wi fi": "wifi", "data": "mobile data", 
   "gps": "location", "location services": "location", "night mode": "dark mode", "dark theme": "dark mode", "dnd": "do not disturb", "power saving": "battery saver",
   "power saving mode": "battery saver", "battery saver mode": "battery saver", "rotation": "auto rotate", "auto rotation": "auto rotate", "screen rotation": "auto rotate", "auto-rotate": "auto rotate" };
 export const switchName = w => { const n = String(w || "").toLowerCase().replace(/^(?:the|my) /, "").trim(); return SWITCHES[n] ? n : SWITCH_NAMES[n] || null; };
+// ---- a switch is only "on" or "off" when the phone says so ----
+// He said "turn off battery saver", she answered "Battery saver is off", and it was still on: the command she uses
+// for it is quietly ignored by Android while the phone is on the charger, which is where she lives, and she never
+// looked afterwards. Now every switch is read back from the phone after it's set, and what she says is what it read.
+const settingIs = (ns, key, on) => async () => { const v = (await shell(`settings get ${ns} ${key}`, 8000)).out.trim(); return /^\d+$/.test(v) ? on(+v) : null; };
+const READ = {
+  "wifi": settingIs("global", "wifi_on", v => v !== 0), "bluetooth": settingIs("global", "bluetooth_on", v => v !== 0),
+  "mobile data": settingIs("global", "mobile_data", v => v !== 0), "airplane mode": settingIs("global", "airplane_mode_on", v => v !== 0),
+  "location": settingIs("secure", "location_mode", v => v !== 0), "do not disturb": settingIs("global", "zen_mode", v => v !== 0),
+  "battery saver": settingIs("global", "low_power", v => v !== 0), "auto rotate": settingIs("system", "accelerometer_rotation", v => v !== 0),
+  "dark mode": async () => { const o = (await shell("cmd uimode night", 8000)).out; return /night mode:\s*yes/i.test(o) ? true : /night mode:\s*no/i.test(o) ? false : null; }
+};
+// How fast the phone lets its processor run right now, as the lowest percent of top speed over its groups of cores
+// (null if it can't be read), and Android's own heat warning level. A power-saving mode shows up here whatever its
+// switch claims: about 70% on every group, with no heat warning.
+export async function processorCap() {
+  const o = (await shell('for p in /sys/devices/system/cpu/cpufreq/policy*; do echo "$(cat $p/scaling_max_freq) $(cat $p/cpuinfo_max_freq)"; done 2>/dev/null', 8000)).out;
+  const pcts = [...o.matchAll(/^(\d+) (\d+)\s*$/gm)].filter(m => +m[2] > 0).map(m => Math.round(+m[1] * 100 / +m[2]));
+  const heat = ((await shell("dumpsys thermalservice", 8000)).out.match(/Thermal Status:\s*(\d+)/i) || [])[1];
+  return { lowest: pcts.length ? Math.min(...pcts) : null, all: pcts, heat: heat == null ? null : +heat };
+}
+const cappedCool = c => c.lowest != null && c.all.every(p => p < 90) && (c.heat == null || c.heat === 0);   // every group held back, and not by heat
+// Power saving, off. Three ways, each checked before the next is tried: Android's command (ignored on the charger),
+// the setting itself (which Android watches), and the switch on the phone's own power-saving screen.
+async function powerSavingOff() {
+  const still = async () => { await sleep(1500); const on = await READ["battery saver"](); const cap = await processorCap(); return { on, cap, bad: on === true || cappedCool(cap) }; };
+  await shell("cmd power set-mode 0", 12000);
+  await shell("settings put global low_power 0", 8000); await shell("settings put global low_power_sticky 0", 8000);
+  let st = await still(), how = "the setting";
+  if (st.bad) {                                              // the phone's own screen for it: the switch that is on, at the top
+    await shell("am start -a android.settings.BATTERY_SAVER_SETTINGS", 12000); await sleep(1800);
+    const scr = await readScreen();
+    const rows = scr.els.filter(e => e.checked).sort((x, y) => x.cy - y.cy);
+    const near = e => scr.els.some(o => Math.abs(o.cy - e.cy) < 90 && /power[- ]?saving|battery saver|^on$/i.test(o.label));
+    const sw = rows.find(near);
+    if (sw) { await shell(`input tap ${sw.cx} ${sw.cy}`); how = "its switch in Settings"; st = await still(); }
+    await showFace().catch(() => {});
+  }
+  deps.log({ kind: "phone", detail: `battery saver off (by ${how}): the phone now says ${st.on === true ? "ON" : st.on === false ? "off" : "nothing readable"}; processor allowed ${st.cap.all.join("/") || "?"}% of top speed, heat warning ${st.cap.heat ?? "?"}` });
+  if (st.on === true) return "FAILED: I told the phone to turn power saving off, three ways, and it is still on. It has to be done by hand: Settings, Battery, Power saving.";
+  if (cappedCool(st.cap)) return `FAILED: The battery saver reads off, but the phone is still holding its processor to ${st.cap.lowest} percent with no heat warning, so a power-saving setting of Samsung's is still on. By hand: Settings, Battery, Power saving, off. And search Settings for Performance profile: Standard.`;
+  return st.cap.lowest != null && st.cap.lowest < 90 ? `Battery saver is off. The processor is still held to ${st.cap.lowest} percent, and that part is heat.` : `Battery saver is off${st.cap.lowest != null ? ", and the processor is back to full speed" : ""}.`;
+}
+// ---- power saving that comes on by itself ----
+// On 6 October something switched the phone's power saving on between two and six in the morning. Her own log shows
+// it wasn't her, and nobody noticed for hours: her brain was just slow. So on a phone that is hers (robot-dedicate
+// has been run; her server asks) she looks every ten minutes. If it has come on and he didn't ask for it, she notes
+// when and switches it off. If that doesn't work she leaves it for six hours rather than open Settings all day.
+let saverWanted = false, watchQuietUntil = 0, lastReach = 0;
+export async function powerWatch() {
+  if (saverWanted || task?.state === "running" || Date.now() < watchQuietUntil) return null;
+  if (!serial && Date.now() - lastReach < 3600000) return null;                 // (not connected: one try an hour at getting her controls back)
+  lastReach = Date.now();
+  try { await ensureAdb(); } catch { return null; }
+  const on = await READ["battery saver"]().catch(() => null), cap = await processorCap();
+  if (on !== true) {
+    if (cappedCool(cap)) { watchQuietUntil = Date.now() + 6 * 3600000; deps.log({ kind: "phone", detail: `the phone is holding its processor to ${cap.all.join("/")}% of top speed with no heat warning and the battery saver off: a power-saving setting of Samsung's is on (Settings, Battery, Power saving; or Performance profile)` }); }
+    return null;
+  }
+  deps.log({ kind: "phone", detail: `power saving had come on without being asked for (processor allowed ${cap.all.join("/") || "?"}% of top speed); switching it off` });
+  const result = await powerSavingOff();
+  if (/^FAILED/.test(result)) watchQuietUntil = Date.now() + 6 * 3600000;
+  return { result };
+}
 export async function setSwitch(what, to) {
   const name = switchName(what); if (!name) return `FAILED: I can switch these directly: ${Object.keys(SWITCHES).join(", ")}.`;
   const on = to === true || /^(?:on|true|1|yes|enable|enabled)$/i.test(String(to));
   await ensureAdb();
+  if (name === "battery saver") { saverWanted = on; watchQuietUntil = 0; }     // (asked for by name: the watch above leaves it alone until he asks for it off)
+  if (name === "battery saver" && !on) return await powerSavingOff();
   const r = await shell(SWITCHES[name](on), 12000), said = (r.out + " " + r.err).trim();
   if (!r.ok || /\b(?:error|exception|denied|not allowed|unknown command|usage:)/i.test(said)) return `FAILED: Android wouldn't switch ${name} ${on ? "on" : "off"}${said ? ": " + said.split("\n")[0].slice(0, 160) : ""}.`;
-  deps.log({ kind: "phone", detail: `${name} ${on ? "on" : "off"}` });
-  return `${name.replace(/^./, c => c.toUpperCase()).replace("Wifi", "Wi-Fi")} is ${on ? "on" : "off"}.`;
+  if (name === "battery saver") await shell("settings put global low_power 1", 8000);          // (the command alone is ignored on the charger)
+  // read it back: a couple of tries, since some of them take a moment to take
+  let now = null;
+  for (let i = 0; i < 3 && READ[name]; i++) { await sleep(i ? 1500 : 900); now = await READ[name]().catch(() => null); if (now === on || now === null) break; }
+  const nice = name.replace(/^./, c => c.toUpperCase()).replace("Wifi", "Wi-Fi");
+  deps.log({ kind: "phone", detail: `${name} ${on ? "on" : "off"}: the phone now says ${now === null ? "nothing readable" : now ? "on" : "off"}` });
+  if (now !== null && now !== on) return `FAILED: I told the phone to switch ${name} ${on ? "on" : "off"} and it is still ${now ? "on" : "off"}. That one has to be done by hand in Settings.`;
+  return `${nice} is ${on ? "on" : "off"}${now === null ? ", as far as I can tell: the phone wouldn't let me check" : ""}.`;
 }
 export async function direct(what, a = {}) {
   try {
