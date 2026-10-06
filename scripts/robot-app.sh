@@ -14,13 +14,18 @@ PKG=com.darkly.nessari
 # Her offline brain runs inside her app (Android gives the fast cores to what's on the screen, and that's her).
 # Android only lets an app run a program that came inside it, so the brain program this phone has is packed in
 # here, before signing. If that can't be done the app is still installed, and her brain stays in Termux.
-echo "1. Putting her brain program into her app"
+# Her offline hearing goes in the same way, for the same reason (in Termux each sentence took 12 seconds and more
+# to turn into words). The one robot-hearing-setup built is used, as brain.sh does.
+echo "1. Putting her brain and hearing programs into her app"
 . "$DIR/brain-time.sh"
 PROG="$(brain_program)"; WITH="$DIR/data/.Nessari-with-brain.apk"; NOTE="$DIR/data/.app-brain.json"; PACKED=""
+WSRV="$(command -v whisper-server || true)"
+[ -z "$WSRV" ] && [ -x "$HOME/whisper.cpp/build/bin/whisper-server" ] && WSRV="$HOME/whisper.cpp/build/bin/whisper-server"
+HEAR=(); [ -n "$WSRV" ] && HEAR=(--hearing "$WSRV")
 rm -f "$WITH" "$NOTE.new"
 if [ -z "$PROG" ]; then
   echo "   No brain program on this phone yet (pkg install llama-cpp, or robot-brain-build). Her app goes in without one."
-elif node "$DIR/apk-brain.js" "$IN" "$WITH" "$PROG" --note "$NOTE.new" | sed 's/^/   /'; [ -s "$WITH" ]; then
+elif node "$DIR/apk-brain.js" "$IN" "$WITH" "$PROG" "${HEAR[@]}" --note "$NOTE.new" 2>&1 | sed 's/^/   /'; [ -s "$WITH" ]; then
   IN="$WITH"; PACKED=1
 else
   echo "   Her app goes in without it, and her brain stays in Termux. (robot-brain-build makes a brain program that can be packed.)"
@@ -56,7 +61,7 @@ if [ -n "$CTL" ]; then
     echo "   Installed, with microphone and camera switched on."
     am start -n $PKG/.MainActivity >/dev/null 2>&1
     echo; echo "Done. She's in your apps as \"Nessari\". From now on \"robot\" opens her there instead of Chrome."
-    [ -n "$PACKED" ] && echo "Her app now takes its own copy of her brain model (about a minute for a 2 GB one), then runs her brain itself. robot-doctor says when it has."
+    [ -n "$PACKED" ] && echo "Her app now takes its own copy of her brain model if it doesn't have it yet (about a minute for a 2 GB one), then runs her brain and her hearing itself. robot-doctor says when it has."
     exit 0
   fi
   echo "   The quiet way didn't work ($(echo "$RES" | tail -1)). Trying Android's installer instead."

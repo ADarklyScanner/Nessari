@@ -20,7 +20,7 @@ elif [ "$1" = "--boot" ] && [ "$(cat "$DIR/data/.brain-where" 2>/dev/null)" = ap
   # She is being started and her app ran the brain last time: it will again as soon as her server is up. Loading
   # the model here first would only have it loaded twice. If her app hasn't taken it in half a minute, Termux does.
   echo "Offline brain: her own app runs it (Termux starts it in half a minute if her app doesn't)."
-  ( sleep 30; [ -n "$(find "$DIR/data/.brain-host" -mmin -1 2>/dev/null)" ] || bash "$DIR/brain.sh" ) >/dev/null 2>&1 &
+  AGAIN=1
 elif answers 8080 || alive "$DIR/data/.brain-pid" llama; then
   echo "Offline brain already running."
 elif alive "$DIR/data/.brain-loop-pid" brain-loop || pgrep -f "robot/brain-loop.sh" >/dev/null; then
@@ -38,8 +38,14 @@ WSRV="$(command -v whisper-server || true)"
 WMODEL="$(grep -o '"whisperModel"[^,}]*' "$DIR/data/config.json" 2>/dev/null | sed 's/.*: *"\(.*\)"/\1/')"
 WMODEL="${WMODEL/#\~/$HOME}"
 [ -f "$WMODEL" ] || WMODEL="$(ls -S "$HOME"/models/ggml-*.bin 2>/dev/null | head -1)"
-if answers 8081 || pgrep -f "whisper-server .*--port 8081" >/dev/null; then
+# Her own app runs her hearing too when it can (hearhost.js), with the same kind of marker.
+if [ -n "$(find "$DIR/data/.hearing-host" -mmin -1 2>/dev/null)" ]; then
+  echo "Offline hearing: inside her own app."
+elif answers 8081 || pgrep -f "whisper-server .*--port 8081" >/dev/null; then
   echo "Offline hearing already running."
+elif [ "$1" = "--boot" ] && [ "$(cat "$DIR/data/.hearing-where" 2>/dev/null)" = app ] && grep -q '"hearing"' "$DIR/data/.app-brain.json" 2>/dev/null && [ -n "$WSRV" ] && [ -f "$WMODEL" ]; then
+  echo "Offline hearing: her own app runs it (Termux starts it in half a minute if her app doesn't)."
+  AGAIN=1
 elif [ -n "$WSRV" ] && [ -f "$WMODEL" ]; then
   echo "Offline hearing: $(basename "$WMODEL")"
   # A small speech detector (Silero, comes with whisper.cpp) checks each clip first, so bangs, music and
@@ -53,3 +59,7 @@ elif [ -n "$WSRV" ] && [ -f "$WMODEL" ]; then
 else
   echo "No offline hearing yet (run: robot-hearing-setup). Without internet she can only be typed to."
 fi
+# Whatever was left to her app above is looked at once more in half a minute: by then her app has either taken it
+# (and this does nothing) or it hasn't, and Termux starts it.
+[ -n "$AGAIN" ] && ( sleep 30; bash "$DIR/brain.sh" ) >/dev/null 2>&1 &
+exit 0

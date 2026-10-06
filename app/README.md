@@ -4,7 +4,7 @@ A full-screen WebView onto her page (`http://127.0.0.1:3000`, served by her serv
 
 - `src/com/darkly/nessari/MainActivity.java`: the window, the permissions, the bridge.
 - `src/com/darkly/nessari/KeepAlive.java`: the foreground service that keeps her running with the screen off.
-- `src/com/darkly/nessari/BrainHost.java`: runs her offline brain (llama-server) as a child of this app, so Android gives it the fast cores while she is on the screen. Her server (`brainhost.js`) says what to run; the brain program itself is not in this repository's app file: `robot-app` packs the phone's own into the app (`scripts/apk-brain.js`) before signing. Plain Java, so it is tested on a computer against the real server and brain program.
+- `src/com/darkly/nessari/BrainHost.java`: runs her offline brain (llama-server) as a child of this app, so Android gives it the fast cores while she is on the screen. Her server (`brainhost.js`) says what to run; the brain program itself is not in this repository's app file: `robot-app` packs the phone's own into the app (`scripts/apk-brain.js`) before signing, and her hearing program with it. Plain Java, so it is tested on a computer against the real server and brain program. The same class runs her offline hearing (whisper-server, `hearhost.js` on the server side): one of them per program, differing only in a name and the program file.
 - `build.sh`: builds `nessari-unsigned.apk` (needs a JDK, `android.jar` for API 33, `aapt2`, and `d8`). The build is repeatable: the same source gives the same file.
 - `nessari-unsigned.apk`: the built app, unsigned. `robot-app` on the phone signs it (`scripts/apk-sign.js`, APK Signature Scheme v2, key made and kept on the phone) and installs it.
 

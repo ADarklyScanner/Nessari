@@ -201,15 +201,19 @@ const READ = {
   "dark mode": async () => { const o = (await shell("cmd uimode night", 8000)).out; return /night mode:\s*yes/i.test(o) ? true : /night mode:\s*no/i.test(o) ? false : null; }
 };
 // How fast the phone lets its processor run right now, as the lowest percent of top speed over its groups of cores
-// (null if it can't be read), and Android's own heat warning level. A power-saving mode shows up here whatever its
-// switch claims: about 70% on every group, with no heat warning.
+// (null if it can't be read), Android's own heat warning level, and the battery's temperature. A power-saving mode
+// shows up here whatever its switch claims: about 70% on every group, with no heat warning, on a phone that is cool.
+// (Cool matters: a Samsung starts holding the processor back for heat before Android raises its warning. On his
+// phone, power saving off by hand: 76/80/76% and later 83/85/80% with the warning at "none". Figures that move
+// like that are heat; power saving holds one figure.)
 export async function processorCap() {
   const o = (await shell('for p in /sys/devices/system/cpu/cpufreq/policy*; do echo "$(cat $p/scaling_max_freq) $(cat $p/cpuinfo_max_freq)"; done 2>/dev/null', 8000)).out;
   const pcts = [...o.matchAll(/^(\d+) (\d+)\s*$/gm)].filter(m => +m[2] > 0).map(m => Math.round(+m[1] * 100 / +m[2]));
   const heat = ((await shell("dumpsys thermalservice", 8000)).out.match(/Thermal Status:\s*(\d+)/i) || [])[1];
-  return { lowest: pcts.length ? Math.min(...pcts) : null, all: pcts, heat: heat == null ? null : +heat };
+  const tenths = ((await shell("dumpsys battery", 8000)).out.match(/^\s*temperature:\s*(\d+)/m) || [])[1];
+  return { lowest: pcts.length ? Math.min(...pcts) : null, all: pcts, heat: heat == null ? null : +heat, temp: tenths == null ? null : +tenths / 10 };
 }
-const cappedCool = c => c.lowest != null && c.all.every(p => p < 90) && (c.heat == null || c.heat === 0);   // every group held back, and not by heat
+const cappedCool = c => c.lowest != null && c.all.every(p => p < 90) && (c.heat == null || c.heat === 0) && (c.temp == null || c.temp < 34);   // every group held back, and not by heat
 // Power saving, off. Three ways, each checked before the next is tried: Android's command (ignored on the charger),
 // the setting itself (which Android watches), and the switch on the phone's own power-saving screen.
 async function powerSavingOff() {
@@ -226,7 +230,7 @@ async function powerSavingOff() {
     if (sw) { await shell(`input tap ${sw.cx} ${sw.cy}`); how = "its switch in Settings"; st = await still(); }
     await showFace().catch(() => {});
   }
-  deps.log({ kind: "phone", detail: `battery saver off (by ${how}): the phone now says ${st.on === true ? "ON" : st.on === false ? "off" : "nothing readable"}; processor allowed ${st.cap.all.join("/") || "?"}% of top speed, heat warning ${st.cap.heat ?? "?"}` });
+  deps.log({ kind: "phone", detail: `battery saver off (by ${how}): the phone now says ${st.on === true ? "ON" : st.on === false ? "off" : "nothing readable"}; processor allowed ${st.cap.all.join("/") || "?"}% of top speed, heat warning ${st.cap.heat ?? "?"}, battery ${st.cap.temp ?? "?"}°C` });
   if (st.on === true) return "FAILED: I told the phone to turn power saving off, three ways, and it is still on. It has to be done by hand: Settings, Battery, Power saving.";
   if (cappedCool(st.cap)) return `FAILED: The battery saver reads off, but the phone is still holding its processor to ${st.cap.lowest} percent with no heat warning, so a power-saving setting of Samsung's is still on. By hand: Settings, Battery, Power saving, off. And search Settings for Performance profile: Standard.`;
   return st.cap.lowest != null && st.cap.lowest < 90 ? `Battery saver is off. The processor is still held to ${st.cap.lowest} percent, and that part is heat.` : `Battery saver is off${st.cap.lowest != null ? ", and the processor is back to full speed" : ""}.`;
@@ -245,7 +249,7 @@ export async function powerWatch() {
   try { await ensureAdb(); } catch { return null; }
   const on = await READ["battery saver"]().catch(() => null), cap = await processorCap();
   if (on !== true) {
-    if (cappedCool(cap)) { watchQuietUntil = Date.now() + 6 * 3600000; deps.log({ kind: "phone", detail: `the phone is holding its processor to ${cap.all.join("/")}% of top speed with no heat warning and the battery saver off: a power-saving setting of Samsung's is on (Settings, Battery, Power saving; or Performance profile)` }); }
+    if (cappedCool(cap)) { watchQuietUntil = Date.now() + 6 * 3600000; deps.log({ kind: "phone", detail: `the phone is holding its processor to ${cap.all.join("/")}% of top speed with no heat warning, the battery saver off and the battery at ${cap.temp ?? "?"}°C: a power-saving setting of Samsung's is on (Settings, Battery, Power saving; or Performance profile)` }); }
     return null;
   }
   deps.log({ kind: "phone", detail: `power saving had come on without being asked for (processor allowed ${cap.all.join("/") || "?"}% of top speed); switching it off` });

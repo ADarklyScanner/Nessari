@@ -30,26 +30,33 @@ import java.util.Map;
  * which cores Android lets it use, the end of its log. The brain listens where it always did (127.0.0.1:8080),
  * so nothing else in her changes. If this app isn't there, her server starts the brain in Termux as before.
  *
+ * Her offline hearing (whisper-server) runs the same way, for the same reason: in Termux every sentence she heard
+ * was worked out on the slow cores, twelve seconds and more before she could even start on an answer. One of these
+ * looks after each program; they differ only in a name ("brain", "hearing") and the program they start.
+ *
  * Plain Java on purpose (no Android classes): the same file runs on a computer, against her real server and the
- * real brain program, which is how it is tested.
+ * real programs, which is how it is tested.
  */
 public final class BrainHost implements Runnable {
-    static final String PROGRAM = "libllama-server.so";       // (programs packed into an app have to be named like libraries)
-    static BrainHost one;
+    static final String BRAIN = "libllama-server.so", HEARING = "libwhisper-server.so";       // (programs packed into an app have to be named like libraries)
+    static BrainHost one, ears;
 
     /** Started once per app process, from the window and from the keep-alive service, whichever comes first. */
     public static synchronized BrainHost start(File files, File cache, String libDir, String version) {
         if (one == null) {
             one = new BrainHost(files, cache, libDir, version, "http://127.0.0.1:3000");
-            Thread t = new Thread(one, "brain-host");
-            t.setDaemon(true);
-            t.start();
+            ears = new BrainHost(files, cache, libDir, version, "http://127.0.0.1:3000", "hearing", HEARING);
+            for (BrainHost h : new BrainHost[] { one, ears }) {
+                Thread t = new Thread(h, h.name + "-host");
+                t.setDaemon(true);
+                t.start();
+            }
         }
         return one;
     }
 
     final File home, cache, models, saves, logFile, pidFile;
-    final String libDir, version, server;
+    final String libDir, version, server, name, program, word;
     Process proc;
     String runningKey = "", state = "idle", lastKeySeen = "";
     long startedAt, nextStartAt, lastRan, logSeen = -1;
@@ -62,12 +69,20 @@ public final class BrainHost implements Runnable {
     long lastOk;
 
     public BrainHost(File files, File cache, String libDir, String version, String server) {
-        this.home = new File(files, "brain");
+        this(files, cache, libDir, version, server, "brain", BRAIN);
+    }
+
+    /** name: what her server calls it ("brain", "hearing"), also its folder in this app's storage. program: its file in the app's library folder. */
+    public BrainHost(File files, File cache, String libDir, String version, String server, String name, String program) {
+        this.name = name;
+        this.program = program;
+        this.word = program.replaceAll("^lib|\\.so$", "");                // "llama-server": how a left-over one is recognised
+        this.home = new File(files, name);
         this.cache = cache;
         this.models = new File(home, "models");
         this.saves = new File(home, "saves");
-        this.logFile = new File(home, "brain.log");
-        this.pidFile = new File(home, "brain.pid");
+        this.logFile = new File(home, name + ".log");
+        this.pidFile = new File(home, name + ".pid");
         this.libDir = libDir;
         this.version = version;
         this.server = server;
@@ -113,7 +128,7 @@ public final class BrainHost implements Runnable {
 
     void tick() throws IOException {
         if (proc != null && !alive()) reap();
-        Want w = parse(post("/api/brain/host", describe()));
+        Want w = parse(post("/api/" + name + "/host", describe()));
         for (String d : w.drop) if (plain(d)) new File(saves, d).delete();
         if (!w.key.equals(lastKeySeen)) { lastKeySeen = w.key; quick = 0; nextStartAt = 0; }      // a new plan from her server: a clean slate
 
@@ -137,7 +152,7 @@ public final class BrainHost implements Runnable {
         else if (!up) state = "dead";
     }
 
-    boolean program() { return new File(libDir, PROGRAM).canExecute(); }
+    boolean program() { return new File(libDir, program).canExecute(); }
     boolean alive() { try { return proc != null && proc.isAlive(); } catch (Throwable t) { return false; } }
     static boolean plain(String name) { return name.length() > 0 && name.indexOf('/') < 0 && name.indexOf('\\') < 0 && !name.startsWith("."); }
 
@@ -145,7 +160,7 @@ public final class BrainHost implements Runnable {
     synchronized void launch(Want w) throws IOException {
         if (stopping) return;
         List<String> cmd = new ArrayList<String>();
-        cmd.add(new File(libDir, PROGRAM).getPath());
+        cmd.add(new File(libDir, program).getPath());
         for (String a : w.args) {
             if (a.startsWith("{file:") && a.endsWith("}")) a = new File(models, a.substring(6, a.length() - 1)).getPath();
             else if (a.equals("{saves}")) a = saves.getPath() + "/";
@@ -198,7 +213,7 @@ public final class BrainHost implements Runnable {
     void killLeftOver() {
         try {
             String old = read(pidFile).trim();
-            if (old.matches("\\d+") && read(new File("/proc/" + old + "/cmdline")).contains("llama-server")) {
+            if (old.matches("\\d+") && read(new File("/proc/" + old + "/cmdline")).contains(word)) {
                 new ProcessBuilder("kill", old).start().waitFor();
                 for (int i = 0; i < 30 && new File("/proc/" + old).exists(); i++) Thread.sleep(100);
                 if (new File("/proc/" + old).exists()) new ProcessBuilder("kill", "-9", old).start().waitFor();
@@ -214,17 +229,17 @@ public final class BrainHost implements Runnable {
     }
 
     // ---------------- fetching a brain file from her server ----------------
-    void fetch(final String name, final long size) {
+    void fetch(final String file, final long size) {
         if (fetcher != null && fetcher.isAlive()) return;
         fetcher = null;
         long room = models.getUsableSpace();
         if (room < size + 300L * 1024 * 1024) { fetchError = "no room: " + (room >> 20) + " MB free, " + (size >> 20) + " MB needed"; return; }
-        fetchName = name; fetchOf = size; fetchGot = 0; fetchError = "";
+        fetchName = file; fetchOf = size; fetchGot = 0; fetchError = "";
         fetcher = new Thread(new Runnable() { public void run() {
-            File part = new File(models, name + ".part");
+            File part = new File(models, file + ".part");
             HttpURLConnection c = null;
             try {
-                c = (HttpURLConnection) new URL(server + "/api/brain/file?name=" + URLEncoder.encode(name, "UTF-8")).openConnection();
+                c = (HttpURLConnection) new URL(server + "/api/" + name + "/file?name=" + URLEncoder.encode(file, "UTF-8")).openConnection();
                 c.setConnectTimeout(4000); c.setReadTimeout(30000);
                 if (c.getResponseCode() != 200) throw new IOException("her server said " + c.getResponseCode());
                 InputStream in = c.getInputStream();
@@ -233,7 +248,7 @@ public final class BrainHost implements Runnable {
                 long got = 0;
                 try { for (int n; (n = in.read(buf)) > 0; ) { out.write(buf, 0, n); got += n; fetchGot = got; } } finally { out.close(); in.close(); }
                 if (got != size) throw new IOException("got " + got + " of " + size + " bytes");
-                File done = new File(models, name);
+                File done = new File(models, file);
                 done.delete();
                 if (!part.renameTo(done)) throw new IOException("couldn't put it in place");
             } catch (Throwable t) {
@@ -241,7 +256,7 @@ public final class BrainHost implements Runnable {
                 fetchError = String.valueOf(t.getMessage());
                 try { Thread.sleep(5000); } catch (InterruptedException e) { }                  // (and then it is tried again)
             } finally { if (c != null) c.disconnect(); fetchName = ""; }
-        } }, "brain-fetch");
+        } }, name + "-fetch");
         fetcher.setDaemon(true);
         fetcher.start();
     }
@@ -251,7 +266,7 @@ public final class BrainHost implements Runnable {
         if (fetcher != null && !fetcher.isAlive()) fetcher = null;
         StringBuilder b = new StringBuilder();
         line(b, "v", version);
-        line(b, "program", program() ? String.valueOf(new File(libDir, PROGRAM).length()) : "0");
+        line(b, "program", program() ? String.valueOf(new File(libDir, program).length()) : "0");
         line(b, "state", state);
         line(b, "key", runningKey);
         line(b, "pid", String.valueOf(pid));

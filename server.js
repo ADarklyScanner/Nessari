@@ -13,6 +13,7 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import * as phone from "./phone.js";
 import * as host from "./brainhost.js";
+import * as ears from "./hearhost.js";
 import * as darkly from "./darkly.js";
 import * as lookups from "./lookups.js";
 
@@ -1007,6 +1008,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, await phone.runTask(body.goal, { maxSteps: Math.min(40, body.maxSteps || 25) }));
     }
     if (p === "/api/phone/stop" && req.method === "POST") return send(res, 200, { stopped: phone.stop() });
+    if (p.startsWith("/api/hearing/") && await ears.handle(req, res, url, send)) return;      // her own app running her hearing (hearhost.js)
     if (p.startsWith("/api/brain/")) {                      // her own app running her brain (brainhost.js)
       if (p === "/api/brain/tune" && req.method === "POST") return send(res, 200, await host.tune(benchOnce, async () => (await localState(0)) === "ok"));
       if (await host.handle(req, res, url, send)) return;
@@ -1325,6 +1327,7 @@ phone.init({ dataDir: DATA, apiKeys, geminiKeys, geminiModels, timedFetch, log, 
 darkly.init({ log, hw: () => hwCache.data, dataDir: DATA, writeAtomic });
 host.init({ dataDir: DATA, log, config, tuning, busy: () => inFlight > 0 || streaming > 0 || !!warmAbort,
   fresh: () => { speed = { read: 0, write: 0, basis: 0, model: "" }; benchedFor = ""; localStateCache = { at: 0, value: "" }; cacheSys = ""; try { fs.rmSync(path.join(DATA, ".brain-speed.json"), { force: true }); } catch {} } });
+ears.init({ dataDir: DATA, log, whisperModel, script: BRAIN_SH, changed: () => { whisperUpCache = { at: 0, ok: null }; } });
 // On a phone that is hers (robot-dedicate has been run), power saving has no business being on: it caps the processor
 // her brain runs on. She looks every ten minutes and switches it back off if it has come on unasked (phone.js).
 const powerLook = () => { if (fs.existsSync(path.join(DATA, ".disabled-packages")) && !tuning()) phone.powerWatch().catch(() => {}); };

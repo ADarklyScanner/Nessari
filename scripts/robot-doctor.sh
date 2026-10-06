@@ -120,7 +120,34 @@ else
     [ -f "$DIR/data/logs/llama.log" ] && grep -v "^$" "$DIR/data/logs/llama.log" | tail -8 | sed 's/^/     /' | cut -c1-200
   else bad "Offline brain program not installed" "pkg install llama-cpp"; fi
 fi
+HHOSTED=""
 if curl -s -m 3 -o /dev/null http://127.0.0.1:8081/health; then ok "Offline hearing is running (she understands speech with no internet)"
+  # where it runs: inside her own app (fast cores while she's on the screen) or in Termux (hearhost.js)
+  HWHERE=$(curl -s -m 3 http://127.0.0.1:3000/api/hearing/where 2>/dev/null | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{const w=JSON.parse(d),g=s=>String(s||"").replace(/^\//,"")||"none";
+      if(!w.seen)console.log("TERMUX\tin Termux (her app has not asked to run it: it is older than 1.4, or closed)");
+      else if(w.active&&w.state==="running")console.log(`APP\tinside her own app${w.cores?`. Right now, with Termux on the screen, Android has it in its "${g(w.group)}" group, cores ${w.cores}`:""}`);
+      else if(w.active)console.log(`APP\tinside her own app, starting (${w.state})`);
+      else if(!w.fresh)console.log("TERMUX\tin Termux (her app is not answering: closed, or not started yet)");
+      else if(!w.program)console.log("NOPROG\tin Termux: her app has no hearing program in it");
+      else if(w.fetch)console.log(`TERMUX\tin Termux for now: her app is taking its own copy of ${w.fetch.name}`);
+      else if(w.fetchError)console.log(`FAIL\tin Termux: her app could not take its copy of the hearing model (${w.fetchError})`);
+      else if(w.fallback)console.log(`FAIL\tin Termux: it kept dying inside her app (${w.fallback})`);
+      else console.log(`TERMUX\tin Termux (her app is ${w.state})`)}catch{}})' 2>/dev/null)
+  case "$(printf '%s' "$HWHERE" | cut -f1)" in
+    APP) HHOSTED=1; echo "   where it runs: $(printf '%s' "$HWHERE" | cut -f2)";;
+    NOPROG) warn "Her hearing runs $(printf '%s' "$HWHERE" | cut -f2)" "Run robot-app: it packs her hearing program into her app, so sentences are turned into words on the fast cores (in Termux each one takes 12 seconds and more).";;
+    FAIL) warn "Her hearing runs $(printf '%s' "$HWHERE" | cut -f2)" "The end of what it said is in ~/robot/data/logs/hearing-app.log. Send me that.";;
+    TERMUX) echo "   where it runs: $(printf '%s' "$HWHERE" | cut -f2)";;
+  esac
+  # how long the last sentences took to turn into words (her page notes it for every clip). Inside her app, only the
+  # ones heard since it started there: the ones before were timed in Termux and say nothing about now.
+  HTIMES=$(awk -v hosted="$HHOSTED" 'hosted != "" && /"kind":"hearing"/ && /running inside her own app/ {n = 0; next} /"where":"ears"/ && /clip of [0-9.]*s .* in [0-9]* ms/ {a[++n] = $0} END {for (i = (n > 6 ? n - 5 : 1); i <= n; i++) print a[i]}' "$DIR/data/logs/robot-log.jsonl" 2>/dev/null | grep -o 'clip of [0-9.]*s .* in [0-9]* ms' | sed 's/clip of \([0-9.]*\)s .* in \([0-9]*\) ms/\1 \2/' | awk '{printf "%s%.1fs for %ss of sound", (NR>1?", ":""), $2/1000, $1; if ($2 > 6000) slow++} END {if (NR) printf "\t%d\t%d", slow, NR}')
+  if [ -n "$HTIMES" ]; then
+    echo "   the last sentences took, to turn into words: $(printf '%s' "$HTIMES" | cut -f1)"
+    if [ "$(printf '%s' "$HTIMES" | cut -f2)" -ge 3 ] && [ -z "$HHOSTED" ]; then warn "She takes a long time to work out what was said" "That wait comes before every answer. Her hearing is on the slow cores in Termux; robot-app moves it into her app."
+    elif [ "$(printf '%s' "$HTIMES" | cut -f2)" -ge 3 ]; then warn "She still takes a long time to work out what was said, inside her app" "Send me this line and everything under Heat: a hot phone runs at half speed, and that would be why."; fi
+  elif [ -n "$HHOSTED" ]; then echo "   nothing heard since it moved into her app yet. Say a sentence or two to her, then run robot-doctor again: this line then shows how long each took to turn into words."
+  fi
 elif { command -v whisper-server >/dev/null || [ -x "$HOME/whisper.cpp/build/bin/whisper-server" ]; } && ls "$HOME"/models/ggml-*.bin >/dev/null 2>&1; then
   warn "Offline hearing is installed but not running" "robot-stop; robot"
 else OFFLINE_OK=0; bad "No offline hearing: without internet she can't hear you (typing still works)" "With internet on, run once: robot-hearing-setup"; fi
@@ -220,7 +247,7 @@ jiff() { [ -n "$1" ] && awk '{print $14+$15}' "/proc/$1/stat" 2>/dev/null; }
 PB=$(pgrep -f "llama-server .*--port 8080" | head -1); PW=$(pgrep -f "whisper-server .*--port 8081" | head -1); PS=$(pgrep -f "node $DIR/server.js" | head -1)
 B0=$(jiff "$PB"); W0=$(jiff "$PW"); S0=$(jiff "$PS"); sleep 3
 pct() { if [ -n "$1" ] && [ -n "$2" ]; then echo "$(( ($2 - $1) * 100 / (3 * HZ) ))%"; else echo "not running"; fi; }
-echo "  right now, of one processor core: offline brain $([ -n "$HOSTED" ] && echo "(inside her app, counted with her app below)" || pct "$B0" "$(jiff "$PB")"), offline hearing $(pct "$W0" "$(jiff "$PW")"), her server $(pct "$S0" "$(jiff "$PS")")"
+echo "  right now, of one processor core: offline brain $([ -n "$HOSTED" ] && echo "(inside her app, counted with her app below)" || pct "$B0" "$(jiff "$PB")"), offline hearing $([ -n "$HHOSTED" ] && echo "(inside her app too)" || pct "$W0" "$(jiff "$PW")"), her server $(pct "$S0" "$(jiff "$PS")")"
 curl -s -m 4 http://127.0.0.1:3000/api/status 2>/dev/null | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{const w=JSON.parse(d).brainWork;if(w)console.log(`  the brain worked ${w.seconds}s of the last ${w.minutes} min (${w.warms} read-aheads, ${w.answers} answers)`)}catch{}})' 2>/dev/null
 # Why a brain is slow on a phone that isn't busy. Three things do it, and they look alike from the outside:
 #   heat: Android caps how fast the fast cores may run, and says so (its heat warning)
@@ -236,16 +263,17 @@ if [ -n "$PCTL" ]; then
   TS=$(adb -s "$PCTL" shell dumpsys thermalservice 2>/dev/null | tr -d '\r' | grep -m1 -i 'Thermal Status' | grep -o '[0-9]*$')
   LP=$(adb -s "$PCTL" shell settings get global low_power 2>/dev/null | tr -d '\r ')
 fi
-COOL=""; { [ "$TS" = 0 ] || { [ -z "$TS" ] && [ -n "$BT" ] && [ "${BT%.*}" -lt 33 ]; }; } && COOL=1      # (no heat warning; or none readable and a cool battery)
+# Cool: no heat warning from Android and a battery under 34 C. (A Samsung starts holding the processor back for heat
+# before Android raises its warning, so "no warning" alone doesn't mean it isn't heat.)
+COOL=""; { [ "$TS" = 0 ] || [ -z "$TS" ]; } && { [ -n "$BT" ] && [ "${BT%.*}" -lt 34 ] || { [ -z "$BT" ] && [ "$TS" = 0 ]; }; } && COOL=1
 if [ -n "$CAPS" ]; then
   # one line per group of cores: "cores 4 5 6 1766400 2496000" -> which cores, how fast they may go now, their top speed
   LINE=$(echo "$CAPS" | awk '{n=NF; now=$(n-1); top=$n; c=""; for(i=2;i<=n-2;i++) c=c (c?",":"") $i; printf "%scores %s at %d%% of %d MHz", (NR>1?"; ":""), c, (top>0?now*100/top:0), top/1000}')
   LOW=$(echo "$CAPS" | awk '{n=NF; if ($n>0 && $(n-1)*100/$n < 90) print "x"}' | head -1)
-  ALLLOW=$(echo "$CAPS" | awk '{n=NF; if ($n>0 && $(n-1)*100/$n >= 90) ok=1} END {if (!ok && NR) print "x"}')     # (every group capped, the slow cores too)
   # the fast cores: every group whose top speed is well above the slowest group's
   FASTS=$(echo "$CAPS" | awk '{n=NF; t[NR]=$n; l[NR]=$0; if (!m || $n<m) m=$n} END {for (i=1;i<=NR;i++) if (t[i] > m*1.2) {k=split(l[i], w, " "); for (j=2;j<=k-2;j++) printf "%s ", w[j]}}')
   echo "  processor speed the phone allows right now: $LINE"
-else echo "  (couldn't read how fast the phone lets its processor run)"; LOW=""; ALLLOW=""; FASTS=""; fi
+else echo "  (couldn't read how fast the phone lets its processor run)"; LOW=""; FASTS=""; fi
 case "$TS" in 0) echo "  Android's own heat warning: none";; 1) echo "  Android's own heat warning: light (it has started slowing things down)";; 2) echo "  Android's own heat warning: moderate (it is slowing the processor down)";;
   [3-6]) warn "Android's own heat warning: severe (level $TS)" "Give the phone a rest: screen dark, off the charger, somewhere cooler.";; esac
 [ "$LP" = 0 ] && echo "  the phone's battery saver: off"
@@ -253,8 +281,11 @@ if [ "$LP" = 1 ]; then
   warn "The phone's battery saver is ON: it slows the processor on purpose, her brain with it" "Tell her \"turn off battery saver\" (or Settings > Battery > Power saving), then run robot-doctor again. robot-dedicate also switches it off."
 elif [ -n "$LOW" ] && [ -n "$COOL" ]; then
   warn "The phone is holding its processor back and it isn't hot (battery ${BT:-?}°C, no heat warning): that's a power-saving setting, not heat" "$([ "$LP" = 0 ] && echo "The battery saver is off, so look at Samsung's own: open Settings and search for \"Performance profile\" (set it to Standard) and for \"Power saving\" (off)." || echo "Tell her \"turn off battery saver\". If that changes nothing: open Settings, search for \"Performance profile\" and set it to Standard.") Then run robot-doctor again: the line above should read 100%."
+elif [ -n "$LOW" ] && [ "${TS:-0}" -ge 2 ]; then
+  # Android itself says it is hot: at that level a Samsung caps every group of cores, the slow ones too. Nothing else needs explaining.
+  warn "The phone is hot${BT:+ (battery ${BT}°C)} and is holding its processor back because of it" "Her brain and hearing run at about that share of their speed until it cools: screen dark (\"go dark\"), off the charger for a while, out of a case, or a fan on it. Timing her (robot-tune, this check-up) heats it too."
 elif [ -n "$LOW" ]; then
-  warn "The phone is holding its processor back" "$([ -n "$ALLLOW" ] && echo "Every group of cores is capped, the slow ones too, which heat alone doesn't usually do: there may be a power-saving setting under the heat. " )Heat is part of it (see the warning level above). That part comes back when the phone cools: screen dark (\"go dark\"), off the charger for a while, out of a case, or a fan on it."
+  warn "The phone is warm${BT:+ (battery ${BT}°C)} and is holding its processor back" "Samsung starts easing off before Android raises its own heat warning, and the figures above move as the phone warms and cools. (A power-saving setting looks different: every group held at one figure, about 70 to 76%, on a cold phone too.) The speed comes back when the phone cools: screen dark (\"go dark\"), off the charger for a while, out of a case, or a fan on it."
 fi
 if [ -n "$PB" ]; then
   MAY=$(grep -i '^Cpus_allowed_list' "/proc/$PB/status" 2>/dev/null | awk '{print $2}')
@@ -277,7 +308,7 @@ GROUPS_=$(sh -c "$GQ" 2>/dev/null); [ -z "$GROUPS_" ] && [ -n "$PCTL" ] && GROUP
 [ -n "$MYGROUP" ] && echo "  her brain is in the \"${MYGROUP#/}\" group right now (Termux is on the screen)$([ -s "$DIR/data/.brain-cores" ] && echo "; with her page on the screen: cores $(cut -d' ' -f1 "$DIR/data/.brain-cores"), group \"$(cut -d' ' -f5 "$DIR/data/.brain-cores" | sed 's|^/||')\"")"
 if [ -n "$PCTL" ]; then
   # Android keeps a record of why it last ended each app. For Termux (her server, and her brain when it runs there):
-  EXITS=$(adb -s "$PCTL" shell dumpsys activity exit-info com.termux 2>/dev/null | tr -d '\r' | grep 'timestamp=' | head -3 | sed 's/.*timestamp=\([^ ]* [^ ]*\).*process=\([^ ]*\).*reason=[0-9]* (\([^)]*\)).*subreason=[0-9]* (\([^)]*\)).*importance=\([0-9]*\).*description=\(.*\) state=.*/\1 \2: \3 (\4), importance \5, \6/' | cut -c1-200)
+  EXITS=$(adb -s "$PCTL" shell dumpsys activity exit-info com.termux 2>/dev/null | tr -d '\r' | awk '/timestamp=/ {if (l != "") print l; l = $0; next} l != "" {if ($0 ~ /ApplicationExitInfo|^[ \t]*$/) {print l; l = ""} else l = l " " $0} END {if (l != "") print l}' | head -4 | sed -E 's/[ \t]+/ /g; s/.*timestamp=([^ ]+ [^ ]+) .*process=([^ ]+) reason=[0-9]+ \(([^)]*)\) subreason=[0-9]+ \(([^)]*)\) status=([0-9-]+).*importance=([0-9]+).*description=(.*) state=.*/\1 \2: \3 (\4), status \5, importance \6, said: \7/; s/^ //' | cut -c1-230)
   [ -n "$EXITS" ] && { echo "  the last times Android ended Termux, and why:"; echo "$EXITS" | sed 's/^/     /'; }
   VIA=$(adb -s "$PCTL" shell 'echo "cores $(grep Cpus_allowed_list /proc/self/status | cut -f2), group $(cat /proc/self/cpuset)"' 2>/dev/null | tr -d '\r')
   [ -n "$VIA" ] && echo "  a program started through her phone controls gets: $VIA"
@@ -290,7 +321,7 @@ if [ -n "$PCTL" ]; then
 fi
 
 LOG="$DIR/data/logs/robot-log.jsonl"
-CORELINE=$(grep -h 'lets her brain use cores' "$LOG" 2>/dev/null | tail -1 | sed 's/.*"t":"\([^"]*\)".*"detail":"\([^"]*\)".*/\2 (noted \1)/' | cut -c1-230)
+CORELINE=$(grep -h 'lets her brain use cores' "$LOG" 2>/dev/null | tail -1 | sed 's/.*"t":"\([^"]*\)".*"detail":"\(.*\)"}$/\2 (noted \1)/; s/\\"/"/g' | cut -c1-230)
 [ -n "$CORELINE" ] && echo "  her server's last note on cores: $CORELINE"
 SPEEDLINE=$(grep -h '"detail":"robot-speed:' "$LOG" 2>/dev/null | tail -1 | sed 's/.*"t":"\([^"]*\)".*"detail":"\([^"]*\)".*/\1 \2/' | cut -c1-260)
 [ -n "$SPEEDLINE" ] && echo "  last robot-speed: $SPEEDLINE"

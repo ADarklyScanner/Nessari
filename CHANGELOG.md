@@ -2,6 +2,42 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-06 · v0.74 · Her hearing runs inside her own app too
+Your check-up says the move worked. Her brain is running inside her own app, Android has it in its "top-app" group with all eight cores, and `robot-tune` finished for the first time: 46.9 tokens a second reading and 9.6 writing, with her on the screen. The last time that was measured with her brain in Termux it was 16 and 3. That is with the phone at 40°C and its fast cores held to 53%, so a cool phone should do better still.
+
+**What the same check-up showed about her hearing**
+- Every sentence took 12 to 17 seconds to turn into words: 13.4 seconds for two seconds of sound. That wait comes before she can start on an answer, on top of the thinking.
+- It is the same cause as her brain's. Her hearing program was still in Termux, in the background, on the slow cores. I told you in an earlier version it took "a second or two per sentence". On your phone it never did.
+
+**What changed**
+- Her app (now 1.4) runs her hearing program as its own child, the way it runs her brain. `robot-app` packs it in beside the brain program. Her app takes its own copy of the hearing model (about 60 MB, a few seconds) and the small speech check that goes with it.
+- It listens where it always did, so nothing else in her changes. The hand-over is: her app has its copies, the one in Termux is stopped, her app starts its own on its next look two seconds later.
+- If her app is closed, Termux listens again within about half a minute. If the program won't run inside her app, it goes back to Termux for half an hour after two quick deaths and the reason is kept. A hearing program that can't be packed is left out, and her brain is still packed.
+- The check-up says where her hearing runs and how long the last sentences took. Inside her app it only counts sentences heard since the move, so the old slow ones don't sit there looking like today's.
+
+**Wrong lines in the check-up, fixed**
+- "The last times Android ended Termux, and why" printed the times and no reasons. The reason is on the next line of Android's record and I was only reading the first. It now prints the reason, and what Android said about it.
+- "Its group is" ended in a stray backslash where the name should have been. It reads "foreground-boost" now.
+- With Android's own heat warning at "severe", it still said "there may be a power-saving setting under the heat". At that level a Samsung holds every group of cores back, the slow ones too. It now says the phone is hot and leaves it at that.
+- Her log said twice this morning "a power-saving setting of Samsung's is on" when it wasn't: you had turned it off by hand, and the figures were 76/80/76% and then 83/85/80%. Figures that move like that are heat. A Samsung starts easing off before Android raises its warning. She now only calls it power saving when the battery is under 34°C, and writes the temperature down with it.
+- Her log got a line every two and a half seconds about which cores her brain may use, because a warm phone takes single cores away and hands them back all the time. It is written when her group changes, and otherwise at most every ten minutes.
+
+**Heat, which is the next limit**
+- In your check-up the busiest thing on the phone was not her brain. It was the camera's own driver, at 110% and then 183% of a core, the whole time her eyes are on. I haven't changed anything there: her photos and her reading of text use the same picture, so turning it down costs something and I want to measure before choosing. It is the next thing I would look at.
+- Timing her heats the phone too. `robot-tune` runs her brain flat out for four minutes, and you ran it right before the second check-up.
+
+**Not run on the phone**
+- Tested here, for real: her actual server, her app's host (plain Java, so it runs on a computer), and the real hearing program built from the same source, with the small test model that comes with it. It moves from Termux into her app, a clip sent through her server comes back, a killed one comes back, her app closing puts it back in Termux and her app returning takes it back, `robot-stop` stops it, a program that dies at once falls back with its reason, and her brain runs beside it throughout. The brain tests from 0.73 pass again with the reworked app code. Packing both programs was tested with small test programs, including two that share a library.
+- That test model can't turn speech into words, so nothing here says how well she hears. That part hasn't changed: same program, same model, same settings.
+- The first test run found a real fault of mine: her app asked her server for its files at the wrong address, for her brain as well. Fixed before this went out, and it is why I run these.
+- Never run: any of it on Android. The brain did work on your phone the same way, which is the best evidence I have that this will. How much faster her hearing gets is the thing I can't know from here. The fast cores are held to 53% while the phone is this hot, so expect a few seconds a sentence hot and less cool, not an instant.
+
+**After `robot-update`:**
+1. `robot-app`. It packs her hearing program in with her brain program and installs 1.4.
+2. Open her and say three or four sentences to her.
+3. `robot-doctor`. Send me the lines from "Offline hearing is running" down to "the last sentences took", and everything under "Heat".
+You don't need `robot-tune` again.
+
 ## 2026-10-06 · v0.73 · Her brain runs inside her own app
 You chose it: run her brain inside her own app. You said you thought that's what we were already doing, and no wonder it's slow. It wasn't. Her app has only ever been her face; her brain has always run in Termux.
 

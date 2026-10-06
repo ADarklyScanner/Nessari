@@ -28,7 +28,7 @@ let app = null;                 // her app's last report
 let bad = null;                 // { key, why, until }: this plan wouldn't run in her app; Termux has it for a while
 let noLora = "";                // the plan key (without adapter) for which the adapter was dropped
 let tuneT = null;               // threads being tried by tune()
-let lastSaid = "", lastMark = "", apart = 0, restartAskedAt = 0, took = "", attempt = 0;
+let lastSaid = "", lastMark = "", apart = 0, restartAskedAt = 0, took = "", attempt = 0, coresSaid = { at: 0, group: null };
 const drops = new Set();        // saved readings her app should delete
 
 // ---------------- the plan: what the brain should be started with ----------------
@@ -88,7 +88,7 @@ function plan() {
 }
 
 // ---------------- what her app says, and what it is told ----------------
-function parse(text) {
+export function parse(text) {
   const r = { have: [], saves: [], at: now() };
   for (const line of String(text).split("\n")) {
     const i = line.indexOf(" "), k = i < 0 ? line : line.slice(0, i), v = i < 0 ? "" : line.slice(i + 1);
@@ -121,7 +121,7 @@ function off(why) {                                      // her app is not (or n
   return "run 0\n";
 }
 // How many of the phone's fast cores are among the ones in a list like "0-4,6".
-function fastOf(list) {
+export function fastOf(list) {
   const freq = [];
   for (let i = 0; i < 32; i++) { try { freq.push(parseInt(fs.readFileSync(`/sys/devices/system/cpu/cpu${i}/cpufreq/cpuinfo_max_freq`, "utf8")) || 0); } catch { break; } }
   const slowest = Math.min(...freq.filter(Boolean), Infinity), fast = freq.map((f, i) => (f > slowest * 1.2 ? i : -1)).filter(i => i >= 0), set = new Set();
@@ -174,7 +174,10 @@ function answer(r) {
     took = p.key + r.started;
     say(`her brain is running inside her own app (${p.model.name}, ${p.threads} threads${p.lora ? ", with her trained voice" : ""})`, false);
   }
-  if (r.state === "running" && r.cores && (r.cores !== prev?.cores || r.groupBrain !== prev?.groupBrain))
+  // Which cores it may use, written down when Android moves it to another group, and otherwise at most every ten
+  // minutes: a warm phone takes single cores away and gives them back every few seconds, and each change used
+  // to be a line in her log.
+  if (r.state === "running" && r.cores && (r.groupBrain !== coresSaid.group || (r.cores !== prev?.cores && now() - coresSaid.at > 10 * 60000)) && (coresSaid = { at: now(), group: r.groupBrain }))
     say(`inside her app, Android lets her brain use cores ${r.cores}${fastOf(r.cores) ? ": " + fastOf(r.cores) : ""}${r.groupBrain ? `; its group is "${r.groupBrain.replace(/^\//, "") || "none"}"` : ""}`, false);
 
   // Started while her app was in the background, the brain can be left in the background's group after she
