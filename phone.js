@@ -228,15 +228,26 @@ function allowedByGoal(label, goal) {
   return new RegExp("\\b" + m[1].split(" ")[0], "i").test(goal);              // he asked for that kind of thing
 }
 
+// The phone's power-saving settings cap how fast its processor may run (about 70% on this Samsung), and her
+// offline brain runs on that processor: with one on it read and wrote at half its speed or less. Asked to "clean
+// up the phone", turning one on looks helpful. So they are only switched on, by a direct switch or by a tap in
+// Settings, when what he asked for names battery or power saving. Switching one off is always allowed.
+const slowsHer = label => /\b(?:battery saver|power[- ]?saving|limit cpu|performance profile|light (?:mode|profile)|optimi[sz]e now)\b/i.test(String(label || ""));
+const askedToSave = goal => /\b(?:battery sav|power[- ]?sav|save (?:battery|power)|performance profile|limit (?:the )?cpu)/i.test(String(goal || ""));
+const SLOWS = 'BLOCKED: that is a power-saving setting. It slows the processor your own brain runs on, and he did not ask for it. Leave it off and carry on with the rest.';
+
 // ---------------- one action ----------------
 async function act(a, s, goal) {
   const el = Number.isInteger(a.index) ? s.els[a.index] : null;
   switch (a.action) {
-    case "direct": return await direct(a.do, a);
+    case "direct":
+      if (a.do === "set" && slowsHer(a.what) && /^(?:on|true|1|yes|enable|enabled)$/i.test(String(a.to)) && !askedToSave(goal)) return SLOWS;
+      return await direct(a.do, a);
     case "open_app": return await openApp(a.app);
     case "tap": {
       const x = el ? el.cx : Math.round(a.x), y = el ? el.cy : Math.round(a.y);
       if (el && /^(?:close all|clear all)$/i.test(el.label) && /launcher|systemui/i.test(s.pkg || "")) return 'BLOCKED: that closes you as well. Use {"action":"direct","do":"close_apps"}: it closes everything else at once.';
+      if (el && slowsHer(el.label) && !askedToSave(goal)) return SLOWS;
       if (el && !allowedByGoal(el.label, goal)) return `BLOCKED: "${el.label}" looks like it spends money, sends something or deletes something, and he didn't ask for that. Ask him first.`;
       if (!(x >= 0 && y >= 0 && x <= screen.w && y <= screen.h)) return "FAILED: tap is off-screen.";
       await shell(`input tap ${x} ${y}`); return `Tapped ${el ? `"${el.label || el.id}"` : `${x},${y}`}.`;
@@ -272,6 +283,7 @@ Reply with ONLY one JSON object, no other text:
 {"action":"type","index":4,"text":"cats","enter":true} | {"action":"swipe","direction":"up|down|left|right"} | {"action":"key","key":"back|home|recents|enter|volume_up|volume_down|play_pause"}
 {"action":"wait","seconds":2} | {"action":"done","summary":"what you did, one or two sentences in your own voice"} | {"action":"ask","question":"what you need him to decide"}
 Done at once, with no tapping: {"action":"direct","do":"close_apps"} (closes every app but you, the ones that came with the phone too, and puts you back on the screen) | {"action":"direct","do":"trim"} (switches the bloat apps back off) | {"action":"direct","do":"set","what":"wifi|bluetooth|mobile data|airplane mode|location|dark mode|do not disturb|battery saver|auto rotate","to":"on|off"}
+Battery saver, power saving, a lighter performance profile and "optimize" buttons slow the processor your own brain runs on: never turn one on, by a switch or by tapping, unless he asked for exactly that.
 When one of those covers a step, use it. Never tap through Recents or Settings for something they do, and never tap "Close all" in Recents or swipe your own app (Nessari) or Termux away there: that closes you.
 Rules: prefer tapping by index. One action per reply. If something didn't work, try a different way, not the same thing again.
 Never spend money, send messages or emails, post anything, delete anything, or change accounts, passwords or security settings unless his request clearly says to; if a step needs that, use "ask".

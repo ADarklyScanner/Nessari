@@ -91,7 +91,7 @@ else
   if [ -z "$VERDICT" ] && [ "$SAVER" = 1 ]; then VERDICT="the phone's battery saver is on"; echo "The phone's battery saver is on, and that slows the processor on purpose. Tell her \"turn off battery saver\", then run robot-doctor."; fi
   if [ -z "$VERDICT" ]; then
     C=$(caps)
-    if [ -n "$C" ] && [ "$C" -lt 90 ]; then VERDICT="the phone is holding its processor back"; echo "What is different is the phone: it is letting its fast cores run at only $C% of their top speed right now (battery $(temp)°C)."
+    if [ -n "$C" ] && [ "$C" -lt 90 ]; then VERDICT="the phone is holding its processor back"; echo "What is different is the phone: it is letting its fast cores run at only $C% of their top speed right now (battery $(temp)°C). If the phone isn't hot, that is a power-saving setting: robot-doctor says which, under Heat."
     elif [ -n "$USUAL_R" ] && [ "$USUAL_R" -gt 0 ] && clearly "$(r "$R1")" "$((USUAL_R * 5 / 4))" && clearly "$(r "$R3")" "$((USUAL_R * 5 / 4))"; then
       VERDICT="fast in every test, slow only in normal use"; echo "Every run here was well faster than she is in normal use (reads $USUAL_R). So what slows her is something that is only there while she is running normally, not how she's started, her app or the phone. Send me everything above."
     else VERDICT="no difference found"; echo "Nothing tested made a difference${C:+, and the phone says its fast cores may run at $C% of top speed}. Send me everything above."; fi

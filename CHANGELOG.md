@@ -2,6 +2,29 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-06 · v0.70 · It wasn't heat: the phone has its processor capped
+Your two check-ups on v0.68 measured what I had only guessed at, and the guess was wrong.
+
+**What they show**
+- First one: battery 28.7°C, Android's own heat warning "none", and still every group of cores capped: 76%, 75% and 72% of top speed. A cool phone with no heat warning doesn't cap anything, and heat doesn't cap the slow cores. That pattern, about 70% across the board, is what a power-saving setting does.
+- Second one: 35.8°C, heat warning "light", caps at 76%, 62% and 61%, brain reading 25 and writing 4. So there's a cap that is always on, and heat adds to it.
+- The fastest core was parked both times, and one more of the fast ones with it.
+- So you were right that it wasn't the heat, and something did change. I told you heat was my leading explanation. It was a small part.
+- What I still can't see from here is which setting: Android's battery saver, or Samsung's own (the "Limit CPU speed" option in Power saving, or a lighter performance profile), or who switched it. Her phone controls started working that same morning, and "clean up the phone" is the kind of request where turning on power saving looks helpful.
+
+**Try this now, before updating:** tell her "turn off battery saver". If the check-up's speed line still shows the cores under 100%, open Settings, search for "Performance profile" and set it to Standard, and search for "Power saving" and switch it off.
+
+**What changed in her**
+- The check-up tells the three apart: heat (with Android's warning level), a power-saving cap (capped while cool, or every group capped), and her brain being kept off the fast cores. It says which setting to change. It no longer says "on the slow cores" when her brain has some of the fast ones, which is what it wrongly told you.
+- It shows more of the phone's power settings, so the next check-up names the one that's on.
+- When she works the phone for you, she no longer turns a power-saving setting on unless what you asked for names it: not by a switch and not by tapping "Power saving", "Limit CPU speed", "Performance profile" or "Optimize now" in Settings. Turning one off is always allowed.
+- `robot-dedicate` switches the battery saver off. She lives on the charger.
+- `robot-speed` is still there for after this: if the cores read 100% and her brain is still slow, it tests the v0.66 start options and her app.
+
+**Not run on the phone.** The check-up's new wording was tested against your two sets of numbers on a stand-in phone, with the battery saver on and off.
+
+**After `robot-update`:** `robot-doctor`, and send me the lines under "Heat" and under "What she did on the phone".
+
 ## 2026-10-06 · v0.69 · She can pass things to Darkly herself, and a test that settles what slowed her brain
 You said yes to her talking with Darkly freely. And you said the slow brain started at the change: it ran faster before even when hot.
 

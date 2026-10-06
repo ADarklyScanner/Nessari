@@ -189,38 +189,54 @@ B0=$(jiff "$PB"); W0=$(jiff "$PW"); S0=$(jiff "$PS"); sleep 3
 pct() { if [ -n "$1" ] && [ -n "$2" ]; then echo "$(( ($2 - $1) * 100 / (3 * HZ) ))%"; else echo "not running"; fi; }
 echo "  right now, of one processor core: offline brain $(pct "$B0" "$(jiff "$PB")"), offline hearing $(pct "$W0" "$(jiff "$PW")"), her server $(pct "$S0" "$(jiff "$PS")")"
 curl -s -m 4 http://127.0.0.1:3000/api/status 2>/dev/null | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{const w=JSON.parse(d).brainWork;if(w)console.log(`  the brain worked ${w.seconds}s of the last ${w.minutes} min (${w.warms} read-aheads, ${w.answers} answers)`)}catch{}})' 2>/dev/null
-# Why a brain is slow on a phone that isn't busy: a warm phone caps how fast its fast cores may run, or Android keeps
-# her brain off them. Both are read here, from the phone itself (through her phone controls when Termux isn't allowed to look).
+# Why a brain is slow on a phone that isn't busy. Three things do it, and they look alike from the outside:
+#   heat: Android caps how fast the fast cores may run, and says so (its heat warning)
+#   a power-saving setting (the battery saver, or Samsung's lighter performance profile): every group of cores is
+#     capped to about 70%, hot or cold, with no heat warning. On his phone at 28.7 C: 76%, 75% and 72%, warning "none".
+#   Android parking the fast cores, or keeping her brain off them
+# Everything is read first (from the phone itself; through her phone controls where Termux may not look), then said.
 CPUQ='for p in /sys/devices/system/cpu/cpufreq/policy*; do echo "cores $(cat $p/related_cpus) $(cat $p/scaling_max_freq) $(cat $p/cpuinfo_max_freq)"; done 2>/dev/null'
 CAPS=$(sh -c "$CPUQ" 2>/dev/null | grep -E ' [0-9]+ [0-9]+$')
 [ -z "$CAPS" ] && [ -n "$PCTL" ] && CAPS=$(adb -s "$PCTL" shell "$CPUQ" 2>/dev/null | tr -d '\r' | grep -E ' [0-9]+ [0-9]+$')
+TS=""; LP=""
+if [ -n "$PCTL" ]; then
+  TS=$(adb -s "$PCTL" shell dumpsys thermalservice 2>/dev/null | tr -d '\r' | grep -m1 -i 'Thermal Status' | grep -o '[0-9]*$')
+  LP=$(adb -s "$PCTL" shell settings get global low_power 2>/dev/null | tr -d '\r ')
+fi
+COOL=""; { [ "$TS" = 0 ] || { [ -z "$TS" ] && [ -n "$BT" ] && [ "${BT%.*}" -lt 33 ]; }; } && COOL=1      # (no heat warning; or none readable and a cool battery)
 if [ -n "$CAPS" ]; then
   # one line per group of cores: "cores 4 5 6 1766400 2496000" -> which cores, how fast they may go now, their top speed
   LINE=$(echo "$CAPS" | awk '{n=NF; now=$(n-1); top=$n; c=""; for(i=2;i<=n-2;i++) c=c (c?",":"") $i; printf "%scores %s at %d%% of %d MHz", (NR>1?"; ":""), c, (top>0?now*100/top:0), top/1000}')
   LOW=$(echo "$CAPS" | awk '{n=NF; if ($n>0 && $(n-1)*100/$n < 90) print "x"}' | head -1)
-  FAST=$(echo "$CAPS" | awk '{n=NF; if ($n>m) {m=$n; f=$2}} END {print f}')              # (a core in the fastest group)
+  ALLLOW=$(echo "$CAPS" | awk '{n=NF; if ($n>0 && $(n-1)*100/$n >= 90) ok=1} END {if (!ok && NR) print "x"}')     # (every group capped, the slow cores too)
+  # the fast cores: every group whose top speed is well above the slowest group's
+  FASTS=$(echo "$CAPS" | awk '{n=NF; t[NR]=$n; l[NR]=$0; if (!m || $n<m) m=$n} END {for (i=1;i<=NR;i++) if (t[i] > m*1.2) {k=split(l[i], w, " "); for (j=2;j<=k-2;j++) printf "%s ", w[j]}}')
   echo "  processor speed the phone allows right now: $LINE"
-  [ -n "$LOW" ] && warn "The phone is holding its processor back, which is what a warm phone does, and what its battery saver does" "Her brain's speed above was measured like this. If the battery saver line below says off, it's heat, and it comes back when the phone cools: screen dark (\"go dark\"), off the charger for a while, out of a case, or a fan on it."
-else echo "  (couldn't read how fast the phone lets its processor run)"; fi
+else echo "  (couldn't read how fast the phone lets its processor run)"; LOW=""; ALLLOW=""; FASTS=""; fi
+case "$TS" in 0) echo "  Android's own heat warning: none";; 1) echo "  Android's own heat warning: light (it has started slowing things down)";; 2) echo "  Android's own heat warning: moderate (it is slowing the processor down)";;
+  [3-6]) warn "Android's own heat warning: severe (level $TS)" "Give the phone a rest: screen dark, off the charger, somewhere cooler.";; esac
+[ "$LP" = 0 ] && echo "  the phone's battery saver: off"
+if [ "$LP" = 1 ]; then
+  warn "The phone's battery saver is ON: it slows the processor on purpose, her brain with it" "Tell her \"turn off battery saver\" (or Settings > Battery > Power saving), then run robot-doctor again. robot-dedicate also switches it off."
+elif [ -n "$LOW" ] && [ -n "$COOL" ]; then
+  warn "The phone is holding its processor back and it isn't hot (battery ${BT:-?}°C, no heat warning): that's a power-saving setting, not heat" "$([ "$LP" = 0 ] && echo "The battery saver is off, so look at Samsung's own: open Settings and search for \"Performance profile\" (set it to Standard) and for \"Power saving\" (off)." || echo "Tell her \"turn off battery saver\". If that changes nothing: open Settings, search for \"Performance profile\" and set it to Standard.") Then run robot-doctor again: the line above should read 100%."
+elif [ -n "$LOW" ]; then
+  warn "The phone is holding its processor back" "$([ -n "$ALLLOW" ] && echo "Every group of cores is capped, the slow ones too, which heat alone doesn't usually do: there may be a power-saving setting under the heat. " )Heat is part of it (see the warning level above). That part comes back when the phone cools: screen dark (\"go dark\"), off the charger for a while, out of a case, or a fan on it."
+fi
 if [ -n "$PB" ]; then
   MAY=$(grep -i '^Cpus_allowed_list' "/proc/$PB/status" 2>/dev/null | awk '{print $2}')
   if [ -n "$MAY" ]; then
-    # is a fast core among the ones the brain may use?  ("0-3,6" -> 0 1 2 3 6)
-    HASFAST=$(echo "$MAY" | tr ',' '\n' | awk -F- -v f="${FAST:-x}" '{a=$1; b=(NF>1?$2:$1); if (f!="x" && f+0>=a+0 && f+0<=b+0) print "y"}' | head -1)
-    if [ -n "$FAST" ] && [ -z "$HASFAST" ]; then warn "Android is keeping her brain on the slow cores (it may use cores $MAY; the fast ones start at $FAST)" "Try this: with Termux on the screen, run robot-stop; robot and then robot-doctor again. Send me this line either way."
+    # how many of the fast cores are among the ones the brain may use right now?  ("0-4,6" -> 0 1 2 3 4 6)
+    NF_ALL=$(echo $FASTS | wc -w); NF_OK=0
+    for f in $FASTS; do echo "$MAY" | tr ',' '\n' | awk -F- -v f="$f" '{a=$1; b=(NF>1?$2:$1); if (f+0>=a+0 && f+0<=b+0) hit=1} END {exit hit?0:1}' && NF_OK=$((NF_OK+1)); done
+    if [ "$NF_ALL" -gt 0 ] && [ "$NF_OK" = 0 ]; then warn "Android is keeping her brain off all the fast cores (it may use cores $MAY; the fast ones are $(echo $FASTS | tr ' ' ','))" "Try this: with Termux on the screen, run robot-stop; robot and then robot-doctor again. Send me this line either way."
+    elif [ "$NF_ALL" -gt 0 ]; then echo "  her brain may use cores $MAY: $NF_OK of this phone's $NF_ALL fast cores ($(echo $FASTS | tr ' ' ','))$([ "$NF_OK" -lt "$NF_ALL" ] && echo ". The phone has the others parked, which it does when it's saving power or shedding heat.")"
     else echo "  her brain may use cores: $MAY"; fi
   fi
 fi
 if [ -n "$PCTL" ]; then
-  TS=$(adb -s "$PCTL" shell dumpsys thermalservice 2>/dev/null | tr -d '\r' | grep -m1 -i 'Thermal Status' | grep -o '[0-9]*$')
-  case "$TS" in 0) echo "  Android's own heat warning: none";; 1) echo "  Android's own heat warning: light (it has started slowing things down)";; 2) echo "  Android's own heat warning: moderate (it is slowing the processor down)";;
-    [3-6]) warn "Android's own heat warning: severe (level $TS)" "Give the phone a rest: screen dark, off the charger, somewhere cooler.";; esac
-  # The phone's own battery saver slows the processor on purpose, and she can switch it (and so can a tap in Settings).
-  LP=$(adb -s "$PCTL" shell settings get global low_power 2>/dev/null | tr -d '\r ')
-  [ "$LP" = 1 ] && warn "The phone's battery saver is ON: it slows the processor on purpose, her brain with it" "Tell her \"turn off battery saver\" (or Settings > Battery > Power saving)."
-  [ "$LP" = 0 ] && echo "  the phone's battery saver: off"
   # every power, heat and speed setting the phone keeps, as it is now (for working out what changed)
-  PWR=$(for ns in global system secure; do adb -s "$PCTL" shell settings list $ns 2>/dev/null | tr -d '\r' | grep -i -E 'low_power|power_sav|powersav|psm_|perform|thermal|low_heat|heat|speed_limit|cpu_|restrict|adaptive_battery|protect_battery|game_' | grep -v -i 'key\|token\|account' | sed "s/^/$ns:/"; done | head -24 | tr '\n' ' ')
+  PWR=$(for ns in global system secure; do adb -s "$PCTL" shell settings list $ns 2>/dev/null | tr -d '\r' | grep -i -E 'low_power|power|psm_|pms_|saving|perf|thermal|heat|speed|cpu_|processing|restrict|adaptive_battery|protect_battery|game_' | grep -v -i 'key\|token\|account\|password\|=$' | sed "s/^/$ns:/"; done | head -40 | tr '\n' ' ')
   [ -n "$PWR" ] && echo "  the phone's power settings: $PWR"
   # what on the whole phone is using the processor (her brain, hearing and server are counted above; this is everything else too)
   BUSY=$(adb -s "$PCTL" shell top -b -q -n 2 -d 2 -m 8 -o %CPU,ARGS -s 1 2>/dev/null | tr -d '\r' | awk '$1+0 >= 0 && NF >= 2 {p=$1; $1=""; sub(/^ +/, ""); sub(/:.*/, ""); sub(/^com\.darkly\.nessari$/, "her app (her face, eyes and ears)"); v[$0]=p+0} END {for (k in v) if (v[k] >= 8) printf "%d\t%s\n", v[k], k}' | sort -rn | head -5 | awk -F'\t' '{printf "%s%s %d%%", (NR>1?", ":""), substr($2, 1, 44), $1}')

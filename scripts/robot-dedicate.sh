@@ -107,6 +107,10 @@ A appops set com.termux SYSTEM_ALERT_WINDOW allow
 
 echo "== Screen and speed =="
 A settings put global stay_on_while_plugged_in 7          # screen stays on while charging
+# The battery saver caps the processor her brain runs on. A cap like that was seen on his S22 (every core group at
+# 72 to 76% with the phone cool and no heat warning, her brain at half speed or less); whether the battery saver is
+# what set it wasn't known when this was added. Either way it has no business being on: she lives on the charger.
+A cmd power set-mode 0 >/dev/null
 A settings put global window_animation_scale 0
 A settings put global transition_animation_scale 0
 A settings put global animator_duration_scale 0
