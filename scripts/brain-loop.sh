@@ -37,12 +37,14 @@ has "--parallel" && OPTS+=(--parallel 1)
 has "--cache-reuse" && OPTS+=(--cache-reuse 256)
 # A place to keep what it has read (her standing notes), so a restart or a change of personality puts that back
 # from a file in about a second instead of reading it all again. Her server asks for the saves and the loads.
+# (data/.brain-plain: robot-speed timed both ways on this phone and found this way the slower one, so it's left off.)
+PLAIN=""; [ -f "$DIR/data/.brain-plain" ] && PLAIN=1
 mkdir -p "$DIR/data/brain-saves"
-has "--slot-save-path" && OPTS+=(--slot-save-path "$DIR/data/brain-saves/")
+[ -z "$PLAIN" ] && has "--slot-save-path" && OPTS+=(--slot-save-path "$DIR/data/brain-saves/")
 # Newer versions of the brain program also keep copies of what they've read in memory, up to 8 GB of it by
 # default. On a phone that is memory her face and hearing need, and Android kills the brain for taking it.
 # The files above do the same job from storage, so the in-memory copies are switched off.
-has "--cache-ram" && OPTS+=(--cache-ram 0)
+[ -z "$PLAIN" ] && has "--cache-ram" && OPTS+=(--cache-ram 0)
 # Don't spin while waiting for work: she shares the processor with her own face, and a brain that spins fights it.
 has "--poll <" && OPTS+=(--poll 0)
 

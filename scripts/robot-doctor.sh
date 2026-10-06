@@ -61,11 +61,12 @@ if [ "$BH" = 200 ]; then
       NS=$(ls "$SAVES"/notes-*.bin 2>/dev/null | wc -l)
       if [ "$NS" -gt 0 ]; then echo "   saved readings: $NS ($(du -sm "$SAVES" 2>/dev/null | cut -f1) MB): notes she has read before are put back instead of read again"
       else echo "   saved readings: none yet (the first one is kept after her next offline answer)"; fi
+    elif [ -f "$DIR/data/.brain-plain" ]; then echo "   saved readings: switched off by robot-speed, which found her brain slower with them on this phone (robot-speed --undo turns them back on)"
     else echo "   saved readings: not on yet. Restart her once (robot-stop; robot). If it still says this, this brain program is too old to keep them."; fi
     if [ "${RS:-0}" -gt 0 ]; then
       echo "   speed: reads $RS and writes $WS tokens a second (a token is about three quarters of a word$WHEN)"
       if [ -z "$WHEN" ] && { [ "${UR:-0}" -gt 0 ] && [ $((RS * 10)) -lt $((UR * 7)) ] || [ "${UW:-0}" -gt 0 ] && [ $((${WS:-0} * 10)) -lt $((UW * 7)) ]; }; then
-        warn "That's slower than her usual (reads ${UR:-?}, writes ${UW:-?})" "The usual reasons: she was started less than a minute ago, the phone is warm (see Heat below), or something else is using the processor. Run robot-doctor again in a few minutes. If it stays slow, send me the output."
+        warn "That's slower than her usual (reads ${UR:-?}, writes ${UW:-?})" "The usual reasons: she was started less than a minute ago, the phone is warm (see Heat below), or something else is using the processor. If it stays slow, run robot-speed: it times her brain several ways in four minutes and says which it is."
       fi
       if [ -f "$DIR/data/.brain-threads" ]; then echo "   threads (set by robot-tune): $(cut -d' ' -f1 "$DIR/data/.brain-threads") to write, $(cut -d' ' -f2 "$DIR/data/.brain-threads") to read"
       elif [ "$RS" -lt 20 ]; then warn "It reads slowly, so there's a pause before each offline answer" "Run robot-tune once (about 3 minutes): it finds the fastest setting for this phone. She already sends the brain less to read when it's slow."; fi
@@ -199,7 +200,7 @@ if [ -n "$CAPS" ]; then
   LOW=$(echo "$CAPS" | awk '{n=NF; if ($n>0 && $(n-1)*100/$n < 90) print "x"}' | head -1)
   FAST=$(echo "$CAPS" | awk '{n=NF; if ($n>m) {m=$n; f=$2}} END {print f}')              # (a core in the fastest group)
   echo "  processor speed the phone allows right now: $LINE"
-  [ -n "$LOW" ] && warn "The phone is holding its processor back, which is what a warm phone does" "Her brain's speed above was measured like this. It comes back when the phone cools: screen dark (\"go dark\"), off the charger for a while, out of a case, or a fan on it."
+  [ -n "$LOW" ] && warn "The phone is holding its processor back, which is what a warm phone does, and what its battery saver does" "Her brain's speed above was measured like this. If the battery saver line below says off, it's heat, and it comes back when the phone cools: screen dark (\"go dark\"), off the charger for a while, out of a case, or a fan on it."
 else echo "  (couldn't read how fast the phone lets its processor run)"; fi
 if [ -n "$PB" ]; then
   MAY=$(grep -i '^Cpus_allowed_list' "/proc/$PB/status" 2>/dev/null | awk '{print $2}')
@@ -214,13 +215,29 @@ if [ -n "$PCTL" ]; then
   TS=$(adb -s "$PCTL" shell dumpsys thermalservice 2>/dev/null | tr -d '\r' | grep -m1 -i 'Thermal Status' | grep -o '[0-9]*$')
   case "$TS" in 0) echo "  Android's own heat warning: none";; 1) echo "  Android's own heat warning: light (it has started slowing things down)";; 2) echo "  Android's own heat warning: moderate (it is slowing the processor down)";;
     [3-6]) warn "Android's own heat warning: severe (level $TS)" "Give the phone a rest: screen dark, off the charger, somewhere cooler.";; esac
+  # The phone's own battery saver slows the processor on purpose, and she can switch it (and so can a tap in Settings).
+  LP=$(adb -s "$PCTL" shell settings get global low_power 2>/dev/null | tr -d '\r ')
+  [ "$LP" = 1 ] && warn "The phone's battery saver is ON: it slows the processor on purpose, her brain with it" "Tell her \"turn off battery saver\" (or Settings > Battery > Power saving)."
+  [ "$LP" = 0 ] && echo "  the phone's battery saver: off"
+  # every power, heat and speed setting the phone keeps, as it is now (for working out what changed)
+  PWR=$(for ns in global system secure; do adb -s "$PCTL" shell settings list $ns 2>/dev/null | tr -d '\r' | grep -i -E 'low_power|power_sav|powersav|psm_|perform|thermal|low_heat|heat|speed_limit|cpu_|restrict|adaptive_battery|protect_battery|game_' | grep -v -i 'key\|token\|account' | sed "s/^/$ns:/"; done | head -24 | tr '\n' ' ')
+  [ -n "$PWR" ] && echo "  the phone's power settings: $PWR"
   # what on the whole phone is using the processor (her brain, hearing and server are counted above; this is everything else too)
   BUSY=$(adb -s "$PCTL" shell top -b -q -n 2 -d 2 -m 8 -o %CPU,ARGS -s 1 2>/dev/null | tr -d '\r' | awk '$1+0 >= 0 && NF >= 2 {p=$1; $1=""; sub(/^ +/, ""); sub(/:.*/, ""); sub(/^com\.darkly\.nessari$/, "her app (her face, eyes and ears)"); v[$0]=p+0} END {for (k in v) if (v[k] >= 8) printf "%d\t%s\n", v[k], k}' | sort -rn | head -5 | awk -F'\t' '{printf "%s%s %d%%", (NR>1?", ":""), substr($2, 1, 44), $1}')
   [ -n "$BUSY" ] && echo "  busiest on the phone right now (of one core): $BUSY"
 fi
 
-# --- her own app ---
 LOG="$DIR/data/logs/robot-log.jsonl"
+CORELINE=$(grep -h 'lets her brain use cores' "$LOG" 2>/dev/null | tail -1 | sed 's/.*"detail":"\([^"]*\)".*/\1/' | cut -c1-200)
+[ -n "$CORELINE" ] && echo "  her server's last note on cores: $CORELINE"
+SPEEDLINE=$(grep -h '"detail":"robot-speed:' "$LOG" 2>/dev/null | tail -1 | sed 's/.*"t":"\([^"]*\)".*"detail":"\([^"]*\)".*/\1 \2/' | cut -c1-260)
+[ -n "$SPEEDLINE" ] && echo "  last robot-speed: $SPEEDLINE"
+if grep -q '"kind":"phone"' "$LOG" 2>/dev/null; then
+  echo "-- What she did on the phone, most recent last --"
+  grep -h '"kind":"phone"' "$LOG" | tail -8 | sed 's/.*"t":"\([^"]*\)".*"detail":"\(.*\)"}$/  \1 \2/' | cut -c1-230
+fi
+
+# --- her own app ---
 if [ -f "$DIR/data/.app" ]; then
   APPLINE=$(grep -h 'running in her own app' "$LOG" 2>/dev/null | tail -1 | sed 's/.*"detail":"\([^"]*\)".*/\1/' | cut -c1-320)
   HAS=$(echo "$APPLINE" | sed -n 's/.*her own app \([0-9][0-9.]*\).*/\1/p'); WANT=$(cat "$DIR/app/version" 2>/dev/null)

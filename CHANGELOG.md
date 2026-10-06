@@ -2,6 +2,32 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-06 · v0.69 · She can pass things to Darkly herself, and a test that settles what slowed her brain
+You said yes to her talking with Darkly freely. And you said the slow brain started at the change: it ran faster before even when hot.
+
+**Talking with Darkly**
+- Until now only the words "ask Darkly" sent anything, and they sent exactly the words after them. "Tell Darkly to fix that" sent it the two words "fix that".
+- With Claude or Gemini answering, she now passes your request on herself, written out with what Darkly needs to know from the conversation, and tells you the answer in a sentence or two. "Have it fix that", "see what Darkly thinks", "what does it say about the leads".
+- What she sent and what Darkly said back are both shown in the chat.
+- What I kept, because Darkly can act on what it's told:
+  - only on a turn you started. Never from her own chatter or a note from the system.
+  - not in a turn where she has just read something from outside (a web page, a notification, the phone's screen, printed text, a code). Words she read could be what's asking. She tells you what she would send, and sends it when you say so.
+  - a yes or no to something Darkly asked is yours. When Darkly's answer ends in a question, what you say next goes to it directly, and a "yes" she only heard is still read back first.
+  - two messages at most for one thing you said.
+- "Ask Darkly" followed by your own words still sends them exactly as said, and is the way when no online brain is answering.
+- Tested on her real page with a stand-in Darkly, each rule above included. Not with the real Darkly, and not with a real brain choosing when to use it: how well she judges that is what you'll see.
+
+**What slowed her brain: `robot-speed`**
+- You may be right that it was the change, and I shouldn't have leaned on heat. I had two reasons to doubt it: the brain program's code, where neither v0.66 option touches reading or writing, and timing both ways here on a stand-in model, where they came out the same. Neither is your phone.
+- So there's a new command that settles it on the phone, in about four minutes. It times her brain four times in a row, same minutes, same temperature: started the old way, started the v0.66 way, the old way again, and the old way with her app closed.
+- If the v0.66 way is the slower one (both old-way runs beat it by more than a fifth), it switches it off on the spot and her brain starts the old way from then on. She won't keep what she has read until it's sorted out; `robot-speed --undo` turns that back on.
+- If closing her app is what makes it fast, it says so: then it's her app (version 1.2, new that same morning) taking the processor.
+- If nothing differs, it says what the phone is doing: how far it's holding its fast cores back, and whether its battery saver is on.
+- Other things that changed that same morning and that I can't rule out from here: `robot-dedicate` finished for the first time in a while and switched off about 85 more things, and her phone controls started working, so she could change settings. The check-up now shows the phone's battery saver (it slows the processor on purpose, and she has a switch for it), every power setting the phone keeps, and what she did on the phone most recently.
+- Tested with a stand-in brain program and phone for each outcome, and once with the real brain program. **Not on the phone.**
+
+**After `robot-update`:** run `robot-speed` with Termux on the screen, and send me what it prints.
+
 ## 2026-10-06 · v0.68 · The check-up says why her brain is slow
 Your third check-up: her brain reads 15 and writes 3 tokens a second, with the battery at 40.7°C.
 - Three check-ups today: 31°C, reads 38, writes 9. Then 36°C, reads 20, writes 3. Now 41°C, reads 15, writes 3. The hotter the phone, the slower the brain. A warm phone limits how fast its fast processor cores may run, and that is my leading explanation. It is not proven: nothing in the check-up measured it.

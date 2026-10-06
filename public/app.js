@@ -1166,10 +1166,17 @@ const TOOLS = [
     input_schema: { type: "object", properties: { installed: { type: "boolean" }, invertLeft: { type: "boolean" }, invertRight: { type: "boolean" }, speed: { type: "number" } } } },
   { name: "tweak_personality", description: "Change your own personality when he asks (\"be more sarcastic\", \"stop swearing\", \"your name is now Bolt\"). Traits are numbers: sarcasm, warmth, chaos, bluntness, confidence, curiosity, drama (0-10), swearing (0-3), talk (reply length 1-5). Text fields: name, identity, inspiredBy, relationship, style, catchphrases, likes, dislikes, never, notes. body: frustrated, proud or plain.",
     input_schema: { type: "object", properties: { traits: { type: "object" }, field: { type: "string" }, text: { type: "string" } } } },
-  { name: "remember", description: "Save a short note to your permanent memory.", input_schema: { type: "object", properties: { note: { type: "string" } }, required: ["note"] } }
+  { name: "remember", description: "Save a short note to your permanent memory.", input_schema: { type: "object", properties: { note: { type: "string" } }, required: ["note"] } },
+  // (agent.js, A.tool: what it will and won't pass on)
+  { name: "ask_darkly", description: "Pass a message to Darkly Agent, his own assistant app that runs his trading, his leads and Referral Market, and get its answer. Use it when he wants something from Darkly or about its work, in whatever words: a question for it, something for it to do or fix, something it should know. Write the message as his request in plain words, complete in itself: include what Darkly needs from this conversation, because it can't see it. Only on a turn where he asked; one message per thing he asked. Not for the numbers you already keep a copy of. Never a bare yes or no: an answer to something Darkly asked him is his to give.",
+    input_schema: { type: "object", properties: { message: { type: "string" } }, required: ["message"] } }
 ];
 
+// The tools used so far in this turn, and what started it (ask() sets both). A tool that sends something out of the
+// phone (ask_darkly) looks at them: not on her own, and not right after reading something from outside.
+let turnTools = [], turnSaid = "";
 async function runTool(name, input) {
+  turnTools.push(name);
   // her "thinking" look matches what she's doing: looking at something, or digging through memory
   const style = /^(see_|what_color|take_photo|look|scan_code|read_phone_screen)/.test(name) ? "visual" : /^(recall|recent_events|read_|list_notes)/.test(name) ? "memory" : null;
   if (style) window.Face?.thinkStyle(style);
@@ -1181,6 +1188,7 @@ async function runToolInner(name, input) {
   try {
     if (window.Mind?.handles(name)) return await Mind.run(name, input);
     if (window.Extras?.handles(name)) return await Extras.run(name, input);
+    if (name === "ask_darkly") return window.Agent?.tool ? await Agent.tool(input.message, { auto: autoTurn, used: turnTools.slice(0, -1), said: turnSaid }) : "FAILED: Darkly Agent isn't set up on this phone.";
     if (["use_phone", "open_app", "phone_key", "read_phone_screen"].includes(name)) {
       if (autoTurn) return "FAILED: you only operate the phone when he asks you to.";
       if (name === "use_phone") {
@@ -1930,7 +1938,7 @@ async function ask(userText, opts = {}) {
   busy = true; busySince = Date.now(); busyIsAuto = !!opts.auto; askAbort = new AbortController();
   if (!opts.auto && !opts.quiet) window.answeringUntil = Date.now() + 150000;   // (his turn: her answer isn't interrupted by something happening to her)
   setFaceState("thinking", true);
-  autoTurn = !!opts.auto;
+  autoTurn = !!opts.auto; turnTools = []; turnSaid = String(userText);
   if (!opts.quiet) { if (!opts.shown) transcriptLine("me", userText); logEvent("heard", { text: userText }); lastTalk = Date.now(); window.Mind?.onUserSaid(userText); }
   window.Face?.poke();
   let reply = "", brain = "", failed = false;

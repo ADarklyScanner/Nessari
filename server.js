@@ -618,7 +618,7 @@ async function keepNotes(content) {
     if (ok) {
       log({ kind: "brain", detail: `kept what the offline brain has read (${j.n_saved ?? "?"} tokens, ${Math.round((j.n_written || 0) / 1048576)} MB), so a restart or a switch doesn't cost that reading again` });
       pruneSaves(name);
-    } else if (cantSave(status, text)) { savesOff = brainKey(); log({ kind: "brain", detail: "this brain program can't keep what it has read (it wasn't started with a place to save to); run robot-stop; robot once" }); }
+    } else if (cantSave(status, text)) { savesOff = brainKey(); if (!fs.existsSync(path.join(DATA, ".brain-plain"))) log({ kind: "brain", detail: "this brain program can't keep what it has read (it wasn't started with a place to save to); run robot-stop; robot once" }); }   // (.brain-plain: switched off on purpose by robot-speed)
     else log({ kind: "brain", detail: "couldn't keep what the brain has read: " + llamaError(text).slice(0, 120) });
   } catch (e) { log({ kind: "brain", detail: "couldn't keep what the brain has read: " + e.message }); }
   finally { keeping = false; }
