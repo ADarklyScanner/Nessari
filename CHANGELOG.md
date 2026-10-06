@@ -2,6 +2,19 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-05 · v0.62 · Her phone controls stay connected
+You asked why robot-dedicate doesn't seem to last through a restart or the hotspot dropping. What it changes does last (the apps it turned off, the settings that stop Android killing her brain, the screen staying on). What didn't last was her connection to the phone's own controls, for three reasons, now dealt with as far as Android allows without root.
+
+- **The hotspot dropping.** Android switches Wireless debugging off whenever Wi-Fi goes, and if the main debugging switch is off too it shuts the whole control service down, which took her fixed local port with it. `robot-dedicate` now turns the main switch on, so the fixed port stays up with no Wi-Fi at all.
+- **A restart.** Android clears the fixed port on a restart. `robot-dedicate` now asks the phone to keep it, and tells you whether the phone agreed ("the fixed control port comes back by itself after a restart", or that this phone won't). If it won't, she still gets it back herself once Wi-Fi or the hotspot is up.
+- **Giving up too soon.** At start she tried once, five seconds in, usually before Wi-Fi was up. She now tries four times over three minutes.
+- **No more pairing every time.** Pairing was never lost, only the connection, but `robot-dedicate` asked you to pair again anyway. It now tries the fixed port, then switches Wireless debugging on and finds the port itself, and only asks if both fail. `robot-doctor` dials the fixed port before reporting "not connected".
+- "Turned off 0 apps" now also says how many were already off from before.
+- One thing I can't code around: Android only lets Wireless debugging be switched on without a tap on a network you've ticked "Always allow on this network" for, and a phone hotspot can look like a new network each time it's turned on. If that box pops up, tick it and tap Allow.
+- The fixed port answers only to a key the phone has already approved (Termux's). Anything else that tries gets Android's "Allow USB debugging?" box on her screen.
+
+**Run `robot-dedicate` once more** after updating to get these.
+
 ## 2026-10-05 · v0.61 · She knows what her job is now, and she has manners
 You said her job changed, and asked for her to be as helpful as she can be without being annoying, without ruining her and without deleting anything. Nothing is removed. Her personality is untouched: the same sarcasm, the same edge. What changed is what she's told she is for, and when she keeps her mouth shut.
 

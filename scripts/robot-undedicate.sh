@@ -1,6 +1,7 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # Undo robot-dedicate: turn every app back on and restore normal settings.
 LIST="$HOME/robot/data/.disabled-packages"
+adb devices 2>/dev/null | grep -q "device$" || adb connect 127.0.0.1:5555 >/dev/null 2>&1
 adb devices 2>/dev/null | grep -q "device$" || { echo "Turn on Wireless debugging and run: adb connect localhost:<port>"; exit 1; }
 A() { adb shell "$@" 2>/dev/null; }
 if [ -f "$LIST" ]; then
@@ -13,4 +14,5 @@ A settings put global transition_animation_scale 1
 A settings put global animator_duration_scale 1
 A device_config set_sync_disabled_for_tests none
 A settings put global settings_enable_monitor_phantom_procs true
+A setprop persist.adb.tcp.port ""
 echo "Phone is back to normal."

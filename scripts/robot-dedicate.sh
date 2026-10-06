@@ -7,7 +7,21 @@
 DIR="$HOME/robot"
 LIST="$DIR/data/.disabled-packages"
 
-if ! adb devices 2>/dev/null | grep -q "device$"; then
+connected() { adb devices 2>/dev/null | grep -q "device$"; }
+serial() { adb devices 2>/dev/null | awk '$2=="device"{print $1; exit}'; }
+# Set up before? Then no typing: the fixed local port first, then Wireless debugging switched on from here and its
+# port looked up. (Pairing lasts. It's only the connection that Android drops on a restart.)
+if ! connected; then adb connect 127.0.0.1:5555 >/dev/null 2>&1; sleep 1; fi
+if ! connected; then
+  settings put global adb_wifi_enabled 1 >/dev/null 2>&1
+  for i in 1 2 3 4; do
+    sleep 2; P=$(adb mdns services 2>/dev/null | grep "_adb-tls-connect" | grep -o '[0-9.]*:[0-9]*' | head -1)
+    [ -n "$P" ] && adb connect "$P" >/dev/null 2>&1 && sleep 1 && connected && break
+  done
+fi
+connected && echo "Connected to her own phone controls: no pairing needed."
+
+if ! connected; then
 cat <<'EOF'
 One-time pairing (the phone connects to itself):
  1. Settings > About phone > Software information > tap "Build number" 7 times.
@@ -27,7 +41,7 @@ EOF
   read -rp "The number after the colon there: " CP
   adb connect "localhost:$CP"
   sleep 1
-  if ! adb devices 2>/dev/null | grep -q "device$"; then
+  if ! connected; then
     echo
     echo "Not connected. Check Wireless debugging > 'Paired devices':"
     echo " - If something is listed there, run robot-dedicate again, type y to skip pairing, and enter the port."
@@ -35,13 +49,26 @@ EOF
     exit 1
   fi
 fi
-A() { adb shell "$@" 2>/dev/null; }
+S=$(serial)                                   # (one named connection: with two, a plain "adb shell" refuses to pick)
+A() { adb -s "$S" shell "$@" 2>/dev/null; }
 
 echo "== Letting her reconnect to her own phone controls by herself =="
 # Termux may switch Wireless debugging on (after a restart) without you going into Settings
 A pm grant com.termux android.permission.WRITE_SECURE_SETTINGS && echo "  ok: she can turn Wireless debugging on herself"
-# and a fixed local port that keeps working after Wireless debugging switches off or Wi-Fi drops (until a restart)
-adb tcpip 5555 >/dev/null 2>&1; sleep 2; adb connect 127.0.0.1:5555 >/dev/null 2>&1 && echo "  ok: fixed local control port is on"
+# The main debugging switch stays on. Without it Android shuts the whole control service down the moment Wi-Fi or
+# the hotspot drops (that takes Wireless debugging with it), and the fixed port below went down with it.
+A settings put global adb_enabled 1 && echo "  ok: her controls stay up when Wi-Fi or the hotspot drops"
+# The fixed port across a restart too, on phones that allow it. (Read back, so this says what really happened.)
+A setprop persist.adb.tcp.port 5555
+if [ "$(A getprop persist.adb.tcp.port | tr -d '\r')" = "5555" ]; then echo "  ok: the fixed control port comes back by itself after a restart"
+else echo "  (this phone clears the fixed port on a restart: after one she needs Wi-Fi or the hotspot for a moment to get it back)"; fi
+# and a fixed local port that keeps working after Wireless debugging switches off or Wi-Fi drops
+if [ "$S" != "127.0.0.1:5555" ]; then
+  adb -s "$S" tcpip 5555 >/dev/null 2>&1; sleep 2
+  if adb connect 127.0.0.1:5555 2>/dev/null | grep -q "connected"; then sleep 1; adb disconnect "$S" >/dev/null 2>&1; S=127.0.0.1:5555; else S=$(serial); fi
+fi
+[ "$S" = "127.0.0.1:5555" ] && echo "  ok: fixed local control port is on"
+if [ "$(A echo ok | tr -d '\r')" != "ok" ]; then echo "Lost the connection to her phone controls. Run robot-dedicate again."; exit 1; fi
 
 echo "== Stopping Android from killing her brain =="
 A device_config set_sync_disabled_for_tests persistent
@@ -83,7 +110,9 @@ com.google.android.apps.subscriptions.red com.google.android.feedback com.google
 "
 : > "$LIST.new"
 N=0
+WAS=$(A pm list packages -d | tr -d '\r'); OFF=0
 for p in $PKGS; do
+  echo "$WAS" | grep -qx "package:$p" && OFF=$((OFF+1))
   if A pm list packages -e "$p" | grep -qx "package:$p"; then
     if A pm disable-user --user 0 "$p" | grep -q "disabled"; then echo "$p" >> "$LIST.new"; N=$((N+1)); echo "  off: $p"; fi
   fi
@@ -93,6 +122,6 @@ A am kill-all
 
 FREE=$(awk '/MemAvailable/ {printf "%d", $2/1024}' /proc/meminfo)
 echo
-echo "Done. Turned off $N apps. Free RAM now: ${FREE} MB."
+echo "Done. Turned off $N apps ($OFF were already off from before). Free RAM now: ${FREE} MB."
 echo "Chrome, Termux, the phone app, camera, Play services and the launcher were left alone."
 echo "Restart her with: robot-stop && robot   (she re-picks the biggest brain that fits)"

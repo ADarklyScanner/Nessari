@@ -10,9 +10,18 @@ rm -f "$DIR/data/.stopping"
 bash "$DIR/brain.sh"
 
 # ---------- phone controls: reconnect quietly in the background (see phone.js) ----------
-( adb connect 127.0.0.1:5555 >/dev/null 2>&1 || { settings put global adb_wifi_enabled 1 >/dev/null 2>&1; sleep 5;
-    P=$(adb mdns services 2>/dev/null | grep -o '[0-9.]*:[0-9]*' | head -1); [ -n "$P" ] && adb connect "$P" >/dev/null 2>&1 \
-    && adb -s "$P" tcpip 5555 >/dev/null 2>&1 && sleep 2 && adb connect 127.0.0.1:5555 >/dev/null 2>&1; } ) &
+# Right after the phone starts, Wi-Fi often isn't up yet, and one try gave up for good. Four tries over three minutes;
+# the first that works ends it. (Not more: on a network Android hasn't been told to trust, each try shows its
+# "Allow wireless debugging on this network?" box.)
+( for WAIT in 5 25 60 90; do
+    adb devices 2>/dev/null | grep -q "device$" && break
+    adb connect 127.0.0.1:5555 >/dev/null 2>&1; sleep 1
+    adb devices 2>/dev/null | grep -q "device$" && break
+    settings put global adb_wifi_enabled 1 >/dev/null 2>&1; sleep 5
+    P=$(adb mdns services 2>/dev/null | grep "_adb-tls-connect" | grep -o '[0-9.]*:[0-9]*' | head -1)
+    [ -n "$P" ] && adb connect "$P" >/dev/null 2>&1 && adb -s "$P" tcpip 5555 >/dev/null 2>&1 && sleep 2 && adb connect 127.0.0.1:5555 >/dev/null 2>&1
+    sleep "$WAIT"
+  done ) >/dev/null 2>&1 &
 
 # ---------- server + face ----------
 rm -f "$DIR/data/.stopping"
