@@ -2,6 +2,41 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-06 · v0.66 · Her offline brain: keeps what it has read, does jobs said the long way round, and a voice you can train
+You asked what could be added to her offline brain, then said: do 1, 2 and 4, then 3 after. 1 was keeping what she has already read, 2 was letting the offline brain use her jobs, 4 was a trained personality. You also asked whether switching to a smarter model later means starting from scratch, and said that when the switch comes it's Qwen.
+
+**1. What it has read is kept**
+- Before she can answer offline, the brain reads her standing notes: about 1,300 tokens, half a minute on your phone. It had to do that again after every restart, every crash, and every change of personality.
+- Now, once it has read them, her server has it save that reading to a file. Next time those same notes are needed, the file is put back instead. Here, with a stand-in model, putting back took a few thousandths of a second; on the phone, with a file I estimate at about 150 MB for her current model, expect about a second.
+- So switching from Nessari to Gus and back costs one reading each, once, not one every switch. A restart costs none.
+- One file per set of notes, per model and per voice adapter, so a file is never put back into a brain it doesn't belong to. A file that won't load is thrown away and the notes are read as usual.
+- The six newest are kept, under 1.4 GB in all. None are made when the phone has less than 2.5 GB free. They're in `data/brain-saves/` and safe to delete.
+- Newer versions of the brain program also keep their own copies in memory, up to 8 GB by default. On a phone that is memory her face and hearing need. That is switched off; the files do the job from storage.
+- `robot-doctor` shows how many readings are saved. Its own speed test is not kept.
+
+**2. Jobs said the long way round**
+- "Set a timer for ten minutes" has always been done instantly, with no brain. "I need about ten minutes on the eggs, can you keep track" wasn't recognized, went to the offline brain as conversation, and she talked about eggs.
+- Now, when what you say is about one of her jobs (timers, alarms and reminders; lists; notes and where things are; volume, brightness and the flashlight; music; the phone's switches and closing apps) but not in words she knows, the offline brain is asked one question: which job, and with what. Its answer is held to a fixed shape, so it can only come back as one of her jobs or "none". It can't ramble and it can't invent a job.
+- Her own code then does the job, the same code as the plain version: "we're out of milk and eggs" goes on the shopping list; "ugh I can't find the spare key again" gets the note about the spare key. The transcript shows what she took it as ("understood as: add milk and eggs to the shopping list").
+- Anything it filled in that you didn't say is thrown out: a number, or a name mostly made of words that weren't yours. "I hate timers" does not set a timer: the stand-in brain tried exactly that in the test, it was thrown out, and she just answered.
+- The cost: that one question takes time, about seven seconds on your phone by my estimate (about 150 tokens to read at 38 a second, about 25 to write at 9), and only when a job word is in what you said and the instant path didn't take it. When the answer is "none", those seconds are added before she replies. Plain requests are as instant as before, and with Gemini or Claude answering nothing changes: they have had her tools all along.
+
+**4. A voice you can train**
+- `training/` has everything to train a small add-on file that makes her four manners the model's own habit, so she stays in character through a long chat without her notes having to hold her to it. It doesn't make her smarter.
+- In it: 188 replies I wrote by hand (47 things you might say, each answered by Nessari, Gus, Sparky and Robot), about 250 more things you might say, and a notebook for Google Colab's free GPU. The notebook has the model answer those as each personality with her real notes, keeps only the answers that pass her rules, trains on those plus the hand-written ones, shows you how each of the four sounds, and downloads one file.
+- On the phone: put that file in Download and run the new command `robot-voice`. It checks the file really is an adapter and was made for the kind of brain she runs, and refuses if not. `robot-voice off` takes it off. `robot-doctor` says whether her brain started with it.
+- The notebook is set to Qwen 3.5 4B, since that's what she's switching to, and an adapter only fits the model it was trained on. So the time to run it is at the switch. `training/README.md` has the steps and the one line to change if you want it for the brain she has today.
+- **The training itself has not been run.** I had no GPU and no way to download a model. The checks, the hand-written lines, how the training rows are built, and the whole phone side (with the real brain program and a stand-in adapter) are tested. The steps that load the model, train and convert are written with the ordinary tools and have never been executed, so expect the first run to need a fix or two. Send me the last lines it prints if it stops.
+
+**If she switches to Qwen, what starts over**
+- Nothing of hers: her memory, notes, personalities, chats, lists, reminders and settings are files of her own and don't depend on the model.
+- Three things belong to a model and are redone: the trained voice (which is why it's set to Qwen already), the saved readings (remade by themselves the first time each set of notes is read), and the speed tuning (`robot-tune`, three minutes).
+- Qwen thinks out loud before answering unless told not to. Her server will need to tell it not to. That's part of the switch and isn't in this version.
+
+**Not run on the phone.** Saved readings and the fixed-shape answers were tested end to end against the brain program at the exact version her server is tested with, with a tiny model of random numbers: the plumbing is real, the answers were gibberish. Roundabout requests were tested on her real page with a stand-in brain that answers the way a model should, and the way it shouldn't. What I can't know from here: how well your 3B model picks the right job, how long the extra question really takes, and how big a saved reading really is on the phone. `robot-doctor` and her log ("asked the offline brain which job…", "put back what the offline brain had already read…") will show all three.
+
+**After `robot-update`:** nothing else to do for 1 and 2; the update restarts her brain with the new settings. Still waiting from before: `robot-dedicate` (the longer list) and `robot-app` (her app is at 1.1, the current one is 1.2).
+
 ## 2026-10-06 · v0.65 · Her phone: she comes back in her own app, and closes everything that isn't her
 You said that when she closes all apps she closes her own app and prefers Google Chrome, the opposite of what we're going for; and to let her close more of the apps that came with the phone, not just background ones, and make it entirely her phone. Safety isn't the concern.
 

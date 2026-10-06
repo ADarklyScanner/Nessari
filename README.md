@@ -60,6 +60,19 @@ Everything she needs runs on the phone:
   question and prints its speed. `robot-tune` (once, about 3 minutes) times different thread counts on the phone and
   keeps the fastest (`data/.brain-threads`). `robot-brain-build` (once, 20-30 minutes) builds llama.cpp on the phone for
   its own processor, times it against the Termux package, and uses it only if it's faster (`data/.brain-program`).
+- **What it has read is kept:** when the brain has read her standing notes (about 1,300 tokens, half a minute on the
+  S22), her server has it save that to `data/brain-saves/`. After a restart, a crash, or a change of personality the
+  saved reading is put back in about a second instead of read again. One file per set of notes, per model and adapter;
+  the six newest are kept, under 1.4 GB, and none are made when storage is under 2.5 GB free. Deleting the folder is
+  safe: she reads again. The brain program's own in-memory copies (up to 8 GB by default) are switched off.
+- **Roundabout requests:** what he says plainly ("set a timer for ten minutes") is done with no brain at all. When
+  it's about one of her jobs but said some other way ("we're out of milk"), the offline brain is asked one question,
+  which job and with what, and its answer is held to a fixed shape, so it can only be one of her jobs or "none". The
+  job is then done by the same code as the plain version (`public/pick.js`). Words and numbers it didn't get from
+  what he said are thrown out, and she answers as conversation instead.
+- **A trained voice (optional):** `training/` has everything to train a small adapter that makes her four manners
+  the model's own habit: open `training/nessari_voice.ipynb` in Google Colab, run it, put the file it downloads in
+  Download and run `robot-voice`. See `training/README.md`. It only fits the model it was trained for.
 - **Hearing:** whisper.cpp, installed by `robot-hearing-setup` (run once, with internet). In Settings › Hearing, "Auto"
   uses Google's recognizer when online and the phone's own when offline.
 - **Voice:** Chrome's voice when it works offline, otherwise the phone's own text-to-speech (through Termux:API).
@@ -465,5 +478,6 @@ Everything that belongs to her is in `~/robot/data`:
 - `settings.json`: her settings (mirrored in the page)
 Every state file is written beside itself and renamed into place, so a crash mid-write can't leave it empty.
 - `body.json`: her parts
-- `config.json`: model settings
+- `config.json`: model settings (`localModel`: a brain file to prefer; `localLora`: her trained voice, set by `robot-voice`)
+- `brain-saves/`: what the offline brain has already read (safe to delete)
 - `logs/`: everything she heard, said and did

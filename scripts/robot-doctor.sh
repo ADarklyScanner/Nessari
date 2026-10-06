@@ -31,13 +31,28 @@ if [ "$BH" = 200 ]; then
   # a real question, through her server (the same path she uses), long enough to time how fast the brain reads
   T0=$(date +%s)
   OUT=$(curl -s -m 200 http://127.0.0.1:3000/api/local -H 'content-type: application/json' \
-    -d '{"messages":[{"role":"system","content":"This is a speed test of a small language model running on a phone. It is not a conversation and there is no character to play. The text below is long enough to time how fast the model reads: a kettle boils water, a clock tells the time, a lamp gives light, a door opens and closes, a road goes from one town to the next, and rain falls from clouds. Answer the question in one short plain sentence."},{"role":"user","content":"What do people use an umbrella for?"}],"max_tokens":32}')
+    -d '{"messages":[{"role":"system","content":"This is a speed test of a small language model running on a phone. It is not a conversation and there is no character to play. The text below is long enough to time how fast the model reads: a kettle boils water, a clock tells the time, a lamp gives light, a door opens and closes, a road goes from one town to the next, and rain falls from clouds. Answer the question in one short plain sentence."},{"role":"user","content":"What do people use an umbrella for?"}],"max_tokens":32,"test":true}')
   T=$(( $(date +%s) - T0 ))
   RES=$(printf '%s' "$OUT" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s),t=j.timings||{};if(j.text&&j.text.trim())console.log(["OK",j.text.replace(/\s+/g," ").trim().slice(0,70),Math.round(t.readPerSec||0),Math.round(t.writePerSec||0)].join("\t"));else console.log("ERR\t"+String(j.error||s).slice(0,220))}catch{console.log("ERR\t"+(s.slice(0,220)||"no reply from her server"))}})' 2>/dev/null)
   if [ "$(printf '%s' "$RES" | cut -f1)" = OK ]; then
     ok "Offline brain answers a test question (${T}s; a speed test, not her voice): $(printf '%s' "$RES" | cut -f2)"
     RS=$(printf '%s' "$RES" | cut -f3); WS=$(printf '%s' "$RES" | cut -f4)
     [ -f "$DIR/data/.brain-model" ] && echo "   model: $(basename "$(cat "$DIR/data/.brain-model")")"
+    # her trained voice (robot-voice): set in her settings, and is the brain actually running with it?
+    VOICE="$(grep -o '"localLora"[^,}]*' "$DIR/data/config.json" 2>/dev/null | sed 's/.*: *"\(.*\)"/\1/')"; VOICE="${VOICE/#\~/$HOME}"
+    if [ -n "$VOICE" ]; then
+      if [ -n "$BPID" ] && tr '\0' ' ' < "/proc/$BPID/cmdline" 2>/dev/null | grep -q -- "--lora "; then echo "   voice: trained adapter in use ($(basename "$VOICE"))"
+      elif [ ! -f "$VOICE" ]; then warn "Her trained voice is set but the file is gone: $VOICE" "Put it back and run robot-voice, or take it off: robot-voice off"
+      elif grep -q "won't start with the personality adapter" "$DIR/data/logs/llama.log" 2>/dev/null; then warn "Her brain wouldn't start with her trained voice, so it's running without it" "The adapter only fits the model it was trained on. Train it for $(basename "$(cat "$DIR/data/.brain-model" 2>/dev/null)"), or take it off: robot-voice off"
+      else warn "Her trained voice is set but her brain started without it" "Restart her: robot-stop; robot"; fi
+    fi
+    # what the brain has already read, kept on storage so it doesn't have to read it again (see brain-loop.sh)
+    SAVES="$DIR/data/brain-saves"
+    if [ -n "$BPID" ] && tr '\0' ' ' < "/proc/$BPID/cmdline" 2>/dev/null | grep -q -- "--slot-save-path"; then
+      NS=$(ls "$SAVES"/notes-*.bin 2>/dev/null | wc -l)
+      if [ "$NS" -gt 0 ]; then echo "   saved readings: $NS ($(du -sm "$SAVES" 2>/dev/null | cut -f1) MB): notes she has read before are put back instead of read again"
+      else echo "   saved readings: none yet (the first one is kept after her next offline answer)"; fi
+    else echo "   saved readings: not on yet. Restart her once (robot-stop; robot). If it still says this, this brain program is too old to keep them."; fi
     if [ "${RS:-0}" -gt 0 ]; then
       echo "   speed: reads $RS and writes $WS tokens a second (a token is about three quarters of a word)"
       if [ -f "$DIR/data/.brain-threads" ]; then echo "   threads (set by robot-tune): $(cut -d' ' -f1 "$DIR/data/.brain-threads") to write, $(cut -d' ' -f2 "$DIR/data/.brain-threads") to read"

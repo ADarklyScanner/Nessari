@@ -390,6 +390,9 @@ function cpuTemps() {
 // Sampling for the offline brain. Small models fall into loops ("is that a ghost?" x12) at low variety:
 // a fresh random seed every time, a penalty on repeating recent words, and DRY (stops repeating whole phrases).
 function localSampling(body) {
+  // Picking a job (pick.js) wants the likeliest answer, not a lively one: the penalties that keep her talk from
+  // looping would push a held-to-shape reply off the very words it has to copy.
+  if (body.plain) return { temperature: 0.1, top_k: 40, top_p: 0.9, seed: 1 };
   const lively = body.lively ? 1 : 0;                  // spontaneous lines get more variety than answers to questions
   return {
     temperature: Math.min(1.3, Number(body.temperature) || (lively ? 0.85 : 0.8)),
@@ -561,22 +564,107 @@ async function llamaPost(payload, ms, signal) {
   }
   return { status: 400, msg: "too many refused settings" };
 }
+// ---- what the offline brain has already read, kept on disk ----
+// Reading her standing notes is the slowest thing the offline brain does: over a thousand tokens, half a minute
+// or more of full processor, and it used to happen again after every restart and every change of personality.
+// The brain program can write what it holds to a file and read it back in about a second. So the first time a
+// set of notes has been read it's kept (data/brain-saves, one file per set of notes), and after that those notes
+// are put back instead of read. A file only fits the brain, the notes and the settings it was made with, so all
+// of those are in its name; anything that doesn't load is thrown away and the notes are simply read as before.
+const SAVES = path.join(DATA, "brain-saves"), HOLDS_FILE = path.join(DATA, ".brain-holds");
+const SAVES_MAX_FILES = 6, SAVES_MAX_BYTES = 1400 * 1024 * 1024;
+let savesOff = "", keeping = false, streaming = 0;                                      // (savesOff: the brain that said it can't do this)
+const loraName = () => { try { return path.basename(String(config().localLora || "")); } catch { return ""; } };
+const brainProgram = () => { try { return fs.readFileSync(path.join(DATA, ".brain-program"), "utf8").trim(); } catch { return ""; } };
+const notesFile = content => "notes-" + crypto.createHash("sha1").update([brainModel(), loraName(), brainProgram(), localProps.n_ctx, content].join("\n")).digest("hex").slice(0, 20) + ".bin";
+async function slotAction(action, filename, ms) {
+  const r = await timedFetch(config().localUrl + "/slots/0?action=" + action, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ filename }) }, ms);
+  const text = await r.text(); let j = {}; try { j = JSON.parse(text); } catch {}
+  return { ok: r.ok, status: r.status, j, text };
+}
+const cantSave = (status, text) => status === 501 || status === 404 || /slot.?save.?path|does not support|not supported/i.test(text);
+async function restoreNotes(content) {
+  if (savesOff === brainKey()) return false;
+  const name = notesFile(content), file = path.join(SAVES, name);
+  if (!fs.existsSync(file)) return false;
+  const t0 = Date.now();
+  try {
+    const { ok, status, j, text } = await slotAction("restore", name, 60000);
+    if (ok && (j.n_restored > 0 || j.n_read > 0)) {
+      try { const now = new Date(); fs.utimesSync(file, now, now); } catch {}        // (most recently used: the last to be cleared out)
+      log({ kind: "brain", detail: `put back what the offline brain had already read (${j.n_restored ?? "?"} tokens) in ${Date.now() - t0} ms instead of reading it again` });
+      return true;
+    }
+    if (cantSave(status, text)) { savesOff = brainKey(); return false; }
+    try { fs.rmSync(file, { force: true }); } catch {}                    // made by another version or setting: no use
+    log({ kind: "brain", detail: `a saved reading didn't load (${llamaError(text).slice(0, 100)}); it's been thrown away and the notes are read as usual` });
+  } catch (e) { log({ kind: "brain", detail: "couldn't put back a saved reading: " + e.message }); }
+  return false;
+}
+// Keep what the brain holds now, under the notes it starts with. Once per set of notes; never while it is busy
+// with something else (the caller has just had its answer, so the slot is free or about to be).
+async function keepNotes(content) {
+  if (!content || keeping || savesOff === brainKey()) return;
+  const name = notesFile(content), file = path.join(SAVES, name);
+  if (fs.existsSync(file)) return;
+  // Only when the brain is doing nothing else and still holds exactly these notes: a save asked for while it is
+  // answering waits its turn, and would then keep whatever that answer left behind under this name.
+  if (inFlight || streaming || warmAbort || cacheSys !== sysHash(content)) return;      // (the file is still missing, so the next answer tries again)
+  try { const d = diskInfo(); if (d && d.freeGB < 2.5) return; } catch {}              // (not on a nearly full phone)
+  keeping = true;
+  try {
+    fs.mkdirSync(SAVES, { recursive: true });
+    const { ok, status, j, text } = await slotAction("save", name, 120000);
+    if (ok) {
+      log({ kind: "brain", detail: `kept what the offline brain has read (${j.n_saved ?? "?"} tokens, ${Math.round((j.n_written || 0) / 1048576)} MB), so a restart or a switch doesn't cost that reading again` });
+      pruneSaves(name);
+    } else if (cantSave(status, text)) { savesOff = brainKey(); log({ kind: "brain", detail: "this brain program can't keep what it has read (it wasn't started with a place to save to); run robot-stop; robot once" }); }
+    else log({ kind: "brain", detail: "couldn't keep what the brain has read: " + llamaError(text).slice(0, 120) });
+  } catch (e) { log({ kind: "brain", detail: "couldn't keep what the brain has read: " + e.message }); }
+  finally { keeping = false; }
+}
+function savedReadings() {
+  try { return fs.readdirSync(SAVES).filter(f => /^notes-[0-9a-f]+\.bin$/.test(f)).map(f => { const st = fs.statSync(path.join(SAVES, f)); return { f, bytes: st.size, at: st.mtimeMs }; }).sort((a, b) => b.at - a.at); }
+  catch { return []; }
+}
+function pruneSaves(keep = "") {
+  let total = 0, n = 0;
+  for (const s of savedReadings()) {
+    n++; total += s.bytes;
+    if (s.f !== keep && (n > SAVES_MAX_FILES || total > SAVES_MAX_BYTES)) { try { fs.rmSync(path.join(SAVES, s.f), { force: true }); total -= s.bytes; n--; } catch {} }
+  }
+}
+// Which notes the brain holds is remembered across a restart of her server (the brain itself may still be running
+// with everything in place), so a restart of one doesn't make her put back, or read, what the other still has.
+function holdNotes(key) {
+  cacheSys = key;
+  if (key && key !== heldSaved) { heldSaved = key; try { writeAtomic(HOLDS_FILE, key); } catch {} }
+}
+let heldSaved = heldSavedInit();
 let lastLocalError = "", warmAbort = null;
 // Which standing notes the brain's cache currently starts with ("" = something else, e.g. after the check-up's
 // test question). Warming up is skipped only while it still holds hers.
-let cacheSys = "";
+let cacheSys = heldSaved;
+function heldSavedInit() { try { return fs.readFileSync(path.join(DATA, ".brain-holds"), "utf8").trim(); } catch { return ""; } }
 const sysHash = content => crypto.createHash("sha1").update(brainKey() + "\n" + content).digest("hex");
 async function localChat(body, stream, signal) {
   warmAbort?.abort();                                                    // a real question beats warming up
   const nctx = await localCtx();
   const maxTok = Math.min(body.max_tokens || 300, Math.floor(nctx / 3));
   const b = budgets(nctx, maxTok), small = { sys: Math.min(b.sys, 300), chat: Math.min(b.chat, 250) };
+  // (shape: the reply held to a grammar, for picking a job. A llama version that doesn't know the setting has it
+  // dropped by llamaPost like any other, and the reply is then read as best it can be.)
+  const shape = typeof body.grammar === "string" && body.grammar.length < 6000 ? { grammar: body.grammar } : {};
   const attempts = [
-    () => ({ messages: fitMessages(body.messages, b), ...localSampling(body) }),
-    () => ({ messages: compatMessages(fitMessages(body.messages, b)), temperature: 0.8 }),
-    () => ({ messages: compatMessages(fitMessages(body.messages, small)) })
+    () => ({ messages: fitMessages(body.messages, b), ...localSampling(body), ...shape }),
+    () => ({ messages: compatMessages(fitMessages(body.messages, b)), temperature: body.plain ? 0.1 : 0.8, ...shape }),
+    () => ({ messages: compatMessages(fitMessages(body.messages, small)), ...shape })
   ];
   let err = "";
+  // Her notes, if the brain isn't holding them (it restarted, or she was someone else a moment ago) and they were
+  // read once before: put back from the file instead of read again.
+  { const first = fitMessages(body.messages, b), notes = first[0]?.role === "system" ? first[0].content : "";
+    if (notes && cacheSys !== sysHash(notes) && await restoreNotes(notes)) holdNotes(sysHash(notes)); }
   for (let i = 0; i < attempts.length; i++) {
     if (signal?.aborted) return { error: "cancelled" };                  // she moved on (he said something new): stop generating
     let out;
@@ -593,7 +681,7 @@ async function localChat(body, stream, signal) {
       else if (!(await waitForBrain(60000, signal))) break;              // it went away: give it a chance to come back, once
       continue;
     }
-    if (out.r?.ok) { lastLocalError = ""; cacheSys = holds; return { r: out.r }; }
+    if (out.r?.ok) { lastLocalError = ""; holdNotes(holds); return { r: out.r, notes: holds && i === 0 ? payload.messages[0].content : "" }; }   // (notes: kept on disk afterwards, if they aren't yet)
     const msg = out.msg ?? llamaError(await out.r.text()), status = out.status || out.r.status;
     err = `${status} ${msg}`;
     log({ kind: "error", where: "local brain", try: i + 1, detail: err });
@@ -635,13 +723,15 @@ async function warmBrain(system, history = null) {
   // Already holding her notes: nothing to read ahead, whatever conversation came along. (A new chat window would
   // cost a re-read of the chat now instead of when he asks: same heat, so it waits for him.)
   if (key === cacheSys) return { ok: true, already: true };
+  if (await restoreNotes(content)) { holdNotes(key); return { ok: true, restored: true }; }   // read once before: put back, not read again
   const hist = (history || []).filter(m => m && typeof m.content === "string" && /^(user|assistant)$/.test(m.role)).slice(-40);
   const messages = hist.length ? fitMessages([{ role: "system", content: system }, ...hist, { role: "user", content: "Hi." }], b) : [{ role: "system", content }, { role: "user", content: "Hi." }];
   const c = warmAbort = new AbortController(), t0 = Date.now();
   try {
     const { r } = await llamaPost({ messages, max_tokens: 1, stream: false, cache_prompt: true }, 240000, c.signal);
     if (!r?.ok) return { ok: false };
-    const j = await r.json().catch(() => ({})); noteSpeed(j.timings); cacheSys = key;
+    const j = await r.json().catch(() => ({})); noteSpeed(j.timings); holdNotes(key);
+    setTimeout(() => keepNotes(content), 50);                             // (so the next restart or switch doesn't cost this read again; once this warm-up has let go)
     return { ok: true, ms: Date.now() - t0, tokens: j.timings?.prompt_n };
   } catch { return { ok: false, interrupted: c.signal.aborted }; }
   finally { if (warmAbort === c) warmAbort = null; }
@@ -945,10 +1035,11 @@ const server = http.createServer(async (req, res) => {
       const gone = new AbortController(); res.on("close", () => { if (!res.writableEnded) gone.abort(); });
       if (tuning()) return send(res, 503, { error: "The offline brain is being tuned right now (robot-tune). It'll be back in a few minutes." });
       if (!(await waitForBrain(120000, gone.signal))) return send(res, 503, { error: "The offline brain isn't running and wouldn't start. In Termux run: robot-doctor" });
-      const { r, error } = await localChat(body, false, gone.signal);
+      const { r, error, notes } = await localChat(body, false, gone.signal);
       if (error) return send(res, 502, { error: "The offline brain refused: " + error });
       const j = await r.json().catch(() => ({}));
       noteSpeed(j.timings);
+      if (notes && !body.test) keepNotes(notes);                // (robot-doctor's speed test isn't worth keeping)
       return send(res, 200, { text: j.choices?.[0]?.message?.content || "", timings: j.timings && { read: j.timings.prompt_n, readPerSec: j.timings.prompt_per_second, cached: j.timings.cache_n, wrote: j.timings.predicted_n, writePerSec: j.timings.predicted_per_second } });
     }
     if (p === "/api/local/warm" && req.method === "POST") {
@@ -962,13 +1053,15 @@ const server = http.createServer(async (req, res) => {
       const gone = new AbortController(); res.on("close", () => { if (!res.writableEnded) gone.abort(); });
       if (tuning()) return send(res, 503, { error: "The offline brain is being tuned right now (robot-tune). It'll be back in a few minutes." });
       if (!(await waitForBrain(120000, gone.signal))) return send(res, 503, { error: "The offline brain isn't running and wouldn't start. In Termux run: robot-doctor" });
-      const { r, error } = await localChat(body, true, gone.signal);
+      const { r, error, notes } = await localChat(body, true, gone.signal);
       if (error || !r.body) return send(res, 502, { error: "The offline brain refused: " + (error || "empty answer") });
       res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
       let tail = "";
-      try { for await (const chunk of r.body) { res.write(chunk); tail = (tail + Buffer.from(chunk).toString("utf8")).slice(-3000); } } catch {}
+      streaming++;
+      try { for await (const chunk of r.body) { res.write(chunk); tail = (tail + Buffer.from(chunk).toString("utf8")).slice(-3000); } } catch {} finally { streaming--; }
       const m = tail.match(/"timings":(\{[^{}]*\})/);                    // the last piece says how fast it went
       if (m) try { noteSpeed(JSON.parse(m[1])); } catch {}
+      if (notes && !gone.signal.aborted) keepNotes(notes);
       return res.end();
     }
 

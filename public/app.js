@@ -1778,6 +1778,32 @@ function brainBusy(on) {
   window.Face?.lowPower?.(brainWork > 0);
   if (window.Power) Power.thinking = brainWork;
 }
+// The offline brain as a picker of jobs: one short question, its reply held to a fixed shape, and the job it names
+// run by the code that always ran it. Returns what she says about having done it, or null (then it's just talk).
+async function pickJob(userText) {
+  const subjects = Pick.gate(userText);
+  if (!subjects.length) return null;
+  const q = Pick.ask(userText, subjects);
+  // After the notes and the chat the brain already holds, so all it has to read is the question itself.
+  const win = localWindow(q.content.length), sys = systemPrompt(true);
+  $("#heard").textContent = "working out what you want done…";
+  brainBusy(true);
+  let out, t0 = Date.now();
+  try { out = await api("/api/local", { method: "POST", signal: askAbort?.signal, body: JSON.stringify({ messages: [{ role: "system", content: sys }, ...win, { role: "user", content: q.content }], max_tokens: 72, grammar: q.grammar, plain: true }) }); }
+  catch (e) { if (e.name === "AbortError") throw e; logEvent("auto", { where: "pick", detail: "couldn't ask the offline brain which job: " + e.message }); return null; }
+  finally { brainBusy(false); }
+  const phrase = Pick.phrase(out?.text, userText, q.jobs);
+  logEvent("auto", { where: "pick", detail: `asked the offline brain which job (${subjects.join(", ")}; ${Math.round((Date.now() - t0) / 100) / 10}s): ${String(out?.text || "").replace(/\s+/g, " ").slice(0, 140)} -> ${phrase ? '"' + phrase + '"' : "not a job, or not from what he said"}` });
+  if (!phrase) return null;
+  let done = null; lookingUp++;
+  try { done = (await window.Watch?.handle(phrase)) || await Quick.handle(phrase); }
+  catch (e) { logEvent("error", { where: "pick", detail: e.message }); }
+  finally { lookingUp = Math.max(0, lookingUp - 1); }
+  if (typeof done !== "string" || !done || done === "[quiet]") return null;
+  transcriptLine("act", `understood as: ${phrase}`);
+  try { window.Talk?.engaged?.(); window.Picks?.used(phrase); window.Picks?.after(phrase, done); } catch {}
+  return window.Talk?.flavor ? Talk.flavor(personality, done) : done;
+}
 async function askLocal(userText, opts = {}) {
   brainBusy(true);
   try { return await askLocalNow(userText, opts); } finally { brainBusy(false); }
@@ -1966,7 +1992,14 @@ async function ask(userText, opts = {}) {
         localText += read.trim() ? `\n(He sent you a picture. Your offline brain can't see pictures, but the phone read the text in it: "${read.trim().replace(/\s+/g, " ").slice(0, 500)}". Tell him you can only read the words in it right now.)`
           : "\n(He sent you a picture, but you're on your offline brain, which can't see pictures, and there was no readable text in it. Tell him that, and that you can look once the internet is back.)";
       }
-      reply = await askLocal(localText, { lively: !!opts.auto, keep: !!opts.exact }); brain = "nessari-offline";     // (exact: a result that has to be said)
+      // Something she can do, asked in words her instant jobs don't recognize: the offline brain picks the job
+      // (pick.js) and the job does it. Only for things he said that touch one of the jobs' subjects.
+      if (real && !pendingImage && !opts.hint && window.Pick) {
+        const did = await pickJob(userText);
+        if (gen !== askGen) return;
+        if (did) { reply = did; brain = "nessari-offline (picked the job)"; }
+      }
+      if (!brain) { reply = await askLocal(localText, { lively: !!opts.auto, keep: !!opts.exact }); brain = "nessari-offline"; }     // (exact: a result that has to be said)
     } else setFaceState("offline", false);
   } catch (e) {
     if (gen !== askGen) return;                                        // this turn was cancelled; a newer one is running
