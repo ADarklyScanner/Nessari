@@ -1,0 +1,264 @@
+// Her offline brain, run inside her own app.
+//
+// Android gives the processor's fast cores to whatever is on the screen and keeps everything in the background
+// on the slow ones. Her face is her app. Her brain ran in Termux, which is in the background whenever she is on
+// the screen, so she thought at a third of her speed exactly when she was in use (and Android could kill Termux,
+// brain and all). Her app now runs the brain program as its own child (app/…/BrainHost.java).
+//
+// This file is her server's half of that. Her app asks every couple of seconds what should be running and says
+// what is. Here the plan is worked out, the same way scripts/brain-loop.sh does it for Termux (the model, the
+// threads robot-tune chose, the options this brain program knows), and the files the brain needs are handed over,
+// because one app can't read another's files. The brain listens where it always did (127.0.0.1:8080), so nothing
+// else changes. When her app isn't there, or the brain won't run in it, Termux runs the brain as before.
+//
+// The two talk in plain lines of text ("key value"), so her app needs nothing but plain Java.
+import fs from "fs";
+import os from "os";
+import path from "path";
+import crypto from "crypto";
+import { execFileSync } from "child_process";
+
+let deps = null, DATA = "";
+export function init(d) { deps = d; DATA = d.dataDir; }
+
+const HOME = () => process.env.HOME || os.homedir();
+const MARK = () => path.join(DATA, ".brain-host");                 // touched on every report: "her app is running the brain"
+const now = () => Date.now();
+let app = null;                 // her app's last report
+let bad = null;                 // { key, why, until }: this plan wouldn't run in her app; Termux has it for a while
+let noLora = "";                // the plan key (without adapter) for which the adapter was dropped
+let tuneT = null;               // threads being tried by tune()
+let lastSaid = "", lastMark = "", apart = 0, restartAskedAt = 0, took = "", attempt = 0;
+const drops = new Set();        // saved readings her app should delete
+
+// ---------------- the plan: what the brain should be started with ----------------
+const cfg = k => { try { return String(deps.config()[k] || "").replace(/^~/, HOME()); } catch { return ""; } };
+const readSmall = f => { try { return fs.readFileSync(path.join(DATA, f), "utf8").trim(); } catch { return ""; } };
+// The brain program her app carries is a copy of this one (robot-app packs it): its --help says which options it knows.
+function program() {
+  let packed = {}; try { packed = JSON.parse(readSmall(".app-brain.json") || "{}"); } catch {}
+  const own = readSmall(".brain-program");
+  for (const p of [packed.program, own, path.join(HOME(), "llama.cpp/build/bin/llama-server")]) { try { if (p && fs.statSync(p).isFile()) return p; } catch {} }
+  for (const dir of String(process.env.PATH || "").split(":")) { try { const p = path.join(dir, "llama-server"); if (fs.statSync(p).isFile()) return p; } catch {} }
+  return "";
+}
+let helpOf = { key: "", text: "" };
+function help(prog) {
+  let key = prog; try { const st = fs.statSync(prog); key += ":" + st.size + ":" + st.mtimeMs; } catch {}
+  if (helpOf.key !== key) { let text = ""; try { text = execFileSync(prog, ["--help"], { timeout: 15000, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }); } catch (e) { text = String(e.stdout || "") + String(e.stderr || ""); } helpOf = { key, text }; }
+  return helpOf.text;
+}
+const isBrainFile = f => /\.gguf$/i.test(f) && !/mmproj|lora|adapter/i.test(f);
+function models() {
+  const out = [], named = cfg("localModel");
+  const add = p => { try { const st = fs.statSync(p); if (st.isFile() && !out.some(m => m.path === p)) out.push({ path: p, name: path.basename(p), size: st.size, mtime: Math.round(st.mtimeMs) }); } catch {} };
+  if (named) add(named);
+  const last = readSmall(".brain-model"); if (last && isBrainFile(last)) add(last);      // the one that ran last (Termux picks by what fits in memory; that choice is kept)
+  const found = [];
+  for (const dir of [path.join(HOME(), "models"), path.join(HOME(), "llama.cpp/models")]) {
+    let names = []; try { names = fs.readdirSync(dir); } catch {}
+    for (const n of names) if (isBrainFile(n)) { try { const st = fs.statSync(path.join(dir, n)); if (st.isFile() && st.size > 50 * 1024 * 1024) found.push([st.size, path.join(dir, n)]); } catch {} }
+  }
+  for (const [, p] of found.sort((a, b) => b[0] - a[0])) add(p);
+  return out;
+}
+function plan() {
+  const prog = program(), h = prog ? help(prog) : "", has = flag => h.includes(flag);
+  const model = models()[0] || null;
+  let T = 4, TB = 0;
+  const th = readSmall(".brain-threads").split(/\s+/); if (/^(?:[1-9]|1[0-6])$/.test(th[0] || "")) T = +th[0]; if (/^(?:[1-9]|1[0-6])$/.test(th[1] || "")) TB = +th[1];
+  if (tuneT) { T = tuneT; TB = 0; }
+  const opts = ["--host", "127.0.0.1", "--port", "8080", "-t", String(T), "-c", "4096"];
+  if (TB && TB !== T && has("--threads-batch")) opts.push("--threads-batch", String(TB));
+  if (has("--parallel")) opts.push("--parallel", "1");
+  if (has("--cache-reuse")) opts.push("--cache-reuse", "256");
+  const plain = fs.existsSync(path.join(DATA, ".brain-plain"));
+  if (!plain && has("--slot-save-path")) opts.push("--slot-save-path", "{saves}");
+  if (!plain && has("--cache-ram")) opts.push("--cache-ram", "0");
+  if (has("--poll <")) opts.push("--poll", "0");
+  const files = model ? [model] : [];
+  const args = model ? ["-m", `{file:${model.name}}`] : [];
+  const base = crypto.createHash("sha1").update(JSON.stringify([args, opts, files.map(f => [f.name, f.size, f.mtime])])).digest("hex").slice(0, 16);
+  let lora = null; const lp = cfg("localLora");
+  if (lp && noLora !== base) { try { const st = fs.statSync(lp); if (st.isFile()) lora = { path: lp, name: path.basename(lp), size: st.size, mtime: Math.round(st.mtimeMs) }; } catch {} }
+  if (lora) { files.push(lora); args.push("--lora", `{file:${lora.name}}`); }
+  args.push(...opts);
+  const key = crypto.createHash("sha1").update(JSON.stringify([base, lora && [lora.name, lora.size, lora.mtime], app?.program || 0, attempt])).digest("hex").slice(0, 16);
+  return { prog, model, lora, files, args, key, base, threads: T };
+}
+
+// ---------------- what her app says, and what it is told ----------------
+function parse(text) {
+  const r = { have: [], saves: [], at: now() };
+  for (const line of String(text).split("\n")) {
+    const i = line.indexOf(" "), k = i < 0 ? line : line.slice(0, i), v = i < 0 ? "" : line.slice(i + 1);
+    if (k === "v") r.v = v; else if (k === "program") r.program = +v || 0; else if (k === "state") r.state = v; else if (k === "key") r.key = v;
+    else if (k === "pid") r.pid = +v || 0; else if (k === "started") r.started = +v || 0; else if (k === "room") r.room = +v || 0;
+    else if (k === "exits") { const [e, q, c, ran] = v.split(" ").map(Number); Object.assign(r, { exits: e || 0, quick: q || 0, lastExit: c, lastRan: ran || 0 }); }
+    else if (k === "fetch") { const m = v.match(/^(\d+) (\d+) (.*)$/); if (m) r.fetch = { got: +m[1], of: +m[2], name: m[3] }; }
+    else if (k === "fetch-error") r.fetchError = v;
+    else if (k === "have") { const m = v.match(/^(\d+) (.*)$/); if (m) r.have.push({ size: +m[1], name: m[2] }); }
+    else if (k === "save") { const m = v.match(/^(\d+) (\d+) (.*)$/); if (m) r.saves.push({ bytes: +m[1], at: +m[2], f: m[3] }); }
+    else if (k === "group-app") r.groupApp = v; else if (k === "group-brain") r.groupBrain = v; else if (k === "cores-brain") r.cores = v;
+    else if (k === "log") { try { r.log = decodeURIComponent(v.replace(/\+/g, "%20")); } catch {} }
+  }
+  return r;
+}
+const say = (detail, once = true) => { if (once && lastSaid === detail) return; lastSaid = detail; deps.log({ kind: "brain", detail }); };
+const termuxBrainPids = () => [".brain-loop-pid", ".brain-pid"].map(f => parseInt(readSmall(f))).filter(p => p > 1 && (() => { try { return /llama|brain-loop/.test(fs.readFileSync(`/proc/${p}/cmdline`, "utf8")); } catch { return false; } })());
+function stopTermuxBrain() {
+  for (const p of termuxBrainPids()) { try { process.kill(p, "SIGTERM"); } catch {} }
+  for (const f of [".brain-loop-pid", ".brain-pid"]) { try { fs.rmSync(path.join(DATA, f), { force: true }); } catch {} }
+}
+// Where the brain last ran, kept across restarts of her server: its speed inside her app is not its speed in Termux,
+// so it is measured afresh when it moves, and only then (a fresh measurement changes how much she sends it to read,
+// and with that which saved readings fit).
+function moved(to) { if (readSmall(".brain-where") === to) return; try { fs.writeFileSync(path.join(DATA, ".brain-where"), to + "\n"); } catch {} deps.fresh?.(); }
+function off(why) {                                      // her app is not (or no longer) the one running the brain
+  if (fs.existsSync(MARK())) { try { fs.rmSync(MARK(), { force: true }); } catch {} }
+  if (readSmall(".brain-where") === "app") moved("termux");
+  if (why) say(why);
+  return "run 0\n";
+}
+// How many of the phone's fast cores are among the ones in a list like "0-4,6".
+function fastOf(list) {
+  const freq = [];
+  for (let i = 0; i < 32; i++) { try { freq.push(parseInt(fs.readFileSync(`/sys/devices/system/cpu/cpu${i}/cpufreq/cpuinfo_max_freq`, "utf8")) || 0); } catch { break; } }
+  const slowest = Math.min(...freq.filter(Boolean), Infinity), fast = freq.map((f, i) => (f > slowest * 1.2 ? i : -1)).filter(i => i >= 0), set = new Set();
+  for (const part of String(list || "").split(",")) { const [a, b] = part.split("-").map(Number); if (Number.isFinite(a)) for (let i = a; i <= (Number.isFinite(b) ? b : a); i++) set.add(i); }
+  return fast.length ? `${fast.filter(i => set.has(i)).length} of this phone's ${fast.length} fast cores` : "";
+}
+
+function answer(r) {
+  const prev = app; app = r;
+  if (r.log) { try { fs.writeFileSync(path.join(DATA, "logs", "brain-app.log"), r.log); } catch {} }
+  if (fs.existsSync(path.join(DATA, ".stopping"))) return off("");
+  if (deps.tuning()) return "run 0\n";                                  // robot-tune / robot-speed are timing the brain themselves, in Termux
+  if (!r.program) return off("her app has no brain program in it yet, so her brain runs in Termux: run robot-app once to put it in");
+  let p = plan();
+  if (!p.prog) return off("no brain program found to copy the settings from, so her brain runs in Termux");
+  if (!p.model) return off("no brain model found in ~/models");
+  if (bad && bad.base === p.base && now() < bad.until) return off("");
+
+  // It keeps dying inside her app: first without the voice adapter, then it is left to Termux for half an hour.
+  // (her app counts the deaths per plan, and starts counting afresh when the plan's key changes)
+  if (r.quick >= 2 && r.state !== "running") {
+    const all = (r.log || "").trim().split("\n").filter(Boolean), errs = all.filter(l => /\bE\b|error|fail|cannot|can't|unable/i.test(l));
+    const last = (errs.length ? errs : all).slice(-2).map(l => l.replace(/^[\d.]+\s+[A-Z]\s+/, "")).join(" / ").slice(0, 220);     // (the reason it gave, without its timestamps)
+    if (p.lora) { noLora = p.base; say(`her brain won't start with her trained voice inside her app (${last || "no reason given"}); trying without it`, false); p = plan(); }
+    else {
+      bad = { base: p.base, until: now() + 30 * 60000, why: last || "exit " + r.lastExit }; attempt++;
+      return off(`her brain keeps dying inside her app (exit ${r.lastExit}${last ? ": " + last : ""}), so it's back in Termux for the next half hour`);
+    }
+  }
+
+  const lines = [`key ${p.key}`];
+  for (const f of p.files) lines.push(`file ${f.size} ${f.name}`);
+  for (const d of [...drops]) { if (r.saves.some(s => s.f === d)) lines.push(`drop ${d}`); else drops.delete(d); }
+  const missing = p.files.filter(f => !r.have.some(h => h.name === f.name && h.size === f.size));
+  if (missing.length) {                                 // her app takes its own copy first; Termux keeps the brain meanwhile
+    const f = missing[0];
+    if (r.fetchError) say(`her app can't take its copy of ${f.name}: ${r.fetchError}`);
+    else say(`her app is taking its own copy of ${f.name} (${Math.round(f.size / 1048576)} MB), so it can run her brain itself`);
+    lines.push("run 0");
+    return lines.join("\n") + "\n";
+  }
+
+  // Everything is in place: her app runs it. The one in Termux (if any) lets go of the port first.
+  if (termuxBrainPids().length) { stopTermuxBrain(); say("her brain is moving from Termux into her own app", false); }
+  { const mark = JSON.stringify({ key: p.key, model: p.model.name, lora: p.lora?.name || "", threads: p.threads, args: p.args, state: r.state, pid: r.pid, cores: r.cores || "", group: r.groupBrain || "", appGroup: r.groupApp || "", appVersion: r.v || "", exits: r.exits || 0 });
+    if (mark !== lastMark || !fs.existsSync(MARK())) { lastMark = mark; try { fs.writeFileSync(MARK(), mark + "\n"); } catch {} } }      // (rewritten only when it changes; its time is touched on every report)
+  try { fs.writeFileSync(path.join(DATA, ".brain-model"), p.model.path + "\n"); } catch {}
+  moved("app");
+  if (r.state === "running" && r.key === p.key && took !== p.key + r.started) {
+    took = p.key + r.started;
+    say(`her brain is running inside her own app (${p.model.name}, ${p.threads} threads${p.lora ? ", with her trained voice" : ""})`, false);
+  }
+  if (r.state === "running" && r.cores && (r.cores !== prev?.cores || r.groupBrain !== prev?.groupBrain))
+    say(`inside her app, Android lets her brain use cores ${r.cores}${fastOf(r.cores) ? ": " + fastOf(r.cores) : ""}${r.groupBrain ? `; its group is "${r.groupBrain.replace(/^\//, "") || "none"}"` : ""}`, false);
+
+  // Started while her app was in the background, the brain can be left in the background's group after she
+  // comes to the front. When that lasts, and the brain is doing nothing, it is started again where she is now.
+  apart = r.state === "running" && r.groupApp && r.groupBrain && r.groupApp !== r.groupBrain ? apart + 1 : 0;
+  if (apart >= 6 && /top-app/.test(r.groupApp) && !deps.busy() && now() - restartAskedAt > 10 * 60000) {
+    restartAskedAt = now(); apart = 0; lines.push("restart 1");
+    say(`her brain was left in Android's "${r.groupBrain.replace(/^\//, "")}" group while her app is in "${r.groupApp.replace(/^\//, "")}"; starting it again so it gets her app's cores`, false);
+  }
+  lines.push("run 1");
+  for (const a of p.args) lines.push(`arg ${a}`);
+  return lines.join("\n") + "\n";
+}
+
+// ---------------- for the rest of her server ----------------
+const fresh = () => !!app && now() - app.at < 20000;
+/** Her app is the one running the brain (or about to: files in place, told to run). */
+export const active = () => fresh() && fs.existsSync(MARK());
+/** Her app has stopped reporting (closed, or killed): the brain it ran went with it. True the first time that is noticed. */
+export function sweep() {
+  if (fresh() || !fs.existsSync(MARK())) return false;
+  off("her app has stopped answering, so her brain goes back to Termux until it returns");
+  return true;
+}
+/** Changes whenever the brain inside her app is a new one (what it had read is gone). */
+export const token = () => `app-${app?.pid || 0}-${app?.started || 0}`;
+/** The brain program is alive inside her app. */
+export const running = () => active() && app.state === "running";
+/** The saved readings her app holds (null when her app isn't running the brain). */
+export const saves = () => active() ? app.saves.filter(s => /^notes-[0-9a-f]+\.bin$/.test(s.f) && !drops.has(s.f)).sort((a, b) => b.at - a.at) : null;
+export const dropSave = name => { drops.add(name); };
+export function info() {
+  if (!app) return null;
+  const p = fresh() ? plan() : null;
+  return { seen: app.at, fresh: fresh(), active: active(), state: app.state, version: app.v, program: !!app.program, cores: app.cores || "", group: app.groupBrain || "", appGroup: app.groupApp || "",
+    saves: app.saves.length, savesMB: Math.round(app.saves.reduce((n, x) => n + x.bytes, 0) / 1048576), keeps: !!p?.args.includes("--slot-save-path"), lora: p?.lora?.name || "", roomMB: Math.round((app.room || 0) / 1048576),
+    exits: app.exits || 0, fetch: app.fetch || null, fetchError: app.fetchError || "", fallback: bad && now() < bad.until ? bad.why || "kept dying" : "", model: p?.model?.name || "", threads: p?.threads || 0 };
+}
+
+// Finding the fastest number of threads, with the brain where it really runs. Her app restarts the brain for each
+// number; `bench` (her server's own speed test) times it. Returns the rows and what was chosen.
+let tuning = false;
+export async function tune(bench, health, list = [2, 3, 4, 5, 6]) {
+  if (tuning) return { error: "already tuning" };
+  if (!active()) return { error: "her app isn't running her brain" };
+  tuning = true;
+  const rows = [], wait = ms => new Promise(r => setTimeout(r, ms));
+  try {
+    for (const t of list) {
+      tuneT = t;
+      const want = () => plan().key;
+      let up = false;
+      for (let i = 0; i < 100 && !up; i++) { await wait(1500); up = fresh() && app.state === "running" && app.key === want() && await health(); }
+      if (!up) { rows.push({ threads: t, read: 0, write: 0 }); continue; }
+      const s = await bench(); rows.push({ threads: t, read: +(s?.read || 0).toFixed(1), write: +(s?.write || 0).toFixed(1), cores: app.cores || "", group: app.groupBrain || "" });
+      await wait(3000);                                 // a breather, so heat from one run doesn't hurt the next
+    }
+    const ok = rows.filter(r => r.read > 0 && r.write > 0);
+    if (!ok.length) return { rows, error: "no run finished" };
+    // the fewest threads within 10% of the best, for reading and for writing (her face and eyes need cores too)
+    const bestR = Math.max(...ok.map(r => r.read)), bestW = Math.max(...ok.map(r => r.write));
+    const tb = ok.find(r => r.read >= bestR * 0.9), tw = ok.find(r => r.write >= bestW * 0.9);
+    fs.writeFileSync(path.join(DATA, ".brain-threads"), `${tw.threads} ${tb.threads} ${plan().model?.name || ""}\n`);
+    deps.log({ kind: "brain", detail: `tuned inside her app: ${tb.threads} threads to read (${tb.read}/s), ${tw.threads} to write (${tw.write}/s); tried ${ok.map(r => `${r.threads}:${r.read}/${r.write}`).join(" ")}` });
+    return { rows, read: tb, write: tw };
+  } finally { tuneT = null; tuning = false; deps.fresh?.(); }
+}
+
+export async function handle(req, res, url, send) {
+  const p = url.pathname;
+  if (p === "/api/brain/host" && req.method === "POST") {
+    let body = ""; for await (const c of req) { body += c; if (body.length > 200000) break; }
+    const out = answer(parse(body));
+    if (fs.existsSync(MARK())) { try { const t = new Date(); fs.utimesSync(MARK(), t, t); } catch {} }
+    res.writeHead(200, { "content-type": "text/plain; charset=utf-8" }); res.end(out);
+    return true;
+  }
+  if (p === "/api/brain/file" && req.method === "GET") {       // a brain file, for her app's own copy (only the ones in the plan)
+    const f = plan().files.find(x => x.name === url.searchParams.get("name"));
+    if (!f) { send(res, 404, { error: "not one of her brain's files" }); return true; }
+    res.writeHead(200, { "content-type": "application/octet-stream", "content-length": f.size });
+    fs.createReadStream(f.path).on("error", () => res.destroy()).pipe(res);
+    return true;
+  }
+  if (p === "/api/brain/where") { send(res, 200, info() || { seen: 0 }); return true; }
+  return false;
+}

@@ -47,17 +47,43 @@ if [ "$BH" = 200 ]; then
       [ "${WS:-0}" -gt 0 ] || WS=$W2; WHEN=", measured earlier"
     fi
     [ -f "$DIR/data/.brain-model" ] && echo "   model: $(basename "$(cat "$DIR/data/.brain-model")")"
+    # where it runs: inside her own app (fast cores while she's on the screen) or in Termux (brainhost.js)
+    HOSTED=""
+    WHERE=$(curl -s -m 3 http://127.0.0.1:3000/api/brain/where 2>/dev/null | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{const w=JSON.parse(d),g=s=>String(s||"").replace(/^\//,"")||"none";
+      if(!w.seen)console.log("TERMUX\tin Termux (her app has not asked to run it: it is older than 1.3, or closed)");
+      else if(w.active&&w.state==="running")console.log(`APP\tinside her own app${w.cores?`. Right now, with Termux on the screen, Android has it in its "${g(w.group)}" group, cores ${w.cores}`:""}\t${w.saves}\t${w.savesMB}\t${w.keeps?1:0}\t${w.lora}`);
+      else if(w.active)console.log(`APP\tinside her own app, starting (${w.state})\t${w.saves}\t${w.savesMB}\t${w.keeps?1:0}\t${w.lora}`);
+      else if(!w.fresh)console.log("TERMUX\tin Termux (her app is not answering: closed, or not started yet)");
+      else if(!w.program)console.log("NOPROG\tin Termux: her app has no brain program in it");
+      else if(w.fetch)console.log(`TERMUX\tin Termux for now: her app is taking its own copy of ${w.fetch.name} (${Math.round(w.fetch.got*100/Math.max(1,w.fetch.of))}% done)`);
+      else if(w.fetchError)console.log(`FAIL\tin Termux: her app could not take its copy of the model (${w.fetchError}; it has ${w.roomMB} MB of room)`);
+      else if(w.fallback)console.log(`FAIL\tin Termux: it kept dying inside her app (${w.fallback})`);
+      else console.log(`TERMUX\tin Termux (her app is ${w.state})`)}catch{}})' 2>/dev/null)
+    case "$(printf '%s' "$WHERE" | cut -f1)" in
+      APP) HOSTED=1; echo "   where it runs: $(printf '%s' "$WHERE" | cut -f2)"
+           grep -h 'inside her app, Android lets her brain use cores' "$DIR/data/logs/robot-log.jsonl" 2>/dev/null | tail -3 | sed 's/.*"t":"\([^"]*\)".*"detail":"inside her app, \(.*\)"}$/     \1 \2/; s/\\"/"/g' | cut -c1-200;;
+      NOPROG) warn "Her brain runs $(printf '%s' "$WHERE" | cut -f2)" "Run robot-app: it packs the brain program into her app, so her brain gets the fast cores while she is on the screen.";;
+      FAIL) warn "Her brain runs $(printf '%s' "$WHERE" | cut -f2)" "The end of what it said is in ~/robot/data/logs/brain-app.log. Send me that line.";;
+      TERMUX) echo "   where it runs: $(printf '%s' "$WHERE" | cut -f2)";;
+    esac
+    TUNED=$(grep -h '"detail":"tuned' "$DIR/data/logs/robot-log.jsonl" 2>/dev/null | tail -1 | sed 's/.*"t":"\([^"]*\)".*"detail":"\([^"]*\)".*/\1 \2/' | cut -c1-220)
+    [ -n "$TUNED" ] && echo "   last tuning: $TUNED"
     # her trained voice (robot-voice): set in her settings, and is the brain actually running with it?
     VOICE="$(grep -o '"localLora"[^,}]*' "$DIR/data/config.json" 2>/dev/null | sed 's/.*: *"\(.*\)"/\1/')"; VOICE="${VOICE/#\~/$HOME}"
     if [ -n "$VOICE" ]; then
-      if [ -n "$BPID" ] && tr '\0' ' ' < "/proc/$BPID/cmdline" 2>/dev/null | grep -q -- "--lora "; then echo "   voice: trained adapter in use ($(basename "$VOICE"))"
+      if [ -n "$HOSTED" ] && [ -n "$(printf '%s' "$WHERE" | cut -f6)" ]; then echo "   voice: trained adapter in use ($(printf '%s' "$WHERE" | cut -f6))"
+      elif [ -n "$BPID" ] && tr '\0' ' ' < "/proc/$BPID/cmdline" 2>/dev/null | grep -q -- "--lora "; then echo "   voice: trained adapter in use ($(basename "$VOICE"))"
       elif [ ! -f "$VOICE" ]; then warn "Her trained voice is set but the file is gone: $VOICE" "Put it back and run robot-voice, or take it off: robot-voice off"
       elif grep -q "won't start with the personality adapter" "$DIR/data/logs/llama.log" 2>/dev/null; then warn "Her brain wouldn't start with her trained voice, so it's running without it" "The adapter only fits the model it was trained on. Train it for $(basename "$(cat "$DIR/data/.brain-model" 2>/dev/null)"), or take it off: robot-voice off"
       else warn "Her trained voice is set but her brain started without it" "Restart her: robot-stop; robot"; fi
     fi
     # what the brain has already read, kept on storage so it doesn't have to read it again (see brain-loop.sh)
     SAVES="$DIR/data/brain-saves"
-    if [ -n "$BPID" ] && tr '\0' ' ' < "/proc/$BPID/cmdline" 2>/dev/null | grep -q -- "--slot-save-path"; then
+    if [ -n "$HOSTED" ] && [ "$(printf '%s' "$WHERE" | cut -f5)" = 1 ]; then
+      NS=$(printf '%s' "$WHERE" | cut -f3)
+      if [ "${NS:-0}" -gt 0 ]; then echo "   saved readings: $NS ($(printf '%s' "$WHERE" | cut -f4) MB, kept by her app): notes she has read before are put back instead of read again"
+      else echo "   saved readings: none yet (the first one is kept after her next offline answer)"; fi
+    elif [ -n "$BPID" ] && tr '\0' ' ' < "/proc/$BPID/cmdline" 2>/dev/null | grep -q -- "--slot-save-path"; then
       NS=$(ls "$SAVES"/notes-*.bin 2>/dev/null | wc -l)
       if [ "$NS" -gt 0 ]; then echo "   saved readings: $NS ($(du -sm "$SAVES" 2>/dev/null | cut -f1) MB): notes she has read before are put back instead of read again"
       else echo "   saved readings: none yet (the first one is kept after her next offline answer)"; fi
@@ -194,7 +220,7 @@ jiff() { [ -n "$1" ] && awk '{print $14+$15}' "/proc/$1/stat" 2>/dev/null; }
 PB=$(pgrep -f "llama-server .*--port 8080" | head -1); PW=$(pgrep -f "whisper-server .*--port 8081" | head -1); PS=$(pgrep -f "node $DIR/server.js" | head -1)
 B0=$(jiff "$PB"); W0=$(jiff "$PW"); S0=$(jiff "$PS"); sleep 3
 pct() { if [ -n "$1" ] && [ -n "$2" ]; then echo "$(( ($2 - $1) * 100 / (3 * HZ) ))%"; else echo "not running"; fi; }
-echo "  right now, of one processor core: offline brain $(pct "$B0" "$(jiff "$PB")"), offline hearing $(pct "$W0" "$(jiff "$PW")"), her server $(pct "$S0" "$(jiff "$PS")")"
+echo "  right now, of one processor core: offline brain $([ -n "$HOSTED" ] && echo "(inside her app, counted with her app below)" || pct "$B0" "$(jiff "$PB")"), offline hearing $(pct "$W0" "$(jiff "$PW")"), her server $(pct "$S0" "$(jiff "$PS")")"
 curl -s -m 4 http://127.0.0.1:3000/api/status 2>/dev/null | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{const w=JSON.parse(d).brainWork;if(w)console.log(`  the brain worked ${w.seconds}s of the last ${w.minutes} min (${w.warms} read-aheads, ${w.answers} answers)`)}catch{}})' 2>/dev/null
 # Why a brain is slow on a phone that isn't busy. Three things do it, and they look alike from the outside:
 #   heat: Android caps how fast the fast cores may run, and says so (its heat warning)
@@ -250,6 +276,9 @@ GROUPS_=$(sh -c "$GQ" 2>/dev/null); [ -z "$GROUPS_" ] && [ -n "$PCTL" ] && GROUP
 [ "$MYGROUP" = / ] && MYGROUP="/none (all cores)"
 [ -n "$MYGROUP" ] && echo "  her brain is in the \"${MYGROUP#/}\" group right now (Termux is on the screen)$([ -s "$DIR/data/.brain-cores" ] && echo "; with her page on the screen: cores $(cut -d' ' -f1 "$DIR/data/.brain-cores"), group \"$(cut -d' ' -f5 "$DIR/data/.brain-cores" | sed 's|^/||')\"")"
 if [ -n "$PCTL" ]; then
+  # Android keeps a record of why it last ended each app. For Termux (her server, and her brain when it runs there):
+  EXITS=$(adb -s "$PCTL" shell dumpsys activity exit-info com.termux 2>/dev/null | tr -d '\r' | grep 'timestamp=' | head -3 | sed 's/.*timestamp=\([^ ]* [^ ]*\).*process=\([^ ]*\).*reason=[0-9]* (\([^)]*\)).*subreason=[0-9]* (\([^)]*\)).*importance=\([0-9]*\).*description=\(.*\) state=.*/\1 \2: \3 (\4), importance \5, \6/' | cut -c1-200)
+  [ -n "$EXITS" ] && { echo "  the last times Android ended Termux, and why:"; echo "$EXITS" | sed 's/^/     /'; }
   VIA=$(adb -s "$PCTL" shell 'echo "cores $(grep Cpus_allowed_list /proc/self/status | cut -f2), group $(cat /proc/self/cpuset)"' 2>/dev/null | tr -d '\r')
   [ -n "$VIA" ] && echo "  a program started through her phone controls gets: $VIA"
   # every power, heat and speed setting the phone keeps, as it is now (for working out what changed)

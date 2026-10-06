@@ -68,7 +68,7 @@ import java.util.Set;
  */
 public class MainActivity extends Activity {
     static final String HOME = "http://127.0.0.1:3000/";
-    static final String VERSION = "1.2";
+    static final String VERSION = "1.3";
     static final String TERMUX_RUN = "com.termux.permission.RUN_COMMAND";
     static final int REQ_PERMS = 1, REQ_FILE = 2, REQ_TERMUX = 3;
 
@@ -99,6 +99,8 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        // her offline brain runs as a child of this app from here on (see BrainHost): on the fast cores while she is on the screen
+        try { BrainHost.start(getFilesDir(), getCacheDir(), getApplicationInfo().nativeLibraryDir, VERSION); } catch (Throwable t) { }
         Window w = getWindow();
         w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }

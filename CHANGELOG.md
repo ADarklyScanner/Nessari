@@ -2,6 +2,38 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-06 · v0.73 · Her brain runs inside her own app
+You chose it: run her brain inside her own app. You said you thought that's what we were already doing, and no wonder it's slow. It wasn't. Her app has only ever been her face; her brain has always run in Termux.
+
+**Why that made her slow**
+- Android gives the processor's fast cores to whatever is on the screen and keeps everything in the background on the slow ones. Her face is her app. Her brain was in Termux, which is in the background exactly when she is in use.
+- Android can also end a background app when it wants the memory or thinks it is using too much processor. That is my best guess at why `robot-tune` kept ending with Termux "closed and restarted": her app noticed her server was gone and started Termux again. I can't see the reason from here; the check-up now prints Android's own record of why it last ended Termux.
+
+**What changed**
+- Her app (now 1.3) runs the brain program as its own child. On the screen, she and her brain are the same app, so the brain gets what the app on the screen gets.
+- Android only lets an app run a program that came inside it. So `robot-app` now packs the brain program this phone already has (the one `robot-brain-build` made for its processor), and any libraries it needs, into her app before signing it.
+- One app can't read another's files, so her app takes its own copy of her brain model from her server, once. That needs the model's size again in free storage: about 2 GB for the one she has. It takes about a minute, and Termux keeps running her brain until the copy is in.
+- Her server still decides everything: which model, how many threads, the trained voice. Her app asks it every couple of seconds what should be running and says what is. The brain listens where it always did, so nothing else in her changes.
+- Saved readings work the same; the files are kept by her app now.
+- An update restarts her server, not her brain: the brain keeps running through it, with what it has read.
+- `robot-tune` tunes the brain where it runs. Her app starts it with each number of threads in turn and her server times it. The timing happens in her app, not in Termux, which is what Android was ending.
+
+**If it doesn't work, she is no worse off**
+- Her app closed, or no brain program in it: Termux runs the brain as before.
+- The brain won't start inside her app: after two quick deaths it goes back to Termux for half an hour, and the reason it gave is kept. With a trained voice set, it is first tried without the voice.
+- The check-up says where her brain runs, and why, in one line.
+
+**Not run on the phone, and this one has parts I can't try anywhere else**
+- Tested here, for real: her actual server, her app's brain host (it is plain Java, so it runs on a computer), and the real brain program with a 150 MB stand-in model. The copy of the model, the start, answers through her server, a killed brain coming back with what it had read, a change of threads, tuning, her app closing and Termux taking over, her app returning and taking it back, a voice adapter that won't load, a model that won't run, her server going away. Packing a program and its libraries into the app, and signing it, were tested with a small test program.
+- Never run: any of it on Android. Four things there are my reading of how Android works, not something I've seen on your phone: that her app is allowed to run the packed program; that a brain program built in Termux runs outside Termux with its libraries packed beside it; that the app installs with a program inside; and the premise itself, that Android then gives her brain the fast cores. Her log and the check-up print the cores her brain is given inside her app, so the first run answers that one.
+- Her server and her offline hearing still live in Termux. If Android ends Termux she still stops until her app starts it again. That's the same as before, and it's the next thing to move if the record shows Android doing it.
+
+**After `robot-update`:**
+1. `robot-app`. It packs her brain program into her app and installs 1.3.
+2. Open her. Give it a minute or two for the copy of her model.
+3. `robot-doctor`. Look for "where it runs: inside her own app". Send me the lines from "model" down to "program", and everything under "Heat".
+4. If it says inside her own app: `robot-tune`, and switch to her page when it says to.
+
 ## 2026-10-06 · v0.72 · Getting her brain back to its best: measuring the right thing first
 You asked what we do to get back to the much higher numbers. Her best on record is reads 48, writes 11. Two things stand between her and that, and they are not the same size.
 

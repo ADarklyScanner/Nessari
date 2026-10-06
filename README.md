@@ -62,6 +62,16 @@ Everything she needs runs on the phone:
   as now, with her app open and closed, says which one makes the difference, and switches the v0.66 way off if that is it. `robot-tune` (once, about 3 minutes) times different thread counts on the phone and
   keeps the fastest (`data/.brain-threads`). `robot-brain-build` (once, 20-30 minutes) builds llama.cpp on the phone for
   its own processor, times it against the Termux package, and uses it only if it's faster (`data/.brain-program`).
+- **Where her brain runs: inside her own app.** Android gives the processor's fast cores to whatever is on the
+  screen and keeps the background on the slow ones. Her face is her app; a brain in Termux is in the background
+  exactly when she is in use. So her app (1.3 and later) runs the brain program as its own child
+  (`app/…/BrainHost.java`). `robot-app` packs the phone's brain program and the libraries it needs into the app
+  before signing (`scripts/apk-brain.js`; Android only lets an app run a program that came inside it). Her server
+  still decides everything (`brainhost.js`): her app asks it every couple of seconds what to run, takes its own copy
+  of the model from it (one app can't read another's files; this needs the model's size again in free storage), and
+  reports back. The brain listens where it always did, so nothing else changes. If her app is closed, has no
+  program in it, or the brain keeps dying there, Termux runs the brain as before, and `robot-doctor` says which and
+  why. After `robot-brain-build`, run `robot-app` again. `robot-tune` tunes it where it runs.
 - **What it has read is kept:** when the brain has read her standing notes (about 1,300 tokens, half a minute on the
   S22), her server has it save that to `data/brain-saves/`. After a restart, a crash, or a change of personality the
   saved reading is put back in about a second instead of read again. One file per set of notes, per model and adapter;

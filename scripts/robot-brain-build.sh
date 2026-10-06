@@ -69,6 +69,7 @@ elif faster "$SO" "$SN"; then                        # the old one takes more th
   echo "$OUT" > "$D/.brain-program"; rm -f "$D/.brain-speed.json"
   if [ "$OLD" = "0 0" ]; then echo "The build made here works and the ready-made one did not run, so she will use the new one from now on."
   else echo "The build made here is faster (a typical answer: ${SN}s instead of ${SO}s). She will use it from now on."; fi
+  [ -f "$D/.app" ] && echo "Run robot-app once more after this: it puts the new brain program into her app, where her brain runs."
   echo "{\"t\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"kind\":\"brain\",\"detail\":\"own build chosen ($ARCH): reads ${NEW% *}/s writes ${NEW#* }/s, ready-made reads ${OLD% *}/s writes ${OLD#* }/s\"}" >> "$D/logs/robot-log.jsonl"
   resume_brain
   echo "== Now finding the best thread count for the new build =="

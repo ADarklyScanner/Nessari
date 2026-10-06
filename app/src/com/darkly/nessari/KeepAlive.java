@@ -14,6 +14,7 @@ public class KeepAlive extends Service {
     PowerManager.WakeLock awake;
     @Override public void onCreate() {
         super.onCreate();
+        try { BrainHost.start(getFilesDir(), getCacheDir(), getApplicationInfo().nativeLibraryDir, MainActivity.VERSION); } catch (Throwable t) { }
         // keep the processor awake with the screen off, so she can still hear and think
         try {
             awake = ((PowerManager) getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nessari:awake");

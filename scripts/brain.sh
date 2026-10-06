@@ -12,7 +12,16 @@ mkdir -p "$LOGS" "$HOME/models"
 # alive FILE WORD: is the process whose number is saved in FILE still running, and is it really ours (WORD in its command line)?
 alive() { local p; p="$(cat "$1" 2>/dev/null)"; [ -n "$p" ] && [ -r "/proc/$p/cmdline" ] && tr '\0' ' ' < "/proc/$p/cmdline" | grep -q "$2"; }
 answers() { [ "$(curl -s -m 3 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$1/health" 2>/dev/null)" != 000 ]; }
-if answers 8080 || alive "$DIR/data/.brain-pid" llama; then
+# Her own app runs the brain when it can (it gets the fast cores while she's on the screen; see brainhost.js). Her
+# server touches this marker every couple of seconds while that is so; Termux only runs the brain when it isn't.
+if [ -n "$(find "$DIR/data/.brain-host" -mmin -1 2>/dev/null)" ]; then
+  echo "Offline brain: inside her own app."
+elif [ "$1" = "--boot" ] && [ "$(cat "$DIR/data/.brain-where" 2>/dev/null)" = app ] && [ -f "$DIR/data/.app-brain.json" ] && ! answers 8080; then
+  # She is being started and her app ran the brain last time: it will again as soon as her server is up. Loading
+  # the model here first would only have it loaded twice. If her app hasn't taken it in half a minute, Termux does.
+  echo "Offline brain: her own app runs it (Termux starts it in half a minute if her app doesn't)."
+  ( sleep 30; [ -n "$(find "$DIR/data/.brain-host" -mmin -1 2>/dev/null)" ] || bash "$DIR/brain.sh" ) >/dev/null 2>&1 &
+elif answers 8080 || alive "$DIR/data/.brain-pid" llama; then
   echo "Offline brain already running."
 elif alive "$DIR/data/.brain-loop-pid" brain-loop || pgrep -f "robot/brain-loop.sh" >/dev/null; then
   echo "Offline brain is starting."

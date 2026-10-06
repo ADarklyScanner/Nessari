@@ -11,8 +11,25 @@ OUT="$DIR/data/Nessari.apk"
 PKG=com.darkly.nessari
 [ -f "$IN" ] || { echo "Her app isn't in this copy of her code yet. Run robot-update first."; exit 1; }
 
-echo "1. Signing her app with this phone's own key"
+# Her offline brain runs inside her app (Android gives the fast cores to what's on the screen, and that's her).
+# Android only lets an app run a program that came inside it, so the brain program this phone has is packed in
+# here, before signing. If that can't be done the app is still installed, and her brain stays in Termux.
+echo "1. Putting her brain program into her app"
+. "$DIR/brain-time.sh"
+PROG="$(brain_program)"; WITH="$DIR/data/.Nessari-with-brain.apk"; NOTE="$DIR/data/.app-brain.json"; PACKED=""
+rm -f "$WITH" "$NOTE.new"
+if [ -z "$PROG" ]; then
+  echo "   No brain program on this phone yet (pkg install llama-cpp, or robot-brain-build). Her app goes in without one."
+elif node "$DIR/apk-brain.js" "$IN" "$WITH" "$PROG" --note "$NOTE.new" | sed 's/^/   /'; [ -s "$WITH" ]; then
+  IN="$WITH"; PACKED=1
+else
+  echo "   Her app goes in without it, and her brain stays in Termux. (robot-brain-build makes a brain program that can be packed.)"
+fi
+
+echo "2. Signing her app with this phone's own key"
 node "$DIR/apk-sign.js" "$IN" "$OUT" || exit 1
+rm -f "$WITH"
+[ -n "$PACKED" ] && mv -f "$NOTE.new" "$NOTE" || rm -f "$NOTE" "$NOTE.new"
 
 # Let her app start her in Termux with one tap ("Wake her up"). Termux only takes commands from other apps
 # when this is switched on, and then only from apps you have given the "run commands in Termux" permission.
@@ -25,7 +42,7 @@ if ! grep -q '^[[:space:]]*allow-external-apps[[:space:]]*=[[:space:]]*true' "$P
 fi
 touch "$DIR/data/.app"                                  # "robot" opens her app from now on (and falls back to Chrome if it isn't there)
 
-echo "2. Installing"
+echo "3. Installing"
 CTL=$(node "$DIR/adb-find.js" 2>/dev/null)             # her phone controls, however they're connected right now
 ADB="adb -s $CTL"
 if [ -n "$CTL" ]; then
@@ -39,6 +56,7 @@ if [ -n "$CTL" ]; then
     echo "   Installed, with microphone and camera switched on."
     am start -n $PKG/.MainActivity >/dev/null 2>&1
     echo; echo "Done. She's in your apps as \"Nessari\". From now on \"robot\" opens her there instead of Chrome."
+    [ -n "$PACKED" ] && echo "Her app now takes its own copy of her brain model (about a minute for a 2 GB one), then runs her brain itself. robot-doctor says when it has."
     exit 0
   fi
   echo "   The quiet way didn't work ($(echo "$RES" | tail -1)). Trying Android's installer instead."
@@ -63,6 +81,6 @@ MSG
 [ -n "$SAVED" ] && echo "   Nothing appeared? Open the Files app > Downloads and tap Nessari.apk."
 cat <<MSG
 
-3. Open "Nessari" from your apps. The first time she asks for the microphone, camera and notifications:
+4. Open "Nessari" from your apps. The first time she asks for the microphone, camera and notifications:
    choose "While using the app" and "Allow". After that "robot" opens her there instead of Chrome.
 MSG

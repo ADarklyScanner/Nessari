@@ -18,6 +18,7 @@ if alive "$DIR/data/.brain-loop-pid" brain-loop && [ "$(cat "$DIR/data/.brain-lo
 if [ -n "$(curl -s -m 3 -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/health 2>/dev/null | grep -v '^000$')" ]; then
   echo "$(date) an offline brain is already running on port 8080; leaving it alone"; exit 0
 fi
+[ -n "$(find "$DIR/data/.brain-host" -mmin -1 2>/dev/null)" ] && { echo "$(date) her own app is running the brain; nothing to do here"; exit 0; }
 echo $$ > "$DIR/data/.brain-loop-pid"
 CHILD=""
 trap '[ -n "$CHILD" ] && kill "$CHILD" 2>/dev/null; rm -f "$DIR/data/.brain-pid" "$DIR/data/.brain-loop-pid"; exit 0' TERM INT

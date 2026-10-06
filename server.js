@@ -12,6 +12,7 @@ import os from "node:os";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import * as phone from "./phone.js";
+import * as host from "./brainhost.js";
 import * as darkly from "./darkly.js";
 import * as lookups from "./lookups.js";
 
@@ -273,6 +274,8 @@ function noteCores() {
 const tuning = () => { try { return Date.now() - fs.statSync(path.join(DATA, ".tuning")).mtimeMs < 15 * 60000; } catch { return false; } };
 let brainStartedAt = 0;
 function startBrain(why) {
+  if (host.sweep()) { pgrepCache = { at: 0, ok: false }; brainStartedAt = 0; }       // her app has gone, and its brain with it: Termux takes over now, not in two minutes
+  if (host.active()) return false;                        // her own app is running the brain (brainhost.js); Termux only when it isn't
   if (Date.now() - brainStartedAt < 120000 || !fs.existsSync(BRAIN_SH) || fs.existsSync(path.join(DATA, ".stopping")) || tuning() || brainRunning()) return false;
   brainStartedAt = Date.now();
   log({ kind: "brain", detail: "offline brain isn't running; starting it (" + why + ")" });
@@ -296,6 +299,7 @@ async function waitForBrain(maxMs = 120000, signal) {
 // is down it's run at most once every 2 minutes (every status poll used to pay for it). maxAge 0 = run it now.
 let pgrepCache = { at: 0, ok: false };
 function brainRunning(maxAge = 120000) {
+  if (host.running()) return true;
   for (const f of [".brain-pid", ".brain-loop-pid"]) {
     try { const pid = parseInt(fs.readFileSync(path.join(DATA, f), "utf8")); if (pid > 1 && /llama|brain-loop/.test(fs.readFileSync(`/proc/${pid}/cmdline`, "utf8"))) return true; } catch {}
   }
@@ -584,10 +588,13 @@ async function slotAction(action, filename, ms) {
   return { ok: r.ok, status: r.status, j, text };
 }
 const cantSave = (status, text) => status === 501 || status === 404 || /slot.?save.?path|does not support|not supported/i.test(text);
+// (When her own app runs the brain the files are in her app's storage, where her server can't look: her app says
+// which ones it holds, and is told which to delete.)
+const haveSave = name => { const h = host.saves(); return h ? h.some(x => x.f === name) : fs.existsSync(path.join(SAVES, name)); };
 async function restoreNotes(content) {
   if (savesOff === brainKey()) return false;
   const name = notesFile(content), file = path.join(SAVES, name);
-  if (!fs.existsSync(file)) return false;
+  if (!haveSave(name)) return false;
   const t0 = Date.now();
   try {
     const { ok, status, j, text } = await slotAction("restore", name, 60000);
@@ -597,7 +604,7 @@ async function restoreNotes(content) {
       return true;
     }
     if (cantSave(status, text)) { savesOff = brainKey(); return false; }
-    try { fs.rmSync(file, { force: true }); } catch {}                    // made by another version or setting: no use
+    if (host.saves()) host.dropSave(name); else try { fs.rmSync(file, { force: true }); } catch {}                    // made by another version or setting: no use
     log({ kind: "brain", detail: `a saved reading didn't load (${llamaError(text).slice(0, 100)}); it's been thrown away and the notes are read as usual` });
   } catch (e) { log({ kind: "brain", detail: "couldn't put back a saved reading: " + e.message }); }
   return false;
@@ -606,8 +613,8 @@ async function restoreNotes(content) {
 // with something else (the caller has just had its answer, so the slot is free or about to be).
 async function keepNotes(content) {
   if (!content || keeping || savesOff === brainKey()) return;
-  const name = notesFile(content), file = path.join(SAVES, name);
-  if (fs.existsSync(file)) return;
+  const name = notesFile(content);
+  if (haveSave(name)) return;
   // Only when the brain is doing nothing else and still holds exactly these notes: a save asked for while it is
   // answering waits its turn, and would then keep whatever that answer left behind under this name.
   if (inFlight || streaming || warmAbort || cacheSys !== sysHash(content)) return;      // (the file is still missing, so the next answer tries again)
@@ -625,6 +632,7 @@ async function keepNotes(content) {
   finally { keeping = false; }
 }
 function savedReadings() {
+  const h = host.saves(); if (h) return h;
   try { return fs.readdirSync(SAVES).filter(f => /^notes-[0-9a-f]+\.bin$/.test(f)).map(f => { const st = fs.statSync(path.join(SAVES, f)); return { f, bytes: st.size, at: st.mtimeMs }; }).sort((a, b) => b.at - a.at); }
   catch { return []; }
 }
@@ -632,7 +640,7 @@ function pruneSaves(keep = "") {
   let total = 0, n = 0;
   for (const s of savedReadings()) {
     n++; total += s.bytes;
-    if (s.f !== keep && (n > SAVES_MAX_FILES || total > SAVES_MAX_BYTES)) { try { fs.rmSync(path.join(SAVES, s.f), { force: true }); total -= s.bytes; n--; } catch {} }
+    if (s.f !== keep && (n > SAVES_MAX_FILES || total > SAVES_MAX_BYTES)) { if (host.saves()) host.dropSave(s.f); else try { fs.rmSync(path.join(SAVES, s.f), { force: true }); } catch {} total -= s.bytes; n--; }
   }
 }
 // Which notes the brain holds is remembered across a restart of her server (the brain itself may still be running
@@ -694,7 +702,7 @@ async function localChat(body, stream, signal) {
 // Right after the brain starts: a short test so its speed is known before the first real question.
 // (A number at the front makes the text new every time; otherwise the brain would remember it and "read" it instantly.)
 let benchRunning = false, benchedFor = "";
-const brainKey = () => brainModel() + "|" + (() => { try { return fs.readFileSync(path.join(DATA, ".brain-pid"), "utf8").trim(); } catch { return ""; } })();
+const brainKey = () => brainModel() + "|" + (host.active() ? host.token() : (() => { try { return fs.readFileSync(path.join(DATA, ".brain-pid"), "utf8").trim(); } catch { return ""; } })());
 const speedKnown = () => speed.model === brainModel() && speed.basis > 0;
 async function benchBrain() {
   const key = brainKey();
@@ -708,6 +716,16 @@ async function benchBrain() {
     const { r } = await llamaPost({ messages: [{ role: "user", content: `Note ${Math.floor(Math.random() * 1e9)}. ${filler}\nCount from one to ten in words.` }], max_tokens: 16, temperature: 0.5, stream: false }, 120000, c.signal);
     if (r?.ok) { const j = await r.json().catch(() => ({})); noteSpeed(j.timings); benchedFor = key; log({ kind: "brain", detail: `offline brain speed on this phone: reads ${speed.read || "?"} and writes ${speed.write || "?"} tokens a second` }); }
   } catch {} finally { benchRunning = false; if (warmAbort === c) warmAbort = null; }
+}
+// One timing of the brain as it is right now (not mixed into her running speed): for tuning it inside her app.
+async function benchOnce() {
+  const filler = "The quick brown robot rolls across the kitchen floor, looks at the cat, and wonders what to say next. ".repeat(6);
+  try {
+    cacheSys = "";
+    const { r } = await llamaPost({ messages: [{ role: "user", content: `Note ${Math.floor(Math.random() * 1e9)}. ${filler}\nCount from one to twenty in words.` }], max_tokens: 24, temperature: 0.5, stream: false }, 180000);
+    const t = r?.ok ? (await r.json().catch(() => ({}))).timings : null;
+    return t ? { read: t.prompt_per_second || 0, write: t.predicted_per_second || 0 } : null;
+  } catch { return null; }
 }
 // Have the brain read her standing notes ahead of time (it keeps them in its cache), so the first real
 // question only has to read the question. Stopped the moment a real question arrives.
@@ -989,6 +1007,10 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, await phone.runTask(body.goal, { maxSteps: Math.min(40, body.maxSteps || 25) }));
     }
     if (p === "/api/phone/stop" && req.method === "POST") return send(res, 200, { stopped: phone.stop() });
+    if (p.startsWith("/api/brain/")) {                      // her own app running her brain (brainhost.js)
+      if (p === "/api/brain/tune" && req.method === "POST") return send(res, 200, await host.tune(benchOnce, async () => (await localState(0)) === "ok"));
+      if (await host.handle(req, res, url, send)) return;
+    }
     if (p === "/api/phone/direct" && req.method === "POST") {           // one command to Android: close what's in the background, the bloat back off, a switch
       const body = await readBody(req);
       return send(res, 200, { result: await phone.direct(String(body.do || ""), { what: body.what, to: body.to }) });
@@ -1301,6 +1323,8 @@ phone.init({ dataDir: DATA, apiKeys, geminiKeys, geminiModels, timedFetch, log, 
 // Listens on all interfaces so the optional remote page works; everything except /remote is refused
 // for other devices (see the isLocal check at the top of the handler).
 darkly.init({ log, hw: () => hwCache.data, dataDir: DATA, writeAtomic });
+host.init({ dataDir: DATA, log, config, tuning, busy: () => inFlight > 0 || streaming > 0 || !!warmAbort,
+  fresh: () => { speed = { read: 0, write: 0, basis: 0, model: "" }; benchedFor = ""; localStateCache = { at: 0, value: "" }; cacheSys = ""; try { fs.rmSync(path.join(DATA, ".brain-speed.json"), { force: true }); } catch {} } });
 // On a phone that is hers (robot-dedicate has been run), power saving has no business being on: it caps the processor
 // her brain runs on. She looks every ten minutes and switches it back off if it has come on unasked (phone.js).
 const powerLook = () => { if (fs.existsSync(path.join(DATA, ".disabled-packages")) && !tuning()) phone.powerWatch().catch(() => {}); };

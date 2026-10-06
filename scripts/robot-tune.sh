@@ -6,6 +6,25 @@
 #   robot-tune --here   don't wait for you to switch to her page
 DIR="$HOME/robot"; D="$DIR/data"
 . "$DIR/brain-time.sh"
+
+# Her brain runs inside her own app when it can (it gets the fast cores there while she is on the screen). Then it
+# is tuned there too: her server has her app start the brain with each number of threads in turn and times it.
+if [ -n "$(find "$D/.brain-host" -mmin -1 2>/dev/null)" ]; then
+  echo "== Tuning her brain where it runs: inside her own app =="
+  if [ "$1" != "--here" ]; then
+    echo "Switch to her page now and leave it on the screen: that is when her brain gets the fast cores."
+    echo "It starts in 12 seconds and takes about four minutes. She'll say when it's done; then come back here."
+    sleep 14
+  fi
+  OUT=$(curl -s -m 900 -X POST http://127.0.0.1:3000/api/brain/tune)
+  printf '%s' "$OUT" | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{let r;try{r=JSON.parse(d)}catch{console.log("Her server didn\x27t answer. If Termux was closed while this ran, look for \"tuned inside her app\" in robot-doctor.");process.exit(1)}
+    for(const x of r.rows||[])console.log(x.read?`  ${x.threads} threads: reads ${x.read}, writes ${x.write} tokens a second   (cores ${x.cores||"?"}, group ${String(x.group||"?").replace(/^\//,"")||"none"})`:`  ${x.threads} threads: that run didn\x27t finish`);
+    if(r.error){console.log("Nothing was changed: "+r.error+".");process.exit(1)}
+    console.log(`Chosen: ${r.read.threads} threads for reading (${r.read.read} a second), ${r.write.threads} for writing (${r.write.write} a second): the fewest that come within 10% of the fastest.`);
+    console.log("Saved; her app is starting her brain again with it.")})'
+  [ "$1" != "--here" ] && curl -s -m 20 -o /dev/null http://127.0.0.1:3000/api/say -H 'content-type: application/json' -d '{"text":"Brain tuning is done."}' 2>/dev/null
+  exit 0
+fi
 LLAMA="$(brain_program)"
 [ -z "$LLAMA" ] && { echo "No offline brain program found (pkg install llama-cpp)."; exit 1; }
 MODEL="$(cat "$D/.brain-model" 2>/dev/null)"

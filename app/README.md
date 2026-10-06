@@ -4,7 +4,21 @@ A full-screen WebView onto her page (`http://127.0.0.1:3000`, served by her serv
 
 - `src/com/darkly/nessari/MainActivity.java`: the window, the permissions, the bridge.
 - `src/com/darkly/nessari/KeepAlive.java`: the foreground service that keeps her running with the screen off.
+- `src/com/darkly/nessari/BrainHost.java`: runs her offline brain (llama-server) as a child of this app, so Android gives it the fast cores while she is on the screen. Her server (`brainhost.js`) says what to run; the brain program itself is not in this repository's app file: `robot-app` packs the phone's own into the app (`scripts/apk-brain.js`) before signing. Plain Java, so it is tested on a computer against the real server and brain program.
 - `build.sh`: builds `nessari-unsigned.apk` (needs a JDK, `android.jar` for API 33, `aapt2`, and `d8`). The build is repeatable: the same source gives the same file.
 - `nessari-unsigned.apk`: the built app, unsigned. `robot-app` on the phone signs it (`scripts/apk-sign.js`, APK Signature Scheme v2, key made and kept on the phone) and installs it.
 
 No signing key is, or should ever be, in this repository.
+
+## Building it without the Android SDK
+
+`build.sh` needs three things from the SDK. All three can be had from public repositories with nothing but `git`
+(a shallow, sparse checkout of just these paths), which is how the app in this repository was built:
+
+- `ANDROID_JAR`: `android-33/android.jar` from `Sable/android-platforms`
+- `AAPT2`: `brut.apktool/apktool-lib/src/main/resources/prebuilt/linux/aapt2` from `iBotPeaches/Apktool`
+- `D8_CP`: from `facebook/buck`, under `third-party/java/`: `d8/d8.jar`, `guava/guava-23.3-jre.jar`,
+  `fastutil/fastutil-7.2.0.jar`, `gson/gson-2.8.2.jar`, `jopt-simple/jopt-simple-4.6.jar` and the `asm/asm*-7.1.jar`
+  files, joined with `:`. That d8 is an old one, so set `OLD_D8=1`.
+
+The check that the tools are right: building the unchanged source gives the same file, byte for byte.

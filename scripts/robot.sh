@@ -7,7 +7,7 @@ termux-wake-lock 2>/dev/null || true
 
 # ---------- offline brain + offline hearing (see brain.sh; the server also restarts them if they stop) ----------
 rm -f "$DIR/data/.stopping"
-bash "$DIR/brain.sh"
+bash "$DIR/brain.sh" --boot
 
 # ---------- phone controls: reconnect quietly in the background (see phone.js) ----------
 # Right after the phone starts, Wi-Fi often isn't up yet, and one try gave up for good. Four tries over three minutes;
