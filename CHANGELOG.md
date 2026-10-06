@@ -2,6 +2,20 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-06 · v0.68 · The check-up says why her brain is slow
+Your third check-up: her brain reads 15 and writes 3 tokens a second, with the battery at 40.7°C.
+- Three check-ups today: 31°C, reads 38, writes 9. Then 36°C, reads 20, writes 3. Now 41°C, reads 15, writes 3. The hotter the phone, the slower the brain. A warm phone limits how fast its fast processor cores may run, and that is my leading explanation. It is not proven: nothing in the check-up measured it.
+- The other suspect was v0.66, which changed how her brain is started. I read both changes in the brain program's own code: one only turns off the copies it keeps in memory, the other only says where saved readings go. Neither is on the path that reads or writes. I don't think it's that.
+- So the check-up now measures it. Under Heat it shows:
+  - how fast the phone is letting each group of cores run right now, as a percent of their top speed, and says so when it's holding them back;
+  - which cores her brain is allowed to use, and warns if Android has it on the slow ones;
+  - Android's own heat warning level;
+  - what on the whole phone is using the processor (her app, the phone's speech service and everything else, not just the three things of hers it counted before).
+- Her easing off at 39°C slows her face and her eyes, not her brain. Nothing of hers slows the brain on purpose.
+- Tested against a stand-in phone, warm and cool. **Not on the phone**: whether your phone lets these be read is the first thing your next check-up will show.
+
+**After `robot-update`** (this also brings v0.67, which your phone doesn't have yet): run `robot-doctor` and send me the lines under "Heat".
+
 ## 2026-10-06 · v0.67 · She says results in her own words, more ways to say "close all apps", and a check-up that notices a slow brain
 From your check-up after v0.66. Two things she said to you were written for her brain, not for you, and the brain's speed had dropped.
 

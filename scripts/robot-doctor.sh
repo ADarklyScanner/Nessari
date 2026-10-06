@@ -188,6 +188,36 @@ B0=$(jiff "$PB"); W0=$(jiff "$PW"); S0=$(jiff "$PS"); sleep 3
 pct() { if [ -n "$1" ] && [ -n "$2" ]; then echo "$(( ($2 - $1) * 100 / (3 * HZ) ))%"; else echo "not running"; fi; }
 echo "  right now, of one processor core: offline brain $(pct "$B0" "$(jiff "$PB")"), offline hearing $(pct "$W0" "$(jiff "$PW")"), her server $(pct "$S0" "$(jiff "$PS")")"
 curl -s -m 4 http://127.0.0.1:3000/api/status 2>/dev/null | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{const w=JSON.parse(d).brainWork;if(w)console.log(`  the brain worked ${w.seconds}s of the last ${w.minutes} min (${w.warms} read-aheads, ${w.answers} answers)`)}catch{}})' 2>/dev/null
+# Why a brain is slow on a phone that isn't busy: a warm phone caps how fast its fast cores may run, or Android keeps
+# her brain off them. Both are read here, from the phone itself (through her phone controls when Termux isn't allowed to look).
+CPUQ='for p in /sys/devices/system/cpu/cpufreq/policy*; do echo "cores $(cat $p/related_cpus) $(cat $p/scaling_max_freq) $(cat $p/cpuinfo_max_freq)"; done 2>/dev/null'
+CAPS=$(sh -c "$CPUQ" 2>/dev/null | grep -E ' [0-9]+ [0-9]+$')
+[ -z "$CAPS" ] && [ -n "$PCTL" ] && CAPS=$(adb -s "$PCTL" shell "$CPUQ" 2>/dev/null | tr -d '\r' | grep -E ' [0-9]+ [0-9]+$')
+if [ -n "$CAPS" ]; then
+  # one line per group of cores: "cores 4 5 6 1766400 2496000" -> which cores, how fast they may go now, their top speed
+  LINE=$(echo "$CAPS" | awk '{n=NF; now=$(n-1); top=$n; c=""; for(i=2;i<=n-2;i++) c=c (c?",":"") $i; printf "%scores %s at %d%% of %d MHz", (NR>1?"; ":""), c, (top>0?now*100/top:0), top/1000}')
+  LOW=$(echo "$CAPS" | awk '{n=NF; if ($n>0 && $(n-1)*100/$n < 90) print "x"}' | head -1)
+  FAST=$(echo "$CAPS" | awk '{n=NF; if ($n>m) {m=$n; f=$2}} END {print f}')              # (a core in the fastest group)
+  echo "  processor speed the phone allows right now: $LINE"
+  [ -n "$LOW" ] && warn "The phone is holding its processor back, which is what a warm phone does" "Her brain's speed above was measured like this. It comes back when the phone cools: screen dark (\"go dark\"), off the charger for a while, out of a case, or a fan on it."
+else echo "  (couldn't read how fast the phone lets its processor run)"; fi
+if [ -n "$PB" ]; then
+  MAY=$(grep -i '^Cpus_allowed_list' "/proc/$PB/status" 2>/dev/null | awk '{print $2}')
+  if [ -n "$MAY" ]; then
+    # is a fast core among the ones the brain may use?  ("0-3,6" -> 0 1 2 3 6)
+    HASFAST=$(echo "$MAY" | tr ',' '\n' | awk -F- -v f="${FAST:-x}" '{a=$1; b=(NF>1?$2:$1); if (f!="x" && f+0>=a+0 && f+0<=b+0) print "y"}' | head -1)
+    if [ -n "$FAST" ] && [ -z "$HASFAST" ]; then warn "Android is keeping her brain on the slow cores (it may use cores $MAY; the fast ones start at $FAST)" "Try this: with Termux on the screen, run robot-stop; robot and then robot-doctor again. Send me this line either way."
+    else echo "  her brain may use cores: $MAY"; fi
+  fi
+fi
+if [ -n "$PCTL" ]; then
+  TS=$(adb -s "$PCTL" shell dumpsys thermalservice 2>/dev/null | tr -d '\r' | grep -m1 -i 'Thermal Status' | grep -o '[0-9]*$')
+  case "$TS" in 0) echo "  Android's own heat warning: none";; 1) echo "  Android's own heat warning: light (it has started slowing things down)";; 2) echo "  Android's own heat warning: moderate (it is slowing the processor down)";;
+    [3-6]) warn "Android's own heat warning: severe (level $TS)" "Give the phone a rest: screen dark, off the charger, somewhere cooler.";; esac
+  # what on the whole phone is using the processor (her brain, hearing and server are counted above; this is everything else too)
+  BUSY=$(adb -s "$PCTL" shell top -b -q -n 2 -d 2 -m 8 -o %CPU,ARGS -s 1 2>/dev/null | tr -d '\r' | awk '$1+0 >= 0 && NF >= 2 {p=$1; $1=""; sub(/^ +/, ""); sub(/:.*/, ""); sub(/^com\.darkly\.nessari$/, "her app (her face, eyes and ears)"); v[$0]=p+0} END {for (k in v) if (v[k] >= 8) printf "%d\t%s\n", v[k], k}' | sort -rn | head -5 | awk -F'\t' '{printf "%s%s %d%%", (NR>1?", ":""), substr($2, 1, 44), $1}')
+  [ -n "$BUSY" ] && echo "  busiest on the phone right now (of one core): $BUSY"
+fi
 
 # --- her own app ---
 LOG="$DIR/data/logs/robot-log.jsonl"
