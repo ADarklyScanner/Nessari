@@ -2,6 +2,32 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-06 · v0.64 · robot-dedicate finishes, and she finds her own port
+Your run of `robot-dedicate` paired, connected, printed two "ok" lines and then "Lost the connection to her phone controls". The check-up after it said "Phone controls not set up". Both were mine.
+
+**Why it lost the connection**
+- v0.62 added a step that turns Android's main debugging switch on. Changing that switch makes Android restart its control service, which drops the connection the script was using, and Wireless debugging comes back on a different port. The script carried on with the dead one. My best reading of your log is that this is what happened; I can't see the phone. The other possibility is that the fixed port itself won't come up on One UI 8. The script now gets through either way.
+- It sets up the fixed port first, then turns the main switch on only if it's off, waits for her controls to come back, and picks them up again. If the fixed port never appears on this phone, it says so and carries on over Wireless debugging instead of stopping.
+
+**She finds Wireless debugging's port by looking for it**
+- The port changes every time the control service starts. Until now the only ways to learn it were Android's announcement on the network, or you reading it off the Settings screen. Your log says the announcement doesn't reach Termux on this phone: Wireless debugging was on and she still asked you for the number, twice.
+- Now she tries every port Android could have picked, on the phone itself (about a second), asks each open one whether it speaks adb, and connects to the one that lets her in. `adb-find.js` does this for her server, the start script, `robot-dedicate`, `robot-undedicate`, `robot-app` and `robot-doctor`, so there's one way of connecting, not four.
+- After a phone restart this is what gets her controls back without you: she switches Wireless debugging on, finds the port, and moves to the fixed one. It still needs Wi-Fi or the hotspot for that moment, and Android may still show its "Allow on this network?" box once per network.
+- If moving to the fixed port fails on this phone, she remembers that and stays on Wireless debugging, since each failed try drops the connection she had. Running `robot-dedicate` by hand tries it afresh.
+- Her server, the start script and the doctor take turns, so two of them can't switch ports at the same moment and cut each other off.
+
+**Less to type**
+- `robot-dedicate` connects by itself whenever she's been paired before. No question, no port.
+- When pairing is needed it asks for the two numbers in the pairing box and nothing else, and finds the other port itself. Anything that isn't a number is asked for again (you typed a port at the "y or Enter" question, and a dot where the code goes; both went through as answers). A code that doesn't take can be tried again without starting over.
+
+**The check-up says what's true**
+- "Phone controls connected", and whether that's on her fixed port or through Wireless debugging. Otherwise one of two things: Wireless debugging is on but she isn't paired, or there's nothing to connect to. "Not set up" was wrong for a phone that had been paired a minute earlier. The check-up now reconnects her if it can, the same way she would.
+- Your check-up showed her app at 1.1; the one that comes with her has been 1.2 since v0.27. The doctor now says so when they differ. **Run `robot-app` once.**
+
+**Not run on the phone.** Tested against a stand-in for Android's control service that restarts and changes port the way I believe the real one does, in sixteen situations (yours, a slow phone, a fixed port that never comes up, after a restart, no Wi-Fi, wrong things typed, two programs connecting at once, her own "turn the bloat back off"). Whether the real S22 answers the way the stand-in does is what your next `robot-dedicate` will show. If it still ends in "Lost the connection", send me what `node ~/robot/adb-find.js -v` prints.
+
+**After `robot-update`:** turn on Wi-Fi or the hotspot, make sure Wireless debugging is on, and run `robot-dedicate`. It shouldn't ask you anything.
+
 ## 2026-10-05 · v0.63 · She just does it, and "stop" stops her
 You asked her to close the background apps and turn off what the Samsung update switched on. She spent two and a half minutes and fourteen taps getting nowhere, kept going after you said stop, and then told you the phone controls were broken (they weren't) and to check an "accessibility permission" that doesn't exist. Your words: "You're supposed to be able to just do it. Not one annoying tap at a time."
 

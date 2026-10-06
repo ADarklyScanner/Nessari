@@ -99,10 +99,14 @@ command -v tesseract >/dev/null && ok "Offline text reader installed (she can re
   || warn "Offline text reader not installed" "pkg install tesseract"
 [ -s "$DIR/public/vendor/mediapipe-text/universal_sentence_encoder.tflite" ] && ok "Memory-by-meaning model installed" \
   || warn "Memory-by-meaning model not downloaded (she still finds memories by their words)" "With internet on: robot-vision-download"
-adb devices 2>/dev/null | grep -q "device$" || adb connect 127.0.0.1:5555 >/dev/null 2>&1      # (her fixed local port: often there, just not dialled)
-if adb devices 2>/dev/null | grep -q "device$"; then ok "Phone controls connected (she can open apps and tap)"
-elif adb mdns services 2>/dev/null | grep -q adb-tls-connect; then warn "Phone controls paired but not connected" "She connects by herself when needed; or run robot-dedicate"
-else warn "Phone controls not set up (needed for 'use the phone' tasks)" "Turn on Wireless debugging and run robot-dedicate once to pair."; fi
+# Connected the way she does it herself (adb-find.js): what's already up, her fixed port, then Wireless debugging found by looking.
+PCTL=$(node "$DIR/adb-find.js" 2>/dev/null); PCTL_RC=$?
+if [ -n "$PCTL" ]; then
+  [ "$PCTL" = "127.0.0.1:5555" ] && ok "Phone controls connected, on her fixed port (she can open apps and tap)" \
+    || ok "Phone controls connected, through Wireless debugging on port ${PCTL##*:} (she can open apps and tap)"
+  [ -f "$DIR/data/.no-fixed-port" ] && echo "   (the fixed port didn't come up on this phone, so she finds Wireless debugging's port herself each time; robot-dedicate tries the fixed port again)"
+elif [ "$PCTL_RC" = 2 ]; then warn "Wireless debugging is on, but she isn't paired with it" "Run robot-dedicate: one code to type."
+else warn "Phone controls not connected (needed for 'use the phone' tasks)" "She gets them back by herself when Wi-Fi or the hotspot is on. Never paired, or it stays like this: run robot-dedicate."; fi
 
 # --- keys ---
 echo "-- Online brains --"
@@ -160,6 +164,8 @@ curl -s -m 4 http://127.0.0.1:3000/api/status 2>/dev/null | node -e 'let d="";pr
 LOG="$DIR/data/logs/robot-log.jsonl"
 if [ -f "$DIR/data/.app" ]; then
   APPLINE=$(grep -h 'running in her own app' "$LOG" 2>/dev/null | tail -1 | sed 's/.*"detail":"\([^"]*\)".*/\1/' | cut -c1-320)
+  HAS=$(echo "$APPLINE" | sed -n 's/.*her own app \([0-9][0-9.]*\).*/\1/p'); WANT=$(cat "$DIR/app/version" 2>/dev/null)
+  if [ -n "$HAS" ] && [ -n "$WANT" ] && [ "$HAS" != "$WANT" ]; then warn "Her app is version $HAS; this copy of her comes with $WANT" "Run: robot-app"; fi
   if [ -n "$APPLINE" ]; then ok "Her app: $APPLINE"; else warn "Her app is set up but she hasn't been opened in it yet" "Open Nessari from your apps, or type: robot"; fi
 else
   echo "  (her own app isn't installed; robot-app installs it, so she doesn't need Chrome)"

@@ -7,68 +7,91 @@
 DIR="$HOME/robot"
 LIST="$DIR/data/.disabled-packages"
 
-connected() { adb devices 2>/dev/null | grep -q "device$"; }
-serial() { adb devices 2>/dev/null | awk '$2=="device"{print $1; exit}'; }
-# Set up before? Then no typing: the fixed local port first, then Wireless debugging switched on from here and its
-# port looked up. (Pairing lasts. It's only the connection that Android drops on a restart.)
-if ! connected; then adb connect 127.0.0.1:5555 >/dev/null 2>&1; sleep 1; fi
-if ! connected; then
-  settings put global adb_wifi_enabled 1 >/dev/null 2>&1
-  for i in 1 2 3 4; do
-    sleep 2; P=$(adb mdns services 2>/dev/null | grep "_adb-tls-connect" | grep -o '[0-9.]*:[0-9]*' | head -1)
-    [ -n "$P" ] && adb connect "$P" >/dev/null 2>&1 && sleep 1 && connected && break
-  done
-fi
-connected && echo "Connected to her own phone controls: no pairing needed."
+FIXED=127.0.0.1:5555
+# Finds her phone controls and connects (see adb-find.js): prints the address it is connected to.
+# Ends with 2 when Wireless debugging is on but not paired with this Termux, 1 when there is nothing to connect to.
+FIND() { node "$DIR/adb-find.js" "$@" 2>/dev/null; }
+alive() { [ -n "$S" ] && [ "$(adb -s "$S" shell echo ok 2>/dev/null | tr -d '\r')" = "ok" ]; }
+num() { case "$1" in ''|*[!0-9]*) return 1;; *) return 0;; esac; }
 
-if ! connected; then
-cat <<'EOF'
-One-time pairing (the phone connects to itself):
- 1. Settings > About phone > Software information > tap "Build number" 7 times.
- 2. Settings > Developer options > turn on "Wireless debugging" (needs Wi-Fi), tap it.
- 3. Tap "Pair device with pairing code". Use split screen so Termux stays visible.
-EOF
-  if adb devices 2>/dev/null | grep -q "offline\|unauthorized"; then adb kill-server >/dev/null 2>&1; fi
-  read -rp "Already paired before? Type y to skip pairing, or just press Enter: " SKIP
-  if [ "$SKIP" != "y" ]; then
-    echo "Keep the pairing-code box OPEN on screen while you type (split screen), or the code stops working."
-    read -rp "Pairing port (the number after the colon): " PP
-    read -rp "Pairing code (6 digits): " PC
-    # This often prints "protocol fault ... Success" even when pairing worked, so carry on either way.
-    adb pair "localhost:$PP" "$PC" || echo "(Pairing reported an error. That's often harmless. Trying to connect anyway...)"
+# Set up before? Then no typing: a connection that's still up, the fixed local port, or Wireless debugging switched
+# on from here and its port found. (Pairing lasts. It's only the connection that Android drops.)
+S=$(FIND --no-fixed); FOUND=$?
+if alive; then echo "Connected to her own phone controls: no pairing needed."
+elif [ ! -t 0 ]; then echo "Not connected to her phone controls. Run robot-dedicate by hand once."; exit 1
+else
+  adb kill-server >/dev/null 2>&1               # (clears half-dead leftovers before pairing)
+  if [ "$FOUND" = 2 ]; then
+    echo "Wireless debugging is on, but she isn't paired with it yet. Pairing takes one code:"
+    echo " 1. Settings > Developer options > Wireless debugging > \"Pair device with pairing code\"."
+    echo "    Use split screen so Termux stays visible: the code stops working when its box closes."
+  else
+    echo "One-time pairing (the phone connects to itself):"
+    echo " 1. Settings > About phone > Software information > tap \"Build number\" 7 times."
+    echo " 2. Settings > Developer options > turn on \"Wireless debugging\" (needs Wi-Fi or the hotspot), tap it."
+    echo " 3. Tap \"Pair device with pairing code\". Use split screen so Termux stays visible:"
+    echo "    the code stops working when its box closes."
   fi
-  echo "Now close the pairing box. On the main Wireless debugging screen, look at 'IP address & Port'."
-  read -rp "The number after the colon there: " CP
-  adb connect "localhost:$CP"
-  sleep 1
-  if ! connected; then
-    echo
-    echo "Not connected. Check Wireless debugging > 'Paired devices':"
-    echo " - If something is listed there, run robot-dedicate again, type y to skip pairing, and enter the port."
-    echo " - If nothing is listed, run robot-dedicate again and pair with split screen so the code box stays open."
-    exit 1
+  # The two numbers in the pairing box. Anything that isn't a number is asked for again, so a slip can't waste the code.
+  PAIRED=""
+  for TRY in 1 2 3; do
+    PC=""; PP=""
+    until num "$PC" && [ ${#PC} = 6 ]; do read -rp "The 6-digit pairing code in that box: " PC || exit 1; done
+    until num "$PP"; do read -rp "The port in that box (the number after the colon): " PP || exit 1; done
+    # adb often prints "protocol fault ... Success" here even when pairing worked, so what counts is whether she can connect.
+    adb pair "localhost:$PP" "$PC" 2>&1 | grep -i "paired" || true
+    S=$(FIND --no-fixed --no-wifi --wait 6)
+    if alive; then PAIRED=1; break; fi
+    echo "That didn't pair (a wrong number, or the box had closed). The box shows a new code each time it's opened."
+  done
+  if [ -z "$PAIRED" ]; then
+    # Last resort, the old way: the port on the main Wireless debugging screen, typed in.
+    echo "She couldn't find the port by herself. Close the pairing box. On the main Wireless debugging screen,"
+    echo "look at 'IP address & Port'."
+    CP=""; until num "$CP"; do read -rp "The number after the colon there: " CP || exit 1; done
+    adb connect "localhost:$CP" >/dev/null 2>&1; sleep 1; S="localhost:$CP"
+    if ! alive; then
+      echo
+      echo "Not connected. Check Wireless debugging > 'Paired devices':"
+      echo " - If something is listed there, the port was wrong: run robot-dedicate again."
+      echo " - If nothing is listed, pairing didn't take: run robot-dedicate again with the code box kept open."
+      exit 1
+    fi
   fi
+  echo "Paired and connected."
 fi
-S=$(serial)                                   # (one named connection: with two, a plain "adb shell" refuses to pick)
-A() { adb -s "$S" shell "$@" 2>/dev/null; }
+A() { adb -s "$S" shell "$@" 2>/dev/null; }      # (one named connection: with two, a plain "adb shell" refuses to pick)
 
 echo "== Letting her reconnect to her own phone controls by herself =="
 # Termux may switch Wireless debugging on (after a restart) without you going into Settings
 A pm grant com.termux android.permission.WRITE_SECURE_SETTINGS && echo "  ok: she can turn Wireless debugging on herself"
+
+# A fixed local port that keeps working after Wireless debugging switches off or Wi-Fi drops. Switching to it
+# restarts Android's control service, so the connection above goes away for a few seconds and is picked up again
+# on the fixed port. (Run by hand, this gives the fixed port a fresh try even if it failed on this phone before.)
+if [ "$S" != "$FIXED" ]; then
+  if [ -t 0 ]; then N=$(FIND --retry-fixed --wait 20); else N=$(FIND --wait 20); fi
+  [ -n "$N" ] && S=$N
+fi
+if [ "$S" = "$FIXED" ]; then echo "  ok: fixed local control port is on"
+else echo "  (the fixed port didn't come up on this phone; she finds Wireless debugging's port by herself instead)"; fi
+
 # The main debugging switch stays on. Without it Android shuts the whole control service down the moment Wi-Fi or
-# the hotspot drops (that takes Wireless debugging with it), and the fixed port below went down with it.
-A settings put global adb_enabled 1 && echo "  ok: her controls stay up when Wi-Fi or the hotspot drops"
+# the hotspot drops (that takes Wireless debugging with it), and the fixed port went down with it.
+# Changing this switch also restarts the control service, which dropped the connection mid-way and ended this
+# script with "Lost the connection" (v0.62). So: only when it isn't on already, and then wait for her controls
+# to come back (the fixed port returns by itself; otherwise Wireless debugging's new port is found).
+if [ "$(A settings get global adb_enabled | tr -d '\r')" != "1" ]; then
+  A settings put global adb_enabled 1
+  sleep 3
+  if ! alive; then N=$(FIND --wait 30); [ -n "$N" ] && S=$N; fi
+fi
+[ "$(A settings get global adb_enabled | tr -d '\r')" = "1" ] && echo "  ok: her controls stay up when Wi-Fi or the hotspot drops"
 # The fixed port across a restart too, on phones that allow it. (Read back, so this says what really happened.)
 A setprop persist.adb.tcp.port 5555
 if [ "$(A getprop persist.adb.tcp.port | tr -d '\r')" = "5555" ]; then echo "  ok: the fixed control port comes back by itself after a restart"
 else echo "  (this phone clears the fixed port on a restart: after one she needs Wi-Fi or the hotspot for a moment to get it back)"; fi
-# and a fixed local port that keeps working after Wireless debugging switches off or Wi-Fi drops
-if [ "$S" != "127.0.0.1:5555" ]; then
-  adb -s "$S" tcpip 5555 >/dev/null 2>&1; sleep 2
-  if adb connect 127.0.0.1:5555 2>/dev/null | grep -q "connected"; then sleep 1; adb disconnect "$S" >/dev/null 2>&1; S=127.0.0.1:5555; else S=$(serial); fi
-fi
-[ "$S" = "127.0.0.1:5555" ] && echo "  ok: fixed local control port is on"
-if [ "$(A echo ok | tr -d '\r')" != "ok" ]; then echo "Lost the connection to her phone controls. Run robot-dedicate again."; exit 1; fi
+if ! alive; then echo "Lost the connection to her phone controls, and couldn't get it back. Check Wi-Fi or the hotspot is on, then run robot-dedicate again (no pairing needed this time)."; exit 1; fi
 
 echo "== Stopping Android from killing her brain =="
 A device_config set_sync_disabled_for_tests persistent

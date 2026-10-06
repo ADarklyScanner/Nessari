@@ -13,13 +13,9 @@ bash "$DIR/brain.sh"
 # Right after the phone starts, Wi-Fi often isn't up yet, and one try gave up for good. Four tries over three minutes;
 # the first that works ends it. (Not more: on a network Android hasn't been told to trust, each try shows its
 # "Allow wireless debugging on this network?" box.)
+# adb-find.js does each try: the fixed port, then Wireless debugging (switched on, its port found), then onto the fixed port.
 ( for WAIT in 5 25 60 90; do
-    adb devices 2>/dev/null | grep -q "device$" && break
-    adb connect 127.0.0.1:5555 >/dev/null 2>&1; sleep 1
-    adb devices 2>/dev/null | grep -q "device$" && break
-    settings put global adb_wifi_enabled 1 >/dev/null 2>&1; sleep 5
-    P=$(adb mdns services 2>/dev/null | grep "_adb-tls-connect" | grep -o '[0-9.]*:[0-9]*' | head -1)
-    [ -n "$P" ] && adb connect "$P" >/dev/null 2>&1 && adb -s "$P" tcpip 5555 >/dev/null 2>&1 && sleep 2 && adb connect 127.0.0.1:5555 >/dev/null 2>&1
+    node "$DIR/adb-find.js" && break
     sleep "$WAIT"
   done ) >/dev/null 2>&1 &
 

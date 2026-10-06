@@ -25,13 +25,14 @@ command -v tesseract >/dev/null 2>&1 || pkg install -y tesseract >/dev/null 2>&1
 
 echo "== Copying robot to $DEST =="
 mkdir -p "$DEST"
-cp -r "$SRC/server.js" "$SRC/phone.js" "$SRC/darkly.js" "$SRC/books.js" "$SRC/lookups.js" "$SRC/package.json" "$SRC/public" "$SRC/firmware" "$SRC/README.md" "$SRC/CHANGELOG.md" "$DEST/"
+cp -r "$SRC/server.js" "$SRC/phone.js" "$SRC/adb-find.js" "$SRC/darkly.js" "$SRC/books.js" "$SRC/lookups.js" "$SRC/package.json" "$SRC/public" "$SRC/firmware" "$SRC/README.md" "$SRC/CHANGELOG.md" "$DEST/"
 mkdir -p "$DEST/data/logs" "$HOME/models"
 for f in config.json body.json persona.md memory.md; do
   [ -f "$DEST/data/$f" ] || cp "$SRC/data/$f" "$DEST/data/$f"     # never overwrite her existing files
 done
 cp "$SRC/scripts/"*.sh "$SRC/scripts/"*.js "$DEST/"
 mkdir -p "$DEST/app" && cp "$SRC/app/nessari-unsigned.apk" "$DEST/app/" 2>/dev/null   # her own Android app (robot-app signs and installs it)
+sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' "$SRC/app/AndroidManifest.xml" 2>/dev/null | head -1 > "$DEST/app/version"   # (robot-doctor says when the installed one is older)
 chmod +x "$DEST/"*.sh
 
 ln -sf "$DEST/robot.sh" "$BIN/robot"

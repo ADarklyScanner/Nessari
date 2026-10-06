@@ -76,8 +76,8 @@ Only Gemini, Claude and looking at photos with them need the internet.
 - keeps Termux and Chrome from being put to sleep
 - keeps the screen on while she's charging and turns off animations
 
-It uses Wireless debugging, run from Termux on the phone itself. It walks you through a
-one-time pairing and doesn't need a computer or root.
+It uses Wireless debugging, run from Termux on the phone itself. The first time it asks for the two numbers in
+Android's "Pair device with pairing code" box; after that it connects by itself. No computer, no root.
 Nothing is uninstalled. `robot-undedicate` turns everything back on.
 
 After dedicating, restart with `robot-stop && robot`. `robot` measures free RAM and loads the
@@ -170,7 +170,8 @@ Android only allows sound and vibration after the first tap on the page, so tap 
 Ask her to do things on the phone ("open YouTube and search for cat videos", "turn the brightness down in settings",
 "check my email"). She reads the screen, taps, types and scrolls, then comes back to her face with a summary.
 It uses Wireless debugging (set up once with `robot-dedicate`), not root. After that she keeps her own connection:
-you don't need to leave Wireless debugging open, and after a restart she switches it back on herself. A notification with a STOP button shows while she
+you don't need to leave Wireless debugging open, and after a restart she switches it back on herself and finds its
+new port by looking for it on the phone (`adb-find.js`), so nobody has to read a port number off a Settings screen. A notification with a STOP button shows while she
 works. She won't buy, pay, send, post or delete anything unless that's what you asked for.
 
 Some things she doesn't tap for at all, because they are one command to Android (`direct` in `phone.js`): "close all

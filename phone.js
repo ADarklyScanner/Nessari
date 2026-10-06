@@ -9,6 +9,7 @@
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { connectAdb } from "./adb-find.js";
 
 let deps = null;                 // { apiKeys, geminiKeys, geminiModels, timedFetch, log, config, GEMINI_BASE, CLAUDE_URL }
 export function init(d) { deps = d; }
@@ -19,41 +20,16 @@ const sh = (cmd, args, ms = 15000, binary = false) => new Promise(res => {
     (err, out, errOut) => res({ ok: !err, out: out || (binary ? Buffer.alloc(0) : ""), err: String(errOut || err?.message || "") }));
 });
 let serial = null;
-const FIXED = "127.0.0.1:5555";
-// Getting control of her own phone, in order of preference:
-//  1. already connected
-//  2. the fixed local port (set up below; survives Wireless debugging turning off and Wi-Fi drops, until a reboot)
-//  3. switch Wireless debugging on herself (Termux was given permission by robot-dedicate), find its port, connect,
-//     then switch the phone to the fixed local port so 2. works from then on.
+// Getting control of her own phone (see adb-find.js, which does the work for the scripts as well): a connection
+// that's already up, then her fixed local port, then Wireless debugging (switched on by herself if robot-dedicate
+// allowed it; its port found by Android's announcement or by looking for it), then onto the fixed port from there.
 export async function ensureAdb() {
-  const d = await sh("adb", ["devices"], 8000);
-  if (!d.ok && /ENOENT|not found/i.test(d.err)) throw new Error("adb isn't installed. In Termux: pkg install android-tools");
-  const live = d.out.split("\n").map(l => l.trim().split(/\s+/)).find(p => p[1] === "device");
-  if (live) { serial = live[0]; return serial; }
-  for (const l of d.out.split("\n")) { const [sr, st] = l.trim().split(/\s+/); if (/offline|unauthorized/.test(st || "")) await sh("adb", ["disconnect", sr], 4000); }   // stale leftovers
-  if (/connected/.test((await sh("adb", ["connect", FIXED], 6000)).out) && await ready(FIXED)) { serial = FIXED; return serial; }
-  let tls = await mdnsConnect();
-  if (!tls) {
-    await sh("settings", ["put", "global", "adb_wifi_enabled", "1"], 5000);     // works once robot-dedicate granted the permission
-    for (let i = 0; i < 6 && !tls; i++) { await new Promise(r => setTimeout(r, 1500)); tls = await mdnsConnect(); }
-  }
-  if (tls) {
-    await sh("adb", ["-s", tls, "tcpip", "5555"], 10000);                    // from now on: a fixed local port
-    for (let i = 0; i < 6; i++) {
-      await new Promise(r => setTimeout(r, 1200));
-      if (/connected/.test((await sh("adb", ["connect", FIXED], 6000)).out) && await ready(FIXED)) { serial = FIXED; return serial; }
-    }
-    serial = tls; return serial;
-  }
-  throw new Error("I can't reach my own phone controls. This is needed once after each restart: be on Wi-Fi or the hotspot, then run robot-dedicate (it pairs and gives me permission to turn Wireless debugging on myself next time).");
-}
-async function ready(s) { return /device/.test((await sh("adb", ["-s", s, "get-state"], 5000)).out); }
-async function mdnsConnect() {
-  const m = await sh("adb", ["mdns", "services"], 8000);
-  const hit = m.out.match(/_adb-tls-connect\._tcp\.?\s+([\d.]+:\d+)/) || m.out.match(/_adb-tls-connect[^\n]*?([\d.]+:\d+)/);
-  if (!hit) return null;
-  const c = await sh("adb", ["connect", hit[1]], 10000);
-  return /connected/.test(c.out) && await ready(hit[1]) ? hit[1] : null;
+  const r = await connectAdb({ waitMs: serial ? 12000 : 0, log: (m, fine) => { if (!fine) deps?.log?.({ kind: "auto", where: "phone", detail: "phone controls: " + m }); } });
+  if (r.serial) { serial = r.serial; return serial; }
+  serial = null;
+  throw new Error(r.seen
+    ? "Wireless debugging is on, but I'm not paired with it. Run robot-dedicate once (it pairs, and lets me reconnect by myself from then on)."
+    : "I can't reach my own phone controls. I need Wi-Fi or the hotspot for a moment after a restart to get them back; if that's on, run robot-dedicate once.");
 }
 const adb = (args, ms, binary) => sh("adb", ["-s", serial, ...args], ms, binary);
 const shell = (cmd, ms = 15000) => adb(["shell", cmd], ms);

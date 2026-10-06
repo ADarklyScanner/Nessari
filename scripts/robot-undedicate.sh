@@ -1,9 +1,9 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # Undo robot-dedicate: turn every app back on and restore normal settings.
 LIST="$HOME/robot/data/.disabled-packages"
-adb devices 2>/dev/null | grep -q "device$" || adb connect 127.0.0.1:5555 >/dev/null 2>&1
-adb devices 2>/dev/null | grep -q "device$" || { echo "Turn on Wireless debugging and run: adb connect localhost:<port>"; exit 1; }
-A() { adb shell "$@" 2>/dev/null; }
+S=$(node "$HOME/robot/adb-find.js" --no-fixed 2>/dev/null)
+[ -n "$S" ] || { echo "Can't reach the phone's controls. Turn on Wi-Fi or the hotspot and Wireless debugging, then run robot-undedicate again."; exit 1; }
+A() { adb -s "$S" shell "$@" 2>/dev/null; }
 if [ -f "$LIST" ]; then
   while read -r p; do [ -n "$p" ] && A pm enable "$p" >/dev/null && echo "  on: $p"; done < "$LIST"
   rm -f "$LIST"

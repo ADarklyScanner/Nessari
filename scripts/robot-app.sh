@@ -26,8 +26,9 @@ fi
 touch "$DIR/data/.app"                                  # "robot" opens her app from now on (and falls back to Chrome if it isn't there)
 
 echo "2. Installing"
-ADB="adb -s 127.0.0.1:5555"
-if command -v adb >/dev/null 2>&1 && [ "$($ADB get-state 2>/dev/null)" = "device" ]; then
+CTL=$(node "$DIR/adb-find.js" 2>/dev/null)             # her phone controls, however they're connected right now
+ADB="adb -s $CTL"
+if [ -n "$CTL" ]; then
   # Phone controls are connected: install it and switch on what she needs, with no tapping.
   RES=$($ADB install -r "$OUT" 2>&1)
   if echo "$RES" | grep -q Success; then
