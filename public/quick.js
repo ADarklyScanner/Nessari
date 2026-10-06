@@ -473,6 +473,26 @@
     M.quiet(mins, s);
     return "[quiet]";
   }
+  // ---- the phone itself, at once ----
+  // Closing what's in the background, switching the bloat back off, and the phone's own switches: one command each
+  // to Android (phone.js), so no brain, no internet and no tapping. Only ever from something he said.
+  const SWITCH = "(?:the |my )?(wi-?fi|wi fi|bluetooth|mobile data|cellular data|data|airplane mode|flight mode|location|gps|dark mode|dark theme|night mode|do not disturb|dnd|battery saver|power saving(?: mode)?|auto[- ]?rotate|auto rotation|screen rotation|rotation)";
+  async function phoneDirect(low) {
+    const s = low.replace(/[.!?]+$/, "").replace(/^(?:(?:please|can you|could you|would you|just|go ahead and)[, ]+)+/, "").replace(/[, ]+(?:please|for me|now)$/g, "").trim();
+    let body = null, m;
+    if (/^(?:close|kill|clear|shut down|stop|quit)(?: out| down)? (?:(?:all|every|the|my|of|other|unused|open|running|background)\s+)*(?:apps?|recents|recent apps)(?: (?:(?:that are|that's|running|open|left) )*in the background)?$/.test(s) || /^close everything(?: in the background)?$/.test(s) || /^free (?:up )?(?:some |more )?(?:ram|memory|space in memory)$/.test(s) || /^clean up (?:the |my )?(?:phone|background|memory)$/.test(s)) body = { do: "close_apps" };
+    else if (/^(?:turn|switch) (?:off )?(?:the |all the )?(?:bloat(?:ware)?|junk apps?)(?: back)?(?: off)?(?: again)?$/.test(s) || /^(?:debloat|trim) (?:the |my )?phone(?: again)?$/.test(s)) body = { do: "trim" };
+    else if ((m = s.match(new RegExp("^(?:turn|switch|put) (on|off) " + SWITCH + "$")))) body = { do: "set", what: m[2], to: m[1] };
+    else if ((m = s.match(new RegExp("^(?:turn|switch|put) " + SWITCH + " (on|off)$")))) body = { do: "set", what: m[1], to: m[2] };
+    else if ((m = s.match(new RegExp("^" + SWITCH + " (on|off)$")))) body = { do: "set", what: m[1], to: m[2] };
+    else if ((m = s.match(new RegExp("^(enable|disable) " + SWITCH + "$")))) body = { do: "set", what: m[2], to: m[1] === "enable" ? "on" : "off" };
+    if (!body || typeof fetch === "undefined" || !G.document) return null;
+    try {
+      const r = await (await fetch("/api/phone/direct", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json();
+      const t = String(r.result || "");
+      return /^FAILED: /.test(t) ? t.replace(/^FAILED: /, "").replace(/^./, c => c.toUpperCase()) : t || null;
+    } catch { return "I couldn't reach my own phone controls."; }
+  }
   Q.handle = async raw => {
     if (!loaded) await loadReminders();
     const text = clean(raw), low = text.toLowerCase(), now = Date.now();
@@ -595,6 +615,7 @@
     // ---- what can you do ----
     if (/^(?:what can you (?:do|help (?:me )?with)|what do you do|what are you good for|help|what are your (?:skills|abilities))$/.test(low))
       return "Right away, with or without internet: timers, reminders and alarms; the time and date; sums and unit conversions; lists, and walking you through one step by step; notes and voice memos, and finding them again; where you left things; reading out whatever you hold up; your music; a rundown of your day; the flashlight, the volume and the screen's brightness; reading the phone's notifications; and watching the room while you're out. With internet, the weather, and looking things up. And you can just talk to me.";
+    { const r = await phoneDirect(low); if (r) return r; }
     for (const job of Q.after) { const r = await job(text, low, raw); if (r) return r; }
     return null;
   };

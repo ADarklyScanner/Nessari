@@ -2,6 +2,27 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-05 · v0.63 · She just does it, and "stop" stops her
+You asked her to close the background apps and turn off what the Samsung update switched on. She spent two and a half minutes and fourteen taps getting nowhere, kept going after you said stop, and then told you the phone controls were broken (they weren't) and to check an "accessibility permission" that doesn't exist. Your words: "You're supposed to be able to just do it. Not one annoying tap at a time."
+
+**Done at once, no tapping, no brain, no internet**
+- **"Close all apps"** (also "close background apps", "free up memory", "clean up the phone"): everything in the background is closed in one go, the way swiping it away does it, and she says what was closed and what it freed: "Closed 9 apps: Spotify, Netflix… Free memory went from 1.5 GB to 2.1 GB." Her own app, Termux, Chrome, the launcher, the dialer and the keyboard are never closed. Nothing is force-stopped, so apps closed this way still get their messages and keep their alarms.
+- **"Turn the bloat back off"** (also "debloat the phone", "trim the phone"): the apps `robot-dedicate` switches off are switched off again if an update turned them back on, and she names them. It runs that same script, so there's one list, and `robot-undedicate` still undoes it.
+- **Switches:** "turn off bluetooth", "wifi on", "turn on dark mode", "do not disturb on"; also mobile data, airplane mode, location, battery saver, auto rotate. One command each. If Android refuses, she says what Android said.
+- Asked through a brain instead ("close everything and then open YouTube"), the parts that are one command are done first, directly, and only what's left is tapped. Your request from tonight is two direct steps and nothing left over.
+- When she does have to tap, she can use the same direct actions mid-task, and she's blocked from "Close all" in Recents, which would have closed her too.
+
+**"Stop" stops her**
+- Said while she's using the phone, "stop" (or "cancel", "never mind", "enough", "wait", "I said stop") stops it at once, with or without her name. It used to wait in line behind the very thing you wanted stopped.
+- If she was working out the next tap when you said it, that tap isn't made.
+- Her brain is then told plainly that you stopped her and nothing is wrong, so she doesn't invent a reason.
+- She's told to report what a phone task's result says and never guess at a cause.
+
+**Half a sentence isn't a turn**
+- "You're" and then "You're supposed to be able to just do it" was heard as two things, and she answered the first with "I only caught 'You're'. Say the rest." When the start of a sentence arrives and then the whole of it while she's busy, it's one thing said.
+
+**Not run on the phone.** All of this was tested against a stand-in for Android's controls, not a real S22. The parts most likely to need a second pass: taking closed apps off the Recents screen (the memory is freed either way), and the exact wording Android 15 wants for a couple of the switches. If one says "Android wouldn't switch…", send me what it said.
+
 ## 2026-10-05 · v0.62 · Her phone controls stay connected
 You asked why robot-dedicate doesn't seem to last through a restart or the hotspot dropping. What it changes does last (the apps it turned off, the settings that stop Android killing her brain, the screen staying on). What didn't last was her connection to the phone's own controls, for three reasons, now dealt with as far as Android allows without root.
 

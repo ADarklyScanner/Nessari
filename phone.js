@@ -115,6 +115,101 @@ export async function backToFace() {
   try { await ensureAdb(); await shell(`am start -a android.intent.action.VIEW -d http://127.0.0.1:${deps.config().port || 3000}`); } catch {}
 }
 
+// ---------------- done at once: no screen reading, no tapping, no brain ----------------
+// Closing what's in the background, switching the bloat back off and flipping a setting are one command each to
+// Android. She used to open Recents or Settings and work through them a tap at a time, each tap a question to a
+// brain: minutes of crawling for something that takes a second. These are the things she just does.
+const HERE = path.dirname(new URL(import.meta.url).pathname);
+// never closed: her own brain and face, what she hears and speaks with, the launcher, the dialer, the keyboard
+const KEEP = /^(?:android$|com\.termux|com\.darkly\.nessari|com\.android\.chrome|com\.google\.android\.(?:gms|gsf|tts|as|webview|googlequicksearchbox|inputmethod|ext\.)|com\.android\.(?:systemui|phone|providers|server|bluetooth|nfc|settings\.intelligence)|com\.sec\.android\.app\.launcher|com\.samsung\.android\.(?:honeyboard|dialer|incallui|providers)|com\.sec\.(?:imsservice|epdg|phone))/;
+const freeMb = async () => { const m = (await shell("cat /proc/meminfo")).out.match(/MemAvailable:\s+(\d+)/); return m ? Math.round(+m[1] / 1024) : 0; };
+const gb = mb => (mb / 1024).toFixed(1) + " GB";
+const appName = p => {                                // "com.netflix.mediaclient" -> "Netflix"
+  const k = Object.keys(KNOWN).find(n => KNOWN[n] === p), seg = p.split(".");
+  const w = k || (seg.length > 1 && !/^(?:google|samsung|sec|android|microsoft|amazon)$/.test(seg[1]) ? seg[1] : seg[seg.length - 1]);
+  return w.replace(/^./, c => c.toUpperCase());
+};
+// Everything in the background, the way swiping it away does it (not "force stop": an app closed this way still
+// gets its messages and keeps its alarms).
+export async function closeApps() {
+  await ensureAdb();
+  const before = await freeMb();
+  const mine = new Set((await shell("pm list packages -3")).out.split("\n").map(l => l.replace("package:", "").trim()).filter(Boolean));
+  const running = async () => new Set((await shell("ps -A -o NAME")).out.split("\n").map(l => l.trim().split(":")[0]).filter(n => mine.has(n) && !KEEP.test(n)));
+  const was = await running();
+  const rec = (await shell("dumpsys activity recents", 20000)).out;
+  const tasks = [...rec.matchAll(/Recent #\d+: Task\{\S+ #(\d+)[^\n]*?\bA=\d+:([\w.]+)/g)].map(m => ({ id: m[1], pkg: m[2] })).filter(t => !KEEP.test(t.pkg));
+  for (const t of tasks) await shell(`am stack remove ${t.id}`, 6000);          // (off the Recents screen, where this Android allows it)
+  for (const p of new Set([...was, ...tasks.map(t => t.pkg)])) await shell(`am kill ${p}`, 6000);
+  await shell("am kill-all", 15000);
+  await new Promise(r => setTimeout(r, 1200));
+  const now = await running(), after = await freeMb();
+  const closed = [...new Set([...[...was].filter(p => !now.has(p)), ...tasks.map(t => t.pkg)])];
+  deps.log({ kind: "phone", detail: `closed background apps: ${closed.join(", ") || "none"}; free memory ${before} -> ${after} MB` });
+  const names = closed.slice(0, 5).map(appName).join(", ") + (closed.length > 5 ? ` and ${closed.length - 5} more` : "");
+  const left = now.size ? ` Still running, because ${now.size === 1 ? "it's" : "they're"} in the middle of something: ${[...now].slice(0, 3).map(appName).join(", ")}.` : "";
+  return closed.length ? `Closed ${closed.length === 1 ? "one app" : closed.length + " apps"}: ${names}. Free memory went from ${gb(before)} to ${gb(after)}.${left}`
+    : `Nothing was open in the background. Free memory is ${gb(after)}.${left}`;
+}
+// The apps robot-dedicate switches off, switched off again (an update turns some back on), and its settings put back.
+// It is that same script, so there is one list. Undone the same way: robot-undedicate.
+export async function trimPhone() {
+  await ensureAdb();
+  const script = [path.join(HERE, "robot-dedicate.sh"), path.join(HERE, "scripts", "robot-dedicate.sh")].find(f => fs.existsSync(f));
+  if (!script) return "FAILED: robot-dedicate isn't installed here.";
+  const r = await sh("bash", ["-c", 'bash "$0" </dev/null', script], 240000);
+  serial = null;                                                      // (the script may have moved the connection to the fixed port)
+  const off = [...r.out.matchAll(/^\s*off: (\S+)/gm)].map(m => m[1]), done = r.out.match(/Turned off (\d+) apps(?: \((\d+) were already off)?/);
+  if (!done) return "FAILED: robot-dedicate didn't finish. " + (r.out.trim().split("\n").pop() || r.err).slice(0, 200);
+  deps.log({ kind: "phone", detail: "trimmed the phone: " + (off.join(", ") || "nothing had come back on") });
+  return (off.length ? `Switched ${off.length === 1 ? "one app" : off.length + " apps"} back off: ${off.slice(0, 6).map(appName).join(", ")}${off.length > 6 ? ` and ${off.length - 6} more` : ""}.`
+    : `Nothing had come back on${done[2] ? `: all ${done[2]} are still off` : ""}.`) + " The rest is back the way robot-dedicate sets it.";
+}
+const SWITCHES = {
+  "wifi": v => `svc wifi ${v ? "enable" : "disable"}`, "bluetooth": v => `svc bluetooth ${v ? "enable" : "disable"}`,
+  "mobile data": v => `svc data ${v ? "enable" : "disable"}`, "airplane mode": v => `cmd connectivity airplane-mode ${v ? "enable" : "disable"}`,
+  "location": v => `cmd location set-location-enabled ${v ? "true" : "false"}`, "dark mode": v => `cmd uimode night ${v ? "yes" : "no"}`,
+  "do not disturb": v => `cmd notification set_dnd ${v ? "priority" : "off"}`, "battery saver": v => `cmd power set-mode ${v ? 1 : 0}`,
+  "auto rotate": v => `settings put system accelerometer_rotation ${v ? 1 : 0}`
+};
+const SWITCH_NAMES = { "wi-fi": "wifi", "wi fi": "wifi", "data": "mobile data", "cellular data": "mobile data", "flight mode": "airplane mode", "airplane": "airplane mode",
+  "gps": "location", "location services": "location", "night mode": "dark mode", "dark theme": "dark mode", "dnd": "do not disturb", "power saving": "battery saver",
+  "power saving mode": "battery saver", "battery saver mode": "battery saver", "rotation": "auto rotate", "auto rotation": "auto rotate", "screen rotation": "auto rotate", "auto-rotate": "auto rotate" };
+export const switchName = w => { const n = String(w || "").toLowerCase().replace(/^(?:the|my) /, "").trim(); return SWITCHES[n] ? n : SWITCH_NAMES[n] || null; };
+export async function setSwitch(what, to) {
+  const name = switchName(what); if (!name) return `FAILED: I can switch these directly: ${Object.keys(SWITCHES).join(", ")}.`;
+  const on = to === true || /^(?:on|true|1|yes|enable|enabled)$/i.test(String(to));
+  await ensureAdb();
+  const r = await shell(SWITCHES[name](on), 12000), said = (r.out + " " + r.err).trim();
+  if (!r.ok || /\b(?:error|exception|denied|not allowed|unknown command|usage:)/i.test(said)) return `FAILED: Android wouldn't switch ${name} ${on ? "on" : "off"}${said ? ": " + said.split("\n")[0].slice(0, 160) : ""}.`;
+  deps.log({ kind: "phone", detail: `${name} ${on ? "on" : "off"}` });
+  return `${name.replace(/^./, c => c.toUpperCase()).replace("Wifi", "Wi-Fi")} is ${on ? "on" : "off"}.`;
+}
+export async function direct(what, a = {}) {
+  try {
+    if (what === "close_apps") return await closeApps();
+    if (what === "trim") return await trimPhone();
+    if (what === "set") return await setSwitch(a.what, a.to);
+    return 'FAILED: direct actions are close_apps, trim, and set (with "what" and "to").';
+  } catch (e) { return "FAILED: " + e.message; }
+}
+// Which parts of what he asked are one of those. -> { steps: [{ do, what, to }], rest: "what's left for tapping" }
+export function plan(goal) {
+  const steps = [], rest = [];
+  const parts = String(goal).replace(/\([^)]*\)/g, " ").split(/\s*(?:[.;]|,?\s+and then\b|,?\s+then\b|,\s*and\b|,|\s+and\s+(?=(?:please |also )?(?:open|close|turn|switch|go|search|play|send|check|take|set|put|start|launch|find|show|read|type|tap|enable|disable|kill|clear|free|trim|look|scroll|call|text)\b))\s*/i).map(x => x.trim()).filter(Boolean);
+  for (const part of parts) {
+    const g = part.toLowerCase().replace(/^(?:please|and|also|can you|could you)\s+/g, "");
+    let m;
+    if (/\b(?:close|kill|clear|shut(?: down)?|stop|quit)(?: out| down)? (?:all|every|background|unused|other|running|open)(?: (?:of|the|my|other|unused|open|running|background))* apps?\b/.test(g) || /\b(?:close|kill|clear) (?:the |my |all |all the )?apps (?:(?:that are|running|open|left) )*in the background\b/.test(g) || /\bfree (?:up )?(?:some |more )?(?:ram|memory)\b/.test(g) || /^(?:close|clear) (?:the )?(?:apps|recents|recent apps)$/.test(g)) steps.push({ do: "close_apps" });
+    else if (/\b(?:bloat(?:ware)?|debloat)\b/.test(g) || /\b(?:pointless|junk|useless|unneeded|unnecessary) (?:stuff|apps?|things|services|features|crap)\b/.test(g) || /\b(?:samsung|the) update (?:turned|switched|put)\b/.test(g) || /^trim (?:the |my )?phone$/.test(g)) steps.push({ do: "trim" });
+    else if ((m = g.match(/^(?:turn|switch|put) (on|off) (.+)$/) || g.match(/^(enable|disable) (.+)$/)) && switchName(m[2])) steps.push({ do: "set", what: switchName(m[2]), to: /^(?:on|enable)$/.test(m[1]) });
+    else if ((m = g.match(/^(?:turn|switch|put) (.+) (on|off)$/)) && switchName(m[1])) steps.push({ do: "set", what: switchName(m[1]), to: m[2] === "on" });
+    else rest.push(part);
+  }
+  const left = steps.length ? rest.filter(p => !/^(?:(?:go (?:in)?to|open)(?: the)? settings(?: app)?|and)$/i.test(p.trim())) : rest;   // ("open settings and …" was only the way there)
+  return { steps, rest: left.join(", then ") };
+}
+
 // ---------------- guardrails ----------------
 const RISKY = /\b(buy|purchase|pay|place order|checkout|subscribe|send money|transfer|confirm payment|delete|erase|factory reset|uninstall|remove account|sign out|log out|post|publish|send)\b/i;
 function allowedByGoal(label, goal) {
@@ -126,9 +221,11 @@ function allowedByGoal(label, goal) {
 async function act(a, s, goal) {
   const el = Number.isInteger(a.index) ? s.els[a.index] : null;
   switch (a.action) {
+    case "direct": return await direct(a.do, a);
     case "open_app": return await openApp(a.app);
     case "tap": {
       const x = el ? el.cx : Math.round(a.x), y = el ? el.cy : Math.round(a.y);
+      if (el && /^(?:close all|clear all)$/i.test(el.label) && /launcher|systemui/i.test(s.pkg || "")) return 'BLOCKED: that closes you as well. Use {"action":"direct","do":"close_apps"}: it closes everything else at once.';
       if (el && !allowedByGoal(el.label, goal)) return `BLOCKED: "${el.label}" looks like it spends money, sends something or deletes something, and he didn't ask for that. Ask him first.`;
       if (!(x >= 0 && y >= 0 && x <= screen.w && y <= screen.h)) return "FAILED: tap is off-screen.";
       await shell(`input tap ${x} ${y}`); return `Tapped ${el ? `"${el.label || el.id}"` : `${x},${y}`}.`;
@@ -163,6 +260,8 @@ Reply with ONLY one JSON object, no other text:
 {"action":"open_app","app":"youtube"} | {"action":"tap","index":12} | {"action":"tap","x":540,"y":1200} | {"action":"long_press","index":3}
 {"action":"type","index":4,"text":"cats","enter":true} | {"action":"swipe","direction":"up|down|left|right"} | {"action":"key","key":"back|home|recents|enter|volume_up|volume_down|play_pause"}
 {"action":"wait","seconds":2} | {"action":"done","summary":"what you did, one or two sentences in your own voice"} | {"action":"ask","question":"what you need him to decide"}
+Done at once, with no tapping: {"action":"direct","do":"close_apps"} (closes everything in the background) | {"action":"direct","do":"trim"} (switches the bloat apps back off) | {"action":"direct","do":"set","what":"wifi|bluetooth|mobile data|airplane mode|location|dark mode|do not disturb|battery saver|auto rotate","to":"on|off"}
+When one of those covers a step, use it. Never tap through Recents or Settings for something they do, and never tap "Close all" in Recents: it closes you too.
 Rules: prefer tapping by index. One action per reply. If something didn't work, try a different way, not the same thing again.
 Never spend money, send messages or emails, post anything, delete anything, or change accounts, passwords or security settings unless his request clearly says to; if a step needs that, use "ask".
 If the note says the screen did not change, your last action did nothing: scroll, go back, or pick another element instead of repeating it.
@@ -246,6 +345,19 @@ export async function runTask(goal, { maxSteps = 25, returnToFace = true } = {})
   const t0 = Date.now();
   try {
     await ensureAdb(); await screenSize();
+    // The parts that are one command to Android are done first, at once. If that was all of it, no brain is asked.
+    const pl = plan(task.goal), did = [];
+    for (const st of pl.steps) {
+      if (task.cancel) throw new Error("stopped");
+      notify(st.do === "set" ? `${st.what} ${st.to ? "on" : "off"}` : st.do === "trim" ? "switching the bloat back off" : "closing background apps");
+      const r = await direct(st.do, st); did.push(r);
+      task.steps.push({ action: st.do + (st.what ? " " + st.what : ""), result: r });
+    }
+    if (pl.steps.length && !pl.rest) {
+      task.state = did.every(r => /^FAILED/.test(r)) ? "failed" : "done"; task.result = did.join(" ");
+      return { ok: task.state === "done", text: `${task.state}: ${task.result} (done directly, no tapping)` };
+    }
+    if (pl.steps.length) task.goal = pl.rest + ` (already done, directly: ${did.join(" ")})`.slice(0, 400);
     // done this before? do it from memory (no AI needed)
     const known = findRoutine(task.goal);
     if (known) {
@@ -277,6 +389,7 @@ export async function runTask(goal, { maxSteps = 25, returnToFace = true } = {})
       history.push({ role: "user", text, image: shot });
       const recent = history.slice(-3).map((m, k, arr) => k < arr.length - 1 ? { role: m.role, text: m.text.split("\nOn-screen")[0] } : m);  // only the latest screen in full
       const reply = await think(recent);
+      if (task.cancel) throw new Error("stopped");                    // (he said stop while she was working out the next tap: it isn't made)
       history.push({ role: "assistant", text: reply });
       const a = parseAction(reply);
       if (!a) { task.steps.push({ action: "?", result: "couldn't read the plan" }); continue; }
@@ -300,12 +413,12 @@ export async function runTask(goal, { maxSteps = 25, returnToFace = true } = {})
       }
       task.steps.push({ action: a.action + (a.app ? ` ${a.app}` : "") + (Number.isInteger(a.index) && s.els[a.index] ? ` "${s.els[a.index].label}"` : ""), result: r });
       deps.log({ kind: "phone", detail: `${a.action}: ${r}` });
-      await new Promise(r => setTimeout(r, a.action === "open_app" ? 2200 : 1000));   // let the screen settle
+      for (let w = a.action === "open_app" ? 2200 : 1000; w > 0 && !task.cancel; w -= 200) await new Promise(r => setTimeout(r, 200));   // let the screen settle
     }
     if (task.state === "running") { task.state = "done"; task.result = `Stopped after ${maxSteps} steps without finishing.`; }
   } catch (e) {
     task.state = e.message === "stopped" ? "stopped" : "failed";
-    task.result = e.message === "stopped" ? "Stopped." : e.message;
+    task.result = e.message === "stopped" ? "He told you to stop, and you stopped at once. Nothing is wrong with the phone controls. Tell him only that you've stopped." : e.message;
   } finally {
     unnotify();
     if (returnToFace) await backToFace();

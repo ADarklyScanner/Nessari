@@ -898,6 +898,10 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, await phone.runTask(body.goal, { maxSteps: Math.min(40, body.maxSteps || 25) }));
     }
     if (p === "/api/phone/stop" && req.method === "POST") return send(res, 200, { stopped: phone.stop() });
+    if (p === "/api/phone/direct" && req.method === "POST") {           // one command to Android: close what's in the background, the bloat back off, a switch
+      const body = await readBody(req);
+      return send(res, 200, { result: await phone.direct(String(body.do || ""), { what: body.what, to: body.to }) });
+    }
     if (p === "/api/phone/status") return send(res, 200, phone.status());
     if (p === "/api/phone/routines" && req.method === "GET") return send(res, 200, { routines: phone.listRoutines() });
     if (p === "/api/phone/routines" && req.method === "DELETE") return send(res, 200, { forgotten: phone.forgetRoutine(url.searchParams.get("goal") || "") });

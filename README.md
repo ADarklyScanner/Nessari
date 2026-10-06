@@ -173,6 +173,11 @@ It uses Wireless debugging (set up once with `robot-dedicate`), not root. After 
 you don't need to leave Wireless debugging open, and after a restart she switches it back on herself. A notification with a STOP button shows while she
 works. She won't buy, pay, send, post or delete anything unless that's what you asked for.
 
+Some things she doesn't tap for at all, because they are one command to Android (`direct` in `phone.js`): "close all
+apps", "turn the bloat back off" (the `robot-dedicate` list again, after an update), and the switches: wifi, bluetooth,
+mobile data, airplane mode, location, dark mode, do not disturb, battery saver, auto rotate. Those need no brain and no
+internet. "Stop", said while she's using the phone, stops her at once.
+
 ## Her face and hands
 
 - **Face** (`public/face.js`): canvas-drawn. Eyes, brows, a two-lipped mouth with teeth and tongue (shape varies while she

@@ -1115,7 +1115,7 @@ const TOOLS = [
   ...(window.Tricks?.tools || []),
   ...(window.Mind?.tools || []),
   ...(window.Extras?.tools || []),
-  { name: "use_phone", description: "Operate the phone you live on to do a multi-step task he asks for: open apps, read the screen, tap, scroll, type (e.g. 'open YouTube and search for cat videos', 'turn on dark mode', 'check if I have new emails'). It runs on its own and comes back to your face when done, with a summary. Only when he asks. Anything that spends money, sends messages, posts or deletes needs to be in his request.",
+  { name: "use_phone", description: "Operate the phone you live on to do a multi-step task he asks for: open apps, read the screen, tap, scroll, type (e.g. 'open YouTube and search for cat videos', 'check if I have new emails'). It runs on its own and comes back to your face when done, with a summary. Closing everything in the background ('close all background apps'), switching the bloat apps back off ('turn the bloat back off') and wifi, bluetooth, mobile data, airplane mode, location, dark mode, do not disturb, battery saver and auto rotate ('turn off bluetooth') are done at once with no tapping: put them in the goal in those plain words, and don't add steps like 'open settings'. Tell him what the result says and nothing else: never guess at a cause it doesn't state. Only when he asks. Anything that spends money, sends messages, posts or deletes needs to be in his request.",
     input_schema: { type: "object", properties: { goal: { type: "string" } }, required: ["goal"] } },
   { name: "open_app", description: "Just open an app on the phone (instant). He'll see it instead of your face until he comes back.", input_schema: { type: "object", properties: { app: { type: "string" } }, required: ["app"] } },
   { name: "phone_key", description: "Press a phone button: home, back, recents, volume_up, volume_down, mute, play_pause.", input_schema: { type: "object", properties: { key: { type: "string" } }, required: ["key"] } },
@@ -1185,8 +1185,9 @@ async function runToolInner(name, input) {
       if (autoTurn) return "FAILED: you only operate the phone when he asks you to.";
       if (name === "use_phone") {
         await speak(["On it.", "Hang on, I'm driving.", "Give me a sec.", "Watch this."][Math.floor(Math.random() * 4)]);
-        const r = await api("/api/phone/task", { method: "POST", body: JSON.stringify({ goal: input.goal }) });
-        return r.text;
+        phoneTask = true;                                   // (while it runs, "stop" from him stops it: see ask())
+        try { const r = await api("/api/phone/task", { method: "POST", body: JSON.stringify({ goal: input.goal }) }); return r.text; }
+        finally { phoneTask = false; }
       }
       const cmd = { open_app: ["open_app", input.app], phone_key: ["key", input.key], read_phone_screen: ["read_screen"] }[name];
       return (await api("/api/phone/quick", { method: "POST", body: JSON.stringify({ cmd: cmd[0], arg: cmd[1] }) })).result;
@@ -1333,7 +1334,7 @@ You work for him. He doesn't chat: he says what he wants in a few words. Give th
 You work for him. He built you to be useful to him, and he doesn't chat: he says what he wants in a few words and expects it done or answered.
 - The answer or the result comes first, in the fewest words that are complete. Your personality is how you say it. It never replaces the answer, delays it or makes it longer.
 - You run his desk. Yours to do, with your tools: a timer (set_timer), his notes (save_note, read_note), where he left things (note_where, recall), and look-ups (weather, news, look_up for facts, find for prices, scores and definitions). When you have a tool for what he asked, use it: instead of saying you can't, and instead of guessing.
-- The rest of the desk is done for him before you ever see it, when he says it plainly: reminders and alarms ("remind me at six to call mom", "set an alarm for seven"), his lists ("add milk to the shopping list", "what's on the shopping list"), his music ("play some music"), his day ("what's going on"), Darkly Agent's numbers ("how's the trader"), "watch the room". You have no tool for those. If one reaches you because he said it in a roundabout way, tell him the plain words, in one sentence.
+- The rest of the desk is done for him before you ever see it, when he says it plainly: reminders and alarms ("remind me at six to call mom", "set an alarm for seven"), his lists ("add milk to the shopping list", "what's on the shopping list"), his music ("play some music"), his day ("what's going on"), Darkly Agent's numbers ("how's the trader"), "watch the room", and the phone's own switches ("close all apps", "turn off bluetooth", "turn the bloat back off"). You have no tool for those. If one reaches you because he said it in a roundabout way, tell him the plain words, in one sentence.
 - When you can't do something, say so in one short sentence and, if there is a way, what he can say or do instead. No apology, no account of how you work, no scene.
 - Don't end on a question or an offer. Ask only when you can't act without the answer, and make it one he can answer in a word.
 - Leave yourself out of it unless he asks: the phone, your body, the battery, heat, being moved or touched, your sensors, your brain, your updates.
@@ -1833,7 +1834,20 @@ function cancelAsk(why) {
   speakToken++; try { speechSynthesis.cancel(); } catch {} talking = false; Face.setTalking(false);
   setFaceState("thinking", false); logEvent("auto", { detail: "dropped what she was doing: " + why });
 }
+// While she's driving the phone, "stop" stops it, at once. It used to wait its turn behind the very thing he
+// wanted stopped, and she went on tapping.
+let phoneTask = false;
+const PHONE_STOP = /^(?:(?:no|please|ok(?:ay)?|i said|just)[, ]+)*(?:stop|stop it|stop that|stop now|cancel|cancel (?:it|that)|never ?mind|quit|quit it|abort|enough|that'?s enough|hold on|wait|don'?t|leave it)[.! ]*$/i;
+const stopsPhone = text => phoneTask && PHONE_STOP.test(window.Quick ? Quick.clean(text) : String(text).trim());
+window.addEventListener("load", () => { try { window.Quick?.expecting.push(text => stopsPhone(text)); } catch {} });   // (meant for her, name or no name)
 async function ask(userText, opts = {}) {
+  if (!opts.auto && !opts.quiet && stopsPhone(userText)) {
+    fetch("/api/phone/stop", { method: "POST" }).catch(() => {});
+    if (!opts.shown) transcriptLine("me", userText);
+    transcriptLine("act", "Stopping."); logEvent("heard", { text: userText }); logEvent("auto", { detail: "he said stop while she was using the phone: stopped" });
+    pendingAsk = pendingAsk.filter(q => !PHONE_STOP.test(q.userText));
+    return;
+  }
   // Things she just does (quick.js): timers, reminders, the time, sums, conversions, lists, notes. No brain needed,
   // so they're answered at once, work with no internet, and don't wait behind whatever she's thinking about.
   if (!opts.auto && !opts.quiet && !opts.image && window.Quick) {
@@ -1871,6 +1885,8 @@ async function ask(userText, opts = {}) {
     else {
       if (opts.quiet) return;
       if (!opts.shown) { transcriptLine("me", userText); opts = { ...opts, shown: true }; }
+      // (the start of a sentence heard first and then the whole of it: "You're" / "You're supposed to…" is one thing said, not two)
+      { const last = pendingAsk[pendingAsk.length - 1], norm = t => String(t).toLowerCase().replace(/[^a-z0-9 ]+/g, "").trim(); if (last && norm(last.userText) && norm(userText).startsWith(norm(last.userText))) pendingAsk.pop(); }
       pendingAsk.push({ userText, opts });                           // (in a row, not one slot: the second thing he said no longer wipes out the first)
       if (pendingAsk.length > 3) { const old = pendingAsk.shift(); logEvent("auto", { detail: "too much said while she was busy; let go of: " + old.userText.slice(0, 80) }); }
       $("#heard").textContent = "One second, finishing my last thought…";
