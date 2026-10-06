@@ -2,6 +2,12 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-06 · v0.66.1 · The check-up always shows her brain's speed
+Your second `robot-doctor`, a few minutes after the first, had no "speed" line.
+- The check-up asks her brain a fixed test question. Asked again soon after, the question is still in the brain's memory, so there's nothing to read and no reading speed to time. The line was left out.
+- Now it shows the speed her server last measured, and says "measured earlier". A reading speed timed on a handful of tokens is no longer shown as if it meant something.
+- Tested with three check-ups in a row against the real brain program and a stand-in model. Not on the phone.
+
 ## 2026-10-06 · v0.66 · Her offline brain: keeps what it has read, does jobs said the long way round, and a voice you can train
 You asked what could be added to her offline brain, then said: do 1, 2 and 4, then 3 after. 1 was keeping what she has already read, 2 was letting the offline brain use her jobs, 4 was a trained personality. You also asked whether switching to a smarter model later means starting from scratch, and said that when the switch comes it's Qwen.
 

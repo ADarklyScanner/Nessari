@@ -33,10 +33,17 @@ if [ "$BH" = 200 ]; then
   OUT=$(curl -s -m 200 http://127.0.0.1:3000/api/local -H 'content-type: application/json' \
     -d '{"messages":[{"role":"system","content":"This is a speed test of a small language model running on a phone. It is not a conversation and there is no character to play. The text below is long enough to time how fast the model reads: a kettle boils water, a clock tells the time, a lamp gives light, a door opens and closes, a road goes from one town to the next, and rain falls from clouds. Answer the question in one short plain sentence."},{"role":"user","content":"What do people use an umbrella for?"}],"max_tokens":32,"test":true}')
   T=$(( $(date +%s) - T0 ))
-  RES=$(printf '%s' "$OUT" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s),t=j.timings||{};if(j.text&&j.text.trim())console.log(["OK",j.text.replace(/\s+/g," ").trim().slice(0,70),Math.round(t.readPerSec||0),Math.round(t.writePerSec||0)].join("\t"));else console.log("ERR\t"+String(j.error||s).slice(0,220))}catch{console.log("ERR\t"+(s.slice(0,220)||"no reply from her server"))}})' 2>/dev/null)
+  RES=$(printf '%s' "$OUT" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s),t=j.timings||{};if(j.text&&j.text.trim())console.log(["OK",j.text.replace(/\s+/g," ").trim().slice(0,70),Math.round(t.read>=50?(t.readPerSec||0):0),Math.round(t.writePerSec||0)].join("\t"));else console.log("ERR\t"+String(j.error||s).slice(0,220))}catch{console.log("ERR\t"+(s.slice(0,220)||"no reply from her server"))}})' 2>/dev/null)
   if [ "$(printf '%s' "$RES" | cut -f1)" = OK ]; then
     ok "Offline brain answers a test question (${T}s; a speed test, not her voice): $(printf '%s' "$RES" | cut -f2)"
     RS=$(printf '%s' "$RES" | cut -f3); WS=$(printf '%s' "$RES" | cut -f4)
+    # A check-up right after another finds the test question still in the brain's memory, so there is nothing to
+    # read and no reading speed to time. Then the speed her server last measured is shown instead.
+    WHEN=""
+    if [ "${RS:-0}" -le 0 ] && [ -f "$DIR/data/.brain-speed.json" ]; then
+      RS=$(grep -o '"read":[0-9]*' "$DIR/data/.brain-speed.json" | head -1 | cut -d: -f2); W2=$(grep -o '"write":[0-9]*' "$DIR/data/.brain-speed.json" | head -1 | cut -d: -f2)
+      [ "${WS:-0}" -gt 0 ] || WS=$W2; WHEN=", measured earlier"
+    fi
     [ -f "$DIR/data/.brain-model" ] && echo "   model: $(basename "$(cat "$DIR/data/.brain-model")")"
     # her trained voice (robot-voice): set in her settings, and is the brain actually running with it?
     VOICE="$(grep -o '"localLora"[^,}]*' "$DIR/data/config.json" 2>/dev/null | sed 's/.*: *"\(.*\)"/\1/')"; VOICE="${VOICE/#\~/$HOME}"
@@ -54,7 +61,7 @@ if [ "$BH" = 200 ]; then
       else echo "   saved readings: none yet (the first one is kept after her next offline answer)"; fi
     else echo "   saved readings: not on yet. Restart her once (robot-stop; robot). If it still says this, this brain program is too old to keep them."; fi
     if [ "${RS:-0}" -gt 0 ]; then
-      echo "   speed: reads $RS and writes $WS tokens a second (a token is about three quarters of a word)"
+      echo "   speed: reads $RS and writes $WS tokens a second (a token is about three quarters of a word$WHEN)"
       if [ -f "$DIR/data/.brain-threads" ]; then echo "   threads (set by robot-tune): $(cut -d' ' -f1 "$DIR/data/.brain-threads") to write, $(cut -d' ' -f2 "$DIR/data/.brain-threads") to read"
       elif [ "$RS" -lt 20 ]; then warn "It reads slowly, so there's a pause before each offline answer" "Run robot-tune once (about 3 minutes): it finds the fastest setting for this phone. She already sends the brain less to read when it's slow."; fi
     fi
