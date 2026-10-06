@@ -2,6 +2,33 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-06 · v0.65 · Her phone: she comes back in her own app, and closes everything that isn't her
+You said that when she closes all apps she closes her own app and prefers Google Chrome, the opposite of what we're going for; and to let her close more of the apps that came with the phone, not just background ones, and make it entirely her phone. Safety isn't the concern.
+
+**Why she ended up in Chrome**
+- When she finished anything on the phone, she "went back to her face" by opening her address. Android hands a web address to Chrome. So she came back as a Chrome tab, with her own app left behind it. That was mine, from before she had an app, and never changed.
+- Now she comes back in her own app. Chrome is used only on a phone that doesn't have her app.
+- Chrome and the Google app were also on the list of things she never closes, from when Chrome was her face. With her app installed they're two more apps, and they get closed with the rest, so there's no old Chrome tab of her left to take over.
+
+**"Close all apps" means all of them**
+- It used to close only apps you had installed yourself, and only in the background. Now it's every app with an icon, the ones that came with the phone included (Samsung Internet, Gallery, Settings, the Play Store, the Google app, Clock and so on), plus anything in Recents, plus whatever is on the screen if it isn't her.
+- They're really stopped (Android's "force stop"), not asked to leave: gone from memory, and Android doesn't start one again until it's opened. A few that Android restarts by itself she names: "Back already: Play Store."
+- Never closed, because she stops working without them: her own app, Termux and its add-ons, what draws her page, her voice and hearing, the keyboard, the home screen, Bluetooth, Wi-Fi, and Android's own screen and plumbing.
+- When it's done, her app is what's on the screen.
+- Her brain is told the same, and not to swipe her own app or Termux away in Recents.
+
+**`robot-dedicate` switches off about 140 things, up from 60**
+- Added: the rest of Bixby and routines; the Galaxy Store, themes and wallpapers; Samsung Cloud, Pass autofill and Pay's framework; Find My Mobile and the other "find", sharing and nearby services; edge panels, stickers and AR; diagnostics, Samsung push and the McAfee scanner; Secure Folder; the Samsung clock, calculator, weather, voice recorder, video player, contacts and messages apps; more of Google's apps (Wallet, Keep, Calendar, Files, Home, Gemini, Wellbeing, AR); Android's screensavers, print service and SIM toolkit; Outlook, Skype and Amazon if they're there. With her app installed, the Google app too.
+- Switched off, not removed. `robot-undedicate` switches every one back on. A name that isn't on this phone is skipped, and so is anything Android refuses to switch off.
+- Left on, on purpose: Termux and its add-ons, her app, Chrome (her face if her app is ever missing, and her link to the body board), Settings, Files, Gallery and Camera, the Play Store (it keeps the thing that draws her page and her voices up to date), F-Droid (keeps Termux up to date), the keyboard, the home screen, the phone part, and Android's software update. Say so if you want any of those gone too.
+- Her own app is now on the list Android may not put to sleep, next to Termux.
+- "Turn the bloat back off" uses this same list, so it covers the new ones.
+- It asks Android which apps are on once, not once per name, so the longer list doesn't make it slower.
+
+**Not run on the phone.** Tested against a stand-in for Android with a made-up set of apps: her app, Termux, the keyboard and the rest of what she needs were left running; everything else with an icon was stopped; she was on the screen at the end, in her app, and in Chrome only on a phone without it. Whether One UI 8 accepts every one of these commands is what your phone will show. The names in the switch-off list are from memory of what Samsung ships; one that's wrong is skipped, not an error.
+
+**After `robot-update`:** run `robot-dedicate` once more for the longer list.
+
 ## 2026-10-06 · v0.64.1 · One tap on Send sends
 You said hitting Send in chat closes the keyboard without sending, and you have to hit it again.
 - Pressing ➤ took the focus out of the box before the tap had finished. That put the keyboard away and, in the same instant, brought back everything that hides while you type, which moved the button out from under your finger. The tap ended on nothing. Shown here with a real touch in a phone-sized browser: a tap on the lower part of the button closed the keyboard and sent nothing.

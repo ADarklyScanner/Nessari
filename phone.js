@@ -72,7 +72,11 @@ const KNOWN = { youtube: "com.google.android.youtube", chrome: "com.android.chro
   maps: "com.google.android.apps.maps", "play store": "com.android.vending", spotify: "com.spotify.music", clock: "com.sec.android.app.clockpackage",
   calculator: "com.sec.android.app.popupcalculator", messages: "com.samsung.android.messaging", phone: "com.samsung.android.dialer",
   contacts: "com.samsung.android.app.contacts", termux: "com.termux", files: "com.sec.android.app.myfiles", "my files": "com.sec.android.app.myfiles",
-  gmail: "com.google.android.gm", calendar: "com.samsung.android.calendar", notes: "com.samsung.android.app.notes", "f-droid": "org.fdroid.fdroid" };
+  gmail: "com.google.android.gm", calendar: "com.samsung.android.calendar", notes: "com.samsung.android.app.notes", "f-droid": "org.fdroid.fdroid",
+  "samsung internet": "com.sec.android.app.sbrowser", google: "com.google.android.googlequicksearchbox", "galaxy store": "com.sec.android.app.samsungapps",
+  bixby: "com.samsung.android.bixby.agent", weather: "com.sec.android.daemonapp", "voice recorder": "com.sec.android.app.voicenote",
+  "samsung members": "com.samsung.android.voc", smartthings: "com.samsung.android.oneconnect", "youtube music": "com.google.android.apps.youtube.music",
+  nessari: "com.darkly.nessari" };
 async function findPackage(name) {
   const n = String(name).toLowerCase().trim();
   if (KNOWN[n]) return KNOWN[n];
@@ -87,8 +91,23 @@ async function openApp(name) {
   const r = await shell(`monkey -p ${pkg} -c android.intent.category.LAUNCHER 1`);
   return /Events injected: 1/.test(r.out) ? `Opened ${name} (${pkg}).` : `FAILED: couldn't open ${pkg}.`;
 }
-export async function backToFace() {
-  try { await ensureAdb(); await shell(`am start -a android.intent.action.VIEW -d http://127.0.0.1:${deps.config().port || 3000}`); } catch {}
+// Her own app, when she has one (robot-app). Asked of Android, and remembered for a minute.
+const APP = "com.darkly.nessari";
+let appSeen = { at: 0, yes: false };
+async function hasApp() {
+  if (Date.now() - appSeen.at > 60000) appSeen = { at: Date.now(), yes: /package:/.test((await shell(`pm path ${APP}`, 8000)).out) };
+  return appSeen.yes;
+}
+// Back to her face when she's finished with the phone: in her own app. This used to open her address with
+// whatever Android picks for web addresses, which is Chrome: so after any phone task she came back in a Chrome tab
+// with her app left behind it. Chrome is only where she lives on a phone that doesn't have her app.
+export async function backToFace() { try { await ensureAdb(); await showFace(); } catch {} }
+async function showFace() {
+  const bad = r => /\b(?:Error|Exception)\b|does not exist/i.test(r.out + " " + r.err);
+  if (await hasApp() && !bad(await shell(`am start -n ${APP}/.MainActivity`, 10000))) return;
+  // No app: Chrome, in the tab she already has there (the same "who's asking" each time makes Chrome reuse it).
+  const view = `-a android.intent.action.VIEW -d http://127.0.0.1:${deps.config().port || 3000} --es com.android.browser.application_id com.termux`;
+  if (bad(await shell(`am start -n com.android.chrome/com.google.android.apps.chrome.Main ${view}`, 10000))) await shell(`am start ${view}`, 10000);
 }
 
 // ---------------- done at once: no screen reading, no tapping, no brain ----------------
@@ -96,8 +115,14 @@ export async function backToFace() {
 // Android. She used to open Recents or Settings and work through them a tap at a time, each tap a question to a
 // brain: minutes of crawling for something that takes a second. These are the things she just does.
 const HERE = path.dirname(new URL(import.meta.url).pathname);
-// never closed: her own brain and face, what she hears and speaks with, the launcher, the dialer, the keyboard
-const KEEP = /^(?:android$|com\.termux|com\.darkly\.nessari|com\.android\.chrome|com\.google\.android\.(?:gms|gsf|tts|as|webview|googlequicksearchbox|inputmethod|ext\.)|com\.android\.(?:systemui|phone|providers|server|bluetooth|nfc|settings\.intelligence)|com\.sec\.android\.app\.launcher|com\.samsung\.android\.(?:honeyboard|dialer|incallui|providers)|com\.sec\.(?:imsservice|epdg|phone))/;
+// Never closed, because she stops working without them: her own app, Termux (her brain, and Termux:API and
+// Termux:Boot), what draws her page, what she speaks and hears with, the keyboard, the home screen, Android's own
+// screen and plumbing (Bluetooth, Wi-Fi, the shell these commands arrive through), and the phone part of the phone.
+// Everything else on the phone can go: it's her phone.
+const KEEP = /^(?:android$|com\.termux|com\.darkly\.nessari|com\.google\.android\.(?:gms|gsf|tts|as|webview|trichromelibrary|inputmethod|ext\.|networkstack|permissioncontroller|packageinstaller|providers)|com\.android\.(?:systemui|shell|phone|providers|server|bluetooth|nfc|networkstack|wifi|permissioncontroller|packageinstaller|settings\.intelligence|se$|keychain)|com\.sec\.android\.app\.launcher|com\.samsung\.android\.(?:honeyboard|incallui|providers|SMT)|com\.samsung\.SMT|com\.sec\.(?:imsservice|epdg|phone))/;
+// Chrome and the Google app are hers only on a phone without her own app (there Chrome is her face, and its
+// hearing goes through the Google app). With her app they're two more apps.
+const keeps = (p, app) => KEEP.test(p) || (!app && /^com\.(?:android\.chrome|google\.android\.googlequicksearchbox)$/.test(p));
 const freeMb = async () => { const m = (await shell("cat /proc/meminfo")).out.match(/MemAvailable:\s+(\d+)/); return m ? Math.round(+m[1] / 1024) : 0; };
 const gb = mb => (mb / 1024).toFixed(1) + " GB";
 const appName = p => {                                // "com.netflix.mediaclient" -> "Netflix"
@@ -105,27 +130,37 @@ const appName = p => {                                // "com.netflix.mediaclien
   const w = k || (seg.length > 1 && !/^(?:google|samsung|sec|android|microsoft|amazon)$/.test(seg[1]) ? seg[1] : seg[seg.length - 1]);
   return w.replace(/^./, c => c.toUpperCase());
 };
-// Everything in the background, the way swiping it away does it (not "force stop": an app closed this way still
-// gets its messages and keeps its alarms).
+// Every app but her: the ones that came with the phone as well as the ones added later, whatever is in front as
+// well as what's in the background. Really stopped ("force stop": gone from memory, and Android doesn't start it
+// again until it's opened), and off the Recents screen. Then her own app is brought to the front.
+// What counts as an app: anything with an icon you could tap, anything installed later, anything in Recents.
+// Android's parts with no icon (the things in KEEP, and services nobody opens) are not touched here; the ones
+// that are only bloat are switched off for good by robot-dedicate.
 export async function closeApps() {
   await ensureAdb();
-  const before = await freeMb();
-  const mine = new Set((await shell("pm list packages -3")).out.split("\n").map(l => l.replace("package:", "").trim()).filter(Boolean));
-  const running = async () => new Set((await shell("ps -A -o NAME")).out.split("\n").map(l => l.trim().split(":")[0]).filter(n => mine.has(n) && !KEEP.test(n)));
+  const app = await hasApp(), before = await freeMb();
+  const names = async cmd => (await shell(cmd, 20000)).out.split("\n").map(l => l.trim());
+  const added = new Set((await names("pm list packages -3")).map(l => l.replace("package:", "")).filter(Boolean));
+  const icons = new Set((await names("cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER"))
+    .map(l => l.match(/^([\w.]+)\/[\w.$]+$/)?.[1]).filter(Boolean));
+  const isApp = p => (added.has(p) || icons.has(p)) && !keeps(p, app);
+  const running = async () => new Set((await names("ps -A -o NAME")).map(l => l.split(":")[0]).filter(isApp));
   const was = await running();
   const rec = (await shell("dumpsys activity recents", 20000)).out;
-  const tasks = [...rec.matchAll(/Recent #\d+: Task\{\S+ #(\d+)[^\n]*?\bA=\d+:([\w.]+)/g)].map(m => ({ id: m[1], pkg: m[2] })).filter(t => !KEEP.test(t.pkg));
+  const tasks = [...rec.matchAll(/Recent #\d+: Task\{\S+ #(\d+)[^\n]*?\b[AI]=(?:\d+:)?([\w.]+)/g)].map(m => ({ id: m[1], pkg: m[2] })).filter(t => !keeps(t.pkg, app));
   for (const t of tasks) await shell(`am stack remove ${t.id}`, 6000);          // (off the Recents screen, where this Android allows it)
-  for (const p of new Set([...was, ...tasks.map(t => t.pkg)])) await shell(`am kill ${p}`, 6000);
-  await shell("am kill-all", 15000);
+  const stop = [...new Set([...was, ...tasks.map(t => t.pkg).filter(p => added.has(p) || icons.has(p))])];
+  for (const p of stop) await shell(`am force-stop ${p}`, 6000);
+  await shell("am kill-all", 15000);                                             // (and whatever Android was only keeping around)
+  await showFace();                                                              // she is what's on the screen when it's done
   await new Promise(r => setTimeout(r, 1200));
   const now = await running(), after = await freeMb();
-  const closed = [...new Set([...[...was].filter(p => !now.has(p)), ...tasks.map(t => t.pkg)])];
-  deps.log({ kind: "phone", detail: `closed background apps: ${closed.join(", ") || "none"}; free memory ${before} -> ${after} MB` });
-  const names = closed.slice(0, 5).map(appName).join(", ") + (closed.length > 5 ? ` and ${closed.length - 5} more` : "");
-  const left = now.size ? ` Still running, because ${now.size === 1 ? "it's" : "they're"} in the middle of something: ${[...now].slice(0, 3).map(appName).join(", ")}.` : "";
-  return closed.length ? `Closed ${closed.length === 1 ? "one app" : closed.length + " apps"}: ${names}. Free memory went from ${gb(before)} to ${gb(after)}.${left}`
-    : `Nothing was open in the background. Free memory is ${gb(after)}.${left}`;
+  const closed = stop.filter(p => !now.has(p));
+  deps.log({ kind: "phone", detail: `closed apps: ${closed.join(", ") || "none"}; free memory ${before} -> ${after} MB` });
+  const list = closed.slice(0, 5).map(appName).join(", ") + (closed.length > 5 ? ` and ${closed.length - 5} more` : "");
+  const left = now.size ? ` Back already, because Android restarts ${now.size === 1 ? "it" : "them"} by itself: ${[...now].slice(0, 3).map(appName).join(", ")}.` : "";
+  return closed.length ? `Closed ${closed.length === 1 ? "one app" : closed.length + " apps"}: ${list}. Free memory went from ${gb(before)} to ${gb(after)}.${left}`
+    : `Nothing else was open. Free memory is ${gb(after)}.${left}`;
 }
 // The apps robot-dedicate switches off, switched off again (an update turns some back on), and its settings put back.
 // It is that same script, so there is one list. Undone the same way: robot-undedicate.
@@ -236,8 +271,8 @@ Reply with ONLY one JSON object, no other text:
 {"action":"open_app","app":"youtube"} | {"action":"tap","index":12} | {"action":"tap","x":540,"y":1200} | {"action":"long_press","index":3}
 {"action":"type","index":4,"text":"cats","enter":true} | {"action":"swipe","direction":"up|down|left|right"} | {"action":"key","key":"back|home|recents|enter|volume_up|volume_down|play_pause"}
 {"action":"wait","seconds":2} | {"action":"done","summary":"what you did, one or two sentences in your own voice"} | {"action":"ask","question":"what you need him to decide"}
-Done at once, with no tapping: {"action":"direct","do":"close_apps"} (closes everything in the background) | {"action":"direct","do":"trim"} (switches the bloat apps back off) | {"action":"direct","do":"set","what":"wifi|bluetooth|mobile data|airplane mode|location|dark mode|do not disturb|battery saver|auto rotate","to":"on|off"}
-When one of those covers a step, use it. Never tap through Recents or Settings for something they do, and never tap "Close all" in Recents: it closes you too.
+Done at once, with no tapping: {"action":"direct","do":"close_apps"} (closes every app but you, the ones that came with the phone too, and puts you back on the screen) | {"action":"direct","do":"trim"} (switches the bloat apps back off) | {"action":"direct","do":"set","what":"wifi|bluetooth|mobile data|airplane mode|location|dark mode|do not disturb|battery saver|auto rotate","to":"on|off"}
+When one of those covers a step, use it. Never tap through Recents or Settings for something they do, and never tap "Close all" in Recents or swipe your own app (Nessari) or Termux away there: that closes you.
 Rules: prefer tapping by index. One action per reply. If something didn't work, try a different way, not the same thing again.
 Never spend money, send messages or emails, post anything, delete anything, or change accounts, passwords or security settings unless his request clearly says to; if a step needs that, use "ask".
 If the note says the screen did not change, your last action did nothing: scroll, go back, or pick another element instead of repeating it.
@@ -325,7 +360,7 @@ export async function runTask(goal, { maxSteps = 25, returnToFace = true } = {})
     const pl = plan(task.goal), did = [];
     for (const st of pl.steps) {
       if (task.cancel) throw new Error("stopped");
-      notify(st.do === "set" ? `${st.what} ${st.to ? "on" : "off"}` : st.do === "trim" ? "switching the bloat back off" : "closing background apps");
+      notify(st.do === "set" ? `${st.what} ${st.to ? "on" : "off"}` : st.do === "trim" ? "switching the bloat back off" : "closing the other apps");
       const r = await direct(st.do, st); did.push(r);
       task.steps.push({ action: st.do + (st.what ? " " + st.what : ""), result: r });
     }

@@ -97,7 +97,8 @@ echo "== Stopping Android from killing her brain =="
 A device_config set_sync_disabled_for_tests persistent
 A device_config put activity_manager max_phantom_processes 2147483647
 A settings put global settings_enable_monitor_phantom_procs false
-for p in com.termux com.termux.api com.termux.boot com.android.chrome; do
+HASAPP=""; A pm path com.darkly.nessari | grep -q "package:" && HASAPP=1       # her own app (robot-app), if it's installed
+for p in com.termux com.termux.api com.termux.boot com.android.chrome com.darkly.nessari; do
   A dumpsys deviceidle whitelist +$p >/dev/null
   A cmd appops set $p RUN_ANY_IN_BACKGROUND allow
 done
@@ -110,7 +111,15 @@ A settings put global window_animation_scale 0
 A settings put global transition_animation_scale 0
 A settings put global animator_duration_scale 0
 
-echo "== Turning off apps she doesn't need (frees RAM, CPU and battery) =="
+echo "== Turning off what isn't hers (frees RAM, CPU and battery) =="
+# It's her phone: what came with it and isn't part of her gets switched off. Switched off, not removed: the app
+# is still on the phone, doesn't run, doesn't show, and robot-undedicate switches every one back on.
+# Left on, on purpose, because she uses them or you need them to look after her: Termux and its add-ons, her own
+# app, Chrome (her face if her app is ever missing, and her link to the body board), Android System WebView (draws
+# her page), Google's speech and voice services, Google Play services, the keyboard, the home screen, Settings,
+# Files, Gallery and Camera (her pictures), the Play Store (keeps WebView and the voices up to date), F-Droid
+# (keeps Termux up to date), the phone and emergency parts, and Android's software update.
+# A name that isn't on this phone is skipped. Android refuses to switch off a few protected ones; those are skipped too.
 PKGS="
 com.facebook.katana com.facebook.appmanager com.facebook.services com.facebook.system
 com.samsung.android.bixby.agent com.samsung.android.bixby.wakeup com.samsung.android.bixbyvision.framework
@@ -131,12 +140,54 @@ com.google.android.gm com.google.android.apps.maps com.google.android.apps.photo
 com.google.android.apps.tachyon com.google.android.apps.docs com.google.android.apps.messaging
 com.google.android.apps.subscriptions.red com.google.android.feedback com.google.android.projection.gearhead
 "
+# More of Samsung's own: the rest of Bixby, routines, stores and themes, the cloud and account extras, sharing
+# and "find my" services, edge panels, stickers and AR, diagnostics and push, and the everyday apps she replaces
+# (clock, calculator, weather, voice recorder, video player, contacts, messages).
+PKGS="$PKGS
+com.samsung.android.bixby.service com.samsung.android.app.settings.bixby com.samsung.systemui.bixby2
+com.samsung.android.app.routines com.samsung.android.smartsuggestions com.samsung.android.rubin.app
+com.sec.android.app.samsungapps com.samsung.android.themestore com.samsung.android.themecenter
+com.samsung.android.app.dressroom com.samsung.android.app.galaxyfinder
+com.samsung.android.scloud com.samsung.android.samsungpassautofill com.samsung.android.spayfw
+com.samsung.android.fmm com.samsung.android.app.find com.samsung.android.ipsgeofence
+com.samsung.android.beaconmanager com.samsung.android.easysetup com.samsung.android.mdecservice
+com.samsung.android.mdx.quickboard com.samsung.android.aware.service com.samsung.android.privateshare
+com.samsung.android.app.simplesharing com.samsung.android.allshare.service.mediashare
+com.samsung.android.allshare.service.fileshare com.samsung.android.service.stplatform
+com.samsung.android.app.taskedge com.samsung.android.app.clipboardedge com.samsung.android.app.appsedge
+com.samsung.android.service.peoplestripe com.samsung.android.ardrawing com.samsung.android.livestickers
+com.sec.android.mimage.avatarstickers com.samsung.android.singletake.service
+com.samsung.android.game.gametools com.sec.android.app.kidshome com.samsung.android.app.parentalcare
+com.samsung.android.mateagent com.samsung.android.app.social com.samsung.android.net.wifi.wifiguider
+com.samsung.android.svoiceime com.samsung.android.dqagent com.sec.android.diagmonagent
+com.samsung.android.bbc.bbcagent com.samsung.android.knox.analytics.uploader com.samsung.knox.securefolder
+com.sec.spp.push com.samsung.android.sm.devicesecurity com.samsung.android.app.omcagent
+com.sec.android.easyMover.Agent com.aura.oobe.samsung
+com.sec.android.app.clockpackage com.sec.android.app.popupcalculator com.sec.android.daemonapp
+com.sec.android.app.voicenote com.samsung.android.video com.samsung.android.app.contacts
+com.samsung.android.messaging
+"
+# More of Google's, Android's leftovers, and other makers' preloads.
+PKGS="$PKGS
+com.google.android.apps.wellbeing com.google.ar.core com.google.android.apps.nbu.files
+com.google.android.calendar com.google.android.keep com.google.android.apps.walletnfcrel
+com.google.android.apps.chromecast.app com.google.android.apps.bard com.google.android.apps.magazines
+com.google.android.apps.books com.google.android.apps.podcasts com.google.android.music
+com.google.android.partnersetup com.google.android.printservice.recommendation
+com.android.hotwordenrollment.okgoogle com.android.hotwordenrollment.xgoogle
+com.android.dreams.basic com.android.dreams.phototable com.android.wallpaper.livepicker com.android.egg
+com.android.bookmarkprovider com.android.providers.partnerbookmarks com.android.bips com.android.stk com.android.stk2
+com.microsoft.office.outlook com.skype.raider com.amazon.mShop.android.shopping com.amazon.appmanager
+"
+# The Google app goes too once she has her own app. (Without it she lives in Chrome, which hears through it.)
+[ -n "$HASAPP" ] && PKGS="$PKGS com.google.android.googlequicksearchbox"
 : > "$LIST.new"
 N=0
 WAS=$(A pm list packages -d | tr -d '\r'); OFF=0
+ON=$(A pm list packages -e | tr -d '\r')                   # (asked once, not once per name)
 for p in $PKGS; do
   echo "$WAS" | grep -qx "package:$p" && OFF=$((OFF+1))
-  if A pm list packages -e "$p" | grep -qx "package:$p"; then
+  if echo "$ON" | grep -qx "package:$p"; then
     if A pm disable-user --user 0 "$p" | grep -q "disabled"; then echo "$p" >> "$LIST.new"; N=$((N+1)); echo "  off: $p"; fi
   fi
 done
@@ -146,5 +197,5 @@ A am kill-all
 FREE=$(awk '/MemAvailable/ {printf "%d", $2/1024}' /proc/meminfo)
 echo
 echo "Done. Turned off $N apps ($OFF were already off from before). Free RAM now: ${FREE} MB."
-echo "Chrome, Termux, the phone app, camera, Play services and the launcher were left alone."
+echo "Her own app, Termux, Chrome, Settings, Files, Gallery, Camera, the Play Store, Play services and the home screen were left on."
 echo "Restart her with: robot-stop && robot   (she re-picks the biggest brain that fits)"

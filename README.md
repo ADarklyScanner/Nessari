@@ -71,7 +71,7 @@ Only Gemini, Claude and looking at photos with them need the internet.
 ## Give the whole phone to her
 
 `robot-dedicate` sets up the phone to run only the robot:
-- turns off about 60 apps she doesn't need (Facebook, Bixby, Samsung extras, Netflix, YouTube, and so on) so their RAM, CPU and battery go to her
+- switches off about 140 apps and services that aren't hers (Facebook, all of Bixby, Samsung's stores, cloud, sharing and "find my" services, the Samsung clock, calculator, weather, contacts and messages apps, Netflix, YouTube, most of Google's apps, and the Google app once she has her own app) so their RAM, CPU and battery go to her. Left on: Termux, her app, Chrome, Settings, Files, Gallery, Camera, the Play Store, F-Droid, the keyboard, the home screen, the phone part and software update
 - stops Android's "phantom process killer" from shutting down her offline brain
 - keeps Termux and Chrome from being put to sleep
 - keeps the screen on while she's charging and turns off animations
@@ -175,7 +175,8 @@ new port by looking for it on the phone (`adb-find.js`), so nobody has to read a
 works. She won't buy, pay, send, post or delete anything unless that's what you asked for.
 
 Some things she doesn't tap for at all, because they are one command to Android (`direct` in `phone.js`): "close all
-apps", "turn the bloat back off" (the `robot-dedicate` list again, after an update), and the switches: wifi, bluetooth,
+apps" (every app but her, the ones that came with the phone too, really stopped; then her own app is put back on the
+screen), "turn the bloat back off" (the `robot-dedicate` list again, after an update), and the switches: wifi, bluetooth,
 mobile data, airplane mode, location, dark mode, do not disturb, battery saver, auto rotate. Those need no brain and no
 internet. "Stop", said while she's using the phone, stops her at once.
 
