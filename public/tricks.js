@@ -160,6 +160,7 @@
   // A result that must be said (how a game went, what a tool found). When the offline brain would be the one to
   // put it in her words (10 to 40 seconds of full processor for the same sentence), or the phone is already warm,
   // it's said as it is, with a touch of her manner (Talk.flavor). The online brain narrates it when the phone is cool.
+  // (The callers turn it into her own words first, Talk.aloud: "she blinked first. He wins" is said "I blinked first. You win".)
   async function tellResult(text, prompt, note) {
     const online = status.online && (status.hasKey || status.geminiKeyCount > 0) && settings.brain !== "local";
     const offlineWould = !online || (settings.chatter !== "brain" && status.local);
@@ -184,7 +185,7 @@
     if (st.morse) return await sendMorse(st.morse, st.flashlight);
     if (st.echo) return await echo(st.echo, st.effect);
     if (st.game) { const r = await playGame(st.game); if (ctx.fromTool) return r;       // a game played as a trick: she tells him how it went
-      await tellResult(r, `(system: the game you were playing just ended. Result: ${r} Tell him how it went, in character, one or two sentences.)`, "game result"); return r; }
+      await tellResult(window.Talk?.aloud ? Talk.aloud(r) : r, `(system: the game you were playing just ended. Result: ${r} Tell him how it went, in character, one or two sentences.)`, "game result"); return r; }
     if (st.hands != null) {                                     // something with her hands: a gesture name, or a number to show on her fingers
       const Hd = window.Hands; if (!Hd) return;
       const d = typeof st.hands === "number" ? Hd.count(st.hands) : Hd.gesture(st.hands);
@@ -201,7 +202,7 @@
       const out = await runTool(String(st.tool), st.input || {});
       const text = Array.isArray(out) ? "(done)" : String(out);
       if (ctx.fromTool) { ctx.theirPart.push(`You just used ${st.tool}: ${text.slice(0, 400)}. Tell him.`); return text; }
-      await tellResult(text.replace(/^FAILED:\s*/, ""), `(system: you're performing a trick. You just used ${String(st.tool).replace(/_/g, " ")} and got: ${text.slice(0, 500)} Tell him the result in character, one or two sentences.)`, "trick");
+      await tellResult(window.Talk?.aloudOk?.(st.tool) ? Talk.aloud(text.replace(/^FAILED:\s*/, "")) : text.replace(/^FAILED:\s*/, ""), `(system: you're performing a trick. You just used ${String(st.tool).replace(/_/g, " ")} and got: ${text.slice(0, 500)} Tell him the result in character, one or two sentences.)`, "trick");
       return text;
     }
     if (st.part || st.drive) {

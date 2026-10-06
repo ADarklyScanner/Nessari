@@ -2,6 +2,28 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-06 · v0.67 · She says results in her own words, more ways to say "close all apps", and a check-up that notices a slow brain
+From your check-up after v0.66. Two things she said to you were written for her brain, not for you, and the brain's speed had dropped.
+
+**Results in her own words**
+- You said "Go dark" and she answered "Your screen is dark now (pure black). You can still see, hear and talk…". After a staring contest she said "she blinked first after 29.1 seconds. He wins (she's furious)."
+- What her tools report is worded for her brain: "you" is her, "he" is you. When there's no brain in between (she did it herself, or the phone is warm), that report was read out word for word.
+- Now it's turned round first: "My screen is dark now. A touch, picking me up, or "screen on" brings my face back." and "I blinked first after 29.1 seconds. You win (I'm furious)." The go-dark line is also shorter.
+- It covers her screen, hands, games, eyes, hearing tests, humming back, rooms, faces and things she learns, tags, reading text, and her body: 51 of her real report lines checked one by one. It is not used on anything that carries your words (notes, where things are, what she read), so those can't be changed by it, and nothing inside quotes is touched.
+
+**More ways to say it**
+- "Shut off all apps" took ten seconds because it went to Claude: it wasn't one of the ways of saying "close all apps" she knew. Neither was "Clean up the phone and get rid of all the stuff you don't need". Both are now done at once, with no brain, along with "close your apps", "turn off all the apps", "end all apps" and "get rid of the stuff you don't need".
+- When the same sentence arrives twice in one go (you said it again because nothing happened), it's taken once.
+
+**The check-up and her brain's speed**
+- Your check-up showed her brain reading 20 and writing 3 tokens a second. Four hours earlier it was 38 and 9. I don't know why yet. It was measured seconds after two restarts in a row, with the battery at 36°C against 31°C before, and either of those can do it. Nothing I changed in v0.66 should slow it, but that's the other thing that's different, so it isn't ruled out.
+- The check-up now compares with her usual speed and says so when it's well under, with the likely reasons. It also times her reading on a fresh question every run, so running it again really measures again. **Run `robot-doctor` once she's been sitting for a few minutes and send me the speed line if it's still low.**
+- "Free memory is low → robot-dedicate turns off apps" was no use after `robot-dedicate` had been run. It now says what's true: about 1.1 to 1.4 GB is what this phone has left with her 2 GB brain loaded.
+
+**Working on your phone as of this check-up:** `robot-dedicate` finished, her controls are connected on the fixed port, her app is 1.2, and "Shut off all apps" did close them.
+
+**Not run on the phone.** The wording was tested on her real page ("go dark", "screen on", a staring contest played to the end) and the new phrases against a stand-in for the phone's controls; the check-up against the real brain program with a stand-in model.
+
 ## 2026-10-06 · v0.66.1 · The check-up always shows her brain's speed
 Your second `robot-doctor`, a few minutes after the first, had no "speed" line.
 - The check-up asks her brain a fixed test question. Asked again soon after, the question is still in the brain's memory, so there's nothing to read and no reading speed to time. The line was left out.

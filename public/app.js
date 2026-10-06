@@ -1964,7 +1964,10 @@ async function ask(userText, opts = {}) {
       transcriptLine("act", `${intent.tool} ${JSON.stringify(intent.input)} → ${out.slice(0, 160)}`);
       const onlineAnswers = online && order.some(b => have[b]), warm = window.Power && Power.base >= 2;
       if (Extras.intentKind(intent.tool) === "do" || !onlineAnswers || warm) {
-        const plain = out.replace(/^FAILED:\s*/, "").trim() || (/^FAILED/.test(out) ? "That didn't work." : "Done.");
+        let plain = out.replace(/^FAILED:\s*/, "").trim() || (/^FAILED/.test(out) ? "That didn't work." : "Done.");
+        // What a tool reports is worded for her brain ("Your screen is dark now"). Said as it is, it's turned into her
+        // own words first ("My screen is dark now"), for the tools whose results are her own wording (talk.js).
+        if (window.Talk?.aloudOk?.(intent.tool)) plain = Talk.aloud(plain);
         reply = tidyTalk(window.Talk?.flavor ? Talk.flavor(personality, plain) : plain); brain = "none (did it herself)"; order = [];
       } else brainText += `\n(You just did this for him: ${intent.tool.replace(/_/g, " ")}. Result: ${out.slice(0, 700)}. Tell him the result in your own words, briefly.)`;
     }

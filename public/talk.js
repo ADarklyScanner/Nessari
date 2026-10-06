@@ -130,6 +130,60 @@ ${ex}`;
   // ("Can I call you later?") and her move in a game ("Your move.") are not tails.)
   const TAIL = /^(?:(?:(?:so|and|or|now|okay|anyway),? )?(?:do you |would you |you )?(?:want|need|like) (?:me to|anything|something|more|another|some|to (?:hear|know|see))\b[^.!?]*\?|(?:is there )?(?:anything|something) else\b[^.!?]*\?|is there anything\b[^.!?]*\?|(?:how|what)(?: else)? can i (?:help|do)\b[^.!?]*\?|what else\?|what(?:'s| is) next\??|what (?:now|next)\?|what did you have in mind[^.!?]*\?|(?:just )?say the word[.!]?|(?:just )?let me know if\b[^.!?]*[.!?]?|give me something to work with[^.!?]*[.!?]?|(?:ready|up) for (?:more|another)[^.!?]*\?)["')\]]*$/i;
   T.isTail = s => TAIL.test(String(s || "").trim());
+  /* ============================== a result, in her own words ============================== */
+  // What her tools report is written to her brain: "Your screen is dark now", "she blinked first. He wins". When a
+  // result is said as it is (no brain to put it in her words), that is what he heard, word for word. This turns it
+  // round: "you" and "she" are her (I, me, my), "he" is him (you, your), and the verbs are made to agree.
+  // Only the first line is touched (after it comes content: text she read, a list) and nothing inside quotes. A
+  // result that is already in her voice (it says I, me or my) keeps its "you": there it means him.
+  // It is used only for tools whose results are her own wording (T.aloudOk), never for ones that carry his words.
+  const ALOUD_OK = new Set(["screen", "hands", "count_fingers", "play_game", "eye_mode", "mirror_mode", "face_effect", "calibrate_ears",
+    "hum_back", "listen_pitch", "see_people", "name_room", "learn_thing", "learn_gesture", "remember_face", "remember_place", "where_am_i",
+    "name_tag", "forget_tag", "read_text", "drive", "use_part", "hearing_test"]);
+  T.aloudOk = tool => ALOUD_OK.has(String(tool || ""));
+  // words after which "you" is the one something is done to ("close to you", "picking you up", "tell you")
+  const TO_HER = /^(?:to|of|at|for|with|by|from|near|about|behind|beside|towards?|around|over|under|into|onto|like|than|before|after|without|against|tell|tells|told|ask|asks|asked|give|gives|gave|show|shows|showed|let|lets|help|helps|see|sees|saw|hear|hears|heard|make|makes|made|face|pet|poke|tickle|touch|hold|stand|lift|move|wake|find|reach|pick|put|set|turn|bring|brings|take|takes|call|calls|\w+ing|\w+ed)$/i;
+  const DOES = /^(?:can|can't|cannot|could|couldn't|have|haven't|had|hadn't|do|don't|did|didn't|will|won't|would|should|might|may|must|see|saw|know|knew|only|already|just|still|also|now|never)$/i;
+  const NOT_VERB = /^(?:always|sometimes|perhaps|thus|across|less|unless|yes|this|its|his|plus|is|was|has|does|as|us)$/i;
+  const plainVerb = v => NOT_VERB.test(v) || !/s$/i.test(v) || /(?:ss|us|is)$/i.test(v) ? v
+    : /ies$/i.test(v) ? v.slice(0, -3) + "y" : /(?:ss|sh|ch|x|z|o)es$/i.test(v) ? v.slice(0, -2) : v.slice(0, -1);
+  const cap = (like, word) => /^[A-Z]/.test(like) && word !== "I" && !/^I'/.test(word) ? word[0].toUpperCase() + word.slice(1) : word;
+  const BE = { is: ["am", "are"], "isn't": ["am not", "aren't"], was: ["was", "were"], "wasn't": ["wasn't", "weren't"], has: ["have", "have"], "hasn't": ["haven't", "haven't"], does: ["do", "do"], "doesn't": ["don't", "don't"] };
+  function turnRound(t, mine) {
+    const re = /\b(you're|you've|you'll|you'd|you (?:are|were)|yourself|yours|your|you|he's|she's|(?:he|she) (?:isn't|wasn't|hasn't|doesn't|is|was|has|does)|(?:he|she) [a-z']+|himself|herself|him|his|her|he|she)\b/gi;
+    return t.replace(re, (m, _g, at) => {
+      const low = m.toLowerCase(), before = t.slice(0, at), after = t.slice(at + m.length);
+      const prev = (before.match(/([A-Za-z']+)[^A-Za-z']*$/) || [])[1] || "", next = (after.match(/^\s+([A-Za-z']+)/) || [])[1] || "";
+      const starts = !before.trim() || /[.!?:;(]\s*$/.test(before);
+      // --- "you": her, unless this is already her talking ---
+      if (/^you/.test(low)) {
+        if (mine) return m;
+        if (low === "you're") return "I'm"; if (low === "you've") return "I've"; if (low === "you'll") return "I'll"; if (low === "you'd") return "I'd";
+        if (low === "you are") return "I am"; if (low === "you were") return "I was";
+        if (low === "yourself") return cap(m, "myself"); if (low === "yours") return cap(m, "mine"); if (low === "your") return cap(m, "my");
+        return starts || DOES.test(next) || !TO_HER.test(prev) ? "I" : "me";
+      }
+      // --- "he": him ---
+      if (low === "he's") return cap(m, "you're"); if (low === "himself") return cap(m, "yourself");
+      if (low === "him") return cap(m, "you"); if (low === "his") return cap(m, "your"); if (low === "he") return cap(m, "you");
+      // --- "she": her ---
+      if (low === "she's") return "I'm"; if (low === "herself") return cap(m, "myself"); if (low === "she") return "I";
+      if (low === "her") return cap(m, next && !/^(?:level|up|down|back|over|out|off|to|for|and|or|at|in|on|a|the)$/i.test(next) && !/^\s*[.,!?;:)]/.test(after) ? "my" : "me");
+      // --- "he wins", "she is": the verb has to agree ---
+      const [who, verb] = m.split(/\s+/), him = who.toLowerCase() === "he";
+      const v = BE[verb.toLowerCase()] ? BE[verb.toLowerCase()][him ? 1 : 0] : plainVerb(verb);
+      return (him ? cap(who, "you") : "I") + " " + v;
+    });
+  }
+  T.aloud = raw => {
+    const all = String(raw == null ? "" : raw), nl = all.indexOf("\n");
+    const first = nl >= 0 ? all.slice(0, nl) : all, rest = nl >= 0 ? all.slice(nl) : "";
+    const parts = first.split(/("[^"]*"|“[^”]*”|(?<![A-Za-z])'[^']{2,}'(?![A-Za-z]))/);     // (odd ones are quoted: left alone)
+    const mine = /(?:^|[^A-Za-z'])(?:I|I'm|I'll|I've|I'd|my|me|mine|myself)(?![A-Za-z'])/.test(parts.filter((_, i) => i % 2 === 0).join(" ").replace(/\b(?:tell|told|ask|asked|give|show|let) me\b/gi, ""));
+    // ("Ask him to hold it still" is her being told what to say: she just says it)
+    return parts.map((p, i) => i % 2 ? p : turnRound(p.replace(/\bask him to (\w)/gi, (_, c) => c.toUpperCase()), mine)).join("").replace(/^[a-z]/, c => c.toUpperCase()) + rest;
+  };
+
   // Takes the robot noises and the customer-service sentences out of a reply. Whole sentences only, so it gives the
   // same result on a reply that is still arriving as on the finished one.
   T.tidy = text => {

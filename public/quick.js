@@ -478,9 +478,13 @@
   // to Android (phone.js), so no brain, no internet and no tapping. Only ever from something he said.
   const SWITCH = "(?:the |my )?(wi-?fi|wi fi|bluetooth|mobile data|cellular data|data|airplane mode|flight mode|location|gps|dark mode|dark theme|night mode|do not disturb|dnd|battery saver|power saving(?: mode)?|auto[- ]?rotate|auto rotation|screen rotation|rotation)";
   async function phoneDirect(low) {
-    const s = low.replace(/[.!?]+$/, "").replace(/^(?:(?:please|can you|could you|would you|just|go ahead and)[, ]+)+/, "").replace(/[, ]+(?:please|for me|now)$/g, "").trim();
+    const s = low.replace(/[.!?]+$/, "").replace(/^(.{8,}?)[.!?]+\s+\1$/, "$1")                 // (said twice because nothing happened the first time: once is enough)
+      .replace(/^(?:(?:please|can you|could you|would you|just|go ahead and)[, ]+)+/, "").replace(/[, ]+(?:please|for me|now)$/g, "").trim();
     let body = null, m;
-    if (/^(?:close|kill|clear|shut down|stop|quit)(?: out| down)? (?:(?:all|every|the|my|of|other|unused|open|running|background)\s+)*(?:apps?|recents|recent apps)(?: (?:(?:that are|that's|running|open|left) )*in the background)?$/.test(s) || /^close everything(?: in the background)?$/.test(s) || /^free (?:up )?(?:some |more )?(?:ram|memory|space in memory)$/.test(s) || /^clean up (?:the |my )?(?:phone|background|memory)$/.test(s)) body = { do: "close_apps" };
+    // (He said "Shut off all apps" and "Clean up the phone and get rid of all the stuff you don't need": neither was
+    // one of the ways of saying it she knew, so both went the long way round through a brain.)
+    if (/^(?:close|kill|clear|shut(?: down| off)?|turn off|stop|quit|end|exit)(?: out| down)? (?:(?:all|every|the|my|your|of|other|unused|open|running|background)\s+)*(?:apps?|recents|recent apps)(?: (?:(?:that are|that's|running|open|left) )*in the background)?$/.test(s) || /^(?:close|shut(?: down| off)?|kill) everything(?: in the background)?$/.test(s) || /^free (?:up )?(?:some |more )?(?:ram|memory|space in memory)$/.test(s)
+      || /^clean (?:up )?(?:the |my |your |this )?(?:phone|background|memory)(?: up)?(?: and (?:get rid of|close|clear|kill|shut)\b.{0,60})?$/.test(s) || /^get rid of (?:all )?(?:of )?(?:the |that )?(?:stuff|apps?|things|junk|crap) (?:(?:that )?(?:you|we|i) don'?t need|in the background|that'?s open)$/.test(s)) body = { do: "close_apps" };
     else if (/^(?:turn|switch) (?:off )?(?:the |all the )?(?:bloat(?:ware)?|junk apps?)(?: back)?(?: off)?(?: again)?$/.test(s) || /^(?:debloat|trim) (?:the |my )?phone(?: again)?$/.test(s)) body = { do: "trim" };
     else if ((m = s.match(new RegExp("^(?:turn|switch|put) (on|off) " + SWITCH + "$")))) body = { do: "set", what: m[2], to: m[1] };
     else if ((m = s.match(new RegExp("^(?:turn|switch|put) " + SWITCH + " (on|off)$")))) body = { do: "set", what: m[1], to: m[2] };

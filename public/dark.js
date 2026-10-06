@@ -41,7 +41,7 @@
     window.NessariNative?.brightness(0.01);                    // in her own app: the backlight right down as well
     window.Face?.pause?.(true);                               // no point drawing a face nobody can see
     try { logEvent("auto", { detail: "went dark (" + why + "); still seeing, hearing and talking" }); } catch {}
-    return "Your screen is dark now (pure black). You can still see, hear and talk. A touch, picking you up, or \"screen on\" brings your face back.";
+    return "Your screen is dark now. A touch, picking you up, or \"screen on\" brings your face back.";   // (short: with no brain in between, this is what she says, as \"My screen is dark now…\")
   };
   D.wake = (why = "asked") => {
     if (!D.on) return "Your face is already showing.";
