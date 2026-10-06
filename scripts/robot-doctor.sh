@@ -180,8 +180,12 @@ if echo "$DK" | grep -q '"configured":true'; then
   curl -s -m 5 http://127.0.0.1:3000/api/darkly/books 2>/dev/null | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{const r=JSON.parse(d),now=Date.now(),age=t=>!t?"never":(m=>m<90?m+"m":m<2880?Math.round(m/60)+"h":Math.round(m/1440)+"d")(Math.round((now-t)/60000)),mb=b=>b>1048576?(b/1048576).toFixed(1)+" MB":Math.max(0,Math.round(b/1024))+" KB";if(r.error)return console.log("  her books: "+r.error);console.log("  her books: "+(r.on?"":"switched off; ")+(r.syncedAt?"brought up to date "+age(r.syncedAt)+" ago":"nothing copied yet")+"; "+r.files+" files, "+mb(r.bytes)+(r.lastError?"; last try failed: "+r.lastError:""));console.log("    "+Object.entries(r.sheets||{}).map(([k,v])=>k+" "+age(v.at)+(v.error?" (failed: "+v.error.slice(0,60)+")":"")).join(", "));const h=Object.entries(r.history||{}).filter(([k,v])=>v.at||v.skipped);if(h.length||r.historyError)console.log("    history: "+h.map(([k,v])=>k.replace("history-","")+" "+mb(v.bytes)+(v.of&&v.bytes<v.of?" of "+mb(v.of):"")+(v.skipped?" (skipped: "+v.skipped+")":"")).join(", ")+(r.historyError?" (failed: "+r.historyError.slice(0,80)+")":""));}catch{}})' 2>/dev/null
 else echo "  (Darkly Agent not linked; optional. Settings > Phone > Darkly Agent)"; fi
 echo "-- Heat --"
-BT=$(termux-battery-status 2>/dev/null | grep -o '"temperature": *[0-9.]*' | grep -o '[0-9.]*$')
-[ -n "$BT" ] && echo "  battery temperature: ${BT}°C (she eases off at 39, more at 42 and 45)"
+BATT=$(termux-battery-status 2>/dev/null)
+BT=$(echo "$BATT" | grep -o '"temperature": *[0-9.]*' | grep -o '[0-9.]*$')
+# On the charger or not: the phone's power saving only bites off the charger, so her brain's speed depends on it.
+PLUG=$(echo "$BATT" | grep -o '"plugged": *"[A-Z_]*"' | grep -o '[A-Z_]*"$' | tr -d '"'); PCT=$(echo "$BATT" | grep -o '"percentage": *[0-9]*' | grep -o '[0-9]*$')
+case "$PLUG" in UNPLUGGED) ONCHG="off the charger";; "") ONCHG="";; *) ONCHG="on the charger";; esac
+[ -n "$BT" ] && echo "  battery temperature: ${BT}°C (she eases off at 39, more at 42 and 45)${ONCHG:+; $ONCHG}${PCT:+, at $PCT%}"
 HZ=$(getconf CLK_TCK 2>/dev/null || echo 100)
 jiff() { [ -n "$1" ] && awk '{print $14+$15}' "/proc/$1/stat" 2>/dev/null; }
 PB=$(pgrep -f "llama-server .*--port 8080" | head -1); PW=$(pgrep -f "whisper-server .*--port 8081" | head -1); PS=$(pgrep -f "node $DIR/server.js" | head -1)

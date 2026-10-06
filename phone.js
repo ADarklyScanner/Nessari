@@ -232,9 +232,10 @@ async function powerSavingOff() {
   return st.cap.lowest != null && st.cap.lowest < 90 ? `Battery saver is off. The processor is still held to ${st.cap.lowest} percent, and that part is heat.` : `Battery saver is off${st.cap.lowest != null ? ", and the processor is back to full speed" : ""}.`;
 }
 // ---- power saving that comes on by itself ----
-// On 6 October something switched the phone's power saving on between two and six in the morning. Her own log shows
-// it wasn't her, and nobody noticed for hours: her brain was just slow. So on a phone that is hers (robot-dedicate
-// has been run; her server asks) she looks every ten minutes. If it has come on and he didn't ask for it, she notes
+// The phone's power saving had been switched on for a long time without anyone noticing: it doesn't bite while the
+// phone is charging, which is nearly always, so her brain was fast on the charger and at half speed off it, and it
+// took a morning to find out why. So on a phone that is hers (robot-dedicate has been run; her server asks) she
+// looks every ten minutes. If it has come on and he didn't ask for it, she notes
 // when and switches it off. If that doesn't work she leaves it for six hours rather than open Settings all day.
 let saverWanted = false, watchQuietUntil = 0, lastReach = 0;
 export async function powerWatch() {

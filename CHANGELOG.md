@@ -2,13 +2,21 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-06 · v0.71.1 · Power saving had been on all along
+You said it's probably been on the whole time, and you didn't notice because she's usually charging.
+- That fits everything, better than what I wrote. As far as I know Android holds power saving back while the phone is charging, so with it switched on she was fast on the charger and capped off it. I haven't seen that on your phone: the check-ups so far didn't say whether she was plugged in. Last night's fast check-up and this morning's slow ones would be the same phone, on and off the charger. One of the slow ones was after I told you to take her off it.
+- So nothing "came on" this morning, and nothing in her changed her speed. I said it came on between 2:13 and 6:05; that was wrong, and I've marked it so below.
+- It's off now, so she's the same speed either way. Her ten-minute look keeps it that way.
+- The check-up and `robot-speed` now say whether she's on the charger, since a speed measured off it and one measured on it weren't the same thing.
+- Not run on the phone.
+
 ## 2026-10-06 · v0.71 · She checks the phone before saying a switch is off
 You told her "turn off battery saver". She said "Battery saver is off." You looked: it was still on. You switched it off by hand and the check-up went from reading 22 and writing 3 to reading 33 and writing 6, with every core back at 100%.
 
 **So it was power saving**
 - That's the cap from v0.70 confirmed: with Power saving off, all three groups of cores read 100%.
 - The phone's own settings show why it hit her so hard: the option "Limit CPU speed to 70%" is switched on inside Power saving. You can untick it there (Settings, Battery, Power saving), so that if Power saving ever comes on again it doesn't touch the processor.
-- Her log of what she did on the phone shows it wasn't her who switched it on: her only power action all day is the one at 9:35 that did nothing. It came on some time between 2:13 and 6:05 this morning. I don't know what did it.
+- Her log of what she did on the phone shows it wasn't her who switched it on: her only power action all day is the one at 9:35 that did nothing. (I first wrote here that it came on between 2:13 and 6:05 this morning. That was a guess from two check-ups and it was wrong: see v0.71.1.)
 
 **Why she said "off" when it wasn't**
 - The command she used did nothing, and she never looked afterwards. She said what she had asked for, not what the phone did. As far as I know Android ignores that command while the phone is on the charger, which is where she lives.

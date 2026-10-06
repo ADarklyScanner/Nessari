@@ -26,6 +26,7 @@ NEW=(); mkdir -p "$D/brain-saves"
 printf '%s' "$HELP" | grep -q -- "--slot-save-path" && NEW+=(--slot-save-path "$D/brain-saves/")
 printf '%s' "$HELP" | grep -q -- "--cache-ram" && NEW+=(--cache-ram 0)
 temp() { termux-battery-status 2>/dev/null | grep -o '"temperature": *[0-9.]*' | grep -o '[0-9.]*$'; }
+plugged() { case "$(termux-battery-status 2>/dev/null | grep -o '"plugged": *"[A-Z_]*"' | grep -o '[A-Z_]*"$' | tr -d '"')" in UNPLUGGED) echo "off the charger";; "") ;; *) echo "on the charger";; esac; }
 # how fast the phone lets its fastest cores run right now, as a percent of their top speed ("" if it can't be read)
 caps() {
   local q='for p in /sys/devices/system/cpu/cpufreq/policy*; do echo "$(cat $p/scaling_max_freq) $(cat $p/cpuinfo_max_freq)"; done 2>/dev/null' out
@@ -43,6 +44,7 @@ clearly() { node -e "process.exit(+process.argv[1] > +process.argv[2] * 1.2 ? 0 
 
 echo "== What is slowing her brain? $(basename "$MODEL"), $T threads. About four minutes. =="
 echo "Leave Termux on the screen until it says it's finished."
+P=$(plugged); [ -n "$P" ] && echo "She is $P. (The phone's power saving only bites off the charger, so compare runs made the same way.)"
 SAVER=""; [ -n "$PCTL" ] && SAVER=$(adb -s "$PCTL" shell settings get global low_power 2>/dev/null | tr -d '\r ')
 [ "$SAVER" = 1 ] && echo "NOTE: the phone's battery saver is ON. It slows the processor on purpose, so every run below is slowed by it. Tell her \"turn off battery saver\" and run this again to see her real speed."
 [ -n "$USUAL_R" ] && echo "In normal use just now, her server measured: reads $USUAL_R, writes ${USUAL_W:-?} tokens a second."
