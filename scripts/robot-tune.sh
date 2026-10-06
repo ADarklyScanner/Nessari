@@ -27,6 +27,7 @@ BEST_T=4; BEST_TB=4; BEST_R=0; BEST_W=0; BASE_R=0; BASE_W=0; RESULTS=""; USED=""
 for T in $LIST; do
   RW=$(time_brain "$LLAMA" "$MODEL" "$T" "")
   [ -z "$USED" ] && USED="$(cores_now)"            # read during the test, while her page (not Termux) is on the screen
+  [ -z "$GROUP_USED" ] && GROUP_USED="$(cat /proc/self/cpuset 2>/dev/null)"
   R=${RW% *}; W=${RW#* }
   if [ "$RW" = "0 0" ]; then echo "  $T threads: that run didn't finish (skipped)"; sleep 3; continue; fi
   echo "  $T threads: reads $R, writes $W tokens a second"
@@ -44,6 +45,16 @@ PICK=$(node -e 'const r=process.argv[1].trim().split(/\s+/).filter(Boolean).map(
 [ -n "$PICK" ] && read -r BEST_T BEST_TB BEST_R BEST_W <<< "$PICK"
 
 echo "Cores Android let the brain use during the test: $USED"
+# (for working out how to get her onto the fast cores: which of Android's groups she was in, what each group gets,
+# and what a program started through her phone controls would get)
+echo "Android's group for her during the test: ${GROUP_USED:-?}"
+PCTL=$(node "$DIR/adb-find.js" 2>/dev/null)
+if [ -n "$PCTL" ]; then
+  echo "Android's groups and their cores: $(adb -s "$PCTL" shell 'for g in top-app foreground background system-background restricted; do c=$(cat /dev/cpuset/$g/cpus 2>/dev/null); [ -n "$c" ] && printf "%s %s; " "$g" "$c"; done' 2>/dev/null | tr -d '\r')"
+  echo "A program started through her phone controls gets: $(adb -s "$PCTL" shell 'echo "cores $(grep Cpus_allowed_list /proc/self/status | cut -f2), group $(cat /proc/self/cpuset)"' 2>/dev/null | tr -d '\r')"
+  [ "$(adb -s "$PCTL" shell settings get global low_power 2>/dev/null | tr -d '\r ')" = 1 ] && echo "NOTE: the phone's power saving is ON. Off the charger it caps the processor, and these numbers with it."
+fi
+echo "Battery: $(termux-battery-status 2>/dev/null | grep -o '"plugged": *"[A-Z_]*"\|"temperature": *[0-9.]*' | tr '\n' ' ')"
 if [ "$BEST_R" = 0 ]; then
   echo "No test finished, so nothing was changed."
 else

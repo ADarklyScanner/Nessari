@@ -2,6 +2,22 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-06 · v0.72 · Getting her brain back to its best: measuring the right thing first
+You asked what we do to get back to the much higher numbers. Her best on record is reads 48, writes 11. Two things stand between her and that, and they are not the same size.
+
+**The small one: her thread setting was chosen on a capped phone**
+- `robot-tune` picked 2 threads, some time ago. If power saving was on and she was off the charger when it ran, it tuned her for a phone running at 70%. With power saving off, run it again: it may pick more.
+
+**The big one: Android keeps her brain off the fast cores when her page is on the screen**
+- Android gives the fast cores to whatever is on the screen. In real use that's her face, and her brain, which runs in Termux, is in the background. Her server's own note says it then gets the four slow cores only. On 2 October that measured as a third of her speed.
+- The check-up has been measuring with Termux on the screen, which is her best case, and then counting that as her speed. It no longer does. It now shows both: the speed measured just now with Termux in front, and the speed her server measures in real use.
+- What I don't know yet is which of Android's groups her brain lands in, what cores each group gets on your phone, and what a program started through her phone controls would get. Those three facts decide the fix: either her brain can be moved to where Android leaves it alone, or it has to run inside her own app, which is on the screen.
+- `robot-tune` and the check-up now print all three.
+
+**Not run on the phone.** The new lines were checked here for what they print; what they say about your phone is the point of running them.
+
+**After `robot-update`:** with her on the charger and power saving off, run `robot-tune` and do what it says (switch to her page). Send me everything it prints.
+
 ## 2026-10-06 · v0.71.1 · Power saving had been on all along
 You said it's probably been on the whole time, and you didn't notice because she's usually charging.
 - That fits everything, better than what I wrote. As far as I know Android holds power saving back while the phone is charging, so with it switched on she was fast on the charger and capped off it. I haven't seen that on your phone: the check-ups so far didn't say whether she was plugged in. Last night's fast check-up and this morning's slow ones would be the same phone, on and off the charger. One of the slow ones was after I told you to take her off it.

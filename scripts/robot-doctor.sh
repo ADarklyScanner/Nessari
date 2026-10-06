@@ -64,9 +64,12 @@ if [ "$BH" = 200 ]; then
     elif [ -f "$DIR/data/.brain-plain" ]; then echo "   saved readings: switched off by robot-speed, which found her brain slower with them on this phone (robot-speed --undo turns them back on)"
     else echo "   saved readings: not on yet. Restart her once (robot-stop; robot). If it still says this, this brain program is too old to keep them."; fi
     if [ "${RS:-0}" -gt 0 ]; then
-      echo "   speed: reads $RS and writes $WS tokens a second (a token is about three quarters of a word$WHEN)"
+      echo "   speed, measured just now with Termux on the screen: reads $RS and writes $WS tokens a second (a token is about three quarters of a word$WHEN)"
+      # That is her best case: Android gives whatever is on the screen the fast cores. In real use her page is on the
+      # screen and her brain is in the background. Her server measures that itself, on her own answers.
+      [ "${UR:-0}" -gt 0 ] && [ -z "$WHEN" ] && echo "   speed in real use (her page on the screen), as her server last measured it: reads $UR and writes ${UW:-?}"
       if [ -z "$WHEN" ] && { [ "${UR:-0}" -gt 0 ] && [ $((RS * 10)) -lt $((UR * 7)) ] || [ "${UW:-0}" -gt 0 ] && [ $((${WS:-0} * 10)) -lt $((UW * 7)) ]; }; then
-        warn "That's slower than her usual (reads ${UR:-?}, writes ${UW:-?})" "The usual reasons: she was started less than a minute ago, the phone is warm (see Heat below), or something else is using the processor. If it stays slow, run robot-speed: it times her brain several ways in four minutes and says which it is."
+        warn "Even with Termux on the screen that's slower than her real-use speed (reads ${UR:-?}, writes ${UW:-?})" "The usual reasons: she was started less than a minute ago, the phone is warm (see Heat below), or something else is using the processor. If it stays slow, run robot-speed: it times her brain several ways in four minutes and says which it is."
       fi
       if [ -f "$DIR/data/.brain-threads" ]; then echo "   threads (set by robot-tune): $(cut -d' ' -f1 "$DIR/data/.brain-threads") to write, $(cut -d' ' -f2 "$DIR/data/.brain-threads") to read"
       elif [ "$RS" -lt 20 ]; then warn "It reads slowly, so there's a pause before each offline answer" "Run robot-tune once (about 3 minutes): it finds the fastest setting for this phone. She already sends the brain less to read when it's slow."; fi
@@ -238,7 +241,17 @@ if [ -n "$PB" ]; then
     else echo "  her brain may use cores: $MAY"; fi
   fi
 fi
+# Android sorts every program into a group and gives each group a set of cores. Which group her brain is in, what
+# each group gets, and what a program started through her phone controls would get: this is what decides her speed.
+MYGROUP=$([ -n "$PB" ] && cat "/proc/$PB/cpuset" 2>/dev/null)
+GQ='for g in top-app foreground background system-background restricted; do c=$(cat /dev/cpuset/$g/cpus 2>/dev/null); [ -n "$c" ] && printf "%s %s; " "$g" "$c"; done'
+GROUPS_=$(sh -c "$GQ" 2>/dev/null); [ -z "$GROUPS_" ] && [ -n "$PCTL" ] && GROUPS_=$(adb -s "$PCTL" shell "$GQ" 2>/dev/null | tr -d '\r')
+[ -n "$GROUPS_" ] && echo "  Android's groups and the cores each gets: $GROUPS_"
+[ "$MYGROUP" = / ] && MYGROUP="/none (all cores)"
+[ -n "$MYGROUP" ] && echo "  her brain is in the \"${MYGROUP#/}\" group right now (Termux is on the screen)$([ -s "$DIR/data/.brain-cores" ] && echo "; with her page on the screen: cores $(cut -d' ' -f1 "$DIR/data/.brain-cores"), group \"$(cut -d' ' -f5 "$DIR/data/.brain-cores" | sed 's|^/||')\"")"
 if [ -n "$PCTL" ]; then
+  VIA=$(adb -s "$PCTL" shell 'echo "cores $(grep Cpus_allowed_list /proc/self/status | cut -f2), group $(cat /proc/self/cpuset)"' 2>/dev/null | tr -d '\r')
+  [ -n "$VIA" ] && echo "  a program started through her phone controls gets: $VIA"
   # every power, heat and speed setting the phone keeps, as it is now (for working out what changed)
   PWR=$(for ns in global system secure; do adb -s "$PCTL" shell settings list $ns 2>/dev/null | tr -d '\r' | grep -i -E 'low_power|power|psm_|pms_|saving|perf|thermal|heat|speed|cpu_|processing|restrict|adaptive_battery|protect_battery|game_' | grep -v -i 'key\|token\|account\|password\|=$' | sed "s/^/$ns:/"; done | head -40 | tr '\n' ' ')
   [ -n "$PWR" ] && echo "  the phone's power settings: $PWR"

@@ -257,14 +257,15 @@ function brainCores() {
   const fast = freq.map((f, i) => (f > slowest * 1.2 ? i : -1)).filter(i => i >= 0);
   const set = new Set();
   for (const part of allowed.split(",")) { const [a, b] = part.split("-").map(Number); if (Number.isFinite(a)) for (let i = a; i <= (Number.isFinite(b) ? b : a); i++) set.add(i); }
-  return { allowed, total: freq.length || os.cpus().length, fast: fast.length, fastAllowed: fast.filter(i => set.has(i)).length, fastList: fast.join(",") };
+  let group = ""; try { group = fs.readFileSync("/proc/self/cpuset", "utf8").trim(); } catch {}       // (Android's name for the set of cores it has her in: /top-app, /foreground, /background ...)
+  return { allowed, group, total: freq.length || os.cpus().length, fast: fast.length, fastAllowed: fast.filter(i => set.has(i)).length, fastList: fast.join(",") };
 }
 let coresOnScreen = null;
 function noteCores() {
   const c = brainCores(); if (!c.allowed) return coresOnScreen;
-  if (!coresOnScreen || coresOnScreen.allowed !== c.allowed) {
-    log({ kind: "brain", detail: `with her page on the screen, Android lets her brain use cores ${c.allowed}: ${c.fastAllowed} of this phone's ${c.fast} fast cores (${c.fastList || "?"})` });
-    try { writeAtomic(path.join(DATA, ".brain-cores"), `${c.allowed} ${c.fastAllowed} ${c.fast} ${c.fastList}\n`); } catch {}
+  if (!coresOnScreen || coresOnScreen.allowed !== c.allowed || coresOnScreen.group !== c.group) {
+    log({ kind: "brain", detail: `with her page on the screen, Android lets her brain use cores ${c.allowed}: ${c.fastAllowed} of this phone's ${c.fast} fast cores (${c.fastList || "?"})${c.group ? `; Android has it in its "${c.group.replace(/^\//, "")}" group` : ""}` });
+    try { writeAtomic(path.join(DATA, ".brain-cores"), `${c.allowed} ${c.fastAllowed} ${c.fast} ${c.fastList} ${c.group}\n`); } catch {}
   }
   return (coresOnScreen = c);
 }
@@ -1038,7 +1039,9 @@ const server = http.createServer(async (req, res) => {
       const { r, error, notes } = await localChat(body, false, gone.signal);
       if (error) return send(res, 502, { error: "The offline brain refused: " + error });
       const j = await r.json().catch(() => ({}));
-      noteSpeed(j.timings);
+      // (The check-up's test is made with Termux on the screen, where Android gives the brain more cores than it gets
+      // with her page there. Counted in, it made her look faster than she is, and what she sends was sized to that.)
+      if (!body.test) noteSpeed(j.timings);
       if (notes && !body.test) keepNotes(notes);                // (robot-doctor's speed test isn't worth keeping)
       return send(res, 200, { text: j.choices?.[0]?.message?.content || "", timings: j.timings && { read: j.timings.prompt_n, readPerSec: j.timings.prompt_per_second, cached: j.timings.cache_n, wrote: j.timings.predicted_n, writePerSec: j.timings.predicted_per_second } });
     }
