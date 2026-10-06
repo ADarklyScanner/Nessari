@@ -2,6 +2,13 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-06 · v0.64.1 · One tap on Send sends
+You said hitting Send in chat closes the keyboard without sending, and you have to hit it again.
+- Pressing ➤ took the focus out of the box before the tap had finished. That put the keyboard away and, in the same instant, brought back everything that hides while you type, which moved the button out from under your finger. The tap ended on nothing. Shown here with a real touch in a phone-sized browser: a tap on the lower part of the button closed the keyboard and sent nothing.
+- Now the press leaves the focus alone, the message goes, and then the keyboard closes. And what comes back after typing waits a third of a second, so nothing moves mid-tap. Either change fixes it by itself; both are in.
+- The same for Send on the Chat page. Enter on the keyboard still sends and keeps the keyboard up, as before.
+- Tested with touch taps on the top, middle and bottom of the button, on her face and in light mode. Not on the phone.
+
 ## 2026-10-06 · v0.64 · robot-dedicate finishes, and she finds her own port
 Your run of `robot-dedicate` paired, connected, printed two "ok" lines and then "Lost the connection to her phone controls". The check-up after it said "Phone controls not set up". Both were mine.
 

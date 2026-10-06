@@ -2762,11 +2762,22 @@ Beat.every(300, () => {                                   // (on the page heartb
 
 // Typing to her right on her face: same as the Chat box (it shows up there too), but you keep looking at her.
 $("#faceForm").onsubmit = e => {
-  e.preventDefault(); const v = $("#faceBox").value.trim(); if (!v) return;
+  e.preventDefault(); const v = $("#faceBox").value.trim(), tapped = sendTapped; sendTapped = false; if (!v) return;
   $("#faceBox").value = ""; unlockExtras(); ask(v);
+  if (tapped) $("#faceBox").blur();          // sent with the button: the keyboard goes away, so her answer and its buttons have the screen
 };
-$("#faceBox").addEventListener("focus", () => { document.body.classList.add("typing"); window.Face?.poke?.(); });
-$("#faceBox").addEventListener("blur", () => document.body.classList.remove("typing"));
+// One tap on Send sends. Pressing the button used to take the focus out of the box before the tap had finished.
+// That put the keyboard away and, in the same instant, brought back everything that hides while he types, which
+// moved the button out from under his finger: the tap ended on nothing, and it took a second one to send.
+// Now the press leaves the focus where it is (the message goes first, then the keyboard), and what comes back
+// after typing waits a moment, so nothing moves in the middle of a tap.
+let sendTapped = false, typingOver = 0;
+for (const b of [$("#faceForm button"), $("#typeForm button:not([type=button])")]) {
+  b.addEventListener("mousedown", e => e.preventDefault());
+  b.addEventListener("click", e => { sendTapped = e.detail > 0; });     // (0 = Enter on the keyboard, which keeps the keyboard up)
+}
+$("#faceBox").addEventListener("focus", () => { clearTimeout(typingOver); document.body.classList.add("typing"); window.Face?.poke?.(); });
+$("#faceBox").addEventListener("blur", () => { clearTimeout(typingOver); typingOver = setTimeout(() => document.body.classList.remove("typing"), 350); });
 // The page asks Chrome to shrink it when the keyboard opens, so her whole face stays visible above the keys.
 // If a Chrome version lays the keyboard over the page instead, lift the face view above it ourselves.
 if (window.visualViewport) visualViewport.addEventListener("resize", () => {
@@ -2800,9 +2811,11 @@ $("#picClear").onclick = clearPicture;
 $("#typeBox").addEventListener("paste", e => { const f = [...(e.clipboardData?.files || [])].find(f => /^image\//.test(f.type)); if (f) { e.preventDefault(); attachPicture(f); } });
 $("#typeForm").onsubmit = e => {
   e.preventDefault(); const v = $("#typeBox").value.trim();
-  if (!v && !attached) return;
+  if (!v && !attached) { sendTapped = false; return; }
+  const tapped = sendTapped; sendTapped = false;
   $("#typeBox").value = ""; const image = attached; if (image) clearPicture();
   ask(v || "Look at this picture.", image ? { image } : {});
+  if (tapped) $("#typeBox").blur();          // (as it always did when sent with the button)
 };
 // what she's doing right now, shown in the Talk tab so a typed message never seems to vanish
 Beat.every(400, () => {                                   // (on the page heartbeat: see window.Beat)
