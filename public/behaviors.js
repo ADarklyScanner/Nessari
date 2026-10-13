@@ -104,22 +104,26 @@
   // now and then, between chews, under fifty percent (her straw's flow valve): the straw clipped onto the charging cable,
   // a sip or two, a little "ahh", away again. When she hits full, a slurp.
   let sipTimer = null;
+  function sipOnce(done) {                                  // the straw out, a sip or two, "ahh", away; done() after
+    P().chew(false); P().straw(true); did("charging:straw");
+    const sip = (n) => {
+      after(900, () => { P().sip(true); P().pupils(1.2, 2500); });
+      after(900 + rand(2200, 4500), () => {
+        P().sip(false); P().swallow();
+        if (n < 2 && chance(0.4)) return after(rand(900, 1800), () => sip(n + 1));
+        after(500, () => { P().puff(1); if (chance(0.5)) P().hold({ low: 0.35, mouth: 0.55 }, 900); });
+        after(1100, () => { P().straw(false); after(800, () => { if (battery?.charging && !fullDone) P().chew(true, chewRate()); }); done?.(); });
+      });
+    };
+    sip(1);
+  }
+  B.sipNow = () => sipOnce();
   function scheduleSip() {
     clearTimeout(sipTimer);
     sipTimer = after(rand(16000, 38000), () => {
       if (!battery?.charging || fullDone) return;
       if (busyFace() || battery.level >= 0.5) return scheduleSip();
-      P().chew(false); P().straw(true); did("charging:straw");
-      const sip = (n) => {
-        after(900, () => { P().sip(true); P().pupils(1.2, 2500); });
-        after(900 + rand(2200, 4500), () => {
-          P().sip(false); P().swallow();
-          if (n < 2 && chance(0.4)) return after(rand(900, 1800), () => sip(n + 1));
-          after(500, () => { P().puff(1); if (chance(0.5)) P().hold({ low: 0.35, mouth: 0.55 }, 900); });
-          after(1100, () => { P().straw(false); after(800, () => { if (battery?.charging && !fullDone) P().chew(true, chewRate()); }); scheduleSip(); });
-        });
-      };
-      sip(1);
+      sipOnce(scheduleSip);
     });
   }
   function scheduleSwallow() {

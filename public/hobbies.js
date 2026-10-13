@@ -685,6 +685,10 @@
         [/^balance azazel/, "azazel_balance", "Don't. Move."], [/^(?:read (?:the )?(?:cards|tarot) (?:to|for) azazel)/, "azazel_reading", "His cards."], [/^(?:redraw|draw) azazel'?s chalk/, "azazel_chalk", "Hold still. Not that you'd do anything else."],
         [/^(?:pay azazel|give azazel his (?:cut|pebbles))/, "azazel_pay", "His ten percent."], [/^sing to azazel/, "azazel_sing", ""], [/^glare at azazel/, "azazel_glare", ""]];
       for (const [re, act, line] of AZ_ASK) if (re.test(low)) { if (window.Stick?.on) Stick.idle(act); else return "He's down beside me when I'm in my figure."; return line || "Fine."; } }
+    if (/^(?:take a sip|have a sip|sip (?:some |your )?(?:power|battery|charge)|(?:show me|use) your (?:charging )?straw)/.test(low)) {
+      if (window.Stick?.on && Stick.look?.() === "stick") return "My straw's on my face screen. Switch me to my face and ask again.";
+      window.Behaviors?.sipNow?.(); const lv = window.Face?.prim?.state?.().level; return lv != null && lv >= 0.5 ? "The valve's shut over fifty percent. I'll just hold it." : "Don't mind if I do.";
+    }
     if (/^dust azazel|^clean azazel|^polish azazel/.test(low)) { if (window.Stick?.on) Stick.idle("azazel_polish"); H.onPastime("azazel_polish"); return "He's going to hate this."; }
     if ((m = low.match(/^(?:(?:can|could) i (?:get|order|have|buy)|i(?:'d| would) like|i want|i need|order|commission|sell me|make me) (?:a |an |one of your |your )?(?:custom |goetia(?:-style)? |goetic )?(sigil|seal)s?(?: made| drawn)?,? (?:for|to|that) (.+)$/))) return orderSigil(m[2], m[1] === "seal" || /goeti/.test(low));
     if (/^(?:(?:do|run|start|book)(?: a| the| an)? )?(?:overnight |all[- ]night )?ghost ?watch|^watch (?:for )?(?:the )?ghosts|^(?:do an? )?overnight ghost ?hunt/.test(low)) return watchStart();

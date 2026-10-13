@@ -3161,6 +3161,10 @@ let statusAt = 0;
 async function refreshStatus() {
   try {
     status = await api("/api/status" + (document.hidden ? "" : "?onscreen=1")); statusAt = Date.now(); fillPiper();
+    // Her server restarted (robot-update does that): the page she's running is the old code, so load the new one,
+    // once she isn't in the middle of saying something. Her app otherwise keeps the old page until it's reopened.
+    if (status.boot) { if (!window.serverBoot) window.serverBoot = status.boot;
+      else if (status.boot !== window.serverBoot && !talking && !window.Hobbies?.ghost?.on) { logEvent("boot", { detail: "server restarted with new code: reloading the page" }); setTimeout(() => location.reload(), 300); } }
     if (serverFails >= 2) { $("#said").textContent = "I'm back."; setFaceState("offline", false); logEvent("boot", { detail: "server came back" }); }
     serverFails = 0;
   } catch {

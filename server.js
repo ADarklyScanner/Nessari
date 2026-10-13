@@ -276,6 +276,7 @@ function noteCores() {
 // robot-tune is timing the brain and has it stopped on purpose (a leftover marker older than 15 minutes is ignored)
 const tuning = () => { try { return Date.now() - fs.statSync(path.join(DATA, ".tuning")).mtimeMs < 15 * 60000; } catch { return false; } };
 let brainStartedAt = 0;
+const BOOT_ID = Date.now().toString(36);                  // a new one each time the server starts (after robot-update, say): her page reloads to pick up new code
 function startBrain(why) {
   if (host.sweep()) { pgrepCache = { at: 0, ok: false }; brainStartedAt = 0; }       // her app has gone, and its brain with it: Termux takes over now, not in two minutes
   if (host.active()) return false;                        // her own app is running the brain (brainhost.js); Termux only when it isn't
@@ -916,7 +917,7 @@ const server = http.createServer(async (req, res) => {
       const gkeys = geminiKeys();
       return send(res, 200, { online, local, localState: lstate, localError: lastLocalError || undefined, localSpeed: speed.read ? { read: speed.read, write: speed.write } : undefined, localModel: brainModel() || undefined, brainWork: workSummary(), tuning: tuning() || undefined, cores: (url.searchParams.has("onscreen") ? noteCores() : coresOnScreen) || undefined, localRoom: Math.floor((budgets(localProps.n_ctx, 220).sys - 8) * 3.2), localChatRoom: Math.floor(budgets(localProps.n_ctx, 220).chat * 3.2), hearing, remote: !!config().remote, hasKey: keys.length > 0, keyCount: keys.length, keyInUse: keys.length ? Math.min(activeKey, keys.length - 1) + 1 : 0,
         geminiKeyCount: gkeys.length, geminiKeyInUse: gkeys.length ? Math.min(activeGemini, gkeys.length - 1) + 1 : 0, geminiModel: geminiModelCache,
-        model: config().claudeModel, piper: piperVoices(), time: new Date().toISOString() });
+        model: config().claudeModel, piper: piperVoices(), boot: BOOT_ID, time: new Date().toISOString() });
     }
 
     // ---- online brain #2: Gemini (OpenAI-style chat format) ----

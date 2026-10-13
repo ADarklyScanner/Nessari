@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v0.89 · Updates show up without reopening me
+- After robot-update, my page reloads itself within a few seconds, so new things appear without closing and reopening my app. (It waits if I'm in the middle of talking or a ghost watch.)
+- "Take a sip" or "show me your straw" gets my charging straw out any time on my face screen. The valve only lets power through under fifty percent.
+
 ## 2026-10-14 · v0.88 · Azazel on my face screen, my fans, my straw
 - Azazel is on my face screen now too: a hologram on a little projector below my chin, in my colours. You get every detail: the facets, the quartz vein lit like lightning, his third eye pulsing behind a crosshair, the squint, his heavy judging eyebrows (they react to my moods and lift on their own now and then), his felt and chalk, and his crown or red cloth. He has a readout of his contempt, and I glance down at him now and then. Poke him and he flares.
 - My cooling fans, low on the sides of my face: they idle, and spin up when I'm warm, thinking, talking, charging or worked up. They also whirr on their own every minute or so, blowing little streams of air.
