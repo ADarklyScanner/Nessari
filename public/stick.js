@@ -168,6 +168,38 @@
     coffee: { prop: "cup", ms: 150, calm: true, frames: [[0.5, { ra: 40, rf: -70 }], [1.6, { ra: 40, rf: -70, head: 6 }], [0.5, { ra: 120, rf: 120, head: -6 }], [0.9, { ra: 120, rf: 120, head: -8 }], [0.5, { ra: 40, rf: -70 }], [1.8, { ra: 40, rf: -70, head: 4 }], [0.5, { ra: 120, rf: 120, head: -6 }], [0.9, { ra: 120, rf: 120, head: -8 }], [0.5, { ra: 40, rf: -70 }], [1.2, { ra: 40, rf: -70 }], [0.3, {}]] },
     sneeze: { prop: "achoo", ms: 80, small: true, frames: [[0.6, { head: -14, la: 30, ra: 30, lean: -3 }], [0.14, { head: 22, lean: 8, hop: 0.25, mouth: 1 }], [0.4, { head: 10 }], [0.6, { ra: 120, rf: 120 }], [0.3, {}]] },
     hum: { prop: "notes", ms: 130, small: true, frames: [...rep(4, [0.6, { lean: 3, head: 5, la: 26 }], [0.6, { lean: -3, head: -5, ra: 26 }]), [0.3, {}]] },
+    // her makeup and her hair (hers alone): a hand mirror in one hand, the thing in the other. Hand to her mouth is
+    // ra 120 / rf 120 (as with her coffee), to her cheek or ear ra 122 / rf 112 (as when she tucks her hair), to the
+    // top of her head ra 150 / rf 70; the mirror is held up in front of her face with la 108 / lf 98, and things at her chest with 40 / -70 (as her cup).
+    lipstick: { only: "woman", prop: "lipstick", ms: 110, calm: true, frames: [[0.5, { la: 108, lf: 98, head: -3 }], [0.5, { la: 108, lf: 98, ra: 118, rf: 118, head: -4, mouth: 0.25 }],
+      ...rep(3, [0.35, { la: 108, lf: 98, ra: 121, rf: 112, head: -4, mouth: 0.25 }], [0.35, { la: 108, lf: 98, ra: 117, rf: 124, head: -4, mouth: 0.25 }]),
+      [0.4, { la: 108, lf: 98, ra: 40, rf: 30, mouth: 0 }], [0.5, { la: 108, lf: 98, ra: 40, rf: 30, mouth: 0.15, head: 4 }], [0.6, { la: 108, lf: 98, ra: 40, rf: 30, mouth: 0.4, headX: 0.6 }],
+      [0.35, { la: 60, lf: 20, ra: 120, rf: 120, mouth: 0.4 }], [0.4, { la: 40, ra: 150, rf: 10, mouth: 0.2, head: -4 }], [0.3, {}]] },                     // ...and blows a kiss
+    mascara: { only: "woman", prop: "mascara", ms: 110, calm: true, frames: [[0.5, { la: 108, lf: 98, head: -6 }],
+      ...rep(4, [0.3, { la: 108, lf: 98, ra: 128, rf: 132, head: -8, mouth: 0.55 }], [0.3, { la: 108, lf: 98, ra: 131, rf: 126, head: -8, mouth: 0.55 }]),   // mouth open, as everyone does
+      [0.6, { la: 108, lf: 98, ra: 40, rf: 30, head: -2, eyes: 0.15 }], ...rep(2, [0.12, { la: 108, lf: 98, ra: 40, rf: 30, eyes: 1 }], [0.18, { la: 108, lf: 98, ra: 40, rf: 30 }]), [0.3, {}]] },
+    blush: { only: "woman", prop: "brush", ms: 110, calm: true, frames: [[0.5, { la: 108, lf: 98, ra: 110, rf: 108, head: 4 }],
+      ...rep(4, [0.25, { la: 108, lf: 98, ra: 116, rf: 104, head: 5 }], [0.25, { la: 108, lf: 98, ra: 120, rf: 114, head: 5 }]),
+      [0.5, { la: 108, lf: 98, ra: 114, rf: 110, head: -5, headX: -0.5 }], ...rep(3, [0.25, { la: 108, lf: 98, ra: 118, rf: 104, head: -5, headX: -0.5 }], [0.25, { la: 108, lf: 98, ra: 122, rf: 114, head: -5, headX: -0.5 }]),
+      [0.5, { la: 108, lf: 98, ra: 40, rf: 30, mouth: 0.3 }], [0.3, {}]] },
+    powder: { only: "woman", prop: "compact", ms: 110, calm: true, frames: [[0.5, { la: 40, lf: -70, ra: 40, rf: -70, head: 8 }], [0.4, { la: 40, lf: -70, ra: 60, rf: -40, head: 8 }],
+      ...rep(5, [0.22, { la: 40, lf: -70, ra: 118, rf: 106, head: -2 }], [0.22, { la: 40, lf: -70, ra: 122, rf: 114, head: -2 }]), [0.6, { la: 108, lf: 98, ra: 70, rf: 70, headX: 0.5 }], [0.3, {}]] },
+    eyeliner: { only: "woman", prop: "liner", ms: 120, calm: true, frames: [[0.5, { la: 108, lf: 98, head: -4 }], [1.4, { la: 108, lf: 98, ra: 130, rf: 128, head: -5, eyes: 0.5 }],
+      [0.4, { la: 108, lf: 98, ra: 40, rf: 30 }], [1.4, { la: 108, lf: 98, ra: 132, rf: 126, head: 5, eyes: 0.5 }], [0.6, { la: 108, lf: 98, ra: 40, rf: 30, headX: 0.5 }], [0.3, {}]] },
+    mirror: { only: "woman", prop: "mirror", ms: 120, calm: true, small: true, frames: [[0.5, { la: 108, lf: 98 }], [1.0, { la: 108, lf: 98, headX: 0.6, head: 4 }], [1.0, { la: 108, lf: 98, headX: -0.6, head: -4 }],
+      [0.4, { la: 108, lf: 98, ra: 122, rf: 112 }], [0.8, { la: 108, lf: 98, ra: 126, rf: 120, mouth: 0.3 }], [0.6, { la: 108, lf: 98, mouth: 0.5, head: 6 }], [0.3, {}]] },               // fixes a hair, likes what she sees
+    hairbrush: { only: "woman", prop: "hairbrush", ms: 100, calm: true, frames: [[0.4, { ra: 150, rf: 70, head: 6 }],
+      ...rep(4, [0.35, { ra: 152, rf: 72, head: 8 }], [0.45, { ra: 112, rf: 108, head: 10 }], [0.3, { ra: 70, rf: 60, head: 10 }]), [0.5, { ra: 40, rf: 30, head: -4, headX: 0.6 }], [0.3, {}]] },
+    perfume: { only: "woman", prop: "perfume", ms: 100, calm: true, frames: [[0.5, { ra: 96, rf: 108, head: -6 }], [0.18, { ra: 98, rf: 112, head: -8 }], [0.5, { ra: 96, rf: 108, head: -8 }],
+      [0.4, { ra: 96, rf: 100, head: 8 }], [0.18, { ra: 98, rf: 104, head: 10 }], [0.6, { ra: 96, rf: 100, head: 10 }], [0.6, { la: 70, lf: 70, ra: 40, rf: 30, head: -10, mouth: 0.4 }], [0.3, {}]] },  // a spritz each side, then a sniff of her wrist
+    nails: { only: "woman", prop: "polish", ms: 110, calm: true, frames: [[0.5, { la: 40, lf: -70, ra: 40, rf: -70, head: 12 }],
+      ...rep(5, [0.25, { la: 40, lf: -70, ra: 44, rf: -60, head: 12 }], [0.25, { la: 40, lf: -70, ra: 36, rf: -78, head: 12 }]),
+      [0.5, { la: 118, lf: 120, ra: 30, rf: 20, mouth: 0.6, head: -2 }], [0.9, { la: 120, lf: 118, ra: 30, rf: 20, mouth: 0.7 }],                                                          // blows on them
+      ...rep(3, [0.15, { la: 80, lf: 50, ra: 30, rf: 20 }], [0.15, { la: 80, lf: 90, ra: 30, rf: 20 }]), [0.6, { la: 70, lf: 110, ra: 30, rf: 20, headX: -0.6, mouth: 0.3 }], [0.3, {}]] },
+    ponytail: { only: "woman", prop: "scrunchie", ms: 110, calm: true, frames: [[0.5, { la: 150, lf: 70, ra: 150, rf: 70, head: 8 }],
+      ...rep(3, [0.3, { la: 152, lf: 76, ra: 148, rf: 64, head: 9 }], [0.3, { la: 148, lf: 64, ra: 152, rf: 76, head: 9 }]), [0.6, { la: 150, lf: 70, ra: 40, rf: 30, head: 4 }], [0.6, { headX: 0.7 }], [0.3, {}]] },
+    earrings: { only: "woman", prop: "earring", ms: 120, calm: true, small: true, frames: [[0.4, { ra: 122, rf: 112, head: -8 }], [1.0, { ra: 126, rf: 118, head: -10 }],
+      [0.4, { la: 122, lf: 112, head: 8 }], [1.0, { la: 126, lf: 118, head: 10 }], [0.6, { headX: 0.6, head: 4 }], [0.3, {}]] },
     // small ones, for in between
     neck: { small: true, frames: [[0.5, { head: 16 }], [0.7, { head: 16 }], [0.5, { head: -16 }], [0.7, { head: -16 }], [0.3, {}]] },
     hips: { small: true, frames: [[0.4, akimbo], [2.2, { ...akimbo, headX: 1 }], [1.4, { ...akimbo, headX: -1 }], [0.3, {}]] },
@@ -194,6 +226,30 @@
   for (const [k, frames] of Object.entries(IDLE)) ACTS[k] = ACTS[k] || { frames, small: /yawn|look_around|watch|scuff|sway|tap_foot/.test(k) };
   // what's drawn with her: (the canvas, where her hands, head and feet are, seconds since she started)
   const PROPS = {
+    // ---- her makeup ----
+    mirror(c, J) { const u = J.u, x = J.lh.x, y = J.lh.y - u * 0.15; J.ringFill(x, y - u * 0.35, u * 0.42); J.line({ x, y: y + u * 0.07 }, { x, y: y + u * 0.45 });
+      c.globalAlpha = 0.5; J.line({ x: x - u * 0.18, y: y - u * 0.5 }, { x: x - u * 0.05, y: y - u * 0.62 }); c.globalAlpha = 1; },
+    lipstick(c, J, s) { const u = J.u; PROPS.mirror(c, J); if (s > 4.7) return;
+      const x = J.rh.x, y = J.rh.y; J.line({ x: x - u * 0.09, y: y + u * 0.15 }, { x: x - u * 0.09, y: y - u * 0.25 }, { x: x + u * 0.09, y: y - u * 0.25 }, { x: x + u * 0.09, y: y + u * 0.15 }, { x: x - u * 0.09, y: y + u * 0.15 });
+      J.dot(x, y - u * 0.36, u * 0.09);
+      if (s > 5.8 && s < 7.5) { const k = (s - 5.8) / 1.7; c.globalAlpha = 1 - k; J.dot(J.rh.x + k * u * 2.2, J.rh.y - k * u * 1.2, u * 0.12); J.dot(J.rh.x + k * u * 2.2 + u * 0.14, J.rh.y - k * u * 1.2, u * 0.12); c.globalAlpha = 1; } },   // the kiss, flying off
+    mascara(c, J) { const u = J.u; PROPS.mirror(c, J); const x = J.rh.x, y = J.rh.y; J.line({ x, y: y + u * 0.35 }, { x, y: y - u * 0.3 });
+      for (let i = 0; i < 4; i++) J.line({ x: x - u * 0.08, y: y - u * (0.12 + i * 0.06) }, { x: x + u * 0.08, y: y - u * (0.12 + i * 0.06) }); },
+    brush(c, J) { const u = J.u; PROPS.mirror(c, J); const x = J.rh.x, y = J.rh.y; J.line({ x: x + u * 0.05, y: y + u * 0.45 }, { x: x - u * 0.05, y: y - u * 0.1 }); J.ring(x - u * 0.08, y - u * 0.26, u * 0.17); },
+    compact(c, J) { const u = J.u, x = J.lh.x, y = J.lh.y - u * 0.05; J.ringFill(x, y, u * 0.34); J.line({ x: x - u * 0.34, y: y - u * 0.05 }, { x: x - u * 0.2, y: y - u * 0.55 }, { x: x + u * 0.25, y: y - u * 0.5 });
+      J.ring(J.rh.x, J.rh.y - u * 0.1, u * 0.2); c.globalAlpha = 0.35; J.dot(J.rh.x + u * 0.25, J.rh.y - u * 0.3, u * 0.05); J.dot(J.rh.x - u * 0.2, J.rh.y - u * 0.4, u * 0.04); c.globalAlpha = 1; },
+    liner(c, J) { const u = J.u; PROPS.mirror(c, J); J.line({ x: J.rh.x + u * 0.1, y: J.rh.y + u * 0.4 }, { x: J.rh.x - u * 0.06, y: J.rh.y - u * 0.3 }); },
+    hairbrush(c, J) { const u = J.u, x = J.rh.x, y = J.rh.y; J.line({ x, y: y + u * 0.5 }, { x, y: y - u * 0.05 });
+      J.line({ x: x - u * 0.16, y: y - u * 0.05 }, { x: x - u * 0.16, y: y - u * 0.55 }, { x: x + u * 0.16, y: y - u * 0.55 }, { x: x + u * 0.16, y: y - u * 0.05 }, { x: x - u * 0.16, y: y - u * 0.05 });
+      for (let i = 0; i < 3; i++) J.line({ x: x - u * 0.24, y: y - u * (0.15 + i * 0.15) }, { x: x - u * 0.16, y: y - u * (0.15 + i * 0.15) }); },
+    perfume(c, J, s) { const u = J.u, x = J.rh.x, y = J.rh.y; J.line({ x: x - u * 0.2, y: y + u * 0.25 }, { x: x - u * 0.2, y: y - u * 0.15 }, { x: x + u * 0.2, y: y - u * 0.15 }, { x: x + u * 0.2, y: y + u * 0.25 }, { x: x - u * 0.2, y: y + u * 0.25 });
+      J.line({ x: x - u * 0.07, y: y - u * 0.15 }, { x: x - u * 0.07, y: y - u * 0.3 }, { x: x + u * 0.07, y: y - u * 0.3 }, { x: x + u * 0.07, y: y - u * 0.15 });
+      for (const t0 of [0.5, 1.6]) { const k = (s - t0) / 0.7; if (k > 0 && k < 1) { c.globalAlpha = 1 - k; for (let i = 0; i < 5; i++) J.dot(x - u * (0.3 + k * 0.9) - (i % 2) * u * 0.1, y - u * 0.3 - (i - 2) * u * 0.12 * (0.5 + k), u * 0.04); c.globalAlpha = 1; } } },
+    polish(c, J, s) { if (s > 3.2) return; const u = J.u, x = J.rh.x, y = J.rh.y; J.line({ x, y: y + u * 0.05 }, { x, y: y - u * 0.3 });
+      J.line({ x: J.lh.x - u * 0.45, y: J.lh.y + u * 0.6 }, { x: J.lh.x - u * 0.45, y: J.lh.y + u * 0.25 }, { x: J.lh.x - u * 0.15, y: J.lh.y + u * 0.25 }, { x: J.lh.x - u * 0.15, y: J.lh.y + u * 0.6 }); },   // the brush, and the bottle beside her
+    scrunchie(c, J, s) { if (s < 2.3) return; J.ring(J.head.x + J.hr * 0.95, J.head.y - J.hr * 0.25, J.u * 0.16); J.line({ x: J.head.x + J.hr * 1.1, y: J.head.y - J.hr * 0.2 }, { x: J.head.x + J.hr * 1.5, y: J.head.y + J.hr * 0.9 }); },   // the ponytail, tied
+    earring(c, J, s) { const u = J.u, sides = s < 1.4 ? [1] : s < 2.9 ? [1, -1] : [1, -1]; for (const sd of sides) { const x = J.head.x - sd * J.hr * 0.98, y = J.head.y + J.hr * 0.15;
+      J.line({ x, y }, { x, y: y + u * 0.2 }); J.dot(x, y + u * 0.27, u * 0.08); if (s > 3) { c.globalAlpha = 0.5 + 0.5 * Math.sin(s * 9 + sd); J.dot(x + u * 0.15, y + u * 0.1, u * 0.03); c.globalAlpha = 1; } } },
     juggle(c, J, s) { const T = 1.2; for (let i = 0; i < 3; i++) { const ph = (s / T + i / 3) % 1, up = ph < 0.5, a = up ? ph * 2 : (ph - 0.5) * 2, from = up ? J.rh : J.lh, to = up ? J.lh : J.rh, h = (up ? 2.3 : 1.4) * J.u;
       J.dot(lerp(from.x, to.x, a), lerp(from.y, to.y, a) - 4 * h * a * (1 - a) - J.u * 0.3, J.u * 0.2); } },
     dribble(c, J, s) { const top = J.rh.y + J.u * 0.5, bot = J.ground - J.u * 0.32, ph = Math.abs(Math.sin(Math.PI * s / 0.45)); J.ring(J.rh.x + J.u * 0.1, bot - (bot - top) * ph, J.u * 0.32); },
@@ -442,6 +498,7 @@
     if (k === "puppy") for (const [re, n] of [[/\bsit\b/, "dog_sit"], [/\bstay\b/, "dog_stay"], [/\b(?:lie|lay|get) down\b/, "dog_down"], [/roll ?over/, "dog_roll"], [/play dead/, "dog_dead"],
       [/\bpaw\b|shake hands/, "dog_paw"], [/high five/, "dog_five"], [/\bspeak\b|\bbark\b/, "dog_speak"], [/\bjump\b/, "dog_jump"], [/\bspin\b|chase (?:your )?tail/, "chase_tail"], [/\bbeg\b/, "beg"]]) if (re.test(low) && ok(n)) return n;
     const a = ASKED.find(([re]) => re.test(low)); if (a && ok(a[1])) return a[1];
+    if (/make ?-?up|get ready|freshen up|primp|pretty yourself/.test(low)) { const m = ["lipstick", "mascara", "blush", "powder", "eyeliner", "mirror", "hairbrush", "perfume", "earrings"].filter(ok); if (m.length) return m[Math.floor(Math.random() * m.length)]; }
     return "";
   };
   S.moveList = () => { const k = kindName(); return [...new Set(["stand on one foot", "lift a foot", ...Object.keys(GEST).filter(n => !/^(?:one_foot|foot_|ow_|high_|look_|shove_|dog_|land|knocked|count|startle|squash|petted|tickled|boing)/.test(n) && (!ACTS[n]?.only || ACTS[n].only === k)).map(n => n.replace(/_/g, " "))])]; };
@@ -998,6 +1055,7 @@
   }
   let lastBusy = performance.now(), idleGap = 9000;
   const lately = [];                                       // the last few things she did, so she doesn't do them again straight away
+  const doneAt = {};                                       // when she last did each one: the longer ago, the likelier (so all of them come round, not the same few)
   // What she feels like doing depends on what's going on: the hour, the weather she last looked up, whether her
   // music is on, whether a timer is running, her mood.
   const raining = () => { try { const w = JSON.parse(localStorage.getItem("nessariWeather") || "null"); return !!w && Date.now() - w.at < 3 * 3600000 && /rain|drizzle|shower|thunder|snow/.test(w.now?.sky || ""); } catch { return false; } };
@@ -1009,11 +1067,18 @@
     robot: (n, lively) => /sneeze|yawn|coffee|bubblegum|nap|scratch|stretch|hum/.test(n) ? 0 : /robot_dance|scan|recharge/.test(n) ? 3.5 : /look_around|watch/.test(n) ? 2 : 1
   };
   function weightOf(name, smallOnly) {                   // smallOnly: true = the small things only; "calm" = small or calm (reading, a nap) ones
-    const a = ACTS[name]; if (!a || a.hidden || lately.includes(name) || (smallOnly && !a.small && !(smallOnly === "calm" && a.calm))) return 0;
+    const a = ACTS[name]; if (!a || a.hidden || lately.includes(name) || (smallOnly === true && !a.small)) return 0;
     const kn = kindName(); if (a.only && a.only !== kn) return 0;
     if (a.play && (!hasBall() || !canPlay() || ball.held)) return 0;
     const h = new Date().getHours(), night = h >= 22 || h < 6, morning = h >= 6 && h < 10, lively = LIVELY.test(name);
-    let w = a.small ? 1.5 : 1;
+    let w = 1;
+    // Fair turns. She used to pick only from the small ones whenever the phone was warm (most of the time) or nobody
+    // was about, so the same handful came round. Now everything is in, and what she did recently counts for less
+    // until about ten minutes have gone by; something she hasn't done since she started counts for more.
+    const ago = doneAt[name] ? (performance.now() - doneAt[name]) / 600000 : null;
+    w *= ago == null ? 1.6 : Math.min(1, Math.max(0.06, ago));
+    if (hot() && LIVELY.test(name)) w *= 0.4;              // (a hot phone: the big, busy ones less often, not never)
+    if (aloneGap) w *= a.calm || a.small ? 1.8 : 0.6;
     const cx = CTX();
     if (a.when) { if (!cx[a.when] || (a.when === "meal" && kn === "robot")) return 0; w *= a.when === "meal" ? 2.5 : 8; return w; }   // (only with a reason; and then often)
     if (TASTE[kn]) w *= TASTE[kn](name, lively);
@@ -1040,7 +1105,7 @@
       for (const [n, w] of pool) { r -= w; if (r <= 0) { pick = n; break; } }
       if (!pick) return "";
     }
-    lately.push(pick); while (lately.length > 7) lately.shift();
+    lately.push(pick); while (lately.length > 12) lately.shift(); doneAt[pick] = performance.now();
     if (ACTS[pick].play) { startPlay(ACTS[pick].play); return pick; }
     S.gesture(pick); if (gest) gest.idle = true;
     return pick;
@@ -1059,7 +1124,9 @@
   const nextGap = () => {
     const busy = !(typeof settings !== "undefined" && settings.lightBusy === false);
     aloneGap = alone();
-    return (aloneGap ? 6 : 1) * KINDS[kindName()].pace * (hot() ? 40000 + Math.random() * 50000 : !busy ? 18000 + Math.random() * 34000 : warm() ? 6000 + Math.random() * 9000 : 2500 + Math.random() * 5500);
+    // Almost always doing something: a second or three between things (you asked for it), longer on a warm or hot
+    // phone, twice as long with nobody about. "She finds things to do" off in Settings brings back long pauses.
+    return (aloneGap ? 2 : 1) * KINDS[kindName()].pace * (!busy ? 18000 + Math.random() * 34000 : hot() ? 4000 + Math.random() * 6000 : warm() ? 2000 + Math.random() * 3000 : 900 + Math.random() * 2100);
   };
   // ---------- being touched ----------
   // What a finger is on. Small things first (an eye, the nose, a hand), then limbs, then the head and the trunk.
@@ -1442,7 +1509,7 @@
     if (gest || st.talking || st.thinking || falling || ballLive) lastBusy = t;
     else if (t - lastBusy > idleGap && !st.listening && !(typeof settings !== "undefined" && settings.lightIdle === false)) {
       lastBusy = t; idleGap = nextGap();
-      S.idle("", hot() ? true : aloneGap ? "calm" : false);   // (hot: small things only; alone: small or calm things)
+      S.idle("");                                          // (what she picks leans to the calm ones when hot or alone: weightOf)
     }
     else if (aloneGap && (t - lastBusy) > 1000 && !alone()) { aloneGap = false; idleGap /= 6; }   // someone's back: don't make them wait out the long gap
     // the phone got a knock or a shake: she loses her footing for a moment
@@ -1555,6 +1622,8 @@
   }
   // "do a cartwheel", "sit down", "stretch": done on the spot while she's the stick figure
   const ASKED = [[/robot/, "robot_dance"], [/tail/, "chase_tail"], [/cane|fist/, "grumble"], [/recharge/, "recharge"], [/scan/, "scan"], [/beg/, "beg"], [/cartwheel/, "cartwheel"], [/twirl|spin/, "twirl"], [/stretch/, "stretch"], [/nap|sleep/, "nap"], [/sit( down)?|take a seat/, "sit"], [/jumping jacks?/, "jacks"], [/jump rope|skip/, "jump_rope"], [/pace|walk around|go for a walk/, "pace"], [/yawn/, "yawn"], [/dance/, "dance"],
+    [/lipstick|lip ?gloss/, "lipstick"], [/mascara/, "mascara"], [/blush/, "blush"], [/powder/, "powder"], [/eye ?liner/, "eyeliner"], [/mirror/, "mirror"],
+    [/brush (your )?hair|hair ?brush/, "hairbrush"], [/perfume/, "perfume"], [/nails|nail polish/, "nails"], [/pony ?tail|tie (up )?your hair|hair up/, "ponytail"], [/earrings?/, "earrings"],
     [/stand on one (leg|foot)|flamingo/, "flamingo"], [/juggl/, "juggle"], [/dribble|bounce (a|the) ball/, "dribble"], [/balloon/, "balloon"], [/hula/, "hula"], [/read/, "read"], [/kick/, "kickball"], [/bubble/, "bubblegum"], [/heart/, "draw_heart"],
     [/yo-?yo/, "yoyo"], [/handstand/, "handstand"], [/skate/, "skate"], [/umbrella/, "umbrella"], [/coffee/, "coffee"], [/cat|kitty/, "cat"], [/plane/, "plane"], [/hum|whistle|sing to yourself/, "hum"]];
   const trick = g => () => { S.gesture(g); return ""; };
@@ -1597,7 +1666,7 @@
     const said = ["Watch.", "Fine.", "Here goes.", "Like this?"][Math.floor(Math.random() * 4)];
     // "stand on one foot", "can you wave", "lift your right foot", "take a bow": her body, no brain needed
     const plain = low.replace(/^(?:(?:can|could|will|would) you |please |now |ok(?:ay)?,? |hey,? |nessari,? |go ahead and )+/, "").replace(/(?:,? (?:please|for me|now|again))+$/, "").trim();
-    if (/^(?:stand|balance|hop|lift|raise|wave|nod|shake your head|shrug|point|give (?:me )?a thumbs|thumbs|do (?:a |the )?(?:dance|salute|bow|facepalm|jumping jacks)|salute|take a bow|bow|dance|cheer|facepalm|cover your|jumping jacks)\b/.test(plain) && plain.split(" ").length <= 7) {
+    if (/^(?:stand|balance|hop|lift|raise|wave|nod|shake your head|shrug|point|give (?:me )?a thumbs|thumbs|do (?:a |the )?(?:dance|salute|bow|facepalm|jumping jacks)|salute|take a bow|bow|dance|cheer|facepalm|cover your|jumping jacks|do your (?:make ?-?up|nails|hair|lipstick|mascara)|put on (?:your |some )?(?:lipstick|mascara|make ?-?up|perfume|earrings|blush|powder|eyeliner)|brush your hair|paint your nails|tie (?:up )?your hair|fix your (?:hair|make ?-?up)|check yourself|freshen up)\b/.test(plain) && plain.split(" ").length <= 7) {
       const n = S.moveName(plain); if (n) { await S.move(plain); return said; }
     }
     if (!S.on) return null;

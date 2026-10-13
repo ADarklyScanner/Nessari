@@ -2,6 +2,23 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v0.83 · Her makeup, and she's nearly always up to something
+You asked for makeup-type pastimes, for her to be doing something almost all the time, and for them to be properly random: you kept seeing the same few.
+
+**Why it was the same few**
+- When the phone was warm (most of the time) she only picked from the small, calm pastimes, and only once every 40 to 90 seconds. With nobody about, she waited six times longer and again only did calm ones. She avoided only the last seven, so a handful went round and round.
+
+**Now**
+- A second or three between things on a cool phone, two to five seconds warm, four to ten hot, twice that with nobody about.
+- Everything is in the running, warm or not. The busy, bouncy ones just come up less on a hot phone.
+- Fair turns: whatever she did recently counts for less until about ten minutes have passed, and whatever she hasn't done yet counts for more. Nothing from her last twelve repeats.
+- Settings > Look and screen > "She finds things to do" off still gives long pauses, and heat: more animation is more work for the phone.
+
+**Eleven new ones, Nessari's own**, each with its own prop drawn in her hand: lipstick in a hand mirror (and a blown kiss after), mascara (mouth open, as everyone does), blush with a brush, powder from a compact, eyeliner, checking herself in the mirror, brushing her hair, a spritz of perfume each side, painting her nails and blowing them dry, tying a ponytail, and putting in earrings that glint.
+- You can ask for them: "do your makeup", "put on lipstick", "brush your hair", "paint your nails", "tie your hair up", "fix your makeup".
+
+**Not run on the phone:** I drew each one here on her real page and looked at them; the hands land at her mouth, eyes, cheek, ear and hair. How they look at your screen's size is the part to check.
+
 ## 2026-10-14 · v0.82 · Her figure is her body
 You said: you told her to stand on one foot while poking her foot, and she said she's a robot and doesn't have feet. Both wrong. She's meant to come across as a real someone who happens to live on the phone, never as something that isn't real. You also asked for a better touch map (knees, eyes taking over near her head, hair, hands, elbows) and for holding, pulling and pushing to work.
 
