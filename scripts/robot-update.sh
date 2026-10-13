@@ -2,6 +2,9 @@
 # Get the newest robot code from GitHub and restart her. Keeps her memory, body, personality and chat.
 # Her code lives in ADarklyScanner/Nessari (main). Until 2026-10-13 it was darkly-agent's robot branch,
 # which is tried if Nessari can't be read (say, a token that only reaches darkly-agent).
+# All of it is read before any of it runs: install.sh replaces this very file, and bash otherwise goes on
+# reading the new one from where it was in the old (a one-off "syntax error near unexpected token" at the end).
+{
 SRC="$HOME/darkly-robot"
 # Same owner and login as the address she was installed from, so a token in that address keeps working.
 URL=$(git -C "$SRC" remote get-url origin 2>/dev/null)
@@ -24,3 +27,5 @@ else
   echo "Couldn't reach GitHub. Is the internet on?"; exit 1
 fi
 bash "$SRC/install.sh" --quick && robot-stop; robot
+exit
+}
