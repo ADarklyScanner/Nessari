@@ -315,6 +315,25 @@ function brainRunning(maxAge = 120000) {
 
 // ---- offline hearing: whisper.cpp on the phone (robot-hearing-setup installs it) ----
 const WHISPER_DIRS = [path.join(os.homedir(), "whisper.cpp/build/bin"), "/data/data/com.termux/files/usr/bin"];
+// Her Piper voice runs as its own small program (piper_tts.py, Python), started the first time she speaks with it
+// and kept: loading a voice takes a few seconds, speaking with a loaded one a fraction of a sentence's length.
+const PIPER_DIR = path.join(os.homedir(), "models", "piper"), PIPER_URL = "http://127.0.0.1:" + (process.env.PIPER_PORT || 5590);
+const piperVoices = () => { try { return fs.readdirSync(PIPER_DIR).filter(f => f.endsWith(".onnx") && fs.existsSync(path.join(PIPER_DIR, f + ".json"))).map(f => f.slice(0, -5)).sort(); } catch { return []; } };
+let piperProc = null, piperOk = 0, piperErr = "";
+async function piperUp() {
+  if (Date.now() - piperOk < 30000) return true;
+  const ping = async () => { try { return (await timedFetch(PIPER_URL + "/voices", {}, 1500)).ok; } catch { return false; } };
+  if (await ping()) { piperOk = Date.now(); return true; }
+  if (!piperProc || piperProc.exitCode != null) {
+    piperErr = "";
+    piperProc = spawn(process.env.PIPER_PYTHON || "python", [path.join(ROOT, "piper_tts.py")], { env: { ...process.env, PIPER_VOICES: PIPER_DIR }, stdio: ["ignore", "ignore", "pipe"] });
+    piperProc.stderr.on("data", d => { piperErr = (piperErr + d).slice(-400); });
+    piperProc.on("exit", code => { if (code) log({ kind: "error", where: "piper voice", detail: `stopped (${code}): ${piperErr.trim().split("\n").pop()}` }); });
+    piperProc.on("error", e => { piperErr = e.message; });
+  }
+  for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 500)); if (await ping()) { piperOk = Date.now(); return true; } if (piperProc.exitCode != null) break; }
+  return false;
+}
 const findBin = name => { for (const d of WHISPER_DIRS) { const f = path.join(d, name); if (fs.existsSync(f)) return f; } return null; };
 function whisperModel() {
   const c = config().whisperModel; if (c && fs.existsSync(c.replace(/^~/, os.homedir()))) return c.replace(/^~/, os.homedir());
@@ -892,7 +911,7 @@ const server = http.createServer(async (req, res) => {
       const gkeys = geminiKeys();
       return send(res, 200, { online, local, localState: lstate, localError: lastLocalError || undefined, localSpeed: speed.read ? { read: speed.read, write: speed.write } : undefined, localModel: brainModel() || undefined, brainWork: workSummary(), tuning: tuning() || undefined, cores: (url.searchParams.has("onscreen") ? noteCores() : coresOnScreen) || undefined, localRoom: Math.floor((budgets(localProps.n_ctx, 220).sys - 8) * 3.2), localChatRoom: Math.floor(budgets(localProps.n_ctx, 220).chat * 3.2), hearing, remote: !!config().remote, hasKey: keys.length > 0, keyCount: keys.length, keyInUse: keys.length ? Math.min(activeKey, keys.length - 1) + 1 : 0,
         geminiKeyCount: gkeys.length, geminiKeyInUse: gkeys.length ? Math.min(activeGemini, gkeys.length - 1) + 1 : 0, geminiModel: geminiModelCache,
-        model: config().claudeModel, time: new Date().toISOString() });
+        model: config().claudeModel, piper: piperVoices(), time: new Date().toISOString() });
     }
 
     // ---- online brain #2: Gemini (OpenAI-style chat format) ----
@@ -1124,6 +1143,19 @@ const server = http.createServer(async (req, res) => {
       } finally { fs.rmSync(tmp, { force: true }); }
     }
     // ---- offline voice: the phone's own text-to-speech, for when Chrome's voice needs the internet ----
+    // ---- her Piper voice (piper_tts.py): natural speech made on the phone, a sentence at a time ----
+    if (p === "/api/tts/voices") return send(res, 200, { voices: piperVoices() });
+    if (p === "/api/tts" && req.method === "POST") {
+      if (!piperVoices().length) return send(res, 404, { error: "No Piper voice installed. In Termux run: robot-piper" });
+      const body = await readBody(req, 16 * 1024);
+      if (!(await piperUp())) return send(res, 503, { error: "The Piper voice wouldn't start: " + (piperErr || "unknown") });
+      try {
+        const r = await timedFetch(PIPER_URL + "/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: String(body.text || "").slice(0, 2000), voice: body.voice || undefined, rate: body.rate || 1 }) }, 60000);
+        const buf = Buffer.from(await r.arrayBuffer());
+        if (!r.ok) return send(res, r.status, buf.toString("utf8"));
+        res.writeHead(200, { "Content-Type": "audio/wav", "Content-Length": buf.length }); return res.end(buf);
+      } catch (e) { piperOk = 0; return send(res, 502, { error: "Piper voice: " + e.message }); }
+    }
     if (p === "/api/say" && req.method === "POST") {
       const body = await readBody(req);
       const text = String(body.text || "").slice(0, 1500); if (!text) return send(res, 200, { ok: true });

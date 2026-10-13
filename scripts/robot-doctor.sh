@@ -185,6 +185,11 @@ command -v tesseract >/dev/null && ok "Offline text reader installed (she can re
   || warn "Offline text reader not installed" "pkg install tesseract"
 [ -s "$DIR/public/vendor/mediapipe-text/universal_sentence_encoder.tflite" ] && ok "Memory-by-meaning model installed" \
   || warn "Memory-by-meaning model not downloaded (she still finds memories by their words)" "With internet on: robot-vision-download"
+NPIPER=$(ls "$HOME/models/piper/"*.onnx 2>/dev/null | wc -l)
+if [ "$NPIPER" -gt 0 ]; then
+  if curl -s -m 30 -o /dev/null -w "%{http_code}" -X POST -H "content-type: application/json" -d '{"text":"Testing."}' "http://127.0.0.1:${PORT:-3000}/api/tts" | grep -q 200; then ok "Her natural voice (Piper): $NPIPER voices, and it speaks"
+  else warn "Her natural voice (Piper): $NPIPER voices, but it didn't answer" "Run robot-piper again (it reinstalls what's missing and tests it)"; fi
+else echo "  (Her natural voice isn't installed: robot-piper. Optional; she uses the phone's voices meanwhile.)"; fi
 NBOOKS=$(ls "$DIR/library/"*.txt "$DIR/data/library/"*.txt "$DIR/data/library/"*.md "$HOME/storage/shared/Download/Nessari library/"*.txt "$HOME/storage/shared/Download/Nessari library/"*.md 2>/dev/null | wc -l)
 NNOTES=$(cat "$DIR/data/study/"*.json 2>/dev/null | grep -o '"note":' | wc -l)
 [ "$NBOOKS" -gt 0 ] && ok "Her library: $NBOOKS books; her study notebooks: $NNOTES notes" \

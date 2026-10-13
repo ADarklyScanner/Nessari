@@ -2,6 +2,24 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v0.85 · A natural voice (Piper)
+You asked for a voice like the one the Claude app reads aloud with, as her default, with the old ones still there. That exact voice is Anthropic's own and can't be used outside their app, so she gets the closest thing that runs on the phone: Piper, a natural-sounding offline voice.
+
+**What changed**
+- Nessari speaks with a Piper voice as soon as one is installed. It runs on the phone, with no internet and no key: espeak works out the sounds, the Piper voice makes the speech (`piper_tts.py`, started by her server the first time she speaks).
+- Each sentence is made while the one before is playing, so she doesn't wait for the whole reply, and her mouth follows how loud she actually is.
+- Gus, Sparky and Robot keep the phone's voices. Settings > Voice and hearing > "How she speaks": natural voice for Nessari (the default), for everyone, or the phone's voices for everyone. "Natural voice" picks which one, and says a line in it.
+- If the natural voice fails, she says the rest with the phone's voice and stays with it for ten minutes.
+- Her voice styles (chipmunk, villain...) still work, by speeding the sound up or slowing it down.
+
+**To install it:** `robot-piper` (once, needs internet, about 320 MB): Python, onnxruntime and espeak from Termux, then five women's voices: Lessac (American, clear; the one she starts with), HFC Female, Kristin, Jenny (British) and Cori (British). `robot-piper all` adds Amy, Alba and LJSpeech. `robot-piper en_US-amy-medium` adds any one voice by its Piper name. It ends by making a test sentence.
+
+**What it costs:** a little processor for each sentence (much less than her brain), so a little heat.
+
+**Not run on the phone:** tested here with the real Lessac voice. The sounds it reads match the official Piper's exactly for ordinary sentences. On her real page: two sentences spoken, her mouth moving 33 times, cut off cleanly when told to stop, Gus kept his voice. Here the first sentence took 2.3 seconds (loading the voice) and the next a fifth of a second; on the phone expect slower, and `robot-doctor` checks it speaks.
+
+**After `robot-update`:** `robot-piper`, then talk to her.
+
 ## 2026-10-14 · v0.84 · Her hobbies, Azazel, her stuff, and eyebrows
 You asked her to pick hobbies she wants, then three more that have nothing to do with anything. She picked six. You also asked for animations to go with them, a button beside Chat to see what she makes, Azazel always on the floor like Sparky's ball, and eyebrows she actually uses. She described Azazel and both sets of eyebrows herself.
 

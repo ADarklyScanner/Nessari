@@ -25,7 +25,7 @@ command -v tesseract >/dev/null 2>&1 || pkg install -y tesseract >/dev/null 2>&1
 
 echo "== Copying robot to $DEST =="
 mkdir -p "$DEST"
-cp -r "$SRC/server.js" "$SRC/phone.js" "$SRC/brainhost.js" "$SRC/hearhost.js" "$SRC/adb-find.js" "$SRC/darkly.js" "$SRC/books.js" "$SRC/lookups.js" "$SRC/library.js" "$SRC/library" "$SRC/package.json" "$SRC/public" "$SRC/firmware" "$SRC/README.md" "$SRC/CHANGELOG.md" "$DEST/"
+cp -r "$SRC/server.js" "$SRC/phone.js" "$SRC/brainhost.js" "$SRC/hearhost.js" "$SRC/adb-find.js" "$SRC/darkly.js" "$SRC/books.js" "$SRC/lookups.js" "$SRC/library.js" "$SRC/library" "$SRC/piper_tts.py" "$SRC/package.json" "$SRC/public" "$SRC/firmware" "$SRC/README.md" "$SRC/CHANGELOG.md" "$DEST/"
 mkdir -p "$DEST/data/logs" "$HOME/models"
 for f in config.json body.json persona.md memory.md; do
   [ -f "$DEST/data/$f" ] || cp "$SRC/data/$f" "$DEST/data/$f"     # never overwrite her existing files
@@ -48,6 +48,7 @@ ln -sf "$DEST/robot-brain-build.sh" "$BIN/robot-brain-build"
 ln -sf "$DEST/robot-app.sh" "$BIN/robot-app"
 ln -sf "$DEST/robot-voice.sh" "$BIN/robot-voice"
 ln -sf "$DEST/robot-speed.sh" "$BIN/robot-speed"
+ln -sf "$DEST/robot-piper.sh" "$BIN/robot-piper"
 
 # Vision engine for face tracking and hand gestures (kept between updates; downloads only what's missing)
 mkdir -p "$DEST/public/vendor"
@@ -96,6 +97,7 @@ echo "  robot-hearing-setup  install offline hearing (once, needs internet)"
 echo "  robot-app         install her own Android app, so she doesn't need Chrome (once; again after an update that says so)"
 echo "  robot-voice       use the voice adapter you trained for her offline brain (training/README.md); robot-voice off takes it off"
 echo "  robot-speed       find out what is slowing her offline brain (times it several ways; about 4 minutes)"
+echo "  robot-piper       her natural voice: installs it and downloads voices (once, about 320 MB)"
 echo "  robot-tune        find the fastest setting for the offline brain on this phone (once, about 3 minutes)"
 echo "  robot-brain-build build the offline brain for this phone's own processor and keep it if it's faster (once, 20-30 minutes)"
 echo "  robot-dedicate    give the whole phone to the robot (turns off other apps)"

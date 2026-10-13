@@ -161,6 +161,9 @@ Settings › Phone › Darkly Agent links her to your Darkly Agent (its address 
 - **Her books.** She keeps a copy of the agent's numbers in `data/books/` on the phone (`books.js`): the account and positions, the auto-trader, Referral Market's checker, the leads, the driving week, the lead tabs, the measured performance, the comparison with SPY, the last backtests, AI use with an estimated cost, and the full run and trade history. She brings it up to date every 20 minutes to 6 hours depending on the page, only ever with plain reads. "What's going on", "what am I holding", "is the trader running", "what's waiting on me", "how are the leads", "how did the week go", "how is the trader performing", "am I beating the market", "what did the last backtest say", "what's the AI spend", "when should I drive" are answered from the copy with no brain and no key, live when the agent can be reached and from the last copy (with its age) when it can't. "Check on Darkly every hour" is answered from the books too: what changed since the last check-in. "Update your books" does it now; the switch is in Settings, Phone, Darkly Agent.
 - Her app has to be open for any of it. `robot-doctor` shows whether she's linked.
 
+## Her natural voice (Piper)
+`robot-piper` installs a natural-sounding offline voice (Piper voices, run by `piper_tts.py` with Termux's onnxruntime and espeak) and five women's voices into `~/models/piper`. Nessari speaks with it from then on; the other personalities keep the phone's voices. Settings > Voice and hearing chooses the voice, or puts everyone on it or back on the phone's voices.
+
 ## Things she just does
 These need no brain and no internet, and she answers at once:
 

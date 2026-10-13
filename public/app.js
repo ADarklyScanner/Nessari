@@ -9,6 +9,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /* ================= settings ================= */
 const DEFAULTS = { brain: "auto", listen: "push", wake: "", voice: "", rate: 1.05, pitch: 1.1, facing: "user", tipStop: true,
+  engine: "auto", piperVoice: "",
   auto: "normal", chatter: "offline", hearing: "auto", faces: true, tags: true, nfc: false, autoPhoto: false, offListen: true, lockCard: true, hands: true, restEyes: true, attend: "name", morning: true, watchAlarm: "off", announce: false, bright: null, lightIdle: true, lightBusy: true, lightTurn: true, agentAllow: {}, rundownAt: "", rundownOnMorning: true, light: false, autoLight: true, lightColor: "white", lightUi: false, react: true, night: true, autoMove: false, track: true, ears: true, qr: true, vision: true, eyeMode: "motion", muted: false, voiceStyle: "normal", selfTalk: false, quietUntil: 0 };
 const hadSettings = localStorage.getItem("robot-settings") !== null;
 let settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("robot-settings") || "{}") };
@@ -178,6 +179,53 @@ async function phoneSay(text, my, vs) {
   await phoneVoice(text, vs);
   if (my === speakToken) { talking = false; Face.setTalking(false); speakingNow = []; resumeListening(); }
 }
+// ---- her Piper voice ----
+// A natural voice made on the phone (piper_tts.py on her server: espeak-ng for the sounds, a Piper voice model for the
+// speech). Nessari speaks with it by default once a voice is installed (robot-piper); the others keep the phone's
+// voices, and Settings > Voice and hearing can put everyone on it, or everyone back on the phone's voices. Each
+// sentence is made while the one before is playing, and her mouth follows how loud the speech really is.
+let piperBrokenUntil = 0, piperAudio = null;
+const piperVoices = () => (status.piper || []);
+const usePiper = () => piperVoices().length > 0 && Date.now() > piperBrokenUntil && !settings.muted
+  && (settings.engine === "piper" || ((settings.engine || "auto") === "auto" && figureOf() === "woman"));
+const piperVoice = () => piperVoices().includes(settings.piperVoice) ? settings.piperVoice : (piperVoices().find(v => /lessac/.test(v)) || piperVoices()[0]);
+function stopPiper() { const a = piperAudio; piperAudio = null; if (a) { try { a.pause(); a.src = ""; } catch {} } }
+{ const cancel = speechSynthesis.cancel.bind(speechSynthesis); speechSynthesis.cancel = () => { stopPiper(); cancel(); }; }   // (everything that stops her talking stops this too)
+async function piperFetch(text, rate) {
+  const r = await fetch("/api/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, voice: piperVoice(), rate }) });
+  if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || "HTTP " + r.status); }
+  const buf = await r.arrayBuffer(), v = new DataView(buf), sr = v.getUint32(24, true) || 22050, n = Math.floor((buf.byteLength - 44) / 2), step = Math.round(sr * 0.08), env = [];
+  for (let i = 0; i < n; i += step) { let s = 0; for (let k = i; k < Math.min(n, i + step); k += 4) { const x = v.getInt16(44 + k * 2, true) / 32768; s += x * x; } env.push(Math.sqrt(s / (step / 4))); }   // how loud, every 80 ms
+  return { url: URL.createObjectURL(new Blob([buf], { type: "audio/wav" })), env };
+}
+function piperPlay(got, my, vs) {
+  return new Promise(res => {
+    if (my !== speakToken) { URL.revokeObjectURL(got.url); return res(); }
+    const a = piperAudio = new Audio(got.url);
+    a.volume = Math.min(1, (vs.volume ?? 1) * roomVolume());
+    if (vs.pitch && vs.pitch !== 1) { a.preservesPitch = false; a.playbackRate = clamp(1 + (vs.pitch - 1) * 0.3, 0.75, 1.35); }   // (her voice styles: chipmunk, villain...)
+    const peak = Math.max(0.02, ...got.env) * 0.35;
+    const kick = setInterval(() => { if (my !== speakToken || piperAudio !== a) return; if ((got.env[Math.floor(a.currentTime / 0.08)] || 0) > peak) Face.kick(); }, 70);
+    const done = () => { clearInterval(kick); URL.revokeObjectURL(got.url); if (piperAudio === a) piperAudio = null; res(); };
+    a.onended = done; a.onerror = done; a.onpause = () => { if (piperAudio !== a) done(); };
+    a.play().catch(e => { logEvent("error", { where: "piper voice", detail: "couldn't play: " + e.message }); done(); });
+  });
+}
+// The sentences, one after another, the next one made while this one plays. False: Piper failed (she says the rest
+// with the phone's voice, and stays with it for ten minutes).
+async function piperSpeak(parts, my, vs, pv) {
+  const rate = clamp(settings.rate * vs.rate * pv.rate, 0.5, 2);
+  let next = piperFetch(parts[0].trim(), rate);
+  for (let i = 0; i < parts.length; i++) {
+    let got; try { got = await next; } catch (e) { piperBrokenUntil = Date.now() + 10 * 60000; logEvent("error", { where: "piper voice", detail: e.message + "; using the phone's voice for a while" }); return parts.slice(i).join(" "); }
+    if (i + 1 < parts.length) next = piperFetch(parts[i + 1].trim(), rate); next?.catch?.(() => {});
+    if (my !== speakToken) { URL.revokeObjectURL(got.url); return true; }
+    window.speakIndex = i; window.speakChar = 0; try { window.Behaviors?.onSentence(parts[i].trim(), i, parts.length); } catch {}
+    await piperPlay(got, my, vs);
+    if (my !== speakToken) return true;
+  }
+  return true;
+}
 function speak(text) {
   return new Promise(async resolve => {
     $("#said").textContent = text;
@@ -192,6 +240,13 @@ function speak(text) {
     const pv = personaVoice(), v = pv.v;
     const vs = VOICE_STYLES[styleOnce || settings.voiceStyle] || VOICE_STYLES.normal;
     stopListening(true);
+    if (usePiper()) {
+      talking = true; window.Face?.setTalking(true);
+      const r = await piperSpeak(String(text).match(/[^.!?…]+[.!?…]*["')\]]*\s*/g)?.filter(x => x.trim()) || [text], my, vs, pv);   // (a sentence at a time: she starts sooner)
+      if (r === true) { if (my === speakToken) { talking = false; window.Face?.setTalking(false); speakingNow = []; resumeListening(); } return resolve(); }
+      if (my !== speakToken) return resolve();
+      text = r; parts.splice(0, parts.length, r);                                        // (Piper failed: the rest in the phone's voice, below)
+    }
     if (Date.now() < ttsBrokenUntil) { await phoneSay(text, my, vs); return resolve(); }
     let started = false;
     const fallBack = async why => {                       // Chrome's voice failed: say it with the phone's own voice instead
@@ -1864,6 +1919,7 @@ function speakAppend(text) {
     if (settings.muted || !("speechSynthesis" in window)) return setTimeout(res, 200 + text.length * 40);
     const vs = VOICE_STYLES[styleOnce || settings.voiceStyle] || VOICE_STYLES.normal;
     talking = true; Face.setTalking(true); stopListening(true);
+    if (usePiper()) return piperSpeak([text], tok, vs, personaVoice()).then(r => r === true ? res() : phoneVoice(r, vs).then(res));
     if (Date.now() < ttsBrokenUntil) return phoneVoice(text, vs).then(res);      // Chrome's voice isn't working: the phone's own
     const u = new SpeechSynthesisUtterance(text);
     const pv = personaVoice(), v = pv.v;
@@ -3100,7 +3156,7 @@ let serverFails = 0, tuningNow = false;
 let statusAt = 0;
 async function refreshStatus() {
   try {
-    status = await api("/api/status" + (document.hidden ? "" : "?onscreen=1")); statusAt = Date.now();
+    status = await api("/api/status" + (document.hidden ? "" : "?onscreen=1")); statusAt = Date.now(); fillPiper();
     if (serverFails >= 2) { $("#said").textContent = "I'm back."; setFaceState("offline", false); logEvent("boot", { detail: "server came back" }); }
     serverFails = 0;
   } catch {
@@ -3281,6 +3337,15 @@ async function loadLogs() {
 $("#logsRefresh").onclick = loadLogs;
 
 // ---- settings ----
+// the natural voices installed (robot-piper), in Settings > Voice and hearing
+let piperListed = "";
+function fillPiper() {
+  const vs = piperVoices(), key = vs.join(",") + "|" + settings.piperVoice; if (key === piperListed) return; piperListed = key;
+  const sel = $("#setPiperVoice"); if (!sel) return;
+  sel.innerHTML = ""; for (const v of vs) sel.append(new Option(v.replace(/^(\w\w)_(\w\w)-/, "$1-$2 ").replace(/-(low|medium|high|x_low)$/, " ($1)").replace(/_/g, " "), v));
+  sel.value = piperVoice() || ""; sel.disabled = !vs.length;
+  $("#piperNote").textContent = vs.length ? `${vs.length} natural voice${vs.length === 1 ? "" : "s"} installed.` : "No natural voice installed yet. In Termux run: robot-piper";
+}
 function bindSetting(id, key, cast = v => v) {
   const el = $(id);
   if (el.type === "checkbox") { el.checked = settings[key]; el.onchange = () => { settings[key] = el.checked; saveSettings(); onSettingChange(key); }; }
@@ -3303,7 +3368,8 @@ bindSetting("#setFaces", "faces"); bindSetting("#setTags", "tags"); bindSetting(
 for (const c of ["white", "gray", "dim", "purple", "pink", "red", "orange", "yellow", "green", "cyan", "blue"]) $("#setLightColor").append(new Option(c === "dim" ? "dim grey (darkest)" : c, c));
 bindSetting("#setLightColor", "lightColor"); bindSetting("#setLightIdle", "lightIdle"); bindSetting("#setLightBusy", "lightBusy"); bindSetting("#setLightTurn", "lightTurn");
 // sliders show their number
-for (const id of ["#setRate", "#setPitch"]) { const el = $(id), b = el.closest("label").querySelector("b"), base = b.textContent, show = () => { b.textContent = `${base}: ${(+el.value).toFixed(2)}`; }; el.addEventListener("input", show); show(); } bindSetting("#setLockCard", "lockCard"); bindSetting("#setAutoPhoto", "autoPhoto"); bindSetting("#setListen", "listen"); bindSetting("#setWake", "wake");
+for (const id of ["#setRate", "#setPitch"]) { const el = $(id), b = el.closest("label").querySelector("b"), base = b.textContent, show = () => { b.textContent = `${base}: ${(+el.value).toFixed(2)}`; }; el.addEventListener("input", show); show(); } bindSetting("#setLockCard", "lockCard"); bindSetting("#setAutoPhoto", "autoPhoto"); bindSetting("#setListen", "listen"); bindSetting("#setEngine", "engine");
+$("#setPiperVoice").onchange = () => { settings.piperVoice = $("#setPiperVoice").value; saveSettings(); piperListed = ""; fillPiper(); speak("This is how I sound now."); }; bindSetting("#setWake", "wake");
 bindSetting("#setVoice", "voice"); bindSetting("#setRate", "rate", Number); bindSetting("#setPitch", "pitch", Number);
 bindSetting("#setFacing", "facing"); bindSetting("#setTipStop", "tipStop");
 bindSetting("#setTrack", "track"); bindSetting("#setRestEyes", "restEyes"); bindSetting("#setVision", "vision"); bindSetting("#setEars", "ears"); bindSetting("#setQr", "qr");
