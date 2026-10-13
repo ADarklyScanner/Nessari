@@ -1,43 +1,502 @@
-# Nessari
+# Darkly Robot: Nessari in a tank body
 
-Nessari is an offline chat companion that runs on an Android phone. Her "brain" is a local
-Llama model served by `llama-server` (llama.cpp) inside Termux, and you talk to her through a
-chat page in Chrome. Nothing leaves the phone once the model is downloaded.
+The S22 is her head and brain. She works with no internet at all (on-phone brain, hearing, voice and eyes),
+and uses Gemini or Claude as a smarter brain when there is internet. The face is the home screen.
+Tap **Panel** for status, talk, body, sensors, files, logs and settings. The red **STOP**
+button is always on screen.
 
-## What's in this repo
+This repo is her home: her server, her page, her Android app (`app/`), the body firmware, the scripts and the
+voice-training kit. Until 2026-10-13 she lived on the `robot` branch of `darkly-agent`; her history came with her.
+`termux/` is her old browser chat page from before the robot (see `termux/README.md`); the robot doesn't use it.
 
-| Path | What it is |
-| --- | --- |
-| `termux/index.html` | Nessari's chat page. `llama-server` serves it from `~/chatbot`. |
-| `termux/install.sh` | Downloads the chat page and the model, and makes the `nessari` start command. |
-| `app/` | An Android WebView app. **Right now it is the Lottery Frequency Picker** (`com.darkly.lotteryfrequency`), not Nessari. |
+## Install on a fresh phone
 
-Not in the repo yet: the robot (`~/robot` on the phone), which replaced the chat page.
+1. Install **F-Droid**, then from F-Droid install **Termux**, **Termux:API** (every sensor, flashlight,
+   vibration, Wi-Fi, location) and **Termux:Boot** (starts her when the phone turns on). Open each one once.
+2. Open Termux and run `termux-setup-storage`, then tap **Allow**.
+3. Paste this (needs internet once):
 
-## Getting started (Termux)
-
-You need [Termux](https://termux.dev) and llama.cpp built at `~/llama.cpp/build/bin/llama-server`.
-
-The repo is private, so the installer's download of `index.html` needs a GitHub token. Without one,
-copy `termux/index.html` to `~/chatbot/index.html` yourself before running it.
-
-```sh
-bash install.sh        # fast 3B brain (about 1.9 GB)
-bash install.sh big    # also downloads the smart 8B brain (about 4.7 GB) and switches to it
+```
+pkg install -y git && git clone --depth 1 https://github.com/ADarklyScanner/Nessari ~/darkly-robot && bash ~/darkly-robot/install.sh
 ```
 
-Then open http://127.0.0.1:8080 in Chrome and keep Termux open.
+No internet? If you copied `darkly-robot.zip` onto the phone instead:
 
-## Features
+```
+pkg install -y unzip && unzip -o "$(find ~/storage/shared -iname 'darkly-robot*.zip' | head -1)" -d ~ && bash ~/darkly-robot/install.sh
+```
 
-- Runs fully offline after setup.
-- Two brains: Llama 3.2 3B (fast) and Llama 3.1 8B (smarter). The choice is remembered in `~/.nessari_brain`.
-- `nessari`, `nessari big`, `nessari small` start her and switch brains.
-- The installer backs up the old chat page to `~/chatbot/index.backup.html` and resumes broken downloads.
-- Holds a Termux wake lock so the phone doesn't sleep mid-reply.
+The repo is private, so the phone's git needs a GitHub token that can read it (the same way it read `darkly-agent`).
 
-## Build (Android app)
+Then run `robot`. If anything seems wrong, run `robot-doctor`: it checks everything and says what to fix. The first time, Chrome asks for microphone and camera. Say yes.
 
-Open the repo in Android Studio and build the `app` module (compileSdk 35, minSdk 26).
-The repo has no Gradle wrapper or top-level `build.gradle`, so the Android Gradle plugin version
-comes from Android Studio; add a wrapper before building from the command line.
+Offline brain: put `Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf` (or any .gguf) in the phone's Download folder
+or in `~/models`. She finds it by herself.
+
+To have her face pop up on its own after a restart, either run `robot-dedicate` (it does this for you) or go to
+Settings > Apps > Termux > **Appear on top** > Allow.
+
+Your Claude key is saved in `~/.robot-key`. To change it, run `nano ~/.robot-key`.
+
+**Backup keys:** put one key per line in `~/.robot-key`. Line 1 is the main key. If a key runs out of credit,
+gets rate-limited, or stops working, she switches to the next one by herself. Lines starting with `#` are labels:
+
+```
+# robot
+sk-ant-api03-...
+# backup
+sk-ant-api03-...
+```
+
+**Gemini:** put Gemini keys (from aistudio.google.com, they start with `AIza`) in `~/.robot-gemini-key`,
+one per line, same as Claude's. By default she tries Gemini first, then Claude, then the offline brain.
+Change the order in Settings > Brain. She picks Google's newest stable Flash model herself; to force one,
+add `"geminiModel": "name"` to `data/config.json`.
+
+**Cost:** she uses prompt caching. Her personality, tools and older chat are stored by Claude for a few
+minutes, and re-reading them costs about a tenth of the normal price. The Status tab shows how much is being reused.
+
+## Working with no internet
+
+Everything she needs runs on the phone:
+- **Brain:** llama.cpp with a .gguf model in `~/models`. Her server starts it when needed and falls back to a smaller
+  model if a big one keeps getting killed for memory. It measures how fast the phone's brain reads and sizes what it
+  sends to match (`data/.brain-speed.json`), has the brain read her standing notes ahead of time so answers only need
+  the new message read, and drops any setting a given llama.cpp version refuses. `robot-doctor` asks it a real
+  question and prints its speed, and under Heat shows what the phone is doing to it (speed caps, cores, battery saver,
+  what else is busy). `robot-speed` (four minutes) times the brain several ways in a row, started as before v0.66 and
+  as now, with her app open and closed, says which one makes the difference, and switches the v0.66 way off if that is it. `robot-tune` (once, about 3 minutes) times different thread counts on the phone and
+  keeps the fastest (`data/.brain-threads`). `robot-brain-build` (once, 20-30 minutes) builds llama.cpp on the phone for
+  its own processor, times it against the Termux package, and uses it only if it's faster (`data/.brain-program`).
+- **Where her brain runs: inside her own app.** Android gives the processor's fast cores to whatever is on the
+  screen and keeps the background on the slow ones. Her face is her app; a brain in Termux is in the background
+  exactly when she is in use. So her app (1.3 and later) runs the brain program as its own child
+  (`app/…/BrainHost.java`). `robot-app` packs the phone's brain program and the libraries it needs into the app
+  before signing (`scripts/apk-brain.js`; Android only lets an app run a program that came inside it). Her server
+  still decides everything (`brainhost.js`): her app asks it every couple of seconds what to run, takes its own copy
+  of the model from it (one app can't read another's files; this needs the model's size again in free storage), and
+  reports back. The brain listens where it always did, so nothing else changes. If her app is closed, has no
+  program in it, or the brain keeps dying there, Termux runs the brain as before, and `robot-doctor` says which and
+  why. After `robot-brain-build`, run `robot-app` again. `robot-tune` tunes it where it runs.
+- **What it has read is kept:** when the brain has read her standing notes (about 1,300 tokens, half a minute on the
+  S22), her server has it save that to `data/brain-saves/`. After a restart, a crash, or a change of personality the
+  saved reading is put back in about a second instead of read again. One file per set of notes, per model and adapter;
+  the six newest are kept, under 1.4 GB, and none are made when storage is under 2.5 GB free. Deleting the folder is
+  safe: she reads again. The brain program's own in-memory copies (up to 8 GB by default) are switched off.
+- **Roundabout requests:** what he says plainly ("set a timer for ten minutes") is done with no brain at all. When
+  it's about one of her jobs but said some other way ("we're out of milk"), the offline brain is asked one question,
+  which job and with what, and its answer is held to a fixed shape, so it can only be one of her jobs or "none". The
+  job is then done by the same code as the plain version (`public/pick.js`). Words and numbers it didn't get from
+  what he said are thrown out, and she answers as conversation instead.
+- **A trained voice (optional):** `training/` has everything to train a small adapter that makes her four manners
+  the model's own habit: open `training/nessari_voice.ipynb` in Google Colab, run it, put the file it downloads in
+  Download and run `robot-voice`. See `training/README.md`. It only fits the model it was trained for.
+- **Hearing:** whisper.cpp, installed by `robot-hearing-setup` (run once, with internet). In Settings › Hearing, "Auto"
+  uses Google's recognizer when online and the phone's own when offline.
+- **Voice:** Chrome's voice when it works offline, otherwise the phone's own text-to-speech (through Termux:API).
+- **Eyes and sound recognition:** MediaPipe, installed by `robot-vision-download`.
+
+`robot-doctor` has a "Without internet" section that tests each of these and says whether she's ready.
+Only Gemini, Claude and looking at photos with them need the internet.
+
+## Give the whole phone to her
+
+`robot-dedicate` sets up the phone to run only the robot:
+- switches off about 140 apps and services that aren't hers (Facebook, all of Bixby, Samsung's stores, cloud, sharing and "find my" services, the Samsung clock, calculator, weather, contacts and messages apps, Netflix, YouTube, most of Google's apps, and the Google app once she has her own app) so their RAM, CPU and battery go to her. Left on: Termux, her app, Chrome, Settings, Files, Gallery, Camera, the Play Store, F-Droid, the keyboard, the home screen, the phone part and software update
+- stops Android's "phantom process killer" from shutting down her offline brain
+- keeps Termux and Chrome from being put to sleep
+- keeps the screen on while she's charging and turns off animations
+
+It uses Wireless debugging, run from Termux on the phone itself. The first time it asks for the two numbers in
+Android's "Pair device with pairing code" box; after that it connects by itself. No computer, no root.
+Nothing is uninstalled. `robot-undedicate` turns everything back on.
+
+After dedicating, restart with `robot-stop && robot`. `robot` measures free RAM and loads the
+**biggest .gguf model in `~/models` that fits**, leaving about 1.4 GB for the face and voice. With
+most apps off, the S22's 8 GB can usually hold an 8B Q4 model, which means her Nessari LoRA base can
+fit instead of only a 3B model. To force a specific model, add `"localModel": "~/models/name.gguf"`
+to `data/config.json`.
+
+## Watching the room
+Say **"watch the room"** when you leave and **"I'm back"** when you return. In between she goes dark and quiet and writes down what happens: movement (with pictures), anyone who comes into view (by name if she knows them), sounds she recognizes, anything that's said, being picked up or moved, the lights, the charger. When you're back she tells you, and Settings > Room watch has the full list with the pictures. She must stay open on the screen (dark is fine). Everything stays on the phone under `data/watch/`. The code is `public/watch.js`.
+
+## Talking with her
+- The circle by the chat box shows how she's listening. **Grey:** not at all. **Purple:** always, and she answers only what has her name in it (plus an answer she's waiting for, like yes or no). **Green:** the next thing you say, no name needed. Tap for green; double tap (or hold) to switch purple on or off.
+- The first thing you say after hours away, she knows how long it's been and what you talked about last.
+- After a conversation goes quiet she writes down what it was about and anything lasting you told her about yourself. "What do you know about me" reads it back. "Forget about …" takes a note out. "Remember that …" adds one.
+- "Ask me something", "let's talk" or "I'm bored": she asks about you.
+- Her voice comes from Settings › Personality. The offline brain is kept to the number of sentences "how much she talks" allows.
+- `robot-doctor` ends with the last things said, which brain answered and how long it took.
+
+## Darkly Agent
+Settings › Phone › Darkly Agent links her to your Darkly Agent (its address and passcode stay in `~/.robot-darkly` on the phone). Then:
+- **In Darkly's chat** you can ask for things on the robot: "what's on the robot's shopping list", "have the robot remind me at six to call Mom", "tell her to say dinner's ready". The agent can only ask for the named actions listed in `darkly.js`. It can't open apps or tap the screen.
+- **She asks first** before anything that changes something (out loud, and Yes / No on screen), unless you've ticked "always allow" for that action. She always asks before sending notifications or location, and whenever the agent asked right after reading something off the web.
+- **Say "ask Darkly …"** to her and she puts it to the agent and reads back the answer.
+- **Or just say what you want from it.** With Claude or Gemini answering, she passes your request to Darkly herself (the `ask_darkly` tool), written out with what it needs to know from the conversation, and tells you the answer: "have it fix that", "see what Darkly thinks about the leads". What she sent and what came back are both in the chat. She only does it on a turn you started, never from her own chatter, never in a turn where she has just read a web page, a notification or the phone's screen, and never a yes or no to something Darkly asked: when its answer ends in a question, what you say next goes to it directly. Offline, the words "ask Darkly" still work as before (Darkly itself needs the internet).
+- **On a schedule.** Say it once: "every two hours ask Darkly what's going on", "every weekday at 9 ask Darkly for today's plan", "check on Darkly every hour". She reads it back and waits for a yes; from then on she asks Darkly those exact words at those times and says what it answers. "What did Darkly say" repeats the last report, "what's scheduled for Darkly" lists them, "stop asking Darkly" ends them. Never more often than every 15 minutes; an every-so-often check is skipped during quiet hours; reports are kept in `data/darkly-reports.json` and aren't put in what her brains re-read. Her brains still can't message Darkly on their own: only your words do, said then or scheduled by you.
+- **Her books.** She keeps a copy of the agent's numbers in `data/books/` on the phone (`books.js`): the account and positions, the auto-trader, Referral Market's checker, the leads, the driving week, the lead tabs, the measured performance, the comparison with SPY, the last backtests, AI use with an estimated cost, and the full run and trade history. She brings it up to date every 20 minutes to 6 hours depending on the page, only ever with plain reads. "What's going on", "what am I holding", "is the trader running", "what's waiting on me", "how are the leads", "how did the week go", "how is the trader performing", "am I beating the market", "what did the last backtest say", "what's the AI spend", "when should I drive" are answered from the copy with no brain and no key, live when the agent can be reached and from the last copy (with its age) when it can't. "Check on Darkly every hour" is answered from the books too: what changed since the last check-in. "Update your books" does it now; the switch is in Settings, Phone, Darkly Agent.
+- Her app has to be open for any of it. `robot-doctor` shows whether she's linked.
+
+## Things she just does
+These need no brain and no internet, and she answers at once:
+
+- **Timers, reminders, alarms:** "set a timer for ten minutes", "remind me at 6 to call Mom", "remind me every weekday at 7 to take my pills", "wake me up at 7:30". They ring until you say "okay" (or "snooze"), and they're saved across restarts. Settings > Timers and reminders lists them.
+- **Time and date:** "what time is it", "how many days until Christmas".
+- **Sums and conversions:** "what's 15 percent of 80", "10 mm in inches", "85 foot pounds in newton meters".
+- **Lists:** "add milk and eggs to the shopping list", "what's on the shopping list", "take eggs off the shopping list".
+- **Notes:** "note that the oil filter is a 26300-35505", later "what did I say about the oil filter".
+- **Flashlight:** "flashlight on".
+- **Volume and brightness:** "volume up", "quieter", "volume to 60 percent", "mute"; "brighter", "dim the screen", "brightness to 40 percent", "auto brightness". (Volume goes through the Termux:API app.)
+- **Notifications:** "read my notifications" or "what did I miss". "Announce my notifications" has her say new ones as they arrive (off until you ask; "stop announcing" ends it). Termux:API needs notification access: Android Settings › Notifications › Device & app notifications.
+
+Two more are done the same way but need internet, and no account or key:
+
+- **Weather:** tell her once "my town is Reno" (or Settings › Phone › Weather). Then "what's the weather", "weather tomorrow", "will it rain", "do I need a jacket", "weather in Denver". It comes from Open-Meteo. With no internet she tells you what it was when she last checked. The daily rundown includes it.
+- **Look-ups:** "look up the Hoover Dam" reads the start of the Wikipedia article; "tell me more" carries on. Her brain can use both of these too.
+
+- **Where things are:** "the 10 mm socket is in the top drawer", later "where's the 10 mm socket".
+- **Read it to me:** hold something up and say "read this"; "save that" keeps it.
+- **Step by step:** "walk me through the oil change list", then "next", "repeat", "back".
+- **Voice memos:** "take a memo", then talk; "read my last memo".
+- **The day's rundown:** "what's on today", or by herself at a set time (Settings > Behaviour).
+- **Music:** "play some music", "play <name>", "pause", "next", "louder" (files in the phone's Music folder).
+
+Everything else goes to her brain. The code is `public/quick.js` and `public/jobs.js`.
+
+## Things she can do
+
+Just ask her, or use Settings > **Tricks** to trigger anything yourself for videos.
+
+- **Music:** a built-in synthesizer with instruments (chip, saw, flute, bell, organ, bass) and drums. She knows public-domain
+  songs (Twinkle, Ode to Joy, Happy Birthday, The Entertainer, Für Elise, Jingle Bells, Saints...) and some of her own,
+  and she can compose new ones. Her face dances and the phone vibrates to the beat.
+- **Singing:** she sings her own lyrics word by word on a melody, robot style.
+- **Sound effects:** drumroll, rimshot, airhorn, laser, sad trombone, boing, coin, explosion, applause, fart and more.
+- **Vibration:** heartbeat, purr, SOS, laugh, knock (shave and a haircut), earthquake, or any custom pattern.
+- **Face effects:** disco, rainbow, dance, dizzy, heart eyes, sunglasses ("deal with it"), laser eyes, glitch storm, sparkle.
+- **Morse code:** beeps, vibration and screen flashes, and the real flashlight if you ask.
+- **Timers**, **voice styles** (chipmunk, villain, whisper, dramatic...), screen **brightness**, speaker **volume**, **notifications**.
+- **Body buzzer:** put a piezo buzzer on D1, tell her "D1 is a buzzer", and she can play songs through her body too.
+
+Android only allows sound and vibration after the first tap on the page, so tap her face once after she starts.
+
+## Tricks, games and the rest
+
+- **Trick Book:** 72 built-in tricks, plus any she invents and saves herself (marked ★ on the Tricks tab).
+  Say "do a trick" for a random one, or name one ("do the possessed thing", "fortune teller"). Ask "what tricks do you know?"
+- **Games:** Simon Says, reaction test, staring contest, red light green light, color hunt, clap-back, Twenty Questions, trivia, riddles, rock paper scissors,
+  scavenger hunt, what's missing, Simon Says with your body, finger math, follow my finger, balance, guess the sound, match my note.
+- **Claps:** clap twice and she listens; clap three times for a random trick.
+- **Camera:** photos, videos and voice memos are saved to the phone's gallery (Pictures, Movies and Recordings › Nessari).
+  She reads QR codes; print `nessari:trick:possessed` as a QR code and showing it to her starts that trick.
+- **Notes and memory:** "make a note…", "what's on my shopping list?", "forget that my cat is named Pixel".
+- **Diary and achievements:** she keeps a daily diary in `data/diary` and announces milestones.
+- **Changelog:** `CHANGELOG.md`. After an update she reads it and tells you what's new.
+- **Remote control:** Settings > Remote control. Open the address it shows on another phone on the same Wi-Fi and enter the PIN.
+  **Watch live** shows her camera with sound; tap any camera button (front, back, wide...) to switch while watching.
+- **Mute:** the speaker button under Panel.
+
+## She can use the phone
+
+Ask her to do things on the phone ("open YouTube and search for cat videos", "turn the brightness down in settings",
+"check my email"). She reads the screen, taps, types and scrolls, then comes back to her face with a summary.
+It uses Wireless debugging (set up once with `robot-dedicate`), not root. After that she keeps her own connection:
+you don't need to leave Wireless debugging open, and after a restart she switches it back on herself and finds its
+new port by looking for it on the phone (`adb-find.js`), so nobody has to read a port number off a Settings screen. A notification with a STOP button shows while she
+works. She won't buy, pay, send, post or delete anything unless that's what you asked for.
+
+Some things she doesn't tap for at all, because they are one command to Android (`direct` in `phone.js`): "close all
+apps" (every app but her, the ones that came with the phone too, really stopped; then her own app is put back on the
+screen), "turn the bloat back off" (the `robot-dedicate` list again, after an update), and the switches: wifi, bluetooth,
+mobile data, airplane mode, location, dark mode, do not disturb, battery saver, auto rotate. Those need no brain and no
+internet. "Stop", said while she's using the phone, stops her at once.
+
+## Her face and hands
+
+- **Face** (`public/face.js`): canvas-drawn. Eyes, brows, a two-lipped mouth with teeth and tongue (shape varies while she
+  talks), jawline with nodes, chin node, forehead sensor, nose, ear housings around the side meters, pointed ears on top.
+- **Hands** (`public/hands.js`): two floating hands, 29 gestures plus counting 0-10. `Hands.gesture("wave")`,
+  `Hands.count(7)`, the `hands` tool, trick steps `{ hands: "wave" }` or `{ hands: 3 }`. She also gestures on her own
+  from what she sees and says.
+- **Seeing herself:** the `see_my_face` tool hands the online brain a picture of her canvas; offline it gets a description.
+- **Pictures from you:** the picture button in Chat (or paste). Online brains see the image; offline, tesseract reads its text.
+
+## Her own app (no Chrome)
+She runs in Chrome by default, but she has her own Android app and is better in it. In Termux:
+
+```
+robot-app
+```
+
+That signs the app with a key made on this phone and hands it to Android to install (Android will ask you to allow it; the script says what to tap). Then open **Nessari** from your apps, or type `robot`.
+
+What changes in her app:
+- The microphone and camera are hers after one Android prompt. No per-site permissions.
+- She hears through the phone's own speech service and speaks with the phone's own voice, directly.
+- She keeps listening with the screen off and answers to her name.
+- Her face shows on the lock screen: press the power button and she's there.
+- If she isn't running, the app shows a "Wake her up" button that starts her in Termux.
+
+Settings has her app's extras: the speech service choice (Voice and hearing), hiding the phone's bars (Look and screen), and "Let her keep running with the screen off" under Phone and app (Android's battery setting for her).
+
+The app's code is in `app/`. `app/build.sh` builds `app/nessari-unsigned.apk` on a computer; the phone only signs and installs it. The signing key (`~/.robot-app-key.pem`) never leaves the phone. Keep it, because updates must be signed with the same key.
+
+## Designed for someone who doesn't chat
+
+He doesn't make conversation, least of all with a bot, so she isn't built around one. Six rules (merged from three
+answers to "how do you design a chatbot for people who don't chat much"), and where each lives:
+
+1. **Tap, don't type.** Buttons for what he'd want next, and a tap on the empty screen for what she can do now, his
+   usuals first. `public/picks.js`.
+2. **She leads, lightly.** What she starts takes one tap to answer ("Cats or dogs?") and what he picks goes in her
+   notes. Her own questions come with their answers as buttons. `public/talk.js` (`askChoice`), `public/picks.js`.
+3. **Quiet is a move.** She tracks how often he answers her; the less he does, the less she speaks up and the fewer
+   questions she asks. `Talk.engage`, `Talk.move`, `Talk.gapScale`.
+4. **Say less.** The answer, then stop. Most replies carry no question; the examples her small brain copies mostly
+   don't either. `Talk.voice`.
+5. **One strike.** Not understood: one short line and what she can do, never "try again". `ask()` in `public/app.js`.
+6. **The right moment.** Offers depend on the time, what just happened and what he uses; the rundown, trader news
+   and controller are use that arrives without a conversation.
+
+7. **She knows her job.** Her standing notes say what she's for (she works for him: the answer first, in few words;
+   what she runs; the plain phrases that work; one sentence when she can't; no questions or offers on the end; herself
+   left out of it; no guessing). `systemPrompt` in `public/app.js` (`job`), with a short version for the small brain.
+8. **Manners.** One gate, `Manners` in `public/app.js`, decides whether anything nobody asked for may be said: never
+   one right after another, so many an hour, none at night, none while she's been told to be quiet. "Be quiet" stops
+   her mid-word, gets no answer, and holds for an hour or as long as he says (`quietCommand` in `public/quick.js`).
+   Being moved, the internet coming and going, the battery and "nothing new" are shown, not said. A quiet moment goes
+   first to something of his that changed (`Agent.volunteer`). `Talk.tidy` takes empty openers and tacked-on offers
+   off a reply.
+
+Her personality stays, in how she does things rather than in small talk.
+
+## Things she does without a brain
+
+All of these are worked out and answered on the phone (`public/quick.js` and the files beside it), so they're instant
+and cost nothing. The ones marked (net) need internet.
+
+- **Timers, reminders, alarms, lists, notes, sums, conversions, the time.** `public/quick.js`, `public/jobs.js`.
+- **Weather and Wikipedia** (net). `public/phone.js`.
+- **Look-ups** (net): definitions, synonyms, spelling, translation, currency, crypto and stock prices, sports scores,
+  sunset, air quality, weather alerts, earthquakes, the time elsewhere, holidays, recipes and drinks, the lottery, TV
+  schedules, who's in space, countries, this day in history, facts, quotes, dad jokes, a quiz. `lookups.js` (her
+  server asks the public service and makes the sentence) and `public/find.js` (which sentence means which look-up).
+  None needs a key. `robot-doctor` tries each one and lists any that have stopped working.
+- **The news** (net): "any news", "AI news", "news about X". Google News' public feed, through `/api/news`. `public/day.js`.
+- **Morning rundown**: weather, today's reminders and Darkly's holdings, once, when she first sees him in the morning;
+  or "good morning" / "what's my day". `public/day.js`.
+- **Darkly's trader** (net, if linked): new trades and the day's result said out loud; "how did Darkly do today".
+  Read-only, from the agent's `/trading-data`. `darkly.js`.
+- **A game controller as a remote**: listen, stop, repeat, the time, volume, next/back, personalities, and walking the
+  stick figure. `public/pad.js`.
+- **Room watch**: "watch the room" ... "I'm back". `public/watch.js`.
+
+## Avatars (the look outside light mode)
+There are two looks: light mode (a stick figure) and the avatar. Each personality has its own avatar:
+
+| Who | Avatar |
+|---|---|
+| Nessari | her full face |
+| Robot | the robot from the 3D model made for it: gunmetal, a wide head with a dark screen for a face, square eyes, an aerial with a blue light, ear rings, a badge and three bars on its chest, gripper hands |
+| Sparky | a robot dog, from the sheet drawn of his dog: brown plated coat, dark floppy ears, amber eyes, a black collar with a paw tag, a pale chest plate, blue rings at the joints, a wagging tail. He stands on his hind legs. He always has a tennis ball: drag it; flick it up the screen and it flies into the background and he runs out and brings it back; hold it to his mouth for a tug of war; he plays with it by himself too ("fetch" throws it for him). He knows a dog's tricks by voice: sit, stay, lie down, roll over, play dead, shake, high five, speak, beg, spin, jump, come, drop it, good boy |
+| Gus | an old brass robot: bent aerial, glasses, a moustache, rivets, a patch plate, his cane |
+
+The three bodies are drawn flat (2D) on the same skeleton as the stick figures, so they stand, walk, gesture and keep themselves busy the same way; the robots' faces are on their screens and change with their mood. Say **"avatar mode"** ("face mode" and "colour mode" mean the same) or **"light mode"**, or tick Settings › **Light mode**. Switching personality changes the look at once. When the phone is hot, whoever is on drops to the stick figure and gets their avatar back once it has cooled.
+
+## Things she does because of what's going on
+Her figure behaves for the weather she last looked up (she keeps it fresh herself): an umbrella in the rain, a shiver in the cold, catching snowflakes, fanning herself when it's hot, sunglasses on a clear day, leaning into the wind, pointing at the stars on a clear night, jumping at thunder. Around noon and dinner she eats a sandwich; Friday and Saturday night she dances more. She wears a witch's hat the last week of October (and sets down a pumpkin), a Santa hat from mid-December, a party hat at New Year, with fireworks at night. A sound she's sure of gets a move (hands over her ears for a bang, a sway for music, a bow for applause); someone coming into view gets a wave; Darkly's day gets a cheer or a facepalm; a ringing alarm has her jumping and waving. None of it is spoken.
+
+## Touching her figure, and gravity
+In light mode and in a colour body, each figure has a touch map that follows it as it moves: eyes, nose, ears, aerial, head, shoulders, arms, hands, chest, belly, legs, feet, tail. A tap beside her isn't a touch. Petting (a slow stroke) and poking (a tap) are told apart, and her body answers each: a hand to a poked eye, a high five, a lifted foot, a look round at a tapped shoulder, a squirm when tickled, leaning in when petted. A quick swipe across her is a shove, and she staggers.
+
+She also deals with the phone being tipped: she leans, braces, loses her footing and slides to the low side, sits and slides when it's steep, and walks back when it's level. A knock sends her a step; a hard one sits her down. She says nothing about being picked up or moved while her figure is showing.
+
+## Light mode (stick figure)
+Say **"light mode"** (or "stick figure") and she becomes a stick-figure woman on a pure black screen, with a small face. She shows the same moods, talking, listening, thinking and gestures, with far less drawing: about 3 frames a second standing still and 12 while moving, against 30 for her full face. Everything else leaves the screen except the chat box and one tiny grey dot in the corner, which brings her buttons back (and hides them again). Her colour can be changed ("make the stick figure purple"). **"Face mode"** brings the face back. Settings > Look and screen has the switch, and one for letting her change to the stick figure by herself while the phone is hot.
+
+She has hands and feet, and when left standing she keeps herself busy with about forty pastimes, a few seconds apart: juggling, jump rope, a hula hoop, a book, a coffee, bubble gum, a yo-yo, a skateboard, a handstand, a paper plane, a nap, a butterfly that lands on her hand, a cat she crouches to pet, and small fidgets. What she picks depends on the hour, the last weather she looked up, her music, a running timer, her mood and whether she can see someone. "Do something" asks for one, or name it ("juggle", "do a handstand", "do a cartwheel"). Tap her and she reacts; knock the phone and she stumbles. Each pastime is redrawn only as often as it needs (2 to 12 times a second, about 6 on average), less on a warm phone, and on a hot one she only does the small ones about once a minute. Settings › Look and screen has "She finds things to do" and "All the time". She also feels which way is down: tilt the phone and she leans to stay upright; turn it onto its side, or upside down, and she falls to that edge and stands on it. That works with screen rotation off. Both can be switched off in Settings › Look and screen.
+
+## Screen off
+
+- **Go dark** ("go dark", "screen off", "lights out"; or the `screen` tool): the page shows pure black and everything keeps
+  running. A touch or "screen on" brings the face back. `public/dark.js`.
+- **Power button:** Chrome stops the camera when the screen is really off. She keeps listening with offline hearing
+  (whisper) and answers to her name, or within 45 seconds of her last answer. The microphone has to be open before the
+  screen goes off (tap-to-talk mode, or Settings › Hearing › phone's own).
+- **Lock screen:** a media card (Media Session API) with a snapshot of her face, her state, her last line and buttons:
+  pause/play = mute/unmute, next = say something, previous = repeat. A silent audio loop keeps it alive.
+
+## Real eyes (offline vision)
+
+`robot-vision-download` fetches Google's open-source MediaPipe engine and two small models (about 40 MB, once).
+After that, with no internet, she tracks your face, reads smiles, surprise, frowns and blinks, takes nods and head
+shakes as yes and no, and recognizes hand signs (thumbs up/down, open palm, fist, peace, "I love you", pointing up,
+waving). It runs in a background worker so her face stays smooth. Turn it off in Settings if the phone gets hot.
+
+**Living face:** `behaviors.js` combines small face pieces (gaze, blinks, per-eye squints, pupils, chewing,
+swallowing, trembling) into reactions: chewing while charging, startles that fade with repeats, glaring when
+shaken, squinting at lights, glancing away during long sentences, natural eye contact, peeking with one eye while asleep.
+
+**"Error in termuxApiReceiver" popups:** Settings > Apps > Termux:API: allow all its permissions, set Battery to
+Unrestricted, and allow "Modify system settings". Termux and Termux:API must both come from F-Droid.
+
+**Vibration spin:** stand her on a smooth, hard table, ideally without a grippy case, and ask her to spin. She buzzes
+her vibration motor and uses her gyro to stop at the right angle. How well it works depends on the surface and case.
+
+## People, attention and looking after herself
+
+- **People:** say "this is Sam" with Sam in view, or "remember my face as Johnny". She recognizes them afterwards, greets by name and knows
+  when she last saw them. Face prints stay in `data/people.json` on the phone. Uses face-api.js (MIT, in `public/lib/faceapi`). Turn it off in Settings.
+- **Attention:** `attention.js` is the one place that decides where she looks. Everything else makes offers with an importance; the arbiter picks.
+- **Self care:** `selfcare.js` slows her senses when the phone is hot or low on battery, notices a covered camera, and runs "systems check".
+- **Phone routines:** phone tasks she's completed are saved in `data/phone-routines.json` and replayed without AI (works offline).
+- **Rooms and things:** "this is the kitchen", "this is my good screwdriver" (hold it up). She remembers how they look.
+- **Shush:** tap her mouth or hold up an open hand.
+
+## Hands, tags, music and reading
+
+- **Hands:** she counts fingers, follows your fingertip, looks where you point, and knows OK, rock-on, finger gun, "call me" and pinch.
+  Teach her your own: hold a gesture up and say "learn this gesture as peace out".
+- **Marker tags:** Settings › "print a sheet of tags". Print at 100%, stick them on things, show her one and say "this tag is the charger".
+  She recognizes tags instantly, with where they are and roughly how far (a 5 cm tag reads from about 75 cm). Uses js-aruco2 (MIT, in `public/lib/aruco`).
+- **Music:** "what note is this?", "hum it back" (she plays your tune on her synth), and she dances on the beat of music in the room.
+- **Reading:** "read this" reads printed text with no internet (needs `pkg install tesseract`, which the installer does).
+- **Offline skills:** with no internet she still carries out plain requests (games, tricks, counting fingers, finding things, timers, photos);
+  see `public/extras.js` for the list of phrases.
+
+## Not repeating herself
+
+She keeps a list of what she's said lately and gets shown it (plus words she's overusing) before she speaks up
+on her own. Each spontaneous line gets a random angle, tone and length. A line too close to an old one gets one
+retry, then she stays quiet. Her own chatter uses the offline brain when it's running (Settings › "Her own chatter").
+
+## Touching her face
+
+Her face knows where you touch (eyes, eyebrows, forehead, top of head, nose, cheeks, mouth, chin, sides) and how:
+tap, double tap, press and hold, stroke, scratch, rub in circles, swipe, tickle (4 quick taps), boop (two-finger tap
+or a tap on the nose), squish (pinch), stretch (spread), slap (whole hand). Each one gets an instant face reaction,
+and she comments out loud now and then. Scratching her chin makes her purr.
+
+## Make the face the home screen
+
+1. In Chrome, open `http://127.0.0.1:3000`, then choose ⋮ > **Add to Home screen** > **Install**. She gets her own icon and opens full screen, with no browser bar.
+2. Settings > Display > Screen timeout: longest (`robot-dedicate` keeps it on while charging).
+3. To lock the phone to her face, use Settings > Security > Other security settings > **Pin windows**.
+4. In the Panel's Settings tab, tap **Full screen**.
+
+## Personality builder
+
+Settings > **Personality**. Pick a preset (Nessari, Plain robot, Grumpy old robot, Hyper puppy-bot) or build your own:
+name, who she is, who she's inspired by, trait sliders (sarcasm, warmth, chaos, bluntness, confidence,
+curiosity, drama, swearing, reply length), how she feels about her body, how she treats you, catchphrases,
+likes, dislikes, and free-form notes. The bottom of the tab shows exactly what she'll be told.
+
+You can also just tell her: "be more sarcastic", "stop swearing", "your name is Bolt now". She changes it herself.
+
+**Each personality has its own save.** What was said, its notes about you, what it has asked and been told, and anything it meant to bring up later belong to that personality alone, so one never carries on another's conversation. Lists, timers, alarms, the people she knows by face, where things are and the settings are shared.
+
+**Switching.** The button under the mute button shows who's on; tap it and all of them pop up with where each one's save left off, tap one to switch. ↺ starts that one's save over (the old one is put away in `data/old-saves`). Also: "be Gus", "next personality", a swipe all the way across her, or L1/R1 on a controller. By voice: "switch" brings up the list, and "start over" asks first. Renaming a personality keeps its save.
+
+**Each personality has its own stick figure and voice** (Figure and voice, in the builder):
+
+| Who | Figure (light mode) | Voice |
+|---|---|---|
+| Nessari | a woman: long hair, a dress | the one chosen in Settings › Voice |
+| Gus | an old man: glasses, moustache, a cane; slow, naps, shakes the cane | low and slow |
+| Sparky | a puppy: floppy ears, wagging tail, tongue out; fast, chases its tail | high and fast |
+| Robot | a box robot: aerial, square eyes, clamps; does the robot, scans, recharges | flat and even |
+
+They talk differently too. Each has a manner (`public/talk.js`): a few lines on how it answers and three example
+exchanges, which is what the small offline brain actually copies. It is chosen from the trait sliders: cold, incurious
+and sarcastic is grumpy (Gus); very warm and chaotic is eager (Sparky); no sarcasm, chaos or drama is literal (Robot);
+otherwise sharp (Nessari), warm or plain. The things she does without a brain ("Timer set for 5 minutes.") get a word
+of that manner in front or behind some of the time ("Fine. Timer set…", "On it! Timer set…", "Confirmed. Timer set…").
+
+The figure can be changed for any personality, and the voice (which of the phone's voices, pitch, speed) with a
+"Hear it" button. Left alone, a voice is picked to suit the figure: a man's for the old man and the robot where the
+phone has one that can be told apart by name (her app sees the whole list; Chrome only offers one voice per accent).
+Pitch and speed always differ.
+
+**Changing who she is:** "be Gus", "switch to Sparky", "let me talk to the robot", "bring back Nessari",
+"next personality", "who can you be"; or swipe all the way across her face. Whoever she was is kept in
+`data/personalities/<name>.json`, with anything you changed about them. She answers to whichever name she has
+(always-listening and the instant jobs included). Abilities and her notes about you are shared; each name has its
+own conversation.
+
+Versions work like your Personality Builder folders:
+- **Current:** `data/personality.json`
+- **Archive:** `data/personality-archive/`. Every save, yours or hers, keeps the old version here.
+- **Rollback:** the **Undo last change** button, or **Restore** on any older version.
+
+The same personality drives both brains (Claude and offline). `persona.md` is generated from the builder,
+so put custom text in the builder's "Anything else" box instead of editing that file.
+
+## Her senses
+
+- **Camera:** she looks when she wants to, or when you ask. Claude sees the picture.
+- **Every hardware sensor**, through Termux:API: accelerometer, gyroscope, magnetometer, light, proximity, pressure, hall sensor, step counter and anything else the phone reports. Also battery temperature, RAM, storage and CPU heat.
+- **Tip-over detection:** if she falls over, the motors stop automatically.
+- **Phone abilities:** flashlight, vibration, location, Wi-Fi scan and cell info.
+- **Hearing:** tap the mic, or turn on always-listening with an optional wake word. She stops listening while she talks.
+
+## The body board (ESP32-S3)
+
+Firmware: `firmware/darkly_body/darkly_body.ino`
+- Arduino IDE, board **ESP32S3 Dev Module**, **USB CDC On Boot: Enabled**, ESP32 core 3.x
+- Library: **ESP32Servo**
+- The firmware compiles in principle but hasn't been flashed on real hardware yet. Test it with the wheels off the ground first.
+
+| Port | What | ESP32-S3 pins |
+|---|---|---|
+| M1 | DC motor (left track by default) | PWM 5, IN 6/7 |
+| M2 | DC motor (right track by default) | PWM 15, IN 16/17 |
+| M3 | DC motor (spare: crane, spinner, anything) | PWM 8, IN 9/10 |
+| S1–S4 | Servos (S1 left arm, S2 right arm) | 11, 12, 13, 14 |
+| D1 | On/off output (LED, buzzer, relay) | 21 |
+| STBY | TB6612FNG standby, shared by both driver chips | 4 |
+
+Power: two 18650 cells feed the motor drivers (VM), and a 5 V ≥3 A buck converter feeds the servos
+and ESP32. **Connect all grounds together.** Don't power servos from the ESP32's 3.3 V pin.
+
+Linking to the phone:
+- **USB-C:** use a hub with PD pass-through (charger in, ESP32 on a USB port). Settings > Body > Connect USB. Chrome on Android has limited USB serial support, so if it doesn't show the board, use Bluetooth.
+- **Bluetooth:** Settings > Body > Connect Bluetooth > "Darkly Body".
+
+If nothing arrives from the phone for 1.5 seconds, the board stops every motor on its own.
+
+## Adding random parts
+
+Plug a motor into any free port and **tell her** what it is:
+
+> "Motor three is a little crane. Forward lifts the hook, backward lowers it."
+
+She saves it to `data/body.json` herself and can use it right away. You can also mark parts
+installed or missing on the Body tab, or edit `body.json` in Files.
+
+Part types:
+- `dc_motor`: actions look like `{"up":{"dir":1,"speed":0.6}}`
+- `servo`: an action is an angle (`90`) or a move sequence (`[[160,300],[40,300]]`)
+- `switch`: `{"on":1,"off":0}`
+
+## How she keeps cool
+Heat is the limit on this phone, so everything that costs processor is paced. One signal, "is she free?", gates every brain call she starts herself (read-aheads, her notes, speaking up): not while she's answering, talking, looking something up, hearing a sentence, or already thinking, and never above 42°C. Her own hearing counts as thinking. The offline brain's standing notes are kept byte-stable (the body description is fixed; the current look and new notes ride along in her senses) so it reuses what it has read instead of re-reading 45 seconds' worth. Her face wakes only at its own frame rate and slows when nobody is there; the camera, tracker, sound classifier and figure pastimes slow with the phone and with absence; polling of her server slows to once a minute when nobody is about. Above 42°C she drops to the stick figure and stays there until below 40.
+
+## Files
+
+Everything that belongs to her is in `~/robot/data`:
+- `persona.md`: her personality
+- `memory.md`: what Nessari has remembered; `memories/<name>.md` for each other personality
+- `conversations/<name>.json`, `talk.json` and `talk/<name>.json`: each personality's conversation and what it has asked
+- `old-saves/`: saves that were started over
+- `personalities/<key>.json`: each personality as last left, keyed by its save
+- `logs/robot-log.jsonl`: what she did (rotated monthly or at 5 MB into `logs/robot-log-YYYY-MM.jsonl`)
+- `world.json`, `people.json`, `scenes.json`, `shown-things.json`, `gestures.json`, `tags.json`: what she knows about the house and the people in it (shared by all personalities)
+- `events/`, `episodes/`, `diary/`: her day, by date
+- `watch/`: room-watch sessions and their pictures
+- `settings.json`: her settings (mirrored in the page)
+Every state file is written beside itself and renamed into place, so a crash mid-write can't leave it empty.
+- `body.json`: her parts
+- `config.json`: model settings (`localModel`: a brain file to prefer; `localLora`: her trained voice, set by `robot-voice`)
+- `brain-saves/`: what the offline brain has already read (safe to delete)
+- `logs/`: everything she heard, said and did

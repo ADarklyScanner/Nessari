@@ -1,0 +1,1530 @@
+/* Light mode: Nessari as a stick figure.
+   A white stick figure on a black screen, with a tiny face. It shows the same things her full face does
+   (mood, talking, listening, thinking, gestures) with a couple of dozen lines instead of a whole rendered face,
+   and it only redraws when something is moving: about twelve frames a second while she talks or gestures,
+   and one frame every couple of seconds while she is just standing there. The full face is paused meanwhile.
+
+   Nothing else in her code changes: this listens in on what the face and hands are told to do
+   (Face.setMood, setTalking, kick, setState, gesture, lookAt; Hands.gesture, count) and acts it out.
+
+   She has hands and feet, fidgets when she's been standing a while (stretches, sits down, paces, does a
+   cartwheel), and feels which way is down: tilt the phone and she leans to stay upright, turn it onto its side
+   and she falls to that edge, which becomes her floor. That needs no screen rotation; it reads the phone's tilt.
+
+   Stick.set(true|false)   switch (also settings.light, Settings > Look and screen, or say "light mode" / "face mode")
+   Stick.auto(hot)         called by her power care: stick figure while the phone is hot, face back when it's cool */
+(() => {
+  "use strict";
+  const S = window.Stick = { on: false, forced: false, frames: 0 };
+  // her colour (Settings, or "make the stick figure purple"). Dimmer colours light fewer of the screen's pixels as brightly.
+  const COLORS = { white: "#ffffff", gray: "#8a8a8a", dim: "#4a4a4a", purple: "#b06cff", pink: "#ff6fb5", red: "#ff4d4d", orange: "#ff9a3c", yellow: "#ffe14d", green: "#4dff88", cyan: "#4de1ff", blue: "#5a8cff" };
+  S.colors = Object.keys(COLORS);
+  const ink = () => COLORS[(typeof settings !== "undefined" && settings.lightColor) || "white"] || COLORS.white;
+  S.color = name => {
+    name = String(name || "").toLowerCase().replace("grey", "gray");
+    if (!COLORS[name]) return `FAILED: no colour called "${name}". Choices: ${S.colors.join(", ")}.`;
+    settings.lightColor = name; saveSettings(); const sel = document.querySelector("#setLightColor"); if (sel) sel.value = name;
+    wake(300); return `Your stick figure is ${name} now.`;
+  };
+  // ---------- who it is: each personality has its own figure ----------
+  // size: how big; head: how big the head is for the body; spine: how long the back is; ease: how quickly it moves
+  // into a pose (the old man is slow, the robot snaps); slow: how long each move takes; rest: how it stands.
+  const KINDS = {
+    woman:  { size: 1,    head: 1,    spine: 4.2, ease: 0.38, slow: 1,    pace: 1,   rest: {} },
+    oldman: { size: 0.97, head: 1,    spine: 3.8, ease: 0.26, slow: 1.3,  pace: 1.5, rest: { la: 16, ra: 30, rf: 6, squat: 0.04, lean: 3, head: 5 } },
+    puppy:  { size: 0.8,  head: 1.2,  spine: 3.5, ease: 0.5,  slow: 0.85, pace: 0.8, rest: { la: 32, ra: 32, ll: 12, rl: 12 } },
+    robot:  { size: 1,    head: 1,    spine: 4.2, ease: 0.6,  slow: 1,    pace: 1,   rest: { la: 12, lf: 0, ra: 12, rf: 0, ll: 6, rl: 6 } }
+  };
+  S.kinds = Object.keys(KINDS);
+  // (S.kind, when set, wins: for trying one out. Otherwise it's whoever the personality says.)
+  const kindName = () => { let k = S.kind; if (!k) { try { k = typeof figureOf === "function" ? figureOf() : ""; } catch { k = ""; } } return KINDS[k] ? k : "woman"; };
+  S.who = kindName;
+  // ---------- two ways of drawing it ----------
+  // "stick": hairlines on black (light mode). "avatar": her robot body in colour, drawn to the proportions of the 3D
+  // model he made of her: steel body, dark face screen, glowing eyes, chest bars and aerial. Same skeleton and the
+  // same moves; only the drawing differs. Each personality has its own colour body (below) and moves it its own way.
+  S.skin = "stick";
+  // Each personality has its own avatar, the look it has outside light mode:
+  //   Nessari  her full face (face.js). It isn't drawn here: for her this figure steps aside.
+  //   Robot    the robot from the 3D model: gunmetal, blue lights, its face on its screen
+  //   Sparky   a robot dog, from the sheet drawn of his dog: brown plated coat, dark floppy ears, amber eyes,
+  //            a black collar with a paw tag, a cream chest plate, blue rings at the joints. It stands up on its
+  //            hind legs, because every figure here shares one two-legged skeleton.
+  //   Gus      an old brass robot: bent aerial, glasses, a moustache, rivets, his cane
+  const GLOW = { woman: [79, 180, 255], oldman: [255, 176, 64], puppy: [64, 160, 255], robot: [79, 180, 255] };
+  const AVK = {}; for (const k in KINDS) AVK[k] = { ...KINDS[k], head: k === "puppy" ? 1.08 : 1, spine: k === "puppy" ? 3.7 : 4.0, size: k === "puppy" ? 0.9 : Math.max(0.9, KINDS[k].size) };
+  const PAL = {
+    woman:  { edge: "#0d0f13", dark: "#2a2f37", mid: "#434a55", lite: "#77808c", shine: "#b4bcc8", screen: "#05070b" },
+    robot:  { edge: "#0d0f13", dark: "#2a2f37", mid: "#434a55", lite: "#77808c", shine: "#b4bcc8", screen: "#05070b" },
+    oldman: { edge: "#120d07", dark: "#3a2d1c", mid: "#63502f", lite: "#9a7f4d", shine: "#d4b87c", screen: "#0a0805" },
+    puppy:  { edge: "#140b05", dark: "#5c3519", mid: "#9a5c2d", lite: "#bd7a40", shine: "#e2a567", screen: "#0a0806" }
+  };
+  const INKY = "#15161a", CREAM = "#d9d3c5", AMBER = "#ffb23a";
+  const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
+  let cv = null, ctx = null, W = 0, H = 0, dpr = 1, timer = null, offX = 0, offY = 0;
+
+  // ---------- what she is doing (fed by the hooks at the bottom) ----------
+  const st = { mood: "calm", talking: false, listening: false, thinking: false, offline: false, kick: 0, lookX: 0, lookY: 0, lookUntil: 0 };
+  let blinkAt = 0, blinkNext = performance.now() + 2500, lastDraw = 0, activeUntil = 0;
+  // the puppy's ball (its own section, further down): where it is (x across, y up, z into the background), who has it
+  // ("" | "finger" | "mouth" | "tug"), the game being played with it, and how far into the background he is himself
+  const BR = 0.55, ball = { x: 3.1, y: BR, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, held: "", still: true, trail: [], fx: 0, fy: 0, freeAt: 0, grabAt: 0, nearAt: 0 };
+  let play = null, bmap = null, lastPhys = 0, ballLive = false, ballJoltAt = 0, follow = 0, running = false, floorShow = 0, tug = null;
+  // How far back from the glass the figure is standing (any of them: walked there by a controller, or the puppy
+  // after his ball; a pastime's own steps back are the pose's dz, on top), and where that put it when last drawn.
+  let depth = 0, parked = false, zDog = 0, floorAt = 0;
+  // The floor goes back from the glass: things further away are drawn smaller and higher up, toward a horizon.
+  const DEEP = 26, NEAR = 10, HORIZON = 6.2, scaleAt = z => 1 / (1 + Math.max(0, z) / NEAR);
+  const hasBall = () => !!S.on && kindName() === "puppy";
+
+  // ---------- poses: angles in degrees, 0 = hanging straight down, positive = out to that side / forward ----------
+  // la/ra: upper arm, lf/rf: forearm relative to the upper arm, ll/rl: legs, head: tilt, lean: body, hop: lift, bob: bounce
+  // squat: 0 standing .. 1 sitting on the floor; dx: steps to the side; lfl/rfl: a foot lifted; spin: a turn on the
+  // spot; roll: head over heels; mouth: held open (a yawn)
+  const REST = { la: 20, lf: 4, ra: 20, rf: 4, ll: 9, rl: 9, head: 0, lean: 0, hop: 0, bob: 0, squat: 0, dx: 0, dz: 0, low: 0, lfl: 0, rfl: 0, spin: 0, roll: 0, mouth: 0, eyes: 0 };
+  const MOOD_POSE = {
+    calm: {}, happy: { la: 22, ra: 22, bob: 0.25 }, excited: { la: 128, lf: 12, ra: 128, rf: 12, bob: 1 },
+    smug: { la: 50, lf: -100, ra: 14, head: 7 }, annoyed: { la: 50, lf: -100, ra: 50, rf: -100, head: -5 },
+    angry: { la: 52, lf: -105, ra: 52, rf: -105, lean: 4, head: 0 }, sad: { la: 5, lf: 2, ra: 5, rf: 2, head: 14, lean: 5 },
+    sleepy: { la: 6, ra: 6, head: 18, lean: 3 }, confused: { la: 12, ra: 120, rf: 120, head: -12 },
+    flirty: { la: 50, lf: -100, ra: 20, head: 9, lean: -3 }, bored: { la: 8, ra: 30, rf: 130, head: 10, lean: 4 },
+    suspicious: { la: 25, lf: -120, ra: 25, rf: -120, head: -8, lean: -3 }
+  };
+  // gestures: frames of [seconds, pose changes]; the figure eases from one to the next, then back to her mood's pose
+  const wag = (base, n, swing) => { const f = []; for (let i = 0; i < n; i++) f.push([0.22, { ...base, rf: base.rf + (i % 2 ? swing : -swing) }]); return f; };
+  const GEST = {
+    wave: [[0.3, { ra: 132, rf: 25 }], ...wag({ ra: 132, rf: 25 }, 6, 28)],
+    nod: [[0.16, { head: 16 }], [0.16, { head: -4 }], [0.16, { head: 16 }], [0.16, { head: 0 }]],
+    shake: [[0.14, { lean: 0, headX: -1 }], [0.14, { headX: 1 }], [0.14, { headX: -1 }], [0.14, { headX: 1 }], [0.14, { headX: 0 }]],
+    shrug: [[0.3, { la: 55, lf: 70, ra: 55, rf: 70, hop: 0.25, head: 8 }], [0.9, { la: 55, lf: 70, ra: 55, rf: 70, hop: 0.25, head: 8 }]],
+    think: [[0.35, { ra: 30, rf: 150, head: 9 }], [1.6, { ra: 30, rf: 150, head: 9 }]],
+    point: [[0.3, { ra: 95, rf: 0 }], [1.0, { ra: 95, rf: 0 }]],
+    point_left: [[0.3, { la: 95, lf: 0 }], [1.0, { la: 95, lf: 0 }]],
+    point_up: [[0.3, { ra: 172, rf: 0 }], [1.0, { ra: 172, rf: 0 }]],
+    thumbs_up: [[0.3, { ra: 80, rf: 95, hop: 0.2 }], [1.1, { ra: 80, rf: 95 }]],
+    thumbs_down: [[0.3, { ra: 40, rf: -20, head: 8 }], [1.0, { ra: 40, rf: -20, head: 8 }]],
+    cheer: [[0.25, { la: 160, ra: 160, hop: 1 }], [0.25, { la: 150, ra: 150, hop: 0 }], [0.25, { la: 160, ra: 160, hop: 1 }], [0.25, { la: 150, ra: 150, hop: 0 }]],
+    clap: (() => { const a = { la: 40, lf: 150, ra: 40, rf: 150 }, b = { la: 40, lf: 175, ra: 40, rf: 175 }; return [[0.2, a], [0.12, b], [0.12, a], [0.12, b], [0.12, a], [0.12, b], [0.12, a], [0.12, b]]; })(),
+    facepalm: [[0.3, { ra: 45, rf: 165, head: 16 }], [1.3, { ra: 45, rf: 165, head: 16 }]],
+    cover: [[0.3, { la: 50, lf: 160, ra: 50, rf: 160 }], [1.2, { la: 50, lf: 160, ra: 50, rf: 160 }]],
+    stop: [[0.25, { ra: 100, rf: 70 }], [1.0, { ra: 100, rf: 70 }]],
+    salute: [[0.25, { ra: 70, rf: 150 }], [0.9, { ra: 70, rf: 150 }]],
+    dance: [[0.25, { la: 120, ra: 40, lean: 8, ll: 20, hop: 0.5 }], [0.25, { la: 40, ra: 120, lean: -8, rl: 20, hop: 0 }], [0.25, { la: 120, ra: 40, lean: 8, ll: 20, hop: 0.5 }], [0.25, { la: 40, ra: 120, lean: -8, rl: 20, hop: 0 }], [0.25, { la: 150, ra: 150, hop: 1 }], [0.25, { hop: 0 }]],
+    startle: [[0.1, { la: 100, ra: 100, hop: 0.8, lean: -6 }], [0.5, { la: 60, ra: 60 }]],
+    bow: [[0.4, { lean: 38, head: 20 }], [0.6, { lean: 38, head: 20 }]],
+    look_left: [[0.2, { headX: -1 }], [0.7, { headX: -1 }]], look_right: [[0.2, { headX: 1 }], [0.7, { headX: 1 }]],
+    count: [[0.3, { ra: 150, rf: 15 }], [1.8, { ra: 150, rf: 15 }]],
+    // landing after the floor moved: knees, arms out, up again
+    land: [[0.12, { squat: 0.45, la: 70, ra: 70, head: 8 }], [0.25, { squat: 0.15, la: 40, ra: 40 }], [0.2, {}]]
+  };
+  // ---------- what she does when she's been standing around ----------
+  const rep = (n, ...fr) => { const f = []; for (let i = 0; i < n; i++) f.push(...fr); return f; };
+  const walk = (from, to, base = {}) => { const f = [], n = Math.max(1, Math.round(Math.abs(to - from) / 0.7)); for (let i = 1; i <= n; i++) f.push([0.26, { ...base, dx: from + (to - from) * i / n, headX: Math.sign(to - from), [i % 2 ? "lfl" : "rfl"]: 0.45, la: i % 2 ? 28 : 2, ra: i % 2 ? 2 : 28 }]); return f; };
+  // (dz: back from the glass, into the background; she's drawn smaller and higher up the further back she is)
+  const walkz = (from, to, base = {}) => { const f = [], n = Math.max(1, Math.round(Math.abs(to - from) / 1.5)); for (let i = 1; i <= n; i++) f.push([0.26, { ...base, dz: from + (to - from) * i / n, [i % 2 ? "lfl" : "rfl"]: 0.45, la: i % 2 ? 28 : 2, ra: i % 2 ? 2 : 28 }]); return f; };
+  const crossed = { la: 50, lf: -100, ra: 50, rf: -100 }, sat = { squat: 1, ll: 40, rl: 40 }, out = { la: 150, ra: 150, ll: 26, rl: 26 };
+  const IDLE = {
+    stretch: [[0.5, { la: 165, ra: 165, lf: 10, rf: 10, hop: 0.25, lean: -3, head: -8 }], [1.2, { la: 172, ra: 172, hop: 0.3, head: -10 }], [0.5, { la: 120, ra: 120, lean: 6 }], [0.5, { la: 120, ra: 120, lean: -6 }], [0.4, {}]],
+    yawn: [[0.4, { ra: 35, rf: 150, head: -10, mouth: 1 }], [1.4, { ra: 35, rf: 150, head: -12, mouth: 1 }], [0.3, {}]],
+    look_around: [[0.3, { headX: -1 }], [0.9, { headX: -1, head: 5 }], [0.3, { headX: 1 }], [0.9, { headX: 1, head: -5 }], [0.3, {}]],
+    tap_foot: [[0.3, crossed], ...rep(7, [0.17, { ...crossed, rfl: 0.28 }], [0.17, crossed]), [0.3, { ...crossed, head: 8 }]],
+    sit: [[0.5, { ...sat, la: 25, ra: 25 }], [4, { ...sat, la: 30, lf: 20, ra: 30, rf: 20, head: 6 }], [1.2, { ...sat, la: 30, lf: 20, ra: 30, rf: 20, headX: -1 }], [3, { ...sat, la: 30, lf: 20, ra: 35, rf: 140, head: 10 }], [0.4, { squat: 0.35, la: 40, ra: 40 }], [0.3, {}]],
+    pace: [...walk(0, -2.4), [0.7, { dx: -2.4, headX: -1, ra: 30, rf: 150 }], ...walk(-2.4, 2.4), [0.7, { dx: 2.4, headX: 1, head: 8 }], ...walk(2.4, 0), [0.3, {}]],
+    wander: [...walkz(0, 12), [0.6, { dz: 12, headX: -1 }], [0.9, { dz: 12, headX: 1, head: 5 }], ...walk(0, 2.4, { dz: 12 }), [0.6, { dz: 12, dx: 2.4, headX: -1 }], ...walk(2.4, 0, { dz: 12 }), ...walkz(12, 0), [0.3, {}]],
+    jacks: [...rep(4, [0.22, { ...out, hop: 0.5 }], [0.22, { la: 8, ra: 8, ll: 3, rl: 3 }]), [0.3, {}]],
+    twirl: [[0.22, { la: 80, ra: 80, spin: 90, hop: 0.15 }], [0.22, { la: 85, ra: 85, spin: 180, hop: 0.15 }], [0.22, { la: 85, ra: 85, spin: 270, hop: 0.15 }], [0.22, { la: 80, ra: 80, spin: 360 }], [0.5, { spin: 360, la: 60, ra: 20, head: 8 }]],
+    cartwheel: [[0.3, out], [0.26, { ...out, roll: 120, dx: 0.8 }], [0.26, { ...out, roll: 240, dx: 1.6 }], [0.26, { ...out, roll: 360, dx: 2.4 }], [0.5, { roll: 360, dx: 2.4, la: 150, ra: 150, hop: 0.2 }],
+      [0.26, { ...out, roll: 240, dx: 1.6 }], [0.26, { ...out, roll: 120, dx: 0.8 }], [0.26, { ...out, roll: 0, dx: 0 }], [0.4, { la: 40, ra: 40 }]],
+    watch: [[0.3, { la: 55, lf: -110, head: 14, headX: -0.5 }], [1.5, { la: 55, lf: -110, head: 14, headX: -0.5 }], [0.3, {}]],
+    flamingo: [[0.4, { lfl: 1.7, la: 85, ra: 85 }], ...rep(2, [0.5, { lfl: 1.7, la: 98, ra: 72, lean: 4 }], [0.5, { lfl: 1.7, la: 72, ra: 98, lean: -4 }]), [0.3, { hop: 0.2 }], [0.3, {}]],
+    scuff: [...rep(2, [0.25, { rfl: 0.25, rl: -8, head: 10 }], [0.2, { rfl: 0.4, rl: 34, head: 10 }], [0.25, { head: 10 }]), [0.3, {}]],
+    sway: [...rep(3, [0.5, { lean: 5, la: 20, ra: 6, head: 4 }], [0.5, { lean: -5, la: 6, ra: 20, head: -4 }]), [0.3, {}]],
+    dance: GEST.dance
+  };
+  // ---------- bigger things to do, some with something in her hands ----------
+  // { frames, prop: what is drawn with her (below), ms: how often she's redrawn while doing it, small: a few seconds
+  //   of nothing much, calm: slow and still (reading, napping) }
+  const glide = (from, to, base = {}, step = 0.16) => { const f = [], n = Math.max(1, Math.round(Math.abs(to - from) / 0.45)); for (let i = 1; i <= n; i++) f.push([step, { ...base, dx: from + (to - from) * i / n }]); return f; };
+  const jug = { la: 30, lf: 40, ra: 30, rf: 40, head: 8 }, book = { ...sat, la: 38, lf: -95, ra: 38, rf: -95, head: 14 };
+  const rope = { la: 42, lf: 30, ra: 42, rf: 30 }, hoop = { la: 125, ra: 125, lf: 15, rf: 15 }, board = { hop: 0.22, la: 62, ra: 62 }, akimbo = { la: 48, lf: -92, ra: 48, rf: -92 };
+  const ACTS = {
+    juggle: { prop: "juggle", ms: 90, frames: [[0.4, jug], ...rep(11, [0.27, { ...jug, rf: 30, lf: 48 }], [0.27, { ...jug, rf: 48, lf: 30 }]), [0.5, { la: 60, ra: 60, hop: 0.2 }], [0.3, {}]] },
+    dribble: { prop: "dribble", ms: 90, frames: [[0.3, { ra: 38, rf: 55, head: 10, headX: 0.5 }], ...rep(11, [0.225, { ra: 38, rf: 72, head: 10, headX: 0.5 }], [0.225, { ra: 38, rf: 48, head: 10, headX: 0.5 }]), [0.3, {}]] },
+    balloon: { prop: "balloon", ms: 120, frames: [[0.5, { ra: 95, rf: 55, head: -8 }], [2.5, { ra: 97, rf: 52, head: -10, lean: -2 }], [2.5, { ra: 93, rf: 58, head: -6, lean: 2 }], [0.3, { ra: 100, rf: 40, head: -14 }], [1.6, { ra: 60, rf: 60, head: -16 }], [0.8, { ra: 132, rf: 25, head: -14 }], [0.3, {}]] },
+    jump_rope: { prop: "rope", ms: 80, frames: [[0.3, rope], ...rep(9, [0.2, { ...rope, hop: 0.38 }], [0.35, { ...rope, hop: 0 }]), [0.4, { la: 30, ra: 30, head: 8 }], [0.3, {}]] },
+    hula: { prop: "hoop", ms: 90, frames: [[0.3, hoop], ...rep(8, [0.35, { ...hoop, lean: 5 }], [0.35, { ...hoop, lean: -5 }]), [0.3, {}]] },
+    read: { prop: "book", ms: 300, calm: true, frames: [[0.6, book], [4, book], [0.4, { ...book, rf: -60 }], [4, book], [0.4, { ...book, rf: -60 }], [3.5, { ...book, head: 10, headX: 0.5 }], [0.5, { squat: 0.35, la: 40, ra: 40 }], [0.3, {}]] },
+    nap: { prop: "zzz", ms: 450, calm: true, frames: [[0.7, { ...sat, la: 22, ra: 22, head: 12 }], [16, { ...sat, la: 24, lf: 14, ra: 24, rf: 14, head: 20, eyes: 1 }], [0.5, { ...sat, head: -6, la: 60, ra: 60 }], [0.5, { squat: 0.35 }], [0.3, {}]] },
+    kickball: { prop: "ball", ms: 80, frames: [...rep(3, [0.5, { rfl: 0.5, rl: -12, headX: 0.5, head: 8 }], [0.2, { rfl: 0.4, rl: 36, headX: 1 }], [0.6, { headX: 1 }], [0.9, { headX: 1, head: 4 }], [0.2, { headX: 0.5 }]), [0.3, {}]] },
+    bubblegum: { prop: "gum", ms: 110, frames: [[3.2, { head: -3 }], [0.15, { la: 62, ra: 62, hop: 0.3, head: -10 }], [0.7, { head: 8, ra: 120, rf: 120 }], [0.3, {}]] },
+    draw_heart: { prop: "heart", ms: 90, frames: [[0.4, { ra: 118, rf: 18, headX: 1 }], ...rep(5, [0.25, { ra: 126, rf: 26, headX: 1 }], [0.25, { ra: 110, rf: 8, headX: 1 }]), [1.6, { ra: 40, rf: 20, headX: 0.5, hop: 0.15 }], [1.0, {}], [0.3, {}]] },
+    butterfly: { prop: "butterfly", ms: 100, frames: [[3.4, { headX: 1, head: -6 }], [3.4, { headX: -1, head: -6 }], [1.8, { headX: 1, head: -8, ra: 138, rf: 12 }], [0.3, {}]] },
+    cat: { prop: "cat", ms: 100, frames: [[2.6, { headX: -1, head: 6 }], [0.5, { squat: 0.55, la: 32, lf: -6, headX: -1, head: 12 }], ...rep(3, [0.45, { squat: 0.55, la: 40, lf: -14, headX: -1, head: 12 }], [0.45, { squat: 0.55, la: 28, lf: 2, headX: -1, head: 12 }]), [0.5, {}], [2.6, { headX: 1, ra: 100, rf: 40 }], [0.3, {}]] },
+    plane: { prop: "plane", ms: 80, frames: [[0.5, { ra: 150, rf: -40, lean: -4 }], [0.3, { ra: 152, rf: -42, lean: -5 }], [0.25, { ra: 95, rf: 0, lean: 6 }], [1.7, { headX: 1, la: 120, lf: 110, head: -4 }], [0.4, {}]] },
+    yoyo: { prop: "yoyo", ms: 90, frames: [[0.4, { ra: 72, rf: 18, head: 10, headX: 0.5 }], ...rep(6, [0.45, { ra: 72, rf: 28, head: 10, headX: 0.5 }], [0.45, { ra: 72, rf: 12, head: 10, headX: 0.5 }]), [0.3, {}]] },
+    handstand: { ms: 80, frames: [[0.35, { la: 160, ra: 160 }], [0.5, { la: 172, ra: 172, roll: 180, ll: 6, rl: 6 }], ...rep(3, [0.4, { la: 172, ra: 172, roll: 180, ll: 24, rl: 2 }], [0.4, { la: 172, ra: 172, roll: 180, ll: 2, rl: 24 }]), [0.5, { la: 150, ra: 150, roll: 0 }], [0.3, { la: 40, ra: 40 }]] },
+    skate: { prop: "board", ms: 80, frames: [[0.5, board], ...glide(0, 2.6, { ...board, lean: 6, headX: 1 }), [0.3, { ...board, dx: 2.6, headX: -1 }], ...glide(2.6, -2.6, { ...board, lean: -6, headX: -1 }), [0.3, { ...board, dx: -2.6, headX: 1 }], ...glide(-2.6, 0, { ...board, lean: 6, headX: 1 }), [0.4, { hop: 0.3 }], [0.3, {}]] },
+    umbrella: { prop: "umbrella", ms: 110, frames: [[0.5, { ra: 10, rf: 165 }], [3.5, { ra: 10, rf: 165, head: -6 }], [0.6, { ra: 10, rf: 165, la: 70, lf: 20, head: -10 }], [3, { ra: 10, rf: 165 }], [0.4, {}]] },
+    coffee: { prop: "cup", ms: 150, calm: true, frames: [[0.5, { ra: 40, rf: -70 }], [1.6, { ra: 40, rf: -70, head: 6 }], [0.5, { ra: 120, rf: 120, head: -6 }], [0.9, { ra: 120, rf: 120, head: -8 }], [0.5, { ra: 40, rf: -70 }], [1.8, { ra: 40, rf: -70, head: 4 }], [0.5, { ra: 120, rf: 120, head: -6 }], [0.9, { ra: 120, rf: 120, head: -8 }], [0.5, { ra: 40, rf: -70 }], [1.2, { ra: 40, rf: -70 }], [0.3, {}]] },
+    sneeze: { prop: "achoo", ms: 80, small: true, frames: [[0.6, { head: -14, la: 30, ra: 30, lean: -3 }], [0.14, { head: 22, lean: 8, hop: 0.25, mouth: 1 }], [0.4, { head: 10 }], [0.6, { ra: 120, rf: 120 }], [0.3, {}]] },
+    hum: { prop: "notes", ms: 130, small: true, frames: [...rep(4, [0.6, { lean: 3, head: 5, la: 26 }], [0.6, { lean: -3, head: -5, ra: 26 }]), [0.3, {}]] },
+    // small ones, for in between
+    neck: { small: true, frames: [[0.5, { head: 16 }], [0.7, { head: 16 }], [0.5, { head: -16 }], [0.7, { head: -16 }], [0.3, {}]] },
+    hips: { small: true, frames: [[0.4, akimbo], [2.2, { ...akimbo, headX: 1 }], [1.4, { ...akimbo, headX: -1 }], [0.3, {}]] },
+    rock: { small: true, frames: [...rep(4, [0.4, { hop: 0.12, lean: 2 }], [0.4, { lean: -2 }]), [0.3, {}]] },
+    scratch: { small: true, frames: [[0.3, { ra: 128, rf: 105, head: 8 }], ...rep(4, [0.15, { ra: 131, rf: 112, head: 8 }], [0.15, { ra: 125, rf: 98, head: 8 }]), [0.3, {}]] },
+    tuck: { only: "woman", small: true, frames: [[0.35, { la: 122, lf: 112, head: -5 }], [0.5, { la: 126, lf: 120, head: -5 }], [0.3, {}]] },
+    shrug: { small: true, frames: GEST.shrug },
+    wave_out: { small: true, frames: GEST.wave },
+    // the old man's
+    grumble: { only: "oldman", ms: 90, frames: [[0.35, { ra: 118, rf: 30, head: -6, lean: -3 }], ...rep(5, [0.17, { ra: 128, rf: 8, head: -6 }], [0.17, { ra: 110, rf: 48, head: -6 }]), [0.6, { ra: 60, rf: 20, head: 6 }], [0.3, {}]] },
+    back_ache: { only: "oldman", small: true, frames: [[0.5, { la: 34, lf: -150, lean: -7, head: -12 }], [1.6, { la: 34, lf: -150, lean: -8, head: -14, mouth: 0.4 }], [0.5, {}]] },
+    // the puppy's
+    chase_tail: { only: "puppy", ms: 80, frames: [...[0, 1, 2, 3, 4, 5, 6, 7].map(i => [0.15, { spin: 90 * (i + 1), dx: Math.sin(i * 1.57) * 0.35, la: 55, ra: 55, hop: 0.1 }]), [0.5, { spin: 720, head: 10, la: 40, ra: 40 }], [0.3, { spin: 720 }]] },
+    pant: { only: "puppy", small: true, frames: [[0.3, { la: 40, ra: 40, hop: 0.15, mouth: 0.5 }], ...rep(5, [0.16, { la: 44, ra: 44, hop: 0.2, mouth: 0.55 }], [0.16, { la: 40, ra: 40, mouth: 0.4 }]), [0.3, {}]] },
+    beg: { only: "puppy", small: true, frames: [[0.3, { squat: 0.5, la: 60, lf: 110, ra: 60, rf: 110, head: -8 }], [1.6, { squat: 0.5, la: 62, lf: 112, ra: 62, rf: 112, head: -10 }], [0.3, {}]] },
+    // the robot's
+    robot_dance: { only: "robot", ms: 90, frames: [...rep(3, [0.4, { la: 90, lf: -90, ra: 90, rf: 90, headX: -1, lean: 4 }], [0.4, { la: 90, lf: 90, ra: 90, rf: -90, headX: 1, lean: -4 }]), [0.4, { la: 90, lf: 0, ra: 90, rf: 0 }], [0.3, {}]] },
+    scan: { only: "robot", prop: "scan", ms: 100, small: true, frames: [[0.3, { headX: -1 }], [1.3, { headX: 1 }], [1.3, { headX: -1 }], [0.3, {}]] },
+    recharge: { only: "robot", prop: "battery", ms: 500, calm: true, frames: [[0.6, { ...sat, la: 20, ra: 20 }], [9, { ...sat, la: 22, ra: 22, head: 8, eyes: 1 }], [0.4, { squat: 0.35 }], [0.3, {}]] },
+    // a jolt to the phone, and being tapped
+    stumble: { hidden: true, frames: [[0.12, { la: 110, ra: 95, lean: 9, lfl: 0.5 }], [0.2, { la: 95, ra: 112, lean: -8, rfl: 0.5 }], [0.25, { la: 80, ra: 80, lean: 4 }], [0.3, {}]] },
+    giggle: { hidden: true, frames: [...rep(3, [0.12, { hop: 0.2, la: 45, ra: 45, head: 6 }], [0.12, { la: 40, ra: 40, head: -6 }]), [0.3, {}]] }
+  };
+  for (const [k, frames] of Object.entries(IDLE)) ACTS[k] = ACTS[k] || { frames, small: /yawn|look_around|watch|scuff|sway|tap_foot/.test(k) };
+  // what's drawn with her: (the canvas, where her hands, head and feet are, seconds since she started)
+  const PROPS = {
+    juggle(c, J, s) { const T = 1.2; for (let i = 0; i < 3; i++) { const ph = (s / T + i / 3) % 1, up = ph < 0.5, a = up ? ph * 2 : (ph - 0.5) * 2, from = up ? J.rh : J.lh, to = up ? J.lh : J.rh, h = (up ? 2.3 : 1.4) * J.u;
+      J.dot(lerp(from.x, to.x, a), lerp(from.y, to.y, a) - 4 * h * a * (1 - a) - J.u * 0.3, J.u * 0.2); } },
+    dribble(c, J, s) { const top = J.rh.y + J.u * 0.5, bot = J.ground - J.u * 0.32, ph = Math.abs(Math.sin(Math.PI * s / 0.45)); J.ring(J.rh.x + J.u * 0.1, bot - (bot - top) * ph, J.u * 0.32); },
+    balloon(c, J, s) { const u = J.u, free = Math.max(0, s - 5.8), x = J.rh.x + Math.sin(s * 1.3) * u * 0.35 + free * u * 0.5, y = J.rh.y - u * 2.5 + Math.sin(s * 2.1) * u * 0.12 - free * free * u * 2.6, bot = y + u * 1.05;
+      c.beginPath(); c.ellipse(x, y, u * 0.85, u * 1.05, 0, 0, TAU); c.stroke();
+      c.beginPath(); c.moveTo(x, bot); c.quadraticCurveTo(x + Math.sin(s * 3) * u * 0.3, bot + u, free ? x + u * 0.2 : J.rh.x, free ? bot + u * 2 : J.rh.y); c.stroke(); },
+    rope(c, J, s) { const k = Math.cos(TAU * (s - 0.4) / 0.55 + Math.PI), hy = (J.lh.y + J.rh.y) / 2, top = J.head.y - J.hr - J.u * 0.9, bot = J.ground + J.u * 0.15;
+      c.beginPath(); c.moveTo(J.lh.x, J.lh.y); c.quadraticCurveTo(J.cx, k > 0 ? hy - k * (hy - top) * 2 : hy - k * (bot - hy) * 2, J.rh.x, J.rh.y); c.stroke(); },
+    hoop(c, J, s) { const a = TAU * s / 0.7; c.beginPath(); c.ellipse(J.hip.x + Math.sin(a) * J.u * 0.55, J.hip.y - J.u * 1.5 + Math.cos(a) * J.u * 0.1, J.u * 2.2, J.u * 0.5, Math.sin(a) * 0.12, 0, TAU); c.stroke(); },
+    book(c, J) { const u = J.u, m = { x: (J.lh.x + J.rh.x) / 2, y: Math.max(J.lh.y, J.rh.y) + u * 0.15 };
+      for (const sd of [-1, 1]) J.line(m, { x: m.x + sd * u * 1.05, y: m.y - u * 0.22 }, { x: m.x + sd * u * 1.05, y: m.y - u * 1.0 }, { x: m.x, y: m.y - u * 0.8 }, m); },
+    zzz(c, J, s) { for (let i = 0; i < 3; i++) { const ph = (s / 3.2 + i / 3) % 1; c.globalAlpha = 1 - ph; c.font = `${Math.round(J.u * (0.6 + ph * 0.7))}px system-ui, sans-serif`; c.fillText("z", J.head.x + J.hr * (1.1 + ph * 1.1), J.head.y - J.hr * (0.8 + ph * 2.2)); } c.globalAlpha = 1; },
+    ball(c, J, s) { const T = 2.4, ph = s % T, x0 = J.cx + J.u * 1.5, xw = J.LW - J.u * 0.5, r = J.u * 0.34; if (s > T * 3 + 0.1) return;
+      J.ring(ph < 0.7 ? x0 : ph < 1.25 ? lerp(x0, xw, (ph - 0.7) / 0.55) : ph < 2.2 ? lerp(xw, x0, (ph - 1.25) / 0.95) : x0, J.ground - r, r); },
+    gum(c, J, s) { const mx = J.head.x, my = J.head.y + J.hr * 0.42; if (s < 3.2) { const r = J.u * (0.1 + 0.8 * s / 3.2); J.ringFill(mx, my + r * 0.55, r); }
+      else if (s < 3.5) for (let i = 0; i < 7; i++) { const a = i / 7 * TAU, k = 0.9 + (s - 3.2) * 3; J.line({ x: mx + Math.cos(a) * J.u * k, y: my + J.u * 0.5 + Math.sin(a) * J.u * k }, { x: mx + Math.cos(a) * J.u * (k + 0.35), y: my + J.u * 0.5 + Math.sin(a) * J.u * (k + 0.35) }); } },
+    heart(c, J, s) { const cx = J.cx0 + J.u * 3.3, cy = J.head.y - J.u * 0.3, k = J.u * 0.085, n = Math.round(clamp((s - 0.4) / 2.5, 0, 1) * 40); if (n < 2) return;
+      c.globalAlpha = s > 4.6 ? clamp(1 - (s - 4.6) / 1.2, 0, 1) : 1; c.beginPath();
+      for (let i = 0; i <= n; i++) { const a = i / 40 * TAU, x = cx + 16 * Math.sin(a) ** 3 * k, y = cy - (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) * k; if (i) c.lineTo(x, y); else c.moveTo(x, y); }
+      c.stroke(); c.globalAlpha = 1; },
+    butterfly(c, J, s) { const x = J.cx0 + Math.sin(s * 0.92) * J.u * 3.4 + Math.sin(s * 2.3) * J.u * 0.5, y = J.head.y - J.u * 1.2 + Math.cos(s * 1.3) * J.u * 1.5, f = Math.abs(Math.sin(s * 9)) * 0.8 + 0.2, w = J.u * 0.42;
+      for (const sd of [-1, 1]) J.line({ x, y }, { x: x + sd * w * f, y: y - w * 0.8 }, { x: x + sd * w * f * 0.75, y: y + w * 0.5 }, { x, y }); },
+    cat(c, J, s) { const u = J.u, stay = J.cx0 - u * 3.3, x = s < 2.6 ? lerp(-u * 2, stay, s / 2.6) : s < 6.4 ? stay : lerp(stay, J.LW + u * 3, (s - 6.4) / 3), moving = s < 2.6 || s > 6.4, g = J.ground, by = g - u * 0.75, sw = moving ? Math.sin(s * 11) * u * 0.22 : 0;
+      J.line({ x: x - u * 0.8, y: by }, { x: x + u * 0.8, y: by });
+      for (const [lx, sg] of [[-0.7, 1], [-0.45, -1], [0.45, 1], [0.7, -1]]) J.line({ x: x + lx * u, y: by }, { x: x + lx * u + sw * sg, y: g });
+      J.ringFill(x + u * 1.05, by - u * 0.25, u * 0.36);
+      J.line({ x: x + u * 0.8, y: by - u * 0.5 }, { x: x + u * 0.84, y: by - u * 0.88 }, { x: x + u * 1.0, y: by - u * 0.6 }); J.line({ x: x + u * 1.1, y: by - u * 0.6 }, { x: x + u * 1.27, y: by - u * 0.88 }, { x: x + u * 1.31, y: by - u * 0.5 });
+      c.beginPath(); c.moveTo(x - u * 0.8, by); c.quadraticCurveTo(x - u * 1.5, by - u * 0.2, x - u * 1.25 + Math.sin(s * 4) * u * 0.25, by - u * 1.0); c.stroke(); },
+    plane(c, J, s) { const u = J.u, t0 = 1.05, p = s < t0 ? { x: J.rh.x, y: J.rh.y - u * 0.2 } : { x: J.cx0 + u * 1.6 + (s - t0) * u * 6.5, y: J.head.y - u * 0.8 + Math.sin((s - t0) * 2.4) * u * 0.7 - (s - t0) * u * 0.25 };
+      J.line({ x: p.x - u * 0.6, y: p.y - u * 0.24 }, { x: p.x + u * 0.6, y: p.y }, { x: p.x - u * 0.6, y: p.y + u * 0.24 }, { x: p.x - u * 0.35, y: p.y }, { x: p.x - u * 0.6, y: p.y - u * 0.24 }); },
+    yoyo(c, J, s) { const y = J.rh.y + J.u * 0.35 + J.u * 2.0 * Math.abs(Math.sin(Math.PI * (s - 0.4) / 0.9)); J.line(J.rh, { x: J.rh.x, y }); J.ringFill(J.rh.x, y + J.u * 0.26, J.u * 0.26); },
+    board(c, J) { const u = J.u, y = J.ground - u * 0.27, x = J.cx; J.line({ x: x - u * 1.45, y: y - u * 0.1 }, { x: x - u * 1.2, y }, { x: x + u * 1.2, y }, { x: x + u * 1.45, y: y - u * 0.1 }); J.ring(x - u * 0.8, J.ground - u * 0.12, u * 0.12); J.ring(x + u * 0.8, J.ground - u * 0.12, u * 0.12); },
+    umbrella(c, J, s) { const u = J.u, x = J.neck.x + u * 0.3, top = J.head.y - J.hr - u * 0.3, R = u * 2.7, cy = top;
+      c.beginPath(); c.ellipse(x, cy, R, R * 0.6, 0, Math.PI, TAU); c.closePath(); c.stroke(); J.line({ x, y: cy }, J.rh);
+      for (let i = 0; i < 16; i++) { const rx = J.cx0 + (((i * 0.618034) % 1) - 0.5) * 12 * u, y0 = top - 3 * u, ry = y0 + ((s * 7 * u + i * 137) % (J.ground - y0)); if (Math.abs(rx - x) < R && ry > top - R * 0.6) continue; J.line({ x: rx, y: ry }, { x: rx - u * 0.12, y: ry + u * 0.5 }); } },
+    cup(c, J, s) { const u = J.u, x = J.rh.x, y = J.rh.y; J.line({ x: x - u * 0.28, y: y - u * 0.3 }, { x: x - u * 0.2, y: y + u * 0.25 }, { x: x + u * 0.2, y: y + u * 0.25 }, { x: x + u * 0.28, y: y - u * 0.3 }, { x: x - u * 0.28, y: y - u * 0.3 });
+      if (y > J.head.y + J.hr) for (const o of [-0.1, 0.1]) { c.beginPath(); c.moveTo(x + o * u, y - u * 0.4); c.quadraticCurveTo(x + o * u + Math.sin(s * 3 + o * 20) * u * 0.18, y - u * 0.7, x + o * u, y - u * 1.0); c.stroke(); } },
+    achoo(c, J, s) { if (s < 0.6 || s > 1.0) return; const x = J.head.x, y = J.head.y + J.hr * 0.5, k = (s - 0.6) / 0.4; for (const a of [-0.5, 0, 0.5]) J.line({ x: x + Math.sin(a) * J.u * (0.9 + k), y: y + Math.cos(a) * J.u * (0.9 + k) }, { x: x + Math.sin(a) * J.u * (1.3 + k * 1.4), y: y + Math.cos(a) * J.u * (1.3 + k * 1.4) }); },
+    scan(c, J, s) { const a = Math.sin((s - 0.3) * TAU / 2.6 - Math.PI / 2) * 1.0, x = J.head.x, y = J.head.y; c.globalAlpha = 0.55;
+      for (const d of [-0.12, 0, 0.12]) J.line({ x: x + Math.sin(a + d) * J.hr * 1.15, y: y + J.hr * 0.1 + Math.cos(a + d) * J.hr * 0.3 }, { x: x + Math.sin(a + d) * J.u * 5, y: y + J.hr * 0.1 + Math.cos(a + d) * J.u * 2.2 }); c.globalAlpha = 1; },
+    battery(c, J, s) { const u = J.u, x = J.head.x + J.hr * 1.5, y = J.head.y - J.hr * 1.5, w = u * 1.5, h = u * 0.75, n = Math.min(4, Math.floor(s / 2.1) + 1);
+      c.strokeRect(x, y, w, h); c.strokeRect(x + w, y + h * 0.3, u * 0.12, h * 0.4); for (let i = 0; i < n; i++) c.fillRect(x + u * 0.12 + i * (w - u * 0.12) / 4, y + u * 0.12, (w - u * 0.12) / 4 - u * 0.1, h - u * 0.24); },
+    notes(c, J, s) { for (let i = 0; i < 3; i++) { const ph = (s / 2.4 + i / 3) % 1; c.globalAlpha = 1 - ph; c.font = `${Math.round(J.u * 0.85)}px system-ui, sans-serif`; c.fillText(i % 2 ? "♪" : "♫", J.head.x + J.hr * (1.2 + ph) + Math.sin(ph * 6) * J.u * 0.2, J.head.y - J.hr * (0.3 + ph * 2.4)); } c.globalAlpha = 1; }
+  };
+  // ---------- things she does because of what's going on ----------
+  // Like the umbrella when it's raining. Each of these happens only when the world gives her a reason: the weather
+  // (the last she looked up; she keeps it fresh herself), the hour, the date, the light in the room. None of it is
+  // said out loud. S.now and S.weather can be set to pretend, for testing.
+  let ctxAt = 0, ctxVal = {};
+  const CTX = S.ctx = () => {
+    const t = performance.now(); if (ctxAt && t - ctxAt < 30000 && !S.now && !S.weather) return ctxVal;
+    ctxAt = t;
+    const d = S.now || new Date(), h = d.getHours() + d.getMinutes() / 60, m = d.getMonth() + 1, day = d.getDate(), c = {}, dayTime = h >= 7 && h < 19;
+    let w = S.weather || null; if (!w) try { w = JSON.parse(localStorage.getItem("nessariWeather") || "null"); } catch {}
+    if (w && w.now && (S.weather || Date.now() - w.at < 3 * 3600000)) {
+      const sky = String(w.now.sky || ""), F = v => w.unit === "°C" ? v * 9 / 5 + 32 : v, feels = F(w.now.feels ?? w.now.temp), mph = (w.now.wind || 0) / (w.wind === "km/h" ? 1.609 : 1);
+      c.storm = /thunder/.test(sky); c.snow = /snow/.test(sky); c.rain = c.storm || /rain|drizzle|shower/.test(sky);
+      c.cold = c.snow || feels <= 40; c.hot = feels >= 88; c.windy = mph >= 20;
+      c.sunny = dayTime && /clear|sunny/.test(sky) && feels >= 60; c.starry = (h >= 20 || h < 5) && /clear/.test(sky);
+    }
+    c.halloween = m === 10 && day >= 25; c.xmas = m === 12 && day >= 15 && day <= 26; c.newyear = (m === 12 && day === 31) || (m === 1 && day === 1);
+    c.fireworks = (c.newyear || (m === 7 && day === 4)) && (h >= 20 || h < 1);
+    c.meal = (h >= 11.5 && h < 13.5) || (h >= 17.5 && h < 19.5);
+    c.weekend = (d.getDay() === 5 || d.getDay() === 6) && h >= 18;
+    let lux = null; try { lux = typeof light !== "undefined" ? light : null; } catch {}
+    c.dark = lux != null && lux < 3 && !(h >= 23 || h < 6);       // (the lights are off but it isn't bedtime)
+    c.wear = c.xmas ? "santa" : c.halloween ? "witch" : c.newyear ? "party" : "";
+    return ctxVal = c;
+  };
+  const tint = (c, col) => { if (S.skin === "avatar") c.strokeStyle = c.fillStyle = col; };
+  Object.assign(ACTS, {
+    shiver: { prop: "breath", ms: 90, when: "cold", frames: [[0.3, { la: 38, lf: 140, ra: 38, rf: 140, squat: 0.08 }], ...rep(9, [0.09, { la: 38, lf: 140, ra: 38, rf: 140, squat: 0.08, lean: 2, head: 3 }], [0.09, { la: 40, lf: 138, ra: 36, rf: 142, squat: 0.08, lean: -2, head: -3 }]), [1.2, { la: 38, lf: 140, ra: 38, rf: 140, squat: 0.08 }], [0.3, {}]] },
+    snow: { prop: "snow", ms: 110, when: "snow", frames: [[0.5, { ra: 95, rf: -20, head: -12 }], [3.5, { ra: 100, rf: -25, head: -14 }], [0.5, { ra: 60, rf: 100, head: 6 }], [1.5, { ra: 60, rf: 100, head: 6 }], [0.4, {}]] },
+    fan: { prop: "sun", ms: 100, when: "hot", frames: [[0.3, { ra: 40, rf: 150, head: -6 }], ...wag({ ra: 40, rf: 150 }, 12, 16), [0.4, { ra: 70, rf: 120, head: 8 }], [0.6, { ra: 70, rf: 120, head: 8 }], [0.3, {}]] },
+    shades: { prop: "shades", ms: 160, when: "sunny", frames: [[0.4, { ra: 48, rf: 160 }], [0.5, { ra: 48, rf: 160 }], [0.3, {}], [2.6, { la: 30, lf: 100, ra: 30, rf: 100, lean: -3 }], [0.5, { ra: 140, rf: 20 }], [0.3, {}]] },
+    wind: { prop: "wind", ms: 90, when: "windy", frames: [[0.4, { lean: -9, la: 60, lf: 120, ra: 30, squat: 0.1 }], ...rep(5, [0.3, { lean: -12, la: 60, lf: 125, ra: 36, squat: 0.12, lfl: 0.2 }], [0.3, { lean: -8, la: 58, lf: 118, ra: 28, squat: 0.1 }]), [0.4, {}]] },
+    stargaze: { prop: "stars", ms: 200, when: "starry", frames: [[0.6, { head: -16 }], [2.5, { head: -16 }], [0.5, { head: -16, ra: 150, rf: 5 }], [2.2, { head: -16, ra: 150, rf: 5 }], [0.5, {}]] },
+    thunder: { prop: "bolt", ms: 90, when: "storm", frames: [[1.0, { head: -10 }], [0.1, { la: 100, ra: 100, hop: 0.9 }], [0.3, { la: 50, lf: 160, ra: 50, rf: 160, squat: 0.3 }], [1.6, { la: 50, lf: 160, ra: 50, rf: 160, squat: 0.3 }], [0.5, { head: -8 }], [0.3, {}]] },
+    pumpkin: { prop: "pumpkin", ms: 150, when: "halloween", frames: [[0.5, { la: 50, lf: 60, ra: 50, rf: 60 }], [0.6, { la: 30, lf: 20, ra: 30, rf: 20, squat: 0.5 }], [0.4, {}], [2.5, { la: 28, ra: 28, head: 8 }], [0.5, { la: 150, ra: 150 }], [0.3, {}]] },
+    fireworks: { prop: "fireworks", ms: 100, when: "fireworks", frames: [[0.5, { head: -16 }], [1.6, { head: -16 }], [0.3, { head: -16, la: 150, ra: 150, hop: 0.5 }], [0.3, { head: -16, la: 140, ra: 140 }], [1.6, { head: -16, ra: 150, rf: 5 }], [0.4, {}]] },
+    lunch: { prop: "sandwich", ms: 150, when: "meal", frames: [[0.5, { ra: 45, rf: 120 }], ...rep(4, [0.35, { ra: 46, rf: 158, mouth: 0.8 }], [0.5, { ra: 45, rf: 120, mouth: 0.15 }]), [0.3, {}]] },
+    lantern: { prop: "lantern", ms: 180, when: "dark", frames: [[0.5, { ra: 80, rf: 30 }], [1.4, { ra: 85, rf: 25, headX: 1 }], [1.4, { ra: 85, rf: 25, headX: -1 }], [1.0, { ra: 80, rf: 30 }], [0.4, {}]] },
+    alarm: { hidden: true, frames: [...rep(6, [0.14, { la: 155, ra: 155, hop: 0.7 }], [0.14, { la: 140, ra: 140 }]), [0.2, {}]] }
+  });
+  const rnd = i => ((i * 0.618034) % 1);                   // (the same scatter every frame)
+  Object.assign(PROPS, {
+    breath(c, J, s) { for (let i = 0; i < 3; i++) { const ph = (s * 0.7 + i / 3) % 1; c.globalAlpha = 0.8 * (1 - ph); J.ring(J.head.x + J.hr * (0.7 + ph * 0.9), J.head.y + J.hr * 0.45 - ph * J.u * 0.7, J.u * (0.12 + 0.3 * ph)); } c.globalAlpha = 1; },
+    snow(c, J, s) { const u = J.u, y0 = J.head.y - J.hr - 4 * u; for (let i = 0; i < 18; i++) { const x = J.cx0 + (rnd(i) - 0.5) * 13 * u + Math.sin(s * 1.3 + i) * u * 0.4, y = y0 + ((s * 1.6 * u + i * 97) % (J.ground - y0)); J.dot(x, y, u * 0.09); } },
+    sun(c, J, s) { const u = J.u, x = J.cx0 + u * 3.6, y = J.head.y - J.hr - u * 2.2, r = u * 0.7; c.save(); tint(c, "#ffd23f"); J.ring(x, y, r);
+      for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + s * 0.4; J.line({ x: x + Math.cos(a) * r * 1.35, y: y + Math.sin(a) * r * 1.35 }, { x: x + Math.cos(a) * r * 1.85, y: y + Math.sin(a) * r * 1.85 }); } c.restore();
+      for (const sd of [-1, 1]) { const ph = (s * 0.8 + (sd > 0 ? 0.5 : 0)) % 1; c.globalAlpha = 1 - ph; J.dot(J.head.x + sd * J.hr * 1.05, J.head.y - J.hr * 0.3 + ph * u * 0.9, u * 0.08); } c.globalAlpha = 1; },
+    shades(c, J, s) { if (s < 0.9 || s > 4.4) return; const r = J.hr, y = J.head.y - r * 0.14, w = r * 0.42, h = r * 0.3; c.save(); if (S.skin === "avatar") c.strokeStyle = c.fillStyle = "#0b0b10";      // (dark lenses; on the stick figure, solid ones)
+      for (const sd of [-1, 1]) { c.beginPath(); c.rect(J.head.x + sd * r * 0.42 - w / 2, y - h / 2, w, h); c.fill(); c.stroke(); }
+      if (S.skin === "avatar") { c.strokeStyle = "#8f98a6"; for (const sd of [-1, 1]) J.line({ x: J.head.x + sd * r * 0.42 - w * 0.3, y: y - h * 0.2 }, { x: J.head.x + sd * r * 0.42 - w * 0.05, y: y - h * 0.2 }); c.strokeStyle = "#0b0b10"; }
+      J.line({ x: J.head.x - r * 0.21, y: y - h * 0.3 }, { x: J.head.x + r * 0.21, y: y - h * 0.3 }); for (const sd of [-1, 1]) J.line({ x: J.head.x + sd * r * 0.63, y: y - h * 0.3 }, { x: J.head.x + sd * r * 0.98, y: y - h * 0.5 }); c.restore(); },
+    wind(c, J, s) { const u = J.u, x0 = -2 * u, span = J.LW + 4 * u; c.globalAlpha = 0.7;
+      for (let i = 0; i < 6; i++) { const x = x0 + ((s * (7 + i) * u + rnd(i) * span) % span), y = J.head.y - J.hr + i * u * 1.5, l = u * (1.4 + rnd(i + 3)); c.beginPath(); c.moveTo(x, y); c.lineTo(x + l, y); c.quadraticCurveTo(x + l + u * 0.5, y, x + l + u * 0.35, y - u * 0.3); c.stroke(); }
+      c.globalAlpha = 1; c.save(); tint(c, "#c98a3c"); const lx = x0 + ((s * 6 * u) % span), ly = J.ground - u * 1.2 - Math.abs(Math.sin(s * 3)) * u * 2; c.beginPath(); c.ellipse(lx, ly, u * 0.3, u * 0.14, s * 5, 0, TAU); c.stroke(); c.restore(); },
+    stars(c, J, s) { const u = J.u, top = J.head.y - J.hr - u * 0.6; c.save(); tint(c, "#ffe9a8");
+      for (let i = 0; i < 9; i++) { const x = J.cx0 + (rnd(i) - 0.5) * 12 * u, y = top - rnd(i + 5) * u * 3.2, k = u * (0.1 + 0.12 * Math.abs(Math.sin(s * 1.7 + i * 2))); J.line({ x: x - k, y }, { x: x + k, y }); J.line({ x, y: y - k }, { x, y: y + k }); }
+      const mx = J.cx0 + u * 3.8, my = top - u * 2.4; c.beginPath(); c.arc(mx, my, u * 0.7, 0.6, Math.PI * 1.6); c.stroke(); c.beginPath(); c.arc(mx + u * 0.34, my - u * 0.1, u * 0.56, 0.95, Math.PI * 1.42); c.stroke(); c.restore(); },
+    bolt(c, J, s) { if (s < 1.0 || s > 1.3) return; const u = J.u, x = J.cx0 + u * 3.2, y = J.head.y - J.hr - u * 3.5; c.save(); tint(c, "#fff29a");
+      if (s < 1.08) { c.globalAlpha = 0.16; c.fillRect(0, 0, J.LW, J.LH); c.globalAlpha = 1; }
+      c.lineWidth *= 1.8; J.line({ x, y }, { x: x - u * 0.7, y: y + u * 2.2 }, { x: x + u * 0.2, y: y + u * 2.2 }, { x: x - u * 0.9, y: y + u * 5 }); c.restore(); },
+    pumpkin(c, J, s) { if (s < 0.9) return; const u = J.u * 1.4, x = J.cx + J.u * 2.5, y = J.ground - u * 0.62; c.save(); tint(c, "#f08a1c"); c.fillStyle = "#000";
+      c.beginPath(); c.ellipse(x, y, u * 0.82, u * 0.62, 0, 0, TAU); c.fill(); c.stroke(); c.beginPath(); c.ellipse(x, y, u * 0.4, u * 0.62, 0, 0, TAU); c.stroke(); J.line({ x, y: y - u * 0.62 }, { x: x + u * 0.12, y: y - u * 0.9 });
+      tint(c, "#ffd23f"); c.globalAlpha = 0.75 + 0.25 * Math.sin(s * 9);
+      for (const sd of [-1, 1]) J.line({ x: x + sd * u * 0.34, y: y - u * 0.02 }, { x: x + sd * u * 0.24, y: y - u * 0.26 }, { x: x + sd * u * 0.14, y: y - u * 0.02 }, { x: x + sd * u * 0.34, y: y - u * 0.02 });
+      J.line({ x: x - u * 0.4, y: y + u * 0.18 }, { x: x - u * 0.2, y: y + u * 0.32 }, { x, y: y + u * 0.2 }, { x: x + u * 0.2, y: y + u * 0.32 }, { x: x + u * 0.4, y: y + u * 0.18 }); c.restore(); },
+    fireworks(c, J, s) { const u = J.u, top = J.head.y - J.hr - u * 2.6, cols = ["#ff6b6b", "#6bc5ff", "#ffe066"];
+      for (let b = 0; b < 3; b++) { const t0 = 0.5 + b * 1.25, k = (s - t0) / 1.4; if (k < 0 || k > 1) continue; const x = J.cx0 + (b - 1) * u * 3.2, y = top - (b % 2) * u * 1.2; c.save(); tint(c, cols[b]); c.globalAlpha = 1 - k;
+        for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, r0 = u * (0.3 + 1.4 * k), r1 = u * (0.6 + 2.2 * k); J.line({ x: x + Math.cos(a) * r0, y: y + Math.sin(a) * r0 + k * k * u * 0.6 }, { x: x + Math.cos(a) * r1, y: y + Math.sin(a) * r1 + k * k * u * 0.6 }); } c.restore(); } },
+    sandwich(c, J, s) { const u = J.u * 1.35, x = J.rh.x, y = J.rh.y - u * 0.25, n = Math.min(3, Math.floor(Math.max(0, s - 0.5) / 0.85)); c.save(); tint(c, "#d9a05b");
+      const w = u * (0.7 - n * 0.14); if (w > u * 0.15) { c.strokeRect(x - u * 0.35, y - u * 0.2, w, u * 0.14); c.strokeRect(x - u * 0.35, y + u * 0.02, w, u * 0.14); J.line({ x: x - u * 0.35, y: y - u * 0.02 }, { x: x - u * 0.35 + w, y: y - u * 0.02 }); } c.restore(); },
+    lantern(c, J, s) { const u = J.u, x = J.rh.x, y = J.rh.y + u * 0.75; c.save(); tint(c, "#ffcf6b"); c.globalAlpha = 0.1 + 0.04 * Math.sin(s * 7); c.beginPath(); c.arc(x, y, u * 2.1, 0, TAU); c.fill(); c.globalAlpha = 1;
+      J.line(J.rh, { x, y: y - u * 0.38 }); c.strokeRect(x - u * 0.26, y - u * 0.38, u * 0.52, u * 0.7); J.dot(x, y, u * 0.12); c.restore(); }
+  });
+  // what she has on, for the season: drawn on her head all day, whatever else she's doing
+  const HATS = {
+    santa(c, r, col, ink) { c.beginPath(); c.moveTo(-r * 0.62, 0); c.quadraticCurveTo(-r * 0.25, -r * 1.05, r * 0.8, -r * 0.5); c.quadraticCurveTo(r * 0.3, -r * 0.55, r * 0.62, 0); c.closePath();
+      c.fillStyle = col ? "#c8262c" : "#000"; c.fill(); c.strokeStyle = col ? "#5a0d10" : ink; c.stroke();
+      c.fillStyle = col ? "#f4f4f4" : "#000"; c.strokeStyle = col ? "#9aa0a8" : ink; c.beginPath(); c.rect(-r * 0.72, -r * 0.14, r * 1.44, r * 0.24); c.fill(); c.stroke(); c.beginPath(); c.arc(r * 0.84, -r * 0.46, r * 0.16, 0, TAU); c.fill(); c.stroke(); },
+    witch(c, r, col, ink) { c.fillStyle = col ? "#33204f" : "#000"; c.strokeStyle = col ? "#9a74d6" : ink;
+      c.beginPath(); c.moveTo(-r * 0.5, -r * 0.04); c.quadraticCurveTo(-r * 0.1, -r * 0.9, r * 0.35, -r * 1.35); c.quadraticCurveTo(r * 0.2, -r * 0.7, r * 0.5, -r * 0.04); c.closePath(); c.fill(); c.stroke();
+      c.beginPath(); c.ellipse(0, 0, r * 1.12, r * 0.15, 0, 0, TAU); c.fill(); c.stroke();
+      c.strokeStyle = col ? "#f08a1c" : ink; c.beginPath(); c.moveTo(-r * 0.42, -r * 0.2); c.lineTo(r * 0.44, -r * 0.2); c.stroke(); },
+    party(c, r, col, ink) { c.fillStyle = col ? "#2aa8e0" : "#000"; c.strokeStyle = col ? "#0d4a66" : ink;
+      c.beginPath(); c.moveTo(-r * 0.4, 0); c.lineTo(0, -r * 1.15); c.lineTo(r * 0.4, 0); c.closePath(); c.fill(); c.stroke();
+      c.strokeStyle = col ? "#ffe066" : ink; for (const k of [0.35, 0.68]) { c.beginPath(); c.moveTo(-r * 0.4 * (1 - k), -r * 1.15 * k); c.lineTo(r * 0.4 * (1 - k), -r * 1.15 * k + r * 0.12); c.stroke(); }
+      c.fillStyle = col ? "#ffe066" : "#000"; c.beginPath(); c.arc(0, -r * 1.2, r * 0.12, 0, TAU); c.fill(); c.stroke(); }
+  };
+  // the puppy's ball games (see "the puppy's ball" below: these are played with the real ball, not a drawn prop)
+  for (const k of ["nudge", "kick", "toss", "pounce", "bring"]) ACTS["ball_" + k] = { only: "puppy", play: k, frames: [[0.2, {}]] };
+  Object.assign(GEST, Object.fromEntries(Object.entries(ACTS).filter(([k]) => !GEST[k]).map(([k, a]) => [k, a.frames])));
+  S.idles = Object.keys(ACTS).filter(k => !ACTS[k].hidden);
+  // her face and hand moves, by name, to the nearest thing a stick figure can do
+  const AS = [[/wave|hello|bye|high_five|jazz/, "wave"], [/nod|yes/, "nod"], [/shake_head|^no$/, "shake"], [/shrug/, "shrug"], [/chin|think/, "think"],
+    [/point_left/, "point_left"], [/point_up/, "point_up"], [/point|finger_gun|call_me/, "point"], [/thumbs_up|^ok$|peace|rock_on/, "thumbs_up"], [/thumbs_down/, "thumbs_down"],
+    [/fist_pump|cheer|celebrat/, "cheer"], [/clap|drum/, "clap"], [/facepalm/, "facepalm"], [/cover|peekaboo/, "cover"], [/stop|fist_shake/, "stop"], [/salute/, "salute"],
+    [/dance/, "dance"], [/startle|reboot|wide/, "startle"], [/please|blow_kiss/, "bow"], [/look_left|side_eye_left/, "look_left"], [/look_right|side_eye_right/, "look_right"], [/scan_room/, "shake"]];
+  const cur = { ...REST, headX: 0, tilt: 0, eyeX: 0, eyeY: 0 }, goal = { ...REST, headX: 0, tilt: 0, eyeX: 0, eyeY: 0 };
+  let lookGoal = 0, lookAt = 0; const eyeGoal = { x: 0, y: 0 };
+  let gest = null, shown = 0;                              // the gesture playing: { frames, i, until }, and fingers held up
+
+  function target() {
+    const m = MOOD_POSE[st.mood] || {};
+    Object.assign(goal, REST, KINDS[kindName()].rest, { headX: 0 }, m);
+    if (st.thinking && !gest) Object.assign(goal, { ra: 30, rf: 150, head: 9 });
+    if (st.listening && !st.talking && !gest) Object.assign(goal, { head: (goal.head || 0) - 7, lean: (goal.lean || 0) - 2 });
+    if (gest) Object.assign(goal, gest.frames[gest.i][1]);
+    // walked by hand (a controller's stick): she steps that way, and stays where she's left until she does something else
+    if ((steer || steerZ) && !gest) { const ph = Math.floor(performance.now() / 240) % 2; Object.assign(goal, { headX: Math.sign(steer), [ph ? "lfl" : "rfl"]: 0.45, la: ph ? 28 : 2, ra: ph ? 2 : 28 }); }
+    // Gravity. The phone is tipped, so her floor is a slope, and she deals with it instead of talking about it:
+    //   a little      she leans against it (below), arms a bit out
+    //   more          arms right out and swaying, feet apart, knees bent
+    //   more still    she can't hold it: windmilling arms, feet scrabbling, shuffling downhill
+    //   against the side of the screen: one arm out to hold herself off it
+    //   steeper yet   she sits down and slides
+    // Level again, she walks back to the middle.
+    const steep = Math.abs(tiltNow), dn = Math.sign(tiltNow);
+    if (!gest && !steer && fl.from === fl.to) {
+      const ph = Math.floor(performance.now() / (steep >= 26 ? 170 : 330)) % 2;
+      if (steep >= 38) Object.assign(goal, { squat: 0.78, la: 96 + (ph ? 22 : -8), ra: 96 + (ph ? -8 : 22), ll: 26, rl: 26, head: -dn * 9, mouth: atWall ? 0 : 0.7 });
+      else if (steep >= 16 && atWall) Object.assign(goal, { [dn > 0 ? "ra" : "la"]: 86, [dn > 0 ? "rf" : "lf"]: 0, [dn > 0 ? "la" : "ra"]: 48, lean: dn * 5, squat: 0.12, ll: 14, rl: 14 });
+      else if (steep >= 26) Object.assign(goal, { la: ph ? 152 : 58, ra: ph ? 58 : 152, [ph ? "lfl" : "rfl"]: 0.5, lean: -dn * 8, squat: 0.16, head: -dn * 6, mouth: 0.5 });
+      else if (steep >= 16) Object.assign(goal, { la: 74 + (ph ? 10 : -10), ra: 74 + (ph ? -10 : 10), ll: 17, rl: 17, squat: 0.1, lean: -dn * 3 });
+      else if (steep >= 9) Object.assign(goal, { la: 42, ra: 42, ll: 13, rl: 13 });
+      else if (offset && slid) { const ph2 = Math.floor(performance.now() / 240) % 2; Object.assign(goal, { headX: -Math.sign(offset), [ph2 ? "lfl" : "rfl"]: 0.45, la: ph2 ? 28 : 2, ra: ph2 ? 2 : 28 }); }   // walking back
+    }
+    goal.dx = (goal.dx || 0) + offset;
+    // Her gaze drifts all the time. The figure follows it in half steps and at most once every four seconds,
+    // so a wandering eye doesn't keep the whole figure redrawing.
+    // Her eyes go where she's looking straight away (in quarter steps, so a jittering gaze doesn't keep her
+    // redrawing); her head follows in half steps, a little over a second behind.
+    const t = performance.now(), looking = t < st.lookUntil, lx = looking ? clamp(st.lookX, -1, 1) : 0, want = Math.round(lx * 2) / 2;
+    if (want !== lookGoal && t - lookAt > 1200) { lookGoal = want; lookAt = t; }
+    if (!gest) goal.headX = lookGoal;
+    const ly = looking ? clamp(st.lookY || 0, -1, 1) : 0;
+    if (Math.abs(lx - eyeGoal.x) > 0.2 || (!lx && eyeGoal.x)) eyeGoal.x = Math.round(lx * 4) / 4;      // (only when it has really moved on)
+    if (Math.abs(ly - eyeGoal.y) > 0.2 || (!ly && eyeGoal.y)) eyeGoal.y = Math.round(ly * 4) / 4;
+    goal.eyeX = eyeGoal.x; goal.eyeY = eyeGoal.y;
+    if (hasBall() && !gest) ballPose();
+    goal.tilt = tiltNow;                                    // she leans against the tilt of the phone, to stay upright
+  }
+  let steer = 0, steerZ = 0, offset = 0, atWall = false, slid = false;     // slid: she's away from the middle because she slipped there (not because she was walked there)
+  S.steer = (x, y = 0) => { steer = Math.abs(x) < 0.25 ? 0 : clamp(x, -1, 1); steerZ = Math.abs(y) < 0.25 ? 0 : clamp(y, -1, 1); if (steer || steerZ) wake(500); };   // (y: stick up is away, into the background)
+  const endGest = () => { gest = null; for (const k of ["spin", "roll"]) cur[k] = ((cur[k] + 180) % 360 + 360) % 360 - 180; };   // (a full turn, or two, ends where it began)
+  // what her body does when it's touched (see S.touched). _l and _r are sides of the screen.
+  Object.assign(GEST, {
+    ow_l: [[0.1, { la: 55, lf: 150, lean: 7, hop: 0.3, head: 10, eyes: 1 }], [0.9, { la: 55, lf: 150, lean: 5, head: 10, eyes: 1 }], [0.3, {}]],
+    ow_r: [[0.1, { ra: 55, rf: 150, lean: -7, hop: 0.3, head: -10, eyes: 1 }], [0.9, { ra: 55, rf: 150, lean: -5, head: -10, eyes: 1 }], [0.3, {}]],
+    high_l: [[0.14, { la: 150, lf: 8 }], [0.1, { la: 158, lf: 0, hop: 0.2 }], [0.5, { la: 150, lf: 8 }], [0.25, {}]],
+    high_r: [[0.14, { ra: 150, rf: 8 }], [0.1, { ra: 158, rf: 0, hop: 0.2 }], [0.5, { ra: 150, rf: 8 }], [0.25, {}]],
+    foot_l: [[0.12, { lfl: 1.0, la: 70, ra: 55, lean: 5 }], [0.55, { lfl: 1.0, la: 62, ra: 62, lean: 5 }], [0.25, {}]],
+    foot_r: [[0.12, { rfl: 1.0, ra: 70, la: 55, lean: -5 }], [0.55, { rfl: 1.0, ra: 62, la: 62, lean: -5 }], [0.25, {}]],
+    shove_l: [[0.12, { lean: -13, la: 60, ra: 108, rfl: 0.6, dx: -0.7 }], [0.2, { lean: 7, la: 104, ra: 70, lfl: 0.45, dx: -1.2 }], [0.25, { lean: -3, la: 75, ra: 75, dx: -1.2 }], [0.6, { dx: 0 }]],
+    shove_r: [[0.12, { lean: 13, ra: 60, la: 108, lfl: 0.6, dx: 0.7 }], [0.2, { lean: -7, ra: 104, la: 70, rfl: 0.45, dx: 1.2 }], [0.25, { lean: 3, la: 75, ra: 75, dx: 1.2 }], [0.6, { dx: 0 }]],
+    squash: [[0.12, { squat: 0.5, la: 70, ra: 70, head: 8 }], [0.4, { squat: 0.5, la: 70, ra: 70, head: 8 }], [0.15, { hop: 0.4 }], [0.25, {}]],
+    petted: [[0.3, { head: 9, eyes: 1, squat: 0.06, lean: 2 }], ...rep(2, [0.4, { head: -6, eyes: 1, squat: 0.06, lean: -2 }], [0.4, { head: 9, eyes: 1, squat: 0.06, lean: 2 }]), [0.3, {}]],
+    tickled: [...rep(5, [0.1, { hop: 0.25, la: 35, lf: 125, ra: 35, rf: 125, head: 7, lean: 4 }], [0.1, { la: 35, lf: 125, ra: 35, rf: 125, head: -7, lean: -4 }]), [0.3, {}]],
+    // gravity: hitting the side of the screen, being knocked onto her bottom, being shaken silly
+    thud: [[0.08, { squat: 0.3, la: 120, ra: 120, head: 12, eyes: 1 }], [0.25, { squat: 0.2, la: 70, ra: 70, eyes: 1 }], [0.2, {}]],
+    knocked: [[0.12, { squat: 0.9, la: 130, ra: 130, lfl: 0.3, rfl: 0.3, head: -10, eyes: 1, mouth: 0.8 }], [0.7, { squat: 0.9, la: 62, ra: 62, ll: 24, rl: 24, head: 7, eyes: 1 }], [0.25, { squat: 0.9, la: 62, ra: 62, ll: 24, rl: 24, head: -7 }], [0.4, { squat: 0.4, la: 40, ra: 40 }], [0.3, {}]],
+    dizzy: [...rep(3, [0.32, { lean: 9, head: -11, la: 55, ra: 30, eyes: 1, lfl: 0.15 }], [0.32, { lean: -9, head: 11, la: 30, ra: 55, eyes: 1, rfl: 0.15 }]), [0.3, { squat: 0.15 }], [0.3, {}]],
+    boing: [[0.07, { head: 15 }], [0.08, { head: -13 }], [0.08, { head: 10 }], [0.08, { head: -7 }], [0.08, { head: 4 }], [0.2, {}]]
+  });
+  // The puppy's tricks, for when he's told. (Lying down is the figure turned on its side and lowered to the floor;
+  // rolling over is that, turning about its own length, which in a flat drawing is getting thinner and wider again.)
+  { const sitp = { ...sat, la: 30, ra: 30 }, lie = { roll: 90, low: 4.6, la: 46, lf: 30, ra: 8, rf: 24, ll: 10, rl: 4 }, up2 = [[0.3, { ...sat, la: 50, ra: 50 }], [0.3, {}]];
+    Object.assign(GEST, {
+      dog_sit: [[0.35, sitp], [4, { ...sitp, head: -7, mouth: 0.6 }], [0.3, {}]],
+      dog_stay: [[0.35, sitp], [10, { ...sitp, head: -5 }], [0.3, { hop: 0.3, mouth: 0.8 }], [0.3, {}]],
+      dog_down: [[0.3, { ...sat, lean: 16 }], [0.3, lie], [4.5, { ...lie, mouth: 0.5 }], ...up2],
+      dog_roll: [[0.3, { ...sat, lean: 16 }], [0.3, lie], [0.25, { ...lie, spin: 90, dx: 0.5 }], [0.25, { ...lie, spin: 180, dx: 1 }], [0.25, { ...lie, spin: 270, dx: 1.5 }], [0.25, { ...lie, spin: 360, dx: 2 }], [0.4, { ...lie, spin: 360, dx: 2, mouth: 0.8 }], [0.3, { ...sat, dx: 2 }], [0.4, { dx: 0, hop: 0.2, mouth: 0.8 }], [0.3, {}]],
+      dog_dead: [[0.15, { la: 130, ra: 130, head: -12, eyes: 1, mouth: 0.8, hop: 0.3 }], [0.3, { ...lie, la: 104, lf: 0, ll: 22, rl: 2, eyes: 1 }], [3.4, { ...lie, la: 104, lf: 0, ll: 22, rl: 2, eyes: 1, mouth: 0.9 }], [0.7, { ...lie, la: 60, head: 12 }], ...up2],
+      dog_paw: [[0.25, { ra: 95, rf: 20, head: 6 }], ...rep(3, [0.2, { ra: 102, rf: 8, head: 6 }], [0.2, { ra: 86, rf: 32, head: 6 }]), [0.5, { ra: 95, rf: 20, mouth: 0.6 }], [0.3, {}]],
+      dog_five: [[0.14, { ra: 150, rf: 8 }], [0.12, { ra: 158, rf: 0, hop: 0.25, mouth: 0.8 }], [0.7, { ra: 150, rf: 8, mouth: 0.6 }], [0.25, {}]],
+      dog_speak: [...rep(3, [0.14, { mouth: 1, head: -10, hop: 0.18, la: 44, ra: 44 }], [0.16, { mouth: 0.1, head: 0, la: 40, ra: 40 }]), [0.3, {}]],
+      dog_jump: [[0.15, { squat: 0.45, la: 50, ra: 50 }], [0.22, { hop: 1.1, la: 124, ra: 124, mouth: 0.8 }], [0.15, { squat: 0.3 }], [0.22, { hop: 0.9, la: 124, ra: 124, mouth: 0.8 }], [0.15, { squat: 0.25 }], [0.25, {}]],
+      dog_good: [...rep(3, [0.17, { la: 150, ra: 150, hop: 0.45, mouth: 1 }], [0.17, { la: 120, ra: 120, mouth: 0.8 }]), ...rep(4, [0.16, { la: 44, ra: 44, hop: 0.2, mouth: 0.55, lean: 4 }], [0.16, { la: 40, ra: 40, mouth: 0.4, lean: -4 }]), [0.3, {}]]
+    }); }
+  S.gesture = name => {
+    if (!S.on) return;
+    const frames = GEST[name]; if (!frames) return;
+    if (play) endPlay();
+    if (gest) endGest();
+    const slow = KINDS[kindName()].slow;
+    gest = { frames, i: 0, until: performance.now() + frames[0][0] * 1000 * slow, name, t0: performance.now(), ms: ACTS[name]?.ms || 80, prop: ACTS[name]?.prop || "", slow };
+    wake(frames.reduce((a, f) => a + f[0], 0) * 1000 * slow + 600);
+  };
+
+  // ---------- drawing ----------
+  function size() {
+    if (!cv) return;
+    dpr = Math.min(3, window.devicePixelRatio || 1);       // hairlines want the screen's real pixels
+    W = cv.clientWidth; H = cv.clientHeight;
+    try { const r = cv.getBoundingClientRect(); offX = r.left; offY = r.top; } catch {}
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  }
+  const rad = d => d * Math.PI / 180;
+
+  // ---------- which way is down ----------
+  // Four floors: the bottom edge of the screen, the right edge, the top, the left. The page itself never turns
+  // (screen rotation can stay off); only she does. "Down" comes from the phone's tilt sensor, which her page
+  // already reads to know when she's been tipped over.
+  const DOWN = [0, 90, 180, -90], ROT = [0, -90, 180, 90];   // where down points on screen (0 = bottom edge), and how far her drawing is turned for it
+  const fl = { from: 0, to: 0, t0: 0, dur: 620 };
+  let tiltNow = 0, cand = -1, candSince = 0, flipped = false;
+  const frameOf = i => {
+    const side = i % 2 === 1, LW = side ? H : W, LH = side ? W : H;
+    return { rot: ROT[i], LW, LH, gf: i === 0 ? 0.64 : i === 2 ? 0.9 : 0.93,           // (on the bottom edge she stands clear of her captions and the chat box)
+      u: side ? Math.min(LW * 0.85 / 10.5, LH * 0.068) : Math.min(LW * 0.85, LH * 0.48) / 10.5 };
+  };
+  const turnTo = (a, b, k) => a + ((((b - a) % 360) + 540) % 360 - 180) * k;
+  function floorNow(t) {
+    const b = frameOf(fl.to); if (fl.from === fl.to) return b;
+    const e = clamp((t - fl.t0) / fl.dur, 0, 1), k = e * e, a = frameOf(fl.from);          // she falls: slow, then fast
+    if (e >= 1) { fl.from = fl.to; S.gesture(flipped ? "knocked" : "land"); flipped = false; return b; }
+    return { rot: turnTo(a.rot, b.rot, k), LW: lerp(a.LW, b.LW, k), LH: lerp(a.LH, b.LH, k), gf: lerp(a.gf, b.gf, k), u: lerp(a.u, b.u, k) };
+  }
+  S.floor = () => ["bottom", "right", "top", "left"][fl.to];
+  S.pose = () => ({ ...cur });                             // (for checking her from outside)
+  function sense(t) {
+    const off = typeof settings !== "undefined" && settings.lightTurn === false;
+    let g = null; try { g = typeof grav !== "undefined" ? grav : null; } catch {}
+    if (S.gravity) g = S.gravity;                          // (for testing without a phone)
+    try {
+      if (typeof motion !== "undefined" && motion && g) {
+        const jx = motion.x - g.x, big = Math.hypot(jx, motion.y - g.y, motion.z - g.z);
+        if (big > 6) { S.jolt = true; S.joltBig = Math.max(S.joltBig || 0, big); S.joltDir = fl.to === 0 && Math.abs(jx) > 2.5 ? -Math.sign(jx) : 0; }   // (she goes the way the phone was pushed out from under her)
+      }
+    } catch {}
+    let want = fl.to, tilt = tiltNow;
+    if (off || !g || (screen.orientation?.angle || 0) !== 0) { want = 0; tilt = 0; }       // (if the phone turns the page itself, the bottom of the page is already down)
+    else {
+      const dx = -g.x, dy = g.y;                           // down, in screen directions: the sensor reports which way is up
+      if (Math.hypot(dx, dy) <= 3.2) tilt = 0;
+      else {                      // lying flat there is no down on the screen: she stays where she is
+        const th = Math.atan2(dx, dy) * 180 / Math.PI, d = ((th - DOWN[fl.to]) % 360 + 540) % 360 - 180;
+        if (Math.abs(d) > 52) want = ((Math.round(th / 90) % 4) + 4) % 4;                 // past halfway to another edge
+        else tilt = Math.abs(d) < 4 ? 0 : Math.abs(d - tiltNow) > 2.5 ? Math.round(d) : tiltNow;   // (a stand that isn't quite level, and the sensor's jitter, don't move her)
+      }
+    }
+    if (want !== fl.to) {
+      if (cand !== want) { cand = want; candSince = t; }
+      else if (t - candSince > 300 && fl.from === fl.to) {                                 // held, not a jolt
+        fl.from = fl.to; fl.to = want; fl.t0 = t; cand = -1; tiltNow = 0;
+        if (gest) endGest();
+        if (play) endPlay();
+        depth = 0; parked = false; tug = null;
+        if (ball.held !== "finger") Object.assign(ball, { held: "", x: (Math.random() - 0.5) * 3, y: 9, z: 0, vx: 0, vy: 0, vz: 0, still: false });   // (it falls to the new floor too)
+        const q = fl.dur / 4000; flipped = Math.abs(fl.from - fl.to) === 2; offset = 0; atWall = false;
+        gest = { frames: [[q, { la: 150, ra: 70, ll: 26, rl: 8, hop: 0.5, head: -8, mouth: 0.8 }], [q, { la: 70, ra: 150, ll: 8, rl: 26, hop: 0.5, head: 8, mouth: 0.8 }], [q, { la: 150, ra: 70, ll: 26, rl: 8, hop: 0.5, head: -8, mouth: 0.8 }], [q, { la: 110, ra: 110, ll: 20, rl: 20, hop: 0.3, mouth: 0.8 }]], i: 0, until: t + fl.dur / 4, name: "fall" };
+        wake(fl.dur + 900);
+        try { logEvent("auto", { detail: "stick figure: the " + S.floor() + " edge is her floor now" }); } catch {}
+      }
+    } else { cand = -1; if (tilt !== tiltNow) { tiltNow = tilt; wake(400); } }
+  }
+
+  function draw(t) {
+    S.frames++; lastDraw = t;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+    const who = kindName(), AV = S.skin === "avatar", kn = AV ? "avatar" : who, K = AV ? AVK[who] : KINDS[who];
+    const STEEL = PAL[who], DOG = AV && who === "puppy", OLD = AV && who === "oldman";
+    const f = floorNow(t), LW = f.LW, LH = f.LH, u = f.u * K.size;  // everything below is drawn as if her floor were at the bottom
+    ctx.translate(W / 2, H / 2); ctx.rotate(rad(f.rot)); ctx.translate(-LW / 2, -LH / 2);
+    const FM = ctx.getTransform();                          // the floor's own frame: the ball lives in it
+    const bounce = cur.bob ? Math.abs(Math.sin(t / 260)) * cur.bob * u * 0.35 : 0;
+    const breathe = kn === "robot" || AV ? 0 : Math.sin(t / 1700) * u * 0.05;
+    const cx = LW / 2 + cur.dx * u, ground = LH * f.gf;
+    const INK = ink(), THICK = Math.max(1, u * (AV ? 0.085 : 0.04));      // hairlines (bolder beside a colour body, so what it's holding can be seen)
+    ctx.strokeStyle = ctx.fillStyle = INK; ctx.lineWidth = THICK; ctx.lineCap = ctx.lineJoin = "round";
+    const pup = who === "puppy"; let ballDrawn = false;
+    zDog = Math.max(0, depth + (cur.dz || 0));
+    {
+      const floorY = z => ground - HORIZON * u * (1 - scaleAt(z));
+      if (floorShow > 0.02) {                               // the floor going back, shown only while something is out there
+        for (const z of [0, 2.5, 6, 11, 18, 30, 60]) { ctx.globalAlpha = floorShow * (AV ? 0.5 : 0.3) * (0.25 + 0.75 * scaleAt(z)); ctx.strokeStyle = AV ? "#3b4a6a" : INK; ctx.lineWidth = Math.max(0.6, THICK * 0.5); ctx.beginPath(); ctx.moveTo(0, floorY(z)); ctx.lineTo(LW, floorY(z)); ctx.stroke(); }
+        ctx.globalAlpha = 1; ctx.strokeStyle = INK; ctx.lineWidth = THICK;
+      }
+      if (pup && !ball.held && ball.z > zDog + 0.4) { paintBall(FM, LW, ground, u, AV, INK, THICK); ballDrawn = true; }      // the ball, when it's further away than he is
+      if (zDog > 0.01) { const k = scaleAt(zDog); ctx.translate(LW / 2, floorY(zDog)); ctx.scale(k, k); ctx.translate(-LW / 2, -ground); }   // the figure, at its own distance
+    }
+    const line = (...p) => { ctx.beginPath(); ctx.moveTo(p[0].x, p[0].y); for (let i = 1; i < p.length; i++) ctx.lineTo(p[i].x, p[i].y); ctx.stroke(); };
+    // Her touch map. As each part is drawn, where it ended up on the screen is noted (through whatever turn, lean,
+    // tilt or fall is in force), so a finger lands on what it looks like it lands on, wherever she is and however
+    // she's standing.
+    const parts = [], mark = (n, p, r) => { const m = ctx.getTransform(); parts.push({ n, x: (m.a * p.x + m.c * p.y + m.e) / dpr + offX, y: (m.b * p.x + m.d * p.y + m.f) / dpr + offY, r: r * Math.hypot(m.a, m.b) / dpr }); };
+    const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }), hers = sd => sd < 0 ? "right " : "left ";     // (her right is the left of the screen)
+    // the colour body's parts: a steel limb, a joint, a box with rounded corners, and its light
+    const GL = GLOW[who], glow = a => `rgba(${GL[0]},${GL[1]},${GL[2]},${a})`;
+    const pen = () => { ctx.strokeStyle = ctx.fillStyle = INK; ctx.lineWidth = THICK; };
+    const limb = (a, b, w) => {
+      const dx = b.x - a.x, dy = b.y - a.y, n = Math.hypot(dx, dy) || 1, ox = -dy / n * w * 0.22, oy = dx / n * w * 0.22;
+      for (const [c, lw, sx, sy] of [[STEEL.edge, w + u * 0.1, 0, 0], [STEEL.mid, w, 0, 0], [STEEL.shine, w * 0.22, ox, oy]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(a.x + sx, a.y + sy); ctx.lineTo(b.x + sx, b.y + sy); ctx.stroke(); }
+      pen();
+    };
+    const joint = (p, r) => { ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fillStyle = STEEL.lite; ctx.fill(); ctx.strokeStyle = STEEL.edge; ctx.lineWidth = u * 0.07; ctx.stroke(); ctx.beginPath(); ctx.arc(p.x - r * 0.28, p.y - r * 0.28, r * 0.32, 0, TAU); ctx.fillStyle = STEEL.shine; ctx.fill(); pen(); };
+    const ring = (p, r) => { ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fillStyle = INKY; ctx.fill(); ctx.strokeStyle = STEEL.edge; ctx.lineWidth = u * 0.06; ctx.stroke(); ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.62, 0, TAU); ctx.strokeStyle = glow(0.95); ctx.lineWidth = r * 0.24; ctx.stroke(); pen(); };
+    const rbox = (x, y, w, h, r, fill, edge) => {
+      ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+      ctx.fillStyle = fill; ctx.fill(); if (edge) { ctx.strokeStyle = edge; ctx.lineWidth = u * 0.07; ctx.stroke(); }
+    };
+    const lamp = (x, y, w, h, a = 1) => { rbox(x - w * 0.3, y - h * 0.7, w * 1.6, h * 2.4, h * 0.6, glow(0.14 * a)); rbox(x, y, w, h, Math.min(w, h) * 0.25, glow(a)); };
+    // On a tilted floor she stands the way a person does: feet where they are, the rest of her straight up and down.
+    if (Math.abs(cur.tilt) > 0.3) { ctx.translate(cx, ground); ctx.rotate(rad(-cur.tilt * 0.85)); ctx.translate(-cx, -ground); }
+    // a turn on the spot (she gets narrower, then wider again) and head over heels (about her middle)
+    ctx.save();
+    if (cur.low > 0.01) ctx.translate(0, cur.low * u);        // lying down: turned on its side (roll) it would hang in the air, so it's lowered to the floor
+    if (Math.abs(cur.roll) > 0.5 || Math.abs(cur.spin) > 0.5) {
+      const c = Math.cos(rad(cur.spin)), py = ground - u * 6;
+      ctx.translate(cx, py); ctx.rotate(rad(cur.roll)); ctx.scale(Math.abs(c) < 0.08 ? 0.08 : c, 1); ctx.translate(-cx, -py);
+    }
+    // feet: where they are on the floor (or in the air), then hips as high as her legs allow
+    const LEG = u * 1.84, lift = cur.hop * u * 1.2 + bounce;
+    // (On a slope her body is upright but the floor isn't: each foot is put down where the floor actually is under it,
+    // the downhill one lower, and her knees take up the difference.)
+    const slopeK = Math.abs(cur.tilt) > 0.3 ? Math.tan(rad(cur.tilt * 0.85)) : 0;
+    const feet = [-1, 1].map(side => { const x = cx + side * u * (0.55 + 0.045 * (side < 0 ? cur.ll : cur.rl)); return { side, x, y: ground + (x - cx) * slopeK - lift - (side < 0 ? cur.lfl : cur.rfl) * u }; });
+    let hipY = ground - u * (4.4 - 3.1 * cur.squat) - lift;
+    for (const ft of feet) { const dx = Math.abs(ft.x - (cx + ft.side * u * 0.55)), reach = Math.sqrt(Math.max(0, (LEG * 2 * 0.998) ** 2 - dx * dx)); hipY = Math.max(hipY, ft.y - reach - u * 0.75); }
+    const hip = { x: cx, y: hipY };
+    const lean = rad(cur.lean), up = { x: Math.sin(lean), y: -Math.cos(lean) };
+    const neck = { x: hip.x + up.x * u * K.spine, y: hip.y + up.y * u * K.spine + breathe };
+    const hr = u * 1.55 * K.head, head = { x: neck.x + up.x * hr + Math.sin(rad(cur.head)) * hr * 0.25 + cur.headX * u * 0.25, y: neck.y + up.y * hr };
+    // an arm: from the shoulder, the upper arm at angle a (0 = hanging down her side, positive = out), then the forearm bent by b
+    const arm = (from, side, a, b, len1, len2) => {
+      const a1 = rad(a) * side - lean, j = { x: from.x + Math.sin(a1) * len1, y: from.y + Math.cos(a1) * len1 };
+      const a2 = a1 + rad(b) * side, e = { x: j.x + Math.sin(a2) * len2, y: j.y + Math.cos(a2) * len2 };
+      if (DOG) { limb(from, j, u * 0.7); limb(j, e, u * 0.56); joint(from, u * 0.58); ring(j, u * 0.32); }
+      else if (AV) { limb(from, j, u * 0.44); limb(j, e, u * 0.38); joint(from, u * 0.4); joint(j, u * 0.27); }
+      else line(from, j, e);
+      if (kn === "robot") { ctx.beginPath(); ctx.rect(j.x - u * 0.11, j.y - u * 0.11, u * 0.22, u * 0.22); blank(); }   // (an elbow joint)
+      mark(hers(side) + "arm", mid(from, j), u * 0.55); mark(hers(side) + "arm", j, u * 0.55); mark(hers(side) + "arm", mid(j, e), u * 0.5);
+      e.dx = Math.sin(a2); e.dy = Math.cos(a2); return e;                                  // (which way the forearm points, for what's in the hand)
+    };
+    const blank = () => { ctx.fillStyle = "#000"; ctx.fill(); ctx.stroke(); ctx.fillStyle = INK; };   // an outline nothing shows through
+    const across = { x: -up.y, y: up.x };                 // sideways, at right angles to the spine
+    const at = (along, side) => ({ x: hip.x + up.x * along + across.x * side, y: hip.y + up.y * along + across.y * side });
+    const poly = (...p) => { ctx.beginPath(); ctx.moveTo(p[0].x, p[0].y); for (let i = 1; i < p.length; i++) ctx.lineTo(p[i].x, p[i].y); ctx.closePath(); blank(); };
+    // the puppy's tail, behind everything: it wags while something is going on (and only then, so it costs no extra drawing)
+    if (kn === "puppy") {
+      const going = st.talking || st.listening || !!gest || ballLive || /happy|excited/.test(st.mood), a = rad(-38 + Math.sin(t / 75) * (going ? 26 : 6)), b = at(-u * 0.6, 0);
+      ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.quadraticCurveTo(b.x - u * 1.1, b.y + u * 0.1, b.x + Math.sin(a) * u * 2.5, b.y - Math.cos(a) * u * 2.5); ctx.stroke();
+    }
+    // legs: hip to knee to ankle, the knee wherever it has to be for the foot to stay put; then the foot
+    if (AV && Math.abs(cur.roll) < 20) {                   // its shadow, on the floor (which stays where it is when she leans against a tilt; not while she's head over heels or lying down)
+      const k = clamp(1 - lift / (u * 5), 0.35, 1);
+      ctx.save(); ctx.translate(cx, ground); ctx.rotate(rad(cur.tilt * 0.85));
+      ctx.fillStyle = "rgba(70,84,110,0.3)"; ctx.beginPath(); ctx.ellipse(0, u * 0.12, u * 2.5 * k, u * 0.3 * k, 0, 0, TAU); ctx.fill(); ctx.restore(); ctx.fillStyle = INK;
+    }
+    if (DOG) {                                             // its tail: it wags while something is going on
+      const going = st.talking || st.listening || !!gest || ballLive || /happy|excited/.test(st.mood), a = rad(-58 + Math.sin(t / 75) * (going ? 24 : 6)), b = at(-u * 0.2, 0);
+      const tip = { x: b.x + Math.sin(a) * u * 3.4, y: b.y - Math.cos(a) * u * 3.4 }, c = { x: b.x - u * 2.0, y: b.y + u * 0.5 };
+      ctx.lineCap = "round";
+      for (const [col, lw] of [[STEEL.edge, u * 0.56], [STEEL.mid, u * 0.44], [glow(0.9), u * 0.1]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.quadraticCurveTo(c.x, c.y, tip.x, tip.y); ctx.stroke(); }
+      pen();
+    }
+    const ank = [], tops = [];
+    for (const ft of feet) {
+      const h = { x: cx + ft.side * u * 0.55, y: hip.y + u * 0.75 }, vx = ft.x - h.x, vy = ft.y - h.y, n = Math.hypot(vx, vy) || 0.001, d = Math.min(n, LEG * 2 * 0.999);
+      const ax = h.x + vx / n * d, ay = h.y + vy / n * d;  // (the ankle: short of the foot only if it's out of reach)
+      const bend = Math.sqrt(Math.max(0, LEG * LEG - d * d / 4)), px = vy / n, py = -vx / n;
+      const out = (px * ft.side - py * 0.3) >= (-px * ft.side + py * 0.3) ? 1 : -1;       // knees go outward (and up, when sitting)
+      const knee = { x: (h.x + ax) / 2 + px * bend * out, y: (h.y + ay) / 2 + py * bend * out };
+      ank.push({ x: ax, y: ay }); tops.push(h);
+      mark(hers(ft.side) + "leg", mid(h, knee), u * 0.6); mark(hers(ft.side) + "leg", knee, u * 0.6); mark(hers(ft.side) + "leg", mid(knee, { x: ax, y: ay }), u * 0.55);
+      mark(hers(ft.side) + "foot", { x: ax + ft.side * u * 0.3, y: ay - u * 0.2 }, u * 0.75);
+      const air = (ft.side < 0 ? cur.lfl : cur.rfl) > 0.12 || cur.hop > 0.3;   // off the floor: toes hang (not on a skateboard)
+      if (DOG) {                                           // plated hind legs, a ring of light at the knee, a black paw with pale toes
+        const off = air ? u * 0.12 : 0;
+        limb(h, knee, u * 0.84); limb(knee, { x: ax, y: ay - u * 0.5 }, u * 0.64); joint(h, u * 0.52); ring(knee, u * 0.34);
+        ctx.save(); ctx.translate(ax, ay); if (!air) ctx.rotate(rad(cur.tilt * 0.85));       // (a foot on the floor lies flat on it, slope or not)
+        rbox(Math.min(-ft.side * u * 0.45, ft.side * u * 1.0), -u * 0.58 + off, u * 1.45, u * 0.58, u * 0.27, INKY, STEEL.edge);
+        rbox(Math.min(ft.side * u * 0.5, ft.side * u * 0.96), -u * 0.36 + off, u * 0.46, u * 0.3, u * 0.12, CREAM); ctx.restore(); pen();
+      } else if (AV) {                                     // steel legs, a round knee, a block of a foot
+        limb(h, knee, u * 0.52); limb(knee, { x: ax, y: ay - u * 0.5 }, u * 0.46); joint(knee, u * 0.3); joint({ x: ax, y: ay - u * 0.5 }, u * 0.22);
+        ctx.save(); ctx.translate(ax, ay); if (!air) ctx.rotate(rad(cur.tilt * 0.85));       // (a foot on the floor lies flat on it, slope or not)
+        rbox(Math.min(-ft.side * u * 0.42, ft.side * u * 0.95), -u * 0.5 + (air ? u * 0.12 : 0), u * 1.37, u * 0.5, u * 0.2, STEEL.lite, STEEL.edge);
+        rbox(Math.min(-ft.side * u * 0.28, ft.side * u * 0.8), -u * 0.43 + (air ? u * 0.12 : 0), u * 1.08, u * 0.1, u * 0.05, STEEL.shine); ctx.restore(); pen();
+      } else if (kn === "robot") {                         // a block for a foot, a square for a knee
+        line(h, knee, { x: ax, y: ay });
+        ctx.beginPath(); ctx.rect(knee.x - u * 0.11, knee.y - u * 0.11, u * 0.22, u * 0.22); blank();
+        ctx.beginPath(); ctx.rect(Math.min(ax - ft.side * u * 0.18, ax + ft.side * u * 0.66), ay - u * 0.26, u * 0.84, u * 0.26); blank();
+      } else line(h, knee, { x: ax, y: ay }, { x: ax + ft.side * u * (air ? 0.42 : 0.62), y: ay + (air ? u * 0.3 : 0) });
+    }
+    const top = u * (K.spine - 0.5);                       // how far up the spine the shoulders are
+    mark("belly", at(u * 0.8, 0), u * 1.3); mark("chest", at(u * 2.7, 0), u * 1.35);
+    if (who === "puppy") { mark("tail", at(u * 0.9, -u * 2.0), u * 0.8); mark("tail", at(u * 1.9, -u * 2.6), u * 0.7); }
+    if (DOG) {                                             // haunches, a barrel of a body in plates, the pale chest plate with its light
+      ctx.save(); ctx.translate(hip.x, hip.y); ctx.rotate(lean);
+      const th = top + u * 0.5;
+      rbox(-u * 1.1, -u * 1.0, u * 2.2, u * 1.45, u * 0.55, STEEL.dark, STEEL.edge);
+      rbox(-u * 1.32, -th, u * 2.64, th - u * 0.5, u * 0.8, STEEL.mid, STEEL.edge);
+      rbox(-u * 1.16, -th + u * 0.45, u * 0.22, th - u * 1.7, u * 0.11, STEEL.lite);
+      ctx.strokeStyle = STEEL.dark; ctx.lineWidth = u * 0.06; ctx.beginPath(); ctx.moveTo(-u * 1.28, -th * 0.42); ctx.lineTo(u * 1.28, -th * 0.42); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-u * 0.72, -th + u * 0.7); ctx.lineTo(u * 0.72, -th + u * 0.7); ctx.lineTo(u * 0.56, -th + u * 1.7); ctx.lineTo(0, -th + u * 2.12); ctx.lineTo(-u * 0.56, -th + u * 1.7); ctx.closePath();
+      ctx.fillStyle = CREAM; ctx.fill(); ctx.strokeStyle = STEEL.edge; ctx.lineWidth = u * 0.07; ctx.stroke();
+      lamp(-u * 0.22, -th + u * 1.3, u * 0.44, u * 0.13, st.talking ? clamp(0.5 + st.kick, 0.4, 1) : st.thinking ? (Math.floor(t / 280) % 2 ? 1 : 0.3) : 0.85);
+      ctx.restore(); pen();
+    } else if (AV) {                                       // hips, then the chest: a steel box with a dark panel and three bars of light
+      ctx.save(); ctx.translate(hip.x, hip.y); ctx.rotate(lean);          // (in here: across is x, up the spine is -y)
+      const th = top + u * 0.5;
+      rbox(-u * 1.2, -th, u * 2.4, th - u * 0.4, u * 0.3, STEEL.mid, STEEL.edge);
+      rbox(-u * 1.07, -th + u * 0.14, u * 0.2, th - u * 0.7, u * 0.1, STEEL.lite);
+      rbox(u * 0.92, -th + u * 0.2, u * 0.12, th - u * 0.85, u * 0.06, STEEL.dark);
+      joint({ x: 0, y: -u * 0.12 }, u * 0.3);                             // (its waist: a ball, like its neck)
+      rbox(-u * 1.3, u * 0.22, u * 2.6, u * 0.74, u * 0.22, STEEL.lite, STEEL.edge);   // (its hips: the legs come out from under this bar)
+      rbox(-u * 1.16, u * 0.29, u * 2.32, u * 0.1, u * 0.05, STEEL.shine);
+      if (OLD) {                                           // a patch plate bolted over an old dent, and rivets
+        ctx.save(); ctx.translate(u * 0.42, -th + u * 2.3); ctx.rotate(0.14); rbox(-u * 0.5, -u * 0.38, u * 1.0, u * 0.76, u * 0.08, STEEL.lite, STEEL.edge);
+        for (const [x, y] of [[-0.36, -0.25], [0.36, -0.25], [-0.36, 0.25], [0.36, 0.25]]) { ctx.beginPath(); ctx.arc(u * x, u * y, u * 0.06, 0, TAU); ctx.fillStyle = STEEL.dark; ctx.fill(); }
+        ctx.restore();
+        for (const x of [-0.98, 0.98]) for (const y of [0.3, 1.2, 2.1]) { ctx.beginPath(); ctx.arc(u * x, -th + u * y, u * 0.065, 0, TAU); ctx.fillStyle = STEEL.shine; ctx.fill(); }
+      }
+      // the badge on its chest: a light and three bars (they jump with her voice, and run while she thinks)
+      const bx = -u * 0.72, by = -th + u * 0.62, lit = st.talking || st.listening;
+      ctx.beginPath(); ctx.arc(bx + u * 0.17, by, u * 0.3, 0, TAU); ctx.fillStyle = glow(lit ? 0.22 : 0.12); ctx.fill();
+      ctx.beginPath(); ctx.arc(bx + u * 0.17, by, u * 0.17, 0, TAU); ctx.fillStyle = glow(lit ? 1 : 0.8); ctx.fill();
+      [0.78, 0.62, 0.46].forEach((w, i) => {
+        const a = st.talking ? clamp(0.45 + st.kick * (1 - i * 0.22) + 0.18 * Math.sin(t / 90 + i * 2), 0.3, 1) : st.thinking ? (Math.floor(t / 280) % 3 === i ? 1 : 0.3) : 0.85;
+        lamp(bx, by + u * (0.4 + i * 0.3), u * w, u * 0.13, a);
+      });
+      ctx.restore(); pen();
+    } else if (kn === "woman") {                           // a dress from the waist to just past the hips, her legs coming out of its hem
+      const waist = at(u * 2.3, 0);
+      line(neck, waist); poly(waist, at(-u * 0.75, -u * 1.75), at(-u * 0.75, u * 1.75));
+    } else if (kn === "robot") {                           // a box, with a dial and three vents
+      poly(at(top, -u * 1.0), at(top, u * 1.0), at(-u * 0.75, u * 0.82), at(-u * 0.75, -u * 0.82));
+      line(neck, at(top, 0));
+      const dial = at(top - u * 1.0, -u * 0.4); ctx.beginPath(); ctx.arc(dial.x, dial.y, u * 0.26, 0, TAU); ctx.stroke(); line(dial, { x: dial.x + u * 0.16, y: dial.y - u * 0.16 });
+      for (const d of [0.75, 1.0, 1.25]) line(at(top - u * d, u * 0.12), at(top - u * d, u * 0.62));
+    } else {                                               // trousers: a spine down to the hips
+      line(neck, { x: (tops[0].x + tops[1].x) / 2, y: tops[0].y }); line(tops[0], tops[1]);
+      if (kn === "puppy") { const c = u * (K.spine - 0.12); line(at(c, -u * 0.36), at(c, u * 0.36)); const tag = at(c - u * 0.3, 0); ctx.beginPath(); ctx.arc(tag.x, tag.y, u * 0.13, 0, TAU); blank(); }   // a collar and its tag
+    }
+    const sh = { x: neck.x - up.x * u * 0.5, y: neck.y - up.y * u * 0.5 }, shw = u * (DOG ? 1.3 : AV ? 1.52 : kn === "robot" ? 1.0 : kn === "oldman" ? 0.5 : 0.4);
+    const hand = p => {
+      if (DOG) {                                           // a black paw with three pale toes
+        ctx.beginPath(); ctx.arc(p.x, p.y, u * 0.4, 0, TAU); ctx.fillStyle = INKY; ctx.fill(); ctx.strokeStyle = STEEL.edge; ctx.lineWidth = u * 0.07; ctx.stroke();
+        for (const k of [-1, 0, 1]) { ctx.beginPath(); ctx.arc(p.x + p.dx * u * 0.3 - p.dy * k * u * 0.24, p.y + p.dy * u * 0.3 + p.dx * k * u * 0.24, u * 0.12, 0, TAU); ctx.fillStyle = CREAM; ctx.fill(); }
+        pen();
+      } else if (AV) {                                     // a wrist ball and a two-pronged gripper, open the way the forearm points
+        const px = -p.dy, py = p.dx, w = u * 0.3, l = u * 0.52;
+        for (const [c, lw] of [[STEEL.edge, u * 0.3], [STEEL.lite, u * 0.19]]) {
+          ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.lineCap = "round";
+          for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.quadraticCurveTo(p.x + px * w * 1.5 * sd + p.dx * l * 0.35, p.y + py * w * 1.5 * sd + p.dy * l * 0.35, p.x + px * w * 0.55 * sd + p.dx * l, p.y + py * w * 0.55 * sd + p.dy * l); ctx.stroke(); }
+        }
+        joint(p, u * 0.25);
+      }
+      else if (kn === "robot") {                                // a clamp, open the way the forearm points
+        const px = -p.dy, py = p.dx, w = u * 0.2, l = u * 0.34;
+        line({ x: p.x - px * w + p.dx * l, y: p.y - py * w + p.dy * l }, { x: p.x - px * w, y: p.y - py * w }, { x: p.x + px * w, y: p.y + py * w }, { x: p.x + px * w + p.dx * l, y: p.y + py * w + p.dy * l });
+      } else { ctx.beginPath(); ctx.arc(p.x, p.y, u * (kn === "puppy" ? 0.24 : 0.19), 0, TAU); blank(); }
+    };
+    const shL = { x: sh.x - across.x * shw, y: sh.y - across.y * shw }, shR = { x: sh.x + across.x * shw, y: sh.y + across.y * shw };
+    if (kn !== "robot" && !AV) line(shL, shR);
+    const lh = arm(shL, -1, cur.la, cur.lf, u * 2.1, u * 1.85);
+    const rh = arm(shR, 1, cur.ra, cur.rf, u * 2.1, u * 1.85);
+    mark("right shoulder", shL, u * 0.5); mark("left shoulder", shR, u * 0.5); mark("right hand", lh, u * 0.55); mark("left hand", rh, u * 0.55);
+    // fingers held up when counting
+    if (shown > 0 && gest && gest.frames === GEST.count) {
+      ctx.lineWidth = Math.max(0.8, u * 0.03);
+      for (let i = 0; i < shown; i++) { const a = -0.9 + (i + 0.5) * (1.8 / shown), ex = rh.x + Math.sin(a) * u * 0.9, ey = rh.y - Math.cos(a) * u * 0.9; line(rh, { x: ex, y: ey }); }
+      ctx.lineWidth = THICK;
+    }
+    // The old man's cane. Hand down: he leans on it. Hand up: it hangs from his hand, or is shaken at you.
+    if (OLD) { ctx.strokeStyle = STEEL.shine; ctx.lineWidth = u * 0.17; }
+    if ((kn === "oldman" || OLD) && !(gest && gest.prop)) {
+      const L = u * 4.35, hgt = ground - rh.y;
+      if (hgt > u * 0.3 && hgt <= L * 1.2) { line(rh, { x: rh.x + Math.sqrt(Math.max(0, L * L - hgt * hgt)), y: ground }); ctx.beginPath(); ctx.arc(rh.x - u * 0.2, rh.y, u * 0.2, Math.PI, TAU); ctx.stroke(); }
+      else if (gest && /grumble|^point|stop/.test(gest.name || "")) line(rh, { x: rh.x + rh.dx * L * 0.7, y: rh.y + rh.dy * L * 0.7 });
+      else if (hgt > L * 1.2) { line(rh, { x: rh.x, y: rh.y + L * 0.75 }); ctx.beginPath(); ctx.arc(rh.x - u * 0.2, rh.y, u * 0.2, Math.PI, TAU); ctx.stroke(); }
+    }
+    if (OLD) pen();
+    hand(lh); hand(rh);
+    const tilt = rad(cur.head) * 0.6 + lean;
+    // her long hair, drawn first so her head sits in front of it: over the top and down past her shoulders
+    if (kn === "woman") {
+      const tl = tilt, hx = (a, r) => ({ x: head.x + Math.sin(a + tl) * r, y: head.y - Math.cos(a + tl) * r });
+      ctx.beginPath();
+      const s0 = hx(-2.45, hr * 2.05), s1 = hx(2.45, hr * 2.05);
+      ctx.moveTo(s0.x, s0.y);
+      const c0 = hx(-1.75, hr * 1.5); ctx.quadraticCurveTo(c0.x, c0.y, hx(-1.25, hr * 1.2).x, hx(-1.25, hr * 1.2).y);
+      ctx.arc(head.x, head.y, hr * 1.2, -Math.PI / 2 - 1.25 + tl, -Math.PI / 2 + 1.25 + tl);
+      const c1 = hx(1.75, hr * 1.5); ctx.quadraticCurveTo(c1.x, c1.y, s1.x, s1.y);
+      ctx.stroke();
+    }
+    // head (from here on, drawn around its own middle and turned with its tilt)
+    if (DOG) {
+      ctx.save(); ctx.translate(neck.x, neck.y); ctx.rotate(lean);
+      rbox(-u * 1.0, -u * 0.2, u * 2.0, u * 0.5, u * 0.22, INKY, STEEL.edge);
+      for (const x of [-0.6, 0.38]) rbox(u * x, -u * 0.03, u * 0.22, u * 0.08, u * 0.04, glow(0.9));
+      ctx.beginPath(); ctx.arc(0, u * 0.62, u * 0.3, 0, TAU); ctx.fillStyle = "#9da1a8"; ctx.fill(); ctx.strokeStyle = STEEL.edge; ctx.lineWidth = u * 0.06; ctx.stroke();
+      ctx.fillStyle = INKY; ctx.beginPath(); ctx.arc(0, u * 0.68, u * 0.11, 0, TAU); ctx.fill(); for (const k of [-1, 0, 1]) { ctx.beginPath(); ctx.arc(k * u * 0.12, u * (0.5 + Math.abs(k) * 0.04), u * 0.05, 0, TAU); ctx.fill(); }
+      ctx.restore(); pen();
+    } else if (AV) joint(neck, u * 0.42);
+    ctx.save(); ctx.translate(head.x, head.y); ctx.rotate(tilt);
+    {
+      const bot = AV && !DOG, wide = bot ? 1.25 : 1.1;      // (a robot's head is a wide box with its face on a screen)
+      mark("head", { x: 0, y: 0 }, hr * wide); mark("top of your head", { x: 0, y: -hr * 0.72 }, hr * 0.5);
+      for (const sd of [-1, 1]) {
+        mark(hers(sd) + "eye", { x: sd * hr * (bot ? 0.52 : 0.42), y: -hr * 0.14 }, hr * 0.27);
+        if (who === "puppy" || bot || kn === "robot") mark(hers(sd) + "ear", { x: sd * hr * (who === "puppy" ? 1.3 : bot ? 1.25 : 1.0), y: who === "puppy" ? hr * 0.1 : 0 }, hr * 0.4);
+      }
+      if (who === "puppy") mark("nose", { x: 0, y: hr * 0.24 }, hr * 0.2);
+      mark("mouth", { x: 0, y: hr * (who === "puppy" ? 0.62 : 0.42) }, hr * 0.22);
+      if (bot || kn === "robot") mark("aerial", { x: 0, y: -hr * 1.45 }, hr * 0.42);
+    }
+    if (DOG) {                                             // a dog's head in plates: dark ears that hang, amber eyes, a dark muzzle, a black nose
+      const m = st.mood, gx = cur.headX * hr * 0.2, gy = cur.eyeY * hr * 0.08, ox = (cur.eyeX - cur.headX * 0.5) * hr * 0.09;
+      const flop = clamp(cur.hop * 0.9 + (m === "excited" ? 0.25 : 0) + (st.listening ? 0.25 : 0), 0, 1);
+      for (const sd of [-1, 1]) {                          // (they lift when it listens or jumps)
+        ctx.beginPath(); ctx.moveTo(sd * hr * 0.45, -hr * 0.88);
+        ctx.quadraticCurveTo(sd * hr * (1.55 + 0.45 * flop), -hr * (1.05 + 0.35 * flop), sd * hr * (1.45 + 0.4 * flop), hr * (0.6 - 1.05 * flop));
+        ctx.quadraticCurveTo(sd * hr * (1.05 + 0.2 * flop), hr * (0.62 - 0.6 * flop), sd * hr * 0.88, -hr * 0.2);
+        ctx.closePath(); ctx.fillStyle = STEEL.dark; ctx.fill(); ctx.strokeStyle = STEEL.edge; ctx.lineWidth = u * 0.07; ctx.stroke();
+      }
+      ctx.beginPath(); ctx.ellipse(0, -hr * 0.05, hr * 1.02, hr * 0.96, 0, 0, TAU); ctx.fillStyle = STEEL.mid; ctx.fill(); ctx.strokeStyle = STEEL.edge; ctx.lineWidth = u * 0.07; ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, -hr * 0.5, hr * 0.66, hr * 0.36, 0, 0, TAU); ctx.fillStyle = STEEL.lite; ctx.fill();
+      ctx.strokeStyle = STEEL.dark; ctx.lineWidth = u * 0.05; ctx.beginPath(); ctx.moveTo(0, -hr * 0.98); ctx.lineTo(0, -hr * 0.32); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(gx, hr * 0.45, hr * 0.56, hr * 0.44, 0, 0, TAU); ctx.fillStyle = "#3d2515"; ctx.fill(); ctx.strokeStyle = STEEL.edge; ctx.lineWidth = u * 0.05; ctx.stroke();
+      const shut = t - blinkAt < 130 || m === "sleepy" || cur.mouth > 0.6 || cur.eyes > 0.5;
+      const ex = hr * 0.46, ey = -hr * 0.1 + gy, er = hr * 0.2 * (m === "excited" ? 1.15 : 1);
+      for (const s of [-1, 1]) {
+        const x = gx + s * ex;
+        ctx.beginPath(); ctx.arc(x, ey, er * 1.3, 0, TAU); ctx.fillStyle = "#1c110a"; ctx.fill();
+        if (shut) { ctx.strokeStyle = AMBER; ctx.lineWidth = er * 0.3; ctx.lineCap = "round"; ctx.beginPath(); ctx.arc(x, ey - er * 0.35, er * 0.8, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke(); continue; }
+        ctx.beginPath(); ctx.arc(x, ey, er * 1.05, 0, TAU); ctx.fillStyle = "rgba(255,178,58,0.25)"; ctx.fill();
+        ctx.beginPath(); ctx.arc(x, ey, er * 0.78, 0, TAU); ctx.strokeStyle = AMBER; ctx.lineWidth = er * 0.34; ctx.stroke();
+        ctx.beginPath(); ctx.arc(x + ox, ey, er * 0.5, 0, TAU); ctx.fillStyle = "#120b06"; ctx.fill();
+        ctx.beginPath(); ctx.arc(x + ox - er * 0.18, ey - er * 0.2, er * 0.14, 0, TAU); ctx.fillStyle = "#fff3d6"; ctx.fill();
+        const cut = { angry: 0.5, annoyed: 0.36, suspicious: 0.3 }[m] || 0, droop = m === "sad" ? 0.5 : 0, lid = m === "bored" ? 0.42 : m === "smug" && s > 0 ? 0.36 : 0;
+        if (cut || droop || lid) {                         // a lid of its own coat over part of the eye
+          const T = ey - er * 1.4, L = x - er * 1.4, R = x + er * 1.4, inL = s > 0, hL = (inL ? Math.max(cut, lid) : Math.max(droop, lid)) * er * 2.8, hR = (inL ? Math.max(droop, lid) : Math.max(cut, lid)) * er * 2.8;
+          ctx.beginPath(); ctx.moveTo(L, T); ctx.lineTo(R, T); ctx.lineTo(R, T + hR); ctx.lineTo(L, T + hL); ctx.closePath(); ctx.fillStyle = STEEL.mid; ctx.fill();
+        }
+      }
+      ctx.beginPath(); ctx.ellipse(gx, hr * 0.26, hr * 0.21, hr * 0.15, 0, 0, TAU); ctx.fillStyle = "#0a0a0c"; ctx.fill();
+      ctx.beginPath(); ctx.ellipse(gx - hr * 0.06, hr * 0.21, hr * 0.06, hr * 0.035, 0, 0, TAU); ctx.fillStyle = "#6a6d74"; ctx.fill();
+      const open = Math.max(st.talking ? 0.25 + 0.75 * st.kick : 0, cur.mouth), pleased = /happy|excited|flirty/.test(m);
+      const curve = { happy: 0.6, excited: 0.8, smug: 0.3, flirty: 0.4, calm: 0.2, annoyed: -0.2, angry: -0.4, sad: -0.5 }[m] ?? 0.1;
+      if (open > 0.05) {
+        ctx.beginPath(); ctx.ellipse(gx, hr * 0.62, hr * 0.26 * (0.8 + 0.3 * open), hr * 0.24 * open, 0, 0, TAU); ctx.fillStyle = "#0a0a0c"; ctx.fill();
+        ctx.beginPath(); ctx.ellipse(gx, hr * (0.62 + 0.1 * open), hr * 0.14, hr * 0.13 * open, 0, 0, TAU); ctx.fillStyle = "#e8708a"; ctx.fill();
+      } else {
+        if (pleased) rbox(gx - hr * 0.1, hr * 0.56, hr * 0.2, hr * 0.3, hr * 0.1, "#e8708a", STEEL.edge);     // its tongue, when it's pleased
+        ctx.strokeStyle = "#0a0a0c"; ctx.lineWidth = hr * 0.055; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(gx, hr * 0.4); ctx.lineTo(gx, hr * 0.54); ctx.stroke();
+        for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(gx, hr * 0.54); ctx.quadraticCurveTo(gx + sd * hr * 0.2, hr * (0.62 + curve * 0.1), gx + sd * hr * 0.36, hr * (0.55 - curve * 0.1)); ctx.stroke(); }
+      }
+      pen();
+    } else if (AV) {                                       // a wide steel head: an aerial with a light, a disc for each ear, and a dark screen for a face
+      const hw = hr * 1.2, hh = hr * 0.83, on = st.talking || st.listening || (st.thinking && Math.floor(t / 350) % 2);
+      const bend = OLD ? hr * 0.3 : 0, tipY = -hh - hr * (OLD ? 0.36 : 0.42);      // (the old one's aerial got bent years ago)
+      for (const [c, lw] of [[STEEL.edge, u * 0.2], [STEEL.lite, u * 0.1]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.lineJoin = "round"; ctx.beginPath(); ctx.moveTo(0, -hh); ctx.lineTo(0, -hh - hr * 0.2); ctx.lineTo(bend, tipY); ctx.stroke(); }
+      ctx.beginPath(); ctx.arc(bend * 1.25, tipY - hr * 0.16, hr * 0.38, 0, TAU); ctx.fillStyle = glow(on ? 0.26 : 0.12); ctx.fill();
+      ctx.beginPath(); ctx.arc(bend * 1.25, tipY - hr * 0.16, hr * 0.2, 0, TAU); ctx.fillStyle = glow(on ? 1 : 0.7); ctx.fill();
+      for (const sd of [-1, 1]) {
+        const x = sd * (hw + hr * 0.02);
+        ctx.beginPath(); ctx.arc(x, 0, hr * 0.36, 0, TAU); ctx.fillStyle = STEEL.lite; ctx.fill(); ctx.strokeStyle = STEEL.edge; ctx.lineWidth = u * 0.07; ctx.stroke();
+        ctx.beginPath(); ctx.arc(x, 0, hr * 0.25, 0, TAU); ctx.fillStyle = glow(st.listening ? 1 : 0.6); ctx.fill();
+        ctx.beginPath(); ctx.arc(x, 0, hr * 0.15, 0, TAU); ctx.fillStyle = STEEL.dark; ctx.fill();
+      }
+      rbox(-hw, -hh, hw * 2, hh * 2, hr * 0.3, STEEL.lite, STEEL.edge);
+      rbox(-hw + hr * 0.14, -hh + hr * 0.035, hw * 2 - hr * 0.28, hr * 0.06, hr * 0.03, STEEL.shine);
+      rbox(-hw + hr * 0.12, -hh + hr * 0.12, hw * 2 - hr * 0.24, hh * 2 - hr * 0.24, hr * 0.22, STEEL.screen, STEEL.edge);
+      // its face is on the screen: square eyes that follow you and change shape with its mood, and a bar of a mouth
+      const gx = cur.headX * hr * 0.2, gy = cur.eyeY * hr * 0.1, ox = (cur.eyeX - cur.headX * 0.5) * hr * 0.12, m = st.mood;
+      const shut = t - blinkAt < 130 || m === "sleepy" || cur.mouth > 0.6 || cur.eyes > 0.5;
+      const ex = hr * 0.52, ey = -hr * 0.18 + gy, es = hr * 0.32 * (m === "excited" ? 1.25 : 1);
+      for (const s of [-1, 1]) {
+        const x = gx + ox + s * ex, big = m === "confused" ? (s > 0 ? 1.25 : 0.75) : 1, e = es * big;
+        if (shut) lamp(x - e * 0.6, ey - e * 0.08, e * 1.2, e * 0.16);
+        else if ((m === "confused" || st.thinking) && s > 0) { ctx.font = `bold ${Math.round(es * 1.9)}px system-ui, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = glow(1); ctx.fillText("?", x, ey + es * 0.08); ctx.textBaseline = "alphabetic"; }
+        else if (/happy|excited|flirty/.test(m) && !(m === "flirty" && s < 0)) {     // pleased: two arches
+          ctx.lineCap = "round"; ctx.strokeStyle = glow(0.16); ctx.lineWidth = e * 0.7; ctx.beginPath(); ctx.arc(x, ey + e * 0.25, e * 0.5, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+          ctx.strokeStyle = glow(1); ctx.lineWidth = e * 0.3; ctx.beginPath(); ctx.arc(x, ey + e * 0.25, e * 0.5, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+        } else {
+          const cut = ({ angry: 0.55, annoyed: 0.38, suspicious: 0.3 }[m] || 0) + (OLD ? 0.18 : 0), droop = m === "sad" ? 0.45 : 0, lid = m === "bored" ? 0.45 : m === "smug" && s > 0 ? 0.4 : m === "suspicious" ? 0.25 : 0;
+          const L = x - e / 2, R = x + e / 2, T = ey - e / 2 + e * lid, B = ey + e / 2, inner = s < 0 ? R : L, outer = s < 0 ? L : R;
+          rbox(L - e * 0.3, T - e * 0.3, e * 1.6, B - T + e * 0.6, e * 0.3, glow(0.14));
+          ctx.beginPath(); ctx.moveTo(outer, T + e * droop); ctx.lineTo(inner, T + e * cut); ctx.lineTo(inner, B); ctx.lineTo(outer, B); ctx.closePath(); ctx.fillStyle = glow(1); ctx.fill();
+        }
+      }
+      const open = Math.max(st.talking ? 0.25 + 0.75 * st.kick : 0, cur.mouth), mw = hr * (OLD ? 0.26 : 0.4), my = hr * (OLD ? 0.5 : 0.36);
+      if (OLD) {
+        ctx.strokeStyle = STEEL.shine; ctx.lineWidth = hr * 0.045;
+        for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(gx + s * ex, ey, es * 0.92, 0, TAU); ctx.stroke(); }
+        ctx.beginPath(); ctx.moveTo(gx - ex + es * 0.92, ey); ctx.lineTo(gx + ex - es * 0.92, ey); ctx.stroke();
+        ctx.lineCap = "round"; ctx.strokeStyle = glow(0.95); ctx.lineWidth = hr * 0.15;                     // a walrus moustache: out from the middle and drooping
+        for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(gx + s * hr * 0.05, hr * 0.2); ctx.quadraticCurveTo(gx + s * mw * 0.9, hr * 0.14, gx + s * mw * 1.5, hr * 0.5); ctx.stroke(); }
+      }
+      const curve = { happy: 0.5, excited: 0.7, smug: 0.3, flirty: 0.4, calm: 0, annoyed: -0.2, angry: -0.45, sad: -0.5, sleepy: 0, confused: 0, bored: 0, suspicious: -0.12 }[m] ?? 0;
+      if (open > 0.05) lamp(gx - mw * (0.7 + 0.3 * open), my - hr * 0.16 * open, mw * (1.4 + 0.6 * open), hr * (0.08 + 0.32 * open));
+      else {
+        ctx.lineCap = "round";
+        for (const [a, lw] of [[0.16, hr * 0.2], [1, hr * 0.085]]) { ctx.strokeStyle = glow(a); ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(gx - mw, my - curve * hr * 0.1); ctx.quadraticCurveTo(gx + (m === "smug" || m === "flirty" ? mw * 0.4 : 0), my + curve * hr * 0.36, gx + mw, my - curve * hr * 0.1); ctx.stroke(); }
+      }
+      pen();
+    } else if (kn === "robot") {                           // a box with an aerial and two bolts for ears
+      const a = hr * 0.92, r = hr * 0.22;
+      line({ x: 0, y: -a }, { x: 0, y: -a - hr * 0.5 });
+      ctx.beginPath(); ctx.arc(0, -a - hr * 0.63, hr * 0.13, 0, TAU);
+      if (st.talking || st.listening || (st.thinking && Math.floor(t / 350) % 2)) ctx.fill(); else blank();      // (its light is on while it talks or listens)
+      for (const sd of [-1, 1]) { ctx.beginPath(); ctx.rect(sd > 0 ? a : -a - hr * 0.16, -hr * 0.25, hr * 0.16, hr * 0.5); blank(); }
+      ctx.beginPath(); ctx.moveTo(-a + r, -a); ctx.arcTo(a, -a, a, a, r); ctx.arcTo(a, a, -a, a, r); ctx.arcTo(-a, a, -a, -a, r); ctx.arcTo(-a, -a, a, -a, r); ctx.closePath(); blank();
+    } else {
+      if (kn === "puppy") {                                // floppy ears, which fly up when it jumps
+        const flop = clamp(cur.hop * 0.9 + (st.mood === "excited" ? 0.25 : 0) + (st.listening ? 0.2 : 0), 0, 1);
+        for (const sd of [-1, 1]) {
+          ctx.beginPath(); ctx.moveTo(sd * hr * 0.62, -hr * 0.78);
+          ctx.quadraticCurveTo(sd * hr * (1.55 + 0.5 * flop), -hr * (0.95 + 0.3 * flop), sd * hr * (1.32 + 0.45 * flop), hr * (0.62 - 1.0 * flop));
+          ctx.quadraticCurveTo(sd * hr * (1.0 + 0.2 * flop), hr * (0.5 - 0.6 * flop), sd * hr * 0.97, -hr * 0.2);
+          ctx.closePath(); blank();
+        }
+      }
+      ctx.beginPath(); ctx.arc(0, 0, hr, 0, TAU); blank();
+      if (kn === "oldman") for (const sd of [-1, 1]) for (const a of [1.7, 1.95, 2.2]) line({ x: sd * Math.sin(a) * hr, y: -Math.cos(a) * hr }, { x: sd * Math.sin(a) * hr * 1.24, y: -Math.cos(a) * hr * 1.24 });   // what's left of his hair
+    }
+    if (!AV) {
+    const gx = cur.headX * hr * 0.28, gy = cur.eyeY * hr * 0.12, ox = (cur.eyeX - cur.headX * 0.5) * hr * 0.13;   // ox: the eyes, on top of where the head is turned
+    const blink = t - blinkAt < 130 || st.mood === "sleepy" || cur.mouth > 0.6 || cur.eyes > 0.5;
+    const ex = hr * 0.38, ey = -hr * 0.12 + gy, er = hr * (kn === "puppy" ? 0.125 : 0.1), FINE = Math.max(0.9, u * 0.035);
+    ctx.lineWidth = FINE;
+    if (kn === "puppy") { ctx.beginPath(); ctx.arc(gx - ex, ey, er * 2.7, 0, TAU); ctx.stroke(); }   // a patch round one eye
+    for (const s of [-1, 1]) {
+      const big = st.mood === "excited" ? 1.35 : 1;
+      if (blink) { ctx.beginPath(); ctx.moveTo(gx + s * ex - er * 1.3, ey); ctx.lineTo(gx + s * ex + er * 1.3, ey); ctx.stroke(); }
+      else if (kn === "robot") ctx.fillRect(gx + ox + s * ex - er * 1.2 * big, ey - er * 1.2 * big, er * 2.4 * big, er * 2.4 * big);   // square eyes
+      else { ctx.beginPath(); ctx.arc(gx + ox + s * ex, ey, er * big, 0, TAU); ctx.fill(); }
+      // brows carry most of the mood (the old man's are heavy, and never quite relax)
+      let b = { angry: 0.45, annoyed: 0.3, suspicious: 0.22, sad: -0.4, confused: s > 0 ? -0.35 : 0.2, smug: s > 0 ? -0.3 : 0, flirty: s > 0 ? -0.3 : 0 }[st.mood];
+      if (kn === "oldman") { b = (b ?? 0) + 0.2; ctx.lineWidth = FINE * 2.2; }
+      if (b !== undefined) { const bx = gx + s * ex, by = ey - hr * (kn === "oldman" ? 0.36 : 0.3), bl = er * (kn === "oldman" ? 2.3 : 1.7); ctx.beginPath(); ctx.moveTo(bx - s * bl, by + b * hr * 0.2); ctx.lineTo(bx + s * bl, by - b * hr * 0.2); ctx.stroke(); }
+      ctx.lineWidth = FINE;
+      if (kn === "oldman") { ctx.beginPath(); ctx.arc(gx + s * ex, ey, er * 2.5, 0, TAU); ctx.stroke(); line({ x: gx + s * (ex + er * 2.5), y: ey }, { x: s * hr * 0.97, y: ey - hr * 0.08 }); }   // glasses
+    }
+    if (kn === "oldman") line({ x: gx - ex + er * 2.5, y: ey }, { x: gx + ex - er * 2.5, y: ey });
+    // mouth: a curve for the mood, opening with each word (or wide, for a yawn)
+    const open = Math.max(st.talking ? 0.25 + 0.75 * st.kick : 0, cur.mouth), mw = hr * 0.42, my = hr * (kn === "oldman" ? 0.56 : kn === "puppy" ? 0.5 : 0.42);
+    const curve = ({ happy: 0.5, excited: 0.7, smug: 0.3, flirty: 0.4, calm: 0.18, annoyed: -0.15, angry: -0.4, sad: -0.5, sleepy: 0, confused: -0.1, bored: -0.05, suspicious: -0.12 }[st.mood] ?? 0.15) - (kn === "oldman" ? 0.3 : 0);
+    if (kn === "robot") {                                  // a speaker grille: a slot that opens, with bars
+      const h = open > 0.05 ? hr * (0.12 + 0.36 * open) : 0, c = curve * hr * 0.14;
+      if (h) { ctx.beginPath(); ctx.rect(gx - mw, my - h / 2, mw * 2, h); blank(); for (const k of [-0.5, 0, 0.5]) line({ x: gx + k * mw, y: my - h / 2 }, { x: gx + k * mw, y: my + h / 2 }); }
+      else line({ x: gx - mw, y: my - c }, { x: gx - mw * 0.55, y: my + c }, { x: gx + mw * 0.55, y: my + c }, { x: gx + mw, y: my - c });
+    } else if (kn === "puppy") {                           // a nose, a dog's mouth under it, and its tongue out when it's pleased
+      const ny = hr * 0.17;
+      ctx.beginPath(); ctx.ellipse(gx, ny, hr * 0.14, hr * 0.1, 0, 0, TAU); ctx.fill();
+      if (open > 0.05) { ctx.beginPath(); ctx.ellipse(gx, my + hr * 0.05, mw * (0.5 + 0.2 * open), hr * 0.28 * open, 0, 0, TAU); ctx.fill(); }
+      else {
+        line({ x: gx, y: ny }, { x: gx, y: my - hr * 0.06 });
+        for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(gx, my - hr * 0.06); ctx.quadraticCurveTo(gx + sd * mw * 0.45, my + hr * (0.1 + curve * 0.2), gx + sd * mw * 0.95, my - hr * (0.08 + curve * 0.12)); ctx.stroke(); }
+        if (/happy|excited|calm|smug|flirty/.test(st.mood)) { ctx.beginPath(); ctx.ellipse(gx + hr * 0.06, my + hr * 0.04, hr * 0.11, hr * 0.24, 0, 0, Math.PI); blank(); }
+      }
+    } else {
+      if (kn === "oldman") {                               // a moustache over it
+        ctx.lineWidth = FINE * 2.4;
+        for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(gx, hr * 0.3); ctx.quadraticCurveTo(gx + sd * mw * 0.55, hr * 0.24, gx + sd * mw * 1.15, hr * 0.44); ctx.stroke(); }
+        ctx.lineWidth = FINE;
+      }
+      ctx.beginPath();
+      if (open > 0.05) { ctx.ellipse(gx, my, mw * (0.55 + 0.2 * open), hr * 0.3 * open, 0, 0, TAU); ctx.fill(); }
+      else { ctx.moveTo(gx - mw, my - curve * hr * 0.12); ctx.quadraticCurveTo(gx + (st.mood === "smug" || st.mood === "flirty" ? mw * 0.4 : 0), my + curve * hr * 0.42, gx + mw, my - curve * hr * 0.12 * (st.mood === "smug" ? 2.2 : 1)); ctx.stroke(); }
+    }
+    }
+    { const hat = HATS[S.wear || CTX().wear];              // a hat for the season
+      if (hat) { const bot = AV && !DOG; ctx.save(); ctx.translate(bot ? -hr * 0.6 : 0, bot ? -hr * 0.83 : -hr * 0.9); if (bot) ctx.rotate(-0.16); ctx.lineWidth = Math.max(1, hr * 0.05); ctx.lineJoin = "round"; hat(ctx, hr * (bot ? 0.8 : 1), AV, INK); ctx.restore(); pen(); } }
+    ctx.restore();
+    ctx.restore();                                         // (out of the turn and the roll: the signs below stay the right way up)
+    S.at = fl.to === 0 && fl.from === 0 ? { x: cx, y: ground - u * 5, w: u * 2.8, h: u * 5.6 } : null;
+    // whatever she has with her: a ball, a balloon, a book, a cat
+    if (gest && gest.prop && PROPS[gest.prop]) {
+      const J = { lh, rh, head, hr, neck, hip, ank, cx, cx0: LW / 2, ground, u, LW, LH, line,
+        ring: (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke(); },
+        ringFill: (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = "#000"; ctx.fill(); ctx.stroke(); ctx.fillStyle = INK; },
+        dot: (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); } };
+      ctx.lineWidth = THICK; ctx.textAlign = "center";
+      try { PROPS[gest.prop](ctx, J, (t - gest.t0) / 1000 / (gest.slow || 1)); } catch (e) { gest.prop = ""; console.error(e); }
+      ctx.globalAlpha = 1; ctx.fillStyle = INK;
+    }
+    // small signs: listening, thinking, sleeping, no brain
+    ctx.lineWidth = Math.max(0.9, u * 0.035); ctx.font = `${Math.round(u * 0.95)}px system-ui, sans-serif`; ctx.textAlign = "center";
+    if (st.listening && !st.talking) for (const k of [1, 2]) { ctx.globalAlpha = 0.25 + 0.3 * (1 + Math.sin(t / 300 - k)) / 2; ctx.beginPath(); ctx.arc(head.x + hr * 0.9, head.y, hr * (0.45 + 0.32 * k), -0.6, 0.6); ctx.stroke(); }
+    ctx.globalAlpha = 1;
+    if (st.thinking) for (let i = 0; i < 3; i++) { ctx.globalAlpha = (Math.floor(t / 350) % 3) >= i ? 1 : 0.2; ctx.beginPath(); ctx.arc(head.x + hr * (1.2 + i * 0.5), head.y - hr * (1.1 + i * 0.35), u * (0.1 + i * 0.05), 0, TAU); ctx.fill(); }
+    ctx.globalAlpha = 1;
+    if (st.mood === "sleepy" && !st.talking) ctx.fillText("z", head.x + hr * 1.3, head.y - hr * (1.0 + 0.3 * Math.sin(t / 900)));
+    if (st.mood === "confused") ctx.fillText("?", head.x + hr * 1.35, head.y - hr * 1.0);
+    // "no brain" only when there truly is none to answer with (her server has stopped, or there's neither an offline
+    // brain nor a reachable online one). It used to show whenever her last line came from the offline brain, which,
+    // since her own remarks come from it, was nearly always.
+    S.parts = parts;
+    if (pup) ballAfter(FM, LW, ground, u, parts, AV, INK, THICK, ballDrawn);
+    else { bmap = null; S.ballAt = null; }
+    let none = false; try { none = typeof status !== "undefined" && !status.local && !(status.online && (status.hasKey || status.geminiKeyCount > 0)); } catch {}
+    if (none) { ctx.globalAlpha = 0.6; ctx.fillText("no brain", LW / 2, Math.min(LH - u * 0.4, ground + u * 1.3)); ctx.globalAlpha = 1; }
+  }
+
+  // ---------- the clock: fast only while something moves ----------
+  // One timer, ever. Something happening while she's on her slow heartbeat brings the next frame forward.
+  let inStep = false, slowWait = false;
+  function wake(ms = 900) {
+    activeUntil = Math.max(activeUntil, performance.now() + ms);
+    if (!S.on || inStep) return;
+    if (timer && !slowWait) return;
+    clearTimeout(timer); timer = null; step();
+  }
+  const next = ms => { slowWait = ms > 100; timer = setTimeout(step, ms); };
+  function step() {
+    timer = null;
+    if (!S.on) return;
+    inStep = true; try { frame(); } finally { inStep = false; }
+  }
+  let lastBusy = performance.now(), idleGap = 9000;
+  const lately = [];                                       // the last few things she did, so she doesn't do them again straight away
+  // What she feels like doing depends on what's going on: the hour, the weather she last looked up, whether her
+  // music is on, whether a timer is running, her mood.
+  const raining = () => { try { const w = JSON.parse(localStorage.getItem("nessariWeather") || "null"); return !!w && Date.now() - w.at < 3 * 3600000 && /rain|drizzle|shower|thunder|snow/.test(w.now?.sky || ""); } catch { return false; } };
+  const LIVELY = /juggle|dribble|jump_rope|hula|kickball|handstand|skate|jacks|cartwheel|twirl|dance|pace|wander/;
+  // The old man won't do cartwheels and naps at any hour; the puppy can't sit still; the robot doesn't sneeze, yawn or drink coffee.
+  const TASTE = {
+    oldman: (n, lively) => /cartwheel|handstand|skate|jump_rope|hula|jacks|twirl|juggle|dribble|kickball|flamingo|dance|bubblegum|balloon/.test(n) ? 0 : /nap|grumble/.test(n) ? 3 : /yawn|read|sit|watch|coffee|neck|scratch|look_around|back_ache|tap_foot|hips/.test(n) ? 2.2 : lively ? 0.2 : 1,
+    puppy: (n, lively) => /^ball_/.test(n) ? 4 : /read|coffee|watch|neck|umbrella|hips|tap_foot/.test(n) ? 0.15 : lively || /butterfly|chase_tail|cat|plane|balloon|pant|beg/.test(n) ? 2.5 : 1,
+    robot: (n, lively) => /sneeze|yawn|coffee|bubblegum|nap|scratch|stretch|hum/.test(n) ? 0 : /robot_dance|scan|recharge/.test(n) ? 3.5 : /look_around|watch/.test(n) ? 2 : 1
+  };
+  function weightOf(name, smallOnly) {                   // smallOnly: true = the small things only; "calm" = small or calm (reading, a nap) ones
+    const a = ACTS[name]; if (!a || a.hidden || lately.includes(name) || (smallOnly && !a.small && !(smallOnly === "calm" && a.calm))) return 0;
+    const kn = kindName(); if (a.only && a.only !== kn) return 0;
+    if (a.play && (!hasBall() || !canPlay() || ball.held)) return 0;
+    const h = new Date().getHours(), night = h >= 22 || h < 6, morning = h >= 6 && h < 10, lively = LIVELY.test(name);
+    let w = a.small ? 1.5 : 1;
+    const cx = CTX();
+    if (a.when) { if (!cx[a.when] || (a.when === "meal" && kn === "robot")) return 0; w *= a.when === "meal" ? 2.5 : 8; return w; }   // (only with a reason; and then often)
+    if (TASTE[kn]) w *= TASTE[kn](name, lively);
+    if (night) w *= /^(nap|recharge)$/.test(name) ? 7 : /yawn|read/.test(name) ? 3 : lively ? 0.25 : 1; else if (name === "nap" && kn !== "oldman") w *= 0.3;
+    if (morning && /coffee|stretch/.test(name)) w *= 4;
+    if (name === "umbrella") w *= cx.rain || raining() ? 8 : 0.2;
+    if (a.play && (cx.rain || raining())) w *= 0.3;                                          // (not much ball in the rain: that's what the umbrella is for)
+    if (cx.weekend && /dance|hula|twirl/.test(name)) w *= 3;                                // Friday and Saturday night
+    if (cx.dark && lively) w *= 0.3;
+    if (window.Jobs?.musicOn?.()) w *= /dance|hum|sway|hula/.test(name) ? 5 : 0.6;
+    if (window.Quick?.reminders?.some(r => r.kind === "timer") && /watch|tap_foot/.test(name)) w *= 4;
+    if (st.mood === "sad" || st.mood === "sleepy" || st.mood === "bored") w *= lively ? 0.2 : 1;
+    if (st.mood === "excited" || st.mood === "happy") w *= lively ? 1.6 : 1;
+    if (name === "wave_out") w *= (window.Vision?.faces || 0) > 0 ? 2 : 0.3;
+    if (/pace|wander|cartwheel|skate|kickball|cat/.test(name) && Math.min(W, H) < 300) w = 0;       // (no room)
+    return w;
+  }
+  // one of the things she does (a named one, or whatever she feels like now)
+  S.idle = (name, smallOnly = false) => {
+    if (!S.on) return "";
+    let pick = ACTS[name] ? name : "";
+    if (!pick) {
+      const pool = S.idles.map(n => [n, weightOf(n, smallOnly)]).filter(x => x[1] > 0); let r = Math.random() * pool.reduce((a, x) => a + x[1], 0);
+      for (const [n, w] of pool) { r -= w; if (r <= 0) { pick = n; break; } }
+      if (!pick) return "";
+    }
+    lately.push(pick); while (lately.length > 7) lately.shift();
+    if (ACTS[pick].play) { startPlay(ACTS[pick].play); return pick; }
+    S.gesture(pick); if (gest) gest.idle = true;
+    return pick;
+  };
+  // how long she stands still before the next one
+  const hot = () => !!(window.Power && Power.base >= 4), warm = () => window.Power?.level === "warm";
+  // Nobody about (mind.js's presence score has been low for over five minutes): she waits six times longer between
+  // pastimes and does only the small, calm ones. A figure performing for an empty room was heat for nothing.
+  let aloneSince = 0, aloneGap = false;
+  const alone = () => {
+    const p = window.Mind?.presenceScore?.(); if (p == null) return false;
+    if (p >= 0.5) { aloneSince = 0; return false; }
+    if (!aloneSince) aloneSince = Date.now();
+    return Date.now() - aloneSince > 5 * 60000;
+  };
+  const nextGap = () => {
+    const busy = !(typeof settings !== "undefined" && settings.lightBusy === false);
+    aloneGap = alone();
+    return (aloneGap ? 6 : 1) * KINDS[kindName()].pace * (hot() ? 40000 + Math.random() * 50000 : !busy ? 18000 + Math.random() * 34000 : warm() ? 6000 + Math.random() * 9000 : 2500 + Math.random() * 5500);
+  };
+  // ---------- being touched ----------
+  // What a finger is on. Small things first (an eye, the nose, a hand), then limbs, then the head and the trunk.
+  // Nothing under the finger: null, and the touch isn't for her.
+  const TIERS = [["left eye", "right eye", "nose", "aerial", "mouth"], ["left hand", "right hand", "left foot", "right foot", "tail", "left ear", "right ear"],
+    ["left shoulder", "right shoulder"], ["left arm", "right arm", "left leg", "right leg"], ["top of your head"], ["head"], ["chest", "belly"]];
+  S.zoneAt = (x, y) => {
+    const P = S.parts; if (!S.on || !P || !P.length) return null;
+    for (let i = 0; i < TIERS.length; i++) {               // (within a kind, whichever is nearest: a stick figure's shoulders are a finger's width apart)
+      let best = null, by = Infinity; const slop = i === 0 ? 2 : i === 1 ? 5 : 9;
+      for (const p of P) if (TIERS[i].includes(p.n)) { const d = Math.hypot(x - p.x, y - p.y); if (d <= p.r + slop && d - p.r < by) { by = d - p.r; best = p.n; } }
+      if (best) return best;
+    }
+    return null;
+  };
+  // What her body does. A poke in the eye: a hand goes to it and she leans away. A hand tapped: a high five. A foot:
+  // she lifts it. A shoulder: she looks round. Petted: she leans into it. Tickled: she squirms. Pushed: she staggers
+  // that way and catches herself. Each personality does the in-between ones its own way.
+  const SOFT = { woman: "giggle", oldman: "grumble", puppy: "pant", robot: "nod" };
+  S.touched = (kind, zone, extra = "") => {
+    if (!S.on || !zone || fl.from !== fl.to) return;
+    const scr = /^right /.test(zone) ? "l" : /^left /.test(zone) ? "r" : "", k = kindName(), part = zone.replace(/^(?:left|right) /, "");
+    let g = "";
+    if (kind === "hold") return;
+    if (kind === "swipe") g = extra === "left" ? "shove_l" : extra === "right" ? "shove_r" : extra === "up" ? "startle" : "squash";
+    else if (kind === "slap") g = Math.random() < 0.5 ? "shove_l" : "shove_r";
+    else if (kind === "tickle" || ((kind === "scratch" || kind === "rub") && /belly|chest|foot/.test(part))) g = k === "oldman" ? "grumble" : "tickled";
+    else if (/stroke|rub|scratch/.test(kind)) g = part === "tail" ? "chase_tail" : "petted";
+    else if (/squish|stretch|boop/.test(kind)) g = SOFT[k];
+    else if (part === "eye") g = "ow_" + scr;
+    else if (part === "nose" || part === "mouth") g = k === "puppy" ? "giggle" : "shake";
+    else if (part === "aerial") g = "boing";
+    else if (part === "hand") g = "high_" + scr;
+    else if (part === "foot" || part === "leg") g = "foot_" + scr;
+    else if (part === "shoulder" || part === "arm" || part === "ear") g = scr === "l" ? "look_left" : "look_right";
+    else if (part === "tail") g = "chase_tail";
+    else if (part === "belly") g = k === "oldman" ? "grumble" : "tickled";
+    else if (/head/.test(part)) g = kind === "double_tap" ? "boing" : "nod";
+    else g = "startle";
+    if (!GEST[g]) g = "startle";
+    S.gesture(g); if (gest) gest.idle = true;
+    return g;
+  };
+  // ---------- the puppy's ball ----------
+  // Sparky always has a ball. It's a thing in his world, not a prop in his hand: it has weight, it bounces off the
+  // floor and the sides of the screen, it rolls downhill when the phone is tipped and jumps when the phone is
+  // knocked.
+  //
+  // His floor has depth. A phone screen is only a couple of dogs wide, so a throw has nowhere to go sideways; but
+  // it can go away from you. Flick the ball up the screen and it flies into the background, getting smaller, and
+  // he runs out after it (getting smaller too) and brings it back.
+  //
+  // A finger can pick the ball up and carry it about. He doesn't take it from you. Hold it to his mouth, though,
+  // and he bites on: a tug of war. Yank it away, or pull it somewhere he can't follow, and it comes free; let go
+  // and he's won it.
+  //
+  // Left alone, playing with it is some of what he finds to do.
+  // Distances are in his own units: x across from the middle, y up from the floor, z back from the glass.
+  // (the ball itself, `ball`, the game being played, `play`, and how far back he is, `depth`, are declared at the top)
+  const canPlay = () => !st.talking && !steer && !steerZ && fl.from === fl.to && Math.abs(tiltNow) < 16;   // (thinking doesn't stop a game of fetch; having something to say does)
+  const wallX = () => bmap ? Math.max(1, bmap.LW / (2 * bmap.u) - BR) : 6;                    // the side of the screen, at the glass
+  const reach = (z = 0) => Math.max(0, wallX() / scaleAt(z) - 1.7);                             // how far across he can go for it, and still be all on the screen
+  const between = (a, b) => a + Math.random() * (b - a);
+  const awayFrom = () => Math.hypot(ball.x - offset, (ball.z - depth) / 1.6);                   // (a step back covers more ground than it looks)
+  const endPlay = () => { play = null; follow = 0; running = false; if (ball.held === "mouth") { ball.held = ""; ball.vx = ball.vy = ball.vz = 0; ball.still = false; } };
+  S.ball = () => ({ ...ball, trail: undefined, play: play ? play.name : "", step: play ? play.i : -1, at: offset, depth, tug: !!tug });   // (for looking at from outside)
+
+  // ---- what he does with it: a short list of steps, played one after another ----
+  //   { go: x, z }       run there            { chase: true }   run after the ball until he has it (or it's been too long)
+  //   { pose, ms, on }   hold a pose that long; `on` happens as it starts
+  const side = () => (Math.abs(ball.x) < 1 ? (Math.random() < 0.5 ? -1 : 1) : -Math.sign(ball.x));   // the way with more room
+  const beside = dir => () => clamp(ball.x - dir * 1.15, -reach(ball.z), reach(ball.z));           // standing so that `dir` is the way the ball will go
+  const atBall = () => ball.z, home = { go: 0, z: 0, speed: 3.5 };
+  const crouch = { squat: 0.72, head: 14, la: 58, ra: 58, mouth: 1 }, joy = [{ la: 150, ra: 150, hop: 0.45, mouth: 1 }, { la: 120, ra: 120, mouth: 0.8 }];
+  const putDown = () => [{ pose: { squat: 0.85, head: 16, la: 50, ra: 50, mouth: 1 }, ms: 380 },
+    { pose: { squat: 0.6, head: 10, mouth: 0.6 }, ms: 160, on: () => { const d = offset > 0.5 ? -1 : offset < -0.5 ? 1 : Math.random() < 0.5 ? -1 : 1; Object.assign(ball, { held: "", vx: d * 2.2, vy: 0, vz: 0, still: false, freeAt: 0 }); } }];   // (it rolls clear of his feet)
+  const carryHome = () => [{ go: 0, z: 0, speed: 6, carry: true }, ...putDown()];
+  const pleased = () => [...[0, 1, 0, 1].map(i => ({ pose: joy[i], ms: 170 })), { pose: { ...sat, la: 30, ra: 30, head: -5, mouth: 0.7 }, ms: 1300, watch: true }];
+  const retrieve = () => [{ chase: true }, ...carryHome(), ...pleased()];
+  const PLAYS = {
+    fetch: retrieve,
+    come: () => [{ go: 0, z: 0, speed: 6.5 }, { pose: { la: 46, ra: 46, hop: 0.25, mouth: 0.8 }, ms: 180 }, { pose: { ...sat, la: 30, ra: 30, head: -6, mouth: 0.7 }, ms: 1400 }],
+    bring: () => [{ chase: true }, ...carryHome(), ...[0, 1].map(i => ({ pose: joy[i], ms: 170 })), { pose: { squat: 0.5, la: 60, lf: 110, ra: 60, rf: 110, head: -10, mouth: 0.8 }, ms: 2400 }],   // "throw it?"
+    // he won the tug of war: a shake of it, then it's brought to the middle and put down
+    won: () => [...rep(4, { pose: { headX: -1, head: 10, hop: 0.15, mouth: 0.8, la: 44, ra: 44 }, ms: 110 }, { pose: { headX: 1, head: -10, mouth: 0.8, la: 44, ra: 44 }, ms: 110 }), ...carryHome(), ...pleased()],
+    nudge: () => { const d = side(); return [{ go: beside(d), z: atBall, speed: 4 }, { pose: { ...crouch, lean: d * 6 }, ms: 320 },
+      { pose: { squat: 0.6, head: 10, lean: d * 9 }, ms: 140, on: () => Object.assign(ball, { vx: d * between(5, 8), vy: 1.5, still: false }) },
+      { chase: true, pounce: true, max: 4000 }, { pose: { squat: 0.8, la: 72, ra: 72, head: 12, mouth: 0.6 }, ms: 900, on: () => { ball.vx = ball.vz = 0; } }, home]; },
+    kick: () => { const d = side(), k = d > 0 ? "r" : "l"; return [{ go: beside(d), z: atBall, speed: 4 }, { pose: { [k + "l"]: -24, la: 50, ra: 50 }, ms: 200 },
+      { pose: { [k + "fl"]: 0.85, [k + "l"]: 34, la: 70, ra: 40, lean: -d * 4, hop: 0.12 }, ms: 220, on: () => Object.assign(ball, { vx: d * between(3, 8), vy: between(9, 13), vz: between(3, 13), still: false }) },
+      { pose: { head: -6, la: 40, ra: 40, mouth: 0.6 }, ms: 1500, watch: true }, ...(Math.random() < 0.7 ? retrieve() : [home])]; },
+    toss: () => [{ chase: true }, { go: 0, z: 0, speed: 5, carry: true }, { pose: { head: 6, mouth: 0.6 }, ms: 350 },
+      { pose: { head: -18, hop: 0.35, la: 70, ra: 70, mouth: 1 }, ms: 200, on: () => Object.assign(ball, { held: "", vx: between(-1.2, 1.2), vy: between(15, 18), vz: 0, still: false, freeAt: 0 }) },
+      ...retrieve()],
+    pounce: () => { const d = Math.sign(ball.x - offset) || 1; return [{ go: () => clamp(ball.x - d * 2.3, -reach(ball.z), reach(ball.z)), z: atBall, speed: 3.5 },
+      ...rep(4, { pose: { squat: 0.62, lean: 5, head: 10, la: 64, ra: 64 }, ms: 130 }, { pose: { squat: 0.62, lean: -5, head: 10, la: 64, ra: 64 }, ms: 130 }),
+      { go: () => clamp(ball.x, -reach(ball.z), reach(ball.z)), z: atBall, speed: 11, leap: true }, { pose: { squat: 0.55, la: 80, ra: 80 }, ms: 160, on: () => Object.assign(ball, { vx: (Math.random() < 0.5 ? -1 : 1) * between(6, 10), vy: between(3, 6), still: false }) },
+      { pose: { la: 104, ra: 104, eyes: 1, head: -6, mouth: 0.8 }, ms: 600, watch: true }, { pose: { head: 8 }, ms: 900, watch: true }, home]; }
+  };
+  function startPlay(name, told = false) {
+    if (!hasBall() || !canPlay() || !PLAYS[name] || ball.held === "finger" || ball.held === "tug") return false;
+    if (gest && gest.name === "dog_stay" && !told) return false;          // told to stay: he stays, whatever the ball does, until he's told otherwise
+    if (gest) endGest();
+    let steps = PLAYS[name]();
+    if (!/fetch|bring|won|toss|come/.test(name) && ball.z > 3) steps = [{ chase: true }, ...carryHome(), ...steps];   // (it's a long way off: he has it back here first)
+    play = { name, steps, i: -1, t0: 0, pose: null }; slid = false; parked = false; nextStep(performance.now()); wake(1200);
+    return true;
+  }
+  function nextStep(t) {
+    if (!play) return;
+    if (++play.i >= play.steps.length) return endPlay();
+    const s = play.steps[play.i]; play.t0 = t; play.pose = s.pose || null;
+    try { s.on && s.on(); } catch (e) { console.error(e); }
+  }
+  // a run across the floor, sideways and back: -> true once he's there
+  function runTo(toX, toZ, speed, dt) {
+    const dx = toX - offset, dz = toZ - depth, d = Math.hypot(dx, dz / 1.6), stepLen = speed * (hot() ? 0.5 : 1) * dt;
+    if (d <= Math.max(0.12, stepLen)) { offset = toX; depth = toZ; return true; }
+    offset += dx / d * stepLen; depth = Math.max(0, depth + dz / d * stepLen * 1.6);
+    running = true; follow = Math.abs(dx) > 0.4 ? Math.sign(dx) : 0;
+    return false;
+  }
+  // one frame of a game
+  function playFrame(t, dt) {
+    const s = play.steps[play.i];
+    follow = 0; running = false;
+    if (s.chase) {
+      const near = awayFrom(), n = bmap?.nose, loose = t - ball.freeAt > 450;      // (a ball just let go of gets its throw before he gets it)
+      if (ball.held === "mouth") return nextStep(t);
+      // it comes down past his nose: he jumps and has it
+      if (!s.pounce && loose && n && near < 0.9 && ball.vy < -2 && ball.y > n.y - 1.4 && ball.y < n.y + 1.2) { ball.held = "mouth"; play.steps.splice(play.i + 1, 0, { pose: { hop: 0.7, head: -12, mouth: 1, la: 120, ra: 120 }, ms: 220 }); return nextStep(t); }
+      // or it's on the floor within reach: down he goes for it (in a corner he leans for it)
+      if (loose && near < (Math.abs(offset) >= reach(depth) - 0.05 ? 2.1 : 1.3) && ball.y < 1.5 && Math.abs(ball.vy) < 5) {
+        if (s.pounce) return nextStep(t);
+        play.steps.splice(play.i + 1, 0, { pose: { ...crouch, lean: Math.sign(ball.x - offset) * (near > 1.3 ? 12 : 5) }, ms: 260 }, { pose: { squat: 0.4, head: 6, mouth: 0.6 }, ms: 120, on: () => { ball.held = "mouth"; } });
+        return nextStep(t);
+      }
+      if (t - play.t0 > (s.max || 12000)) return s.pounce ? nextStep(t) : endPlay();        // (it got away from him)
+      runTo(clamp(ball.x, -reach(ball.z), reach(ball.z)), clamp(ball.z, 0, DEEP), 7.5, dt);
+      play.pose = running ? null : { head: ball.y > 5 ? -10 : 4, mouth: 0.6 };
+    } else if (s.go != null) {
+      const to = typeof s.go === "function" ? s.go() : s.go, z = typeof s.z === "function" ? s.z() : s.z || 0;
+      if (runTo(to, clamp(z, 0, DEEP), s.speed || 5, dt)) return nextStep(t);
+      if (t - play.t0 > 9000) return nextStep(t);
+      play.pose = s.leap ? { hop: 0.9, la: 130, ra: 130, squat: 0.2, mouth: 1 } : null;
+    } else if (t - play.t0 >= s.ms * (hot() ? 1.5 : 1)) return nextStep(t);
+  }
+  // the tug of war, a frame of it: he has the ball in his teeth and your finger has the other side
+  function tugFrame(t, dt) {
+    const n = bmap.nose || { x: offset, y: 8.5 }, ex = ball.fx - n.x, ey = ball.fy - n.y;
+    if (Math.abs(ex) > 0.35) tug.dir = -Math.sign(ex);                        // he pulls away from the finger
+    const heave = 0.25 + 0.5 * (0.5 + 0.5 * Math.sin((t - tug.t0) / 150));    // and heaves on it, again and again
+    const want = clamp(ball.fx + tug.dir * heave - (n.x - offset), -reach(), reach());
+    offset += clamp(want - offset, -9 * dt, 9 * dt); slid = false;            // he's pulled along, as fast as he can scrabble
+    tug.up = clamp((ball.fy - 8.6) / 2.2, -1, 1);                             // up on his toes for it, or down on his haunches
+    tug.far = Math.hypot(ex, ey) > 2.7 ? tug.far + dt : 0;
+    if (tug.far > 0.09 || !canPlay()) {                                       // yanked away, or pulled where he can't follow: it comes out
+      const d = Math.sign(ex) || 1; tug = null;
+      Object.assign(ball, { held: "finger", x: ball.fx, y: ball.fy, grabAt: t, nearAt: 0 });
+      if (canPlay()) { S.gesture(d > 0 ? "shove_r" : "shove_l"); if (gest) gest.idle = true; }
+    }
+  }
+  // the ball itself, and whatever he's doing about it: called every frame. -> true while any of it is moving
+  function ballFrame(t, falling) {
+    const dt = Math.min(0.1, Math.max(0, (t - (lastPhys || t)) / 1000)); lastPhys = t;
+    if (!bmap) return false;
+    let live = false;
+    if (play && (!canPlay() || gest)) endPlay();
+    if (ball.held === "tug") { if (!tug) ball.held = "finger"; else { follow = 0; running = false; tugFrame(t, dt); return true; } }
+    if (play) playFrame(t, dt);
+    else {
+      follow = 0; running = false;
+      if (!parked && (depth > 0.01 || Math.abs(offset) > reach() + 0.05)) { if (canPlay() && !gest) runTo(clamp(offset, -reach(), reach()), 0, 6, dt); else depth = Math.max(0, depth - 12 * dt); live = true; }   // out there with nothing to do: back he comes
+      else if (ball.held === "finger" && canPlay() && !gest) {
+        // you have it. He keeps near it and watches, and doesn't take it; hold it to his mouth and he bites on.
+        const n = bmap.nose, near = n ? Math.hypot(ball.x - n.x, ball.y - n.y) : 9;
+        if (near < 1.25 && t - ball.grabAt > 350) { if (!ball.nearAt) ball.nearAt = t; else if (t - ball.nearAt > 180) { ball.held = "tug"; ball.fx = ball.x; ball.fy = ball.y; tug = { t0: t, dir: Math.sign(offset - ball.x) || 1, far: 0, up: 0 }; return true; } }
+        else ball.nearAt = 0;
+        const to = clamp(ball.x, -reach(), reach()), d = to - offset;
+        if (Math.abs(d) > 2.4) { offset += Math.sign(d) * Math.min(Math.abs(d) - 2, 6 * (hot() ? 0.5 : 1) * dt); follow = Math.sign(d); running = true; slid = false; }
+      }
+    }
+    if (ball.held === "finger") return true;
+    if (ball.held === "mouth") { if (!play) { ball.held = ""; ball.still = false; } else { ball.vx = ball.vy = ball.vz = 0; return true; } }   // (nothing holds it in his mouth but a game)
+    const k = scaleAt(ball.z), wall = wallX() / k;
+    if (ball.still) { if (Math.abs(tiltNow) >= 6 && !falling && Math.abs(ball.x) < wall - 0.01) ball.still = false; else return live || !!play; }
+    const G = 30, slope = Math.sin(rad(tiltNow));
+    ball.vy = clamp(ball.vy - G * dt, -45, 45); ball.vx = clamp(ball.vx, -45, 45);
+    ball.x += ball.vx * dt; ball.y += ball.vy * dt; ball.z += ball.vz * dt;
+    if (ball.y <= BR) { ball.y = BR; if (ball.vy < -3.5) { ball.vy = -ball.vy * 0.6; ball.vx *= 0.88; ball.vz *= 0.88; } else ball.vy = 0; }   // the floor
+    const top = (bmap.ground / bmap.u - HORIZON * (1 - k)) / k - BR; if (ball.y > top && ball.vy > 0 && ball.z < 1) { ball.y = top; ball.vy = -ball.vy * 0.55; }   // the top of the screen (only up at the glass)
+    const down = ball.y <= BR && ball.vy === 0;
+    if (down) { const f = Math.exp(-1.4 * dt); ball.vx = (ball.vx + G * 0.45 * slope * dt) * f; ball.vz *= f; }                // it rolls downhill, and slows by itself
+    if (Math.abs(ball.x) >= wall) {                                                                                           // the sides of the screen
+      const into = Math.sign(ball.x) === Math.sign(slope) && Math.abs(slope) >= 0.1;                                          // (leaning on it, downhill: it settles there)
+      ball.x = Math.sign(ball.x) * wall; ball.vx = Math.abs(ball.vx) < (down && into ? 2.2 : 0.6) ? 0 : -ball.vx * 0.68;
+    }
+    if (ball.z <= 0 && ball.vz <= 0) { ball.z = 0; ball.vz = Math.abs(ball.vz) < 0.8 ? 0 : -ball.vz * 0.5; }                    // the glass
+    if (ball.z >= DEEP && ball.vz > 0) { ball.z = DEEP; ball.vz = -ball.vz * 0.35; }                                           // as far back as the floor goes
+    ball.spin += ball.vx * dt / BR;
+    if (down && Math.abs(ball.vx) < 0.15 && Math.abs(ball.vz) < 0.15 && (Math.abs(slope) < 0.1 || Math.abs(ball.x) >= wall - 0.01)) { ball.vx = ball.vz = 0; ball.still = true; }
+    return true;
+  }
+  // his pose, as far as the ball has a say: a game's pose, running, tugging, and his eyes on it
+  function ballPose() {
+    const t = performance.now(), ph = Math.floor(t / 150) % 2;
+    if (ball.held === "tug" && tug) {
+      const q = Math.floor(t / 110) % 2, up = tug.up || 0;
+      Object.assign(goal, { lean: tug.dir * 10, la: 36, lf: 34, ra: 36, rf: 34, mouth: 0.8, eyes: 0, headX: -tug.dir * 0.5, head: q ? 8 : -8, squat: up < 0 ? 0.15 + Math.min(0.75, -up * 0.75) : 0.22 * (1 - up), hop: up > 0 ? up * 0.5 : 0, [q ? "lfl" : "rfl"]: 0.22 });
+      return;
+    }
+    if (play && play.pose) Object.assign(goal, play.pose);
+    if (running) Object.assign(goal, { headX: follow, [ph ? "lfl" : "rfl"]: 0.5, la: ph ? 44 : 4, ra: ph ? 4 : 44, lean: follow * 4, hop: 0.08, mouth: 0.6 }, play?.steps[play.i]?.leap ? play.pose : {});
+    if (ball.held === "mouth") goal.mouth = Math.max(goal.mouth || 0, 0.7);
+    const watching = ball.held === "finger" || (!ball.still && !ball.held) || play?.steps[play.i]?.watch;
+    if (!watching || running) return;
+    const d = ball.x - offset, up = ball.y - (bmap?.nose?.y || 6);
+    goal.headX = clamp(Math.round(d / 2.4 * 2) / 2, -1, 1); goal.eyeX = clamp(Math.round(d / 4 * 4) / 4, -1, 1); goal.eyeY = up > 1.5 ? -1 : up < -3 ? 1 : 0;
+    if (up > 2.5) goal.head = Math.min(goal.head || 0, -9);
+    if (ball.held === "finger" && !play) Object.assign(goal, { squat: 0.14, la: 52, ra: 52, mouth: 0.7, bob: 1 });        // "throw it!"
+  }
+  // The ball, painted. Where it is on the screen is noted, for a finger. (`at`: a place on the screen to paint it
+  // instead of where its own x, y, z put it: in his mouth.)
+  function paintBall(FM, LW, ground, u, AV, INK, THICK, at = null) {
+    const k = at ? at.k : scaleAt(ball.z), gy = ground - HORIZON * u * (1 - k), r = BR * u * k;
+    const bx = at ? at.x : LW / 2 + ball.x * u * k, by = at ? at.y : gy - ball.y * u * k;
+    ctx.save(); ctx.setTransform(FM);
+    if (AV && !at) { const h = clamp(1 - (ball.y - BR) / 9, 0.3, 1); ctx.fillStyle = "rgba(70,84,110,0.3)"; ctx.beginPath(); ctx.ellipse(bx, gy + u * 0.1 * k, r * 1.05 * h, r * 0.3 * h, 0, 0, TAU); ctx.fill(); }
+    ctx.translate(bx, by); ctx.rotate(ball.spin);
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU);
+    if (AV) { const g = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r); g.addColorStop(0, "#eef77a"); g.addColorStop(0.6, "#c4dc34"); g.addColorStop(1, "#7f9a14"); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = "#3d4a0a"; ctx.lineWidth = u * 0.07 * k; ctx.stroke(); ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.lineWidth = u * 0.07 * k; }
+    else { ctx.fillStyle = "#000"; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = Math.max(0.7, THICK * k); ctx.stroke(); }
+    ctx.beginPath(); ctx.arc(-r * 1.05, 0, r * 0.95, -0.72, 0.72); ctx.stroke(); ctx.beginPath(); ctx.arc(r * 1.05, 0, r * 0.95, Math.PI - 0.72, Math.PI + 0.72); ctx.stroke();   // its seam
+    ctx.restore(); ctx.strokeStyle = ctx.fillStyle = INK; ctx.lineWidth = THICK;
+    const m = FM; S.ballAt = { x: (m.a * bx + m.c * by + m.e) / dpr + offX, y: (m.b * bx + m.d * by + m.f) / dpr + offY, r: r * Math.hypot(m.a, m.b) / dpr };
+  }
+  // after he's drawn: where his nose and mouth ended up (for catching, carrying and tugging), and the ball, if it
+  // wasn't behind him
+  function ballAfter(FM, LW, ground, u, parts, AV, INK, THICK, drawn) {
+    const inv = FM.inverse(), px = (cx, cy) => new DOMPoint((cx - offX) * dpr, (cy - offY) * dpr).matrixTransform(inv);
+    // a place on the screen, as a place on his floor at distance z (a finger is always at the glass)
+    const toU = (cx, cy, z = 0) => { const p = px(cx, cy), k = scaleAt(z); return { x: (p.x - LW / 2) / (u * k), y: (ground - HORIZON * u * (1 - k) - p.y) / (u * k) }; };
+    const nose = parts.find(p => p.n === "nose") || parts.find(p => p.n === "mouth"), mouth = parts.find(p => p.n === "mouth");
+    bmap = { inv, LW, ground, u, toU, nose: nose ? toU(nose.x, nose.y, zDog) : null };
+    if ((ball.held === "mouth" || ball.held === "tug") && mouth) {
+      const p = px(mouth.x, mouth.y), k = scaleAt(zDog), w = toU(mouth.x, mouth.y, zDog);
+      Object.assign(ball, { x: w.x, y: Math.max(BR, w.y - 0.15), z: zDog });
+      return paintBall(FM, LW, ground, u, AV, INK, THICK, { x: p.x, y: p.y + BR * u * k * 0.25, k });
+    }
+    if (!drawn) paintBall(FM, LW, ground, u, AV, INK, THICK);
+  }
+  // ---- a finger on it (face.js asks, before it treats a touch as a touch on him) ----
+  // (a fingertip is wide and lands a little off what it's aimed at, so a finger gets more room round the ball than a mouse does)
+  S.ballGrab = (x, y, finger = false) => {
+    const b = S.ballAt; if (!hasBall() || !b || !bmap || fl.from !== fl.to || ball.held === "finger" || ball.held === "tug") return false;
+    const d = Math.hypot(x - b.x, y - b.y); if (d > (finger ? Math.max(b.r + 26, 44) : Math.max(b.r + 14, 28))) return false;
+    if (d > b.r + (finger ? 14 : 2) && ball.held !== "mouth" && S.zoneAt(x, y)) return false;     // (beside the ball but on his foot: that's his foot)
+    const p = bmap.toU(x, y), t = performance.now(), his = ball.held === "mouth" && depth < 0.3 && canPlay();
+    play = null; follow = 0; running = false;
+    if (his) { Object.assign(ball, { held: "tug", fx: p.x, fy: p.y, trail: [[t, p.x, p.y]] }); tug = { t0: t, dir: Math.sign(offset - p.x) || 1, far: 0, up: 0 }; }   // it's in his mouth: he doesn't just hand it over
+    else Object.assign(ball, { held: "finger", x: p.x, y: Math.max(BR, p.y), z: 0, vx: 0, vy: 0, vz: 0, still: false, grabAt: t, nearAt: 0, trail: [[t, p.x, p.y]] });
+    lastPhys = 0; wake(800);
+    return true;
+  };
+  S.ballDrag = (x, y) => {
+    if ((ball.held !== "finger" && ball.held !== "tug") || !bmap) return;
+    const p = bmap.toU(x, y), t = performance.now(), wall = wallX();
+    const fx = clamp(p.x, -wall, wall), fy = clamp(p.y, BR, bmap.ground / bmap.u - BR);
+    if (ball.held === "tug") { ball.fx = fx; ball.fy = fy; } else { ball.x = fx; ball.y = fy; ball.z = 0; }
+    ball.trail.push([t, fx, fy]); while (ball.trail.length > 2 && t - ball.trail[0][0] > 110) ball.trail.shift();
+    wake(600);
+  };
+  S.ballDrop = () => {
+    const t = performance.now();
+    if (ball.held === "tug") { tug = null; ball.held = "mouth"; ball.trail = []; lastPhys = 0; wake(1500); if (!startPlay("won")) ball.held = ""; return; }   // you let go: it's his
+    if (ball.held !== "finger") return;
+    const tr = ball.trail, a = tr[0], b = tr[tr.length - 1], dt = (b[0] - a[0]) / 1000;
+    const moving = dt > 0.015 && t - b[0] < 90;            // (a finger that stopped before it lifted just lets go)
+    let vx = moving ? clamp((b[1] - a[1]) / dt, -40, 40) : 0, vy = moving ? clamp((b[2] - a[2]) / dt, -40, 40) : 0, vz = 0;
+    if (vy > 5) { vz = vy * 0.9; vy = vy * 0.42 + 3; vx *= 0.7; }     // flicked up the screen: that's away from you, into the background
+    Object.assign(ball, { held: "", still: false, vx, vy, vz, z: 0, trail: [], freeAt: t });
+    lastPhys = 0; wake(1500);
+    if (Math.hypot(vx, vy, vz) > 5 || Math.abs(ball.x - offset) > 2.2 || ball.y > 3.5) startPlay("fetch");
+  };
+  // "fetch", "play ball": thrown for him, out into the background
+  S.throwBall = () => {
+    if (!hasBall() || ball.held === "finger" || ball.held === "tug") return false;
+    if (play) endPlay();
+    if (!ball.held && (ball.z > 3 || !ball.still)) return startPlay("fetch", true) || true;          // it's already out there (or on its way): he's being sent for it
+    const d = Math.random() < 0.5 ? -1 : 1;
+    Object.assign(ball, { held: "", x: clamp(offset + d * 1.5, -wallX(), wallX()), y: 4.5, z: 0, vx: d * between(0.5, 3.5), vy: between(9, 12), vz: between(13, 21), still: false, freeAt: performance.now() }); lastPhys = 0; wake(1500);
+    return startPlay("fetch", true) || true;
+  };
+
+  let joltAt = 0, joltN = 0, ringAt = 0;
+  function frame() {
+    const t = performance.now();
+    if (document.hidden || window.Dark?.on) return next(1500);   // nobody can see her: draw nothing
+    sense(t);
+    const falling = fl.from !== fl.to;
+    if (gest && gest.idle && (st.talking || st.thinking)) endGest();      // she drops what she was doing when there's something to say
+    if ((steer || steerZ) && gest && gest.idle) endGest();                 // being walked somewhere: she stops what she was doing
+    if ((steer || steerZ) && !gest && !falling) {
+      slid = false; if (steerZ) { depth = clamp(depth - steerZ * 0.5, 0, DEEP); parked = depth > 0; }                 // away from the glass, or back to it
+      const f0 = frameOf(fl.to), lim = Math.max(0, f0.LW / (2 * f0.u) - 1.8) / scaleAt(depth); offset = clamp(offset + steer * 0.2, -lim, lim); activeUntil = Math.max(activeUntil, t + 300); lastBusy = t;
+    }
+    else if (!falling && !steer && Math.abs(tiltNow) >= 16) {                          // downhill she goes
+      if (gest && gest.idle) endGest();
+      const f0 = frameOf(fl.to), lim = Math.max(0, f0.LW / (2 * f0.u) - 1.8), a = Math.abs(tiltNow), was = atWall;
+      offset = clamp(offset + Math.sign(tiltNow) * (a >= 38 ? 0.5 : a >= 26 ? 0.2 : 0.045), -lim, lim); slid = true;
+      atWall = Math.abs(offset) >= lim - 0.01 && Math.sign(offset) === Math.sign(tiltNow);
+      if (atWall && !was && a >= 26 && !gest) { S.gesture("thud"); if (gest) gest.idle = true; }
+      if (!atWall) activeUntil = Math.max(activeUntil, t + 300);
+      lastBusy = t;
+    }
+    else if (gest && offset) offset = Math.abs(offset) < 0.05 ? 0 : offset * 0.7;     // (her own pastimes happen in the middle, where their props are)
+    else if (offset && slid && !steer && !falling) { offset = Math.abs(offset) < 0.14 ? 0 : offset - Math.sign(offset) * 0.14; if (!offset) slid = false; activeUntil = Math.max(activeUntil, t + 300); lastBusy = t; }   // level again: back to the middle, a step at a time
+    if (gest && depth > 0 && !play) { depth = depth < 0.05 ? 0 : depth * 0.75; parked = false; }   // (and at the front)
+    if (!depth) parked = false;
+    { const out = zDog > 0.3 || depth > 0.3 || (hasBall() && ball.z > 0.6), now = out ? 1 : 0, dtf = Math.min(0.1, (t - (floorAt || t)) / 1000); floorAt = t;      // the floor's lines come and go with it
+      if (floorShow !== now) { floorShow = Math.abs(now - floorShow) < 0.04 ? now : floorShow + (now - floorShow) * Math.min(1, 5 * dtf); activeUntil = Math.max(activeUntil, t + 200); } }
+    if (Math.abs(tiltNow) < 16) atWall = false;
+    if (gest && t >= gest.until) { if (++gest.i >= gest.frames.length) endGest(); else gest.until = t + gest.frames[gest.i][0] * 1000 * (gest.slow || 1); }
+    ballLive = hasBall() ? ballFrame(t, falling) : (play = null, false);
+    // Left standing, she finds something to do: a few seconds' pause, then the next thing. A warm phone gets longer
+    // pauses; a hot one only the small things, and rarely.
+    if (gest || st.talking || st.thinking || falling || ballLive) lastBusy = t;
+    else if (t - lastBusy > idleGap && !st.listening && !(typeof settings !== "undefined" && settings.lightIdle === false)) {
+      lastBusy = t; idleGap = nextGap();
+      S.idle("", hot() ? true : aloneGap ? "calm" : false);   // (hot: small things only; alone: small or calm things)
+    }
+    else if (aloneGap && (t - lastBusy) > 1000 && !alone()) { aloneGap = false; idleGap /= 6; }   // someone's back: don't make them wait out the long gap
+    // the phone got a knock or a shake: she loses her footing for a moment
+    // (a nudge sends her a step that way; a hard one sits her down; shaken again and again, she's dizzy)
+    if (S.jolt && t - joltAt > 1400 && (!gest || gest.idle) && !falling) {
+      joltN = t - joltAt < 5000 ? joltN + 1 : 1; joltAt = t;
+      S.gesture(S.joltBig > 15 ? "knocked" : joltN >= 3 ? "dizzy" : S.joltDir < 0 ? "shove_l" : S.joltDir > 0 ? "shove_r" : "stumble");
+      if (joltN >= 3) joltN = 0;
+      if (gest) gest.idle = true;
+    }
+    if (S.jolt && hasBall() && !ball.held && t - ballJoltAt > 500) { ballJoltAt = t; ball.vy = Math.max(ball.vy, 6 + Math.min(10, (S.joltBig || 6) * 0.5)); ball.vx += (S.joltDir || (Math.random() - 0.5) * 2) * 4; ball.still = false; }   // (a knock makes it jump)
+    S.jolt = false; S.joltBig = 0;
+    if (window.Quick?.ringing && (!gest || gest.idle) && !falling && t - ringAt > 2000) { ringAt = t; S.gesture("alarm"); if (gest) gest.idle = true; }
+    if (t >= blinkNext) { blinkAt = t; blinkNext = t + 2200 + Math.random() * 3800; wake(260); }
+    target();
+    let moving = false;
+    let body = false;                                      // (her eyes and head turning alone don't need twelve frames a second)
+    const ease = KINDS[kindName()].ease;
+    for (const k in goal) { const d = goal[k] - cur[k]; if (Math.abs(d) > 0.02) { cur[k] += d * (k === "eyeX" || k === "eyeY" ? 0.6 : ease); moving = true; if (k !== "eyeX" && k !== "eyeY" && k !== "headX") body = true; } else cur[k] = goal[k]; }
+    st.kick *= 0.62;
+    const lively = moving || gest || falling || ballLive || st.talking || st.thinking || cur.bob > 0.01 || t < activeUntil;
+    S.busy = moving ? "moving" : gest ? "gesture" : st.talking ? "talking" : st.thinking ? "thinking" : cur.bob > 0.01 ? "bouncing" : t < activeUntil ? "woken" : "";
+    const due = lively || st.listening ? true : t - lastDraw > 1800;
+    if (due) draw(t);
+    const eyesOnly = moving && !body && !gest && !falling && !st.talking && !st.thinking && cur.bob <= 0.01 && t >= activeUntil;
+    // her own pastimes are drawn only as often as each needs (a nap twice a second, juggling eleven times), and less on a warm phone
+    const own = gest && gest.idle && !st.talking && !st.thinking && !falling ? Math.round(gest.ms * (warm() ? 1.3 : 1)) : 0;
+    next(ballLive && !hot() ? 40 : eyesOnly ? 180 : own ? own : lively ? 80 : st.listening ? 220 : 320);   // (a ball in the air wants more frames than a pose does)          // 12 a second in motion, otherwise a slow heartbeat (which also notices the phone being turned)
+  }
+
+  // ---------- on and off ----------
+  function ensureCanvas() {
+    if (cv) return;
+    cv = document.createElement("canvas"); cv.id = "stick";
+    // over the (paused) face, under her buttons and captions; touches fall through to the face, so petting still works
+    cv.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:none;z-index:0;pointer-events:none;background:#000";
+    const face = document.getElementById("face"); face.parentNode.insertBefore(cv, face.nextSibling);
+    ctx = cv.getContext("2d", { alpha: false });
+    // the one thing left on screen besides her and the chat box: a tiny grey dot that brings the rest back (and hides it again)
+    const dot = document.createElement("button"); dot.id = "stickDot"; dot.setAttribute("aria-label", "Show or hide her buttons");
+    dot.onclick = () => { if (S.skin === "avatar") return; const show = !document.body.classList.contains("stick-ui"); document.body.classList.toggle("stick-ui", show); settings.lightUi = show; saveSettings(); };
+    face.parentNode.appendChild(dot);
+    addEventListener("resize", () => { if (S.on) { size(); wake(200); } });
+  }
+  let realPause = null, wantPaused = false;
+  // Two looks. "stick": the hairline figure on black (light mode). "avatar": what each personality looks like in
+  // colour. For Gus, Sparky and Robot that's this file's figure drawn as their own body. For Nessari it's her full
+  // face, so for her this figure switches off and face.js draws.
+  const hasFace = () => kindName() === "woman";
+  S.look = () => S.on && S.skin === "stick" ? "stick" : "avatar";
+  // what the settings ask for: light mode, or else the avatar
+  S.wanted = () => typeof settings !== "undefined" && settings.light ? "stick" : "avatar";
+  S.show = (look, why = "") => {
+    if (look !== "stick") look = "avatar";                  // ("face mode" and "avatar mode" are the same thing)
+    const face = look === "avatar" && hasFace(), on = !face, skin = look === "avatar" ? "avatar" : "stick";
+    if (on === S.on && (!on || skin === S.skin)) return look === "stick" ? "You're already the stick figure." : face ? "Your face is already showing." : "You're already in your colour body.";
+    ensureCanvas(); S.skin = skin;
+    document.body.classList.toggle("avatar", on && skin === "avatar");
+    if (on === S.on) {                                      // from one figure to the other: the same engine, drawn differently
+      document.body.classList.toggle("stick-ui", skin === "avatar" || (typeof settings !== "undefined" && !!settings.lightUi));
+      wake(700);
+    } else run(on);
+    try { logEvent("auto", { detail: (look === "stick" ? "light mode: stick figure" : face ? "her avatar: her full face" : "avatar: its own body, in colour") + (why ? " (" + why + ")" : "") }); } catch {}
+    return look === "stick" ? "You're a stick figure now: a white figure on a black screen, much less work for the phone. Everything else about you is the same."
+      : face ? "Your face is back." : "You're in your own body now, in colour.";
+  };
+  // (what everything else calls: true is light mode, false is whatever she looks like outside it)
+  S.set = (on, why = "") => S.show(on ? "stick" : "avatar", why);
+  function run(on) {
+    S.on = on;
+    document.body.classList.toggle("stick", on);
+    document.body.classList.toggle("stick-ui", on && (S.skin === "avatar" || (typeof settings !== "undefined" && !!settings.lightUi)));
+    cv.style.display = on ? "block" : "none";
+    if (on) {
+      size();
+      try { st.mood = (typeof mood !== "undefined" && mood) || st.mood; st.talking = typeof talking !== "undefined" && talking; } catch {}
+      realPause?.(true);                                    // the full face stops drawing altogether
+      Object.assign(cur, REST, { headX: 0, tilt: 0 }); lastBusy = performance.now(); wake(600);
+    } else { clearTimeout(timer); timer = null; realPause?.(wantPaused); window.Face?.poke?.(); }
+  }
+  // her power care calls this: stick figure while the phone is hot, her face again once it has cooled
+  let autoOn = false;
+  S.auto = hot => {
+    const allowed = typeof settings === "undefined" || settings.autoLight !== false;
+    if (hot && allowed && S.look() !== "stick") { autoOn = true; S.show("stick", "the phone is hot"); }   // (from her face or from a colour body)
+    else if (!hot && autoOn) { autoOn = false; if (S.wanted() !== "stick") S.show(S.wanted(), "the phone has cooled"); }
+  };
+
+  // ---------- listening in on the face and the hands ----------
+  function hook() {
+    const F = window.Face; if (!F || F._stick) return !!F;
+    F._stick = true;
+    const wrap = (obj, name, fn) => { const orig = obj[name]; if (typeof orig !== "function") return; obj[name] = function (...a) { try { fn(...a); } catch (e) { console.error(e); } return orig.apply(this, a); }; };
+    // (only a real change brings a frame forward: these are called over and over with the same value)
+    wrap(F, "setMood", m => { if (MOOD_POSE[m] && m !== st.mood) { st.mood = m; wake(900); } });
+    wrap(F, "setTalking", on => { if (!!on !== st.talking) { st.talking = !!on; wake(400); } });
+    wrap(F, "kick", () => { st.kick = 1; });
+    wrap(F, "setState", (name, on) => { if (!(name in st) || st[name] === !!on) return; st[name] = !!on; wake(500); });
+    wrap(F, "lookAt", (x, y, ms = 700) => { st.lookX = x; st.lookY = y; st.lookUntil = performance.now() + ms; });   // (picked up on her next frame; never worth a frame of its own)
+    wrap(F, "gesture", name => { const m = AS.find(([re]) => re.test(String(name))); if (m) S.gesture(m[1]); });   // (winks and eye rolls have no stick-figure version)
+    // while the stick figure is up the full face stays paused, whoever asks (dark mode un-pauses it on waking)
+    realPause = F.pause.bind(F);
+    F.pause = on => { wantPaused = !!on; realPause(wantPaused || S.on); };
+    const Hn = window.Hands;
+    if (Hn) {
+      wrap(Hn, "gesture", name => { const m = AS.find(([re]) => re.test(String(name))); S.gesture(m ? m[1] : "wave"); });
+      wrap(Hn, "count", n => { shown = clamp(Math.round(+n) || 0, 0, 10); S.gesture("count"); });
+    }
+    return true;
+  }
+  // "do a cartwheel", "sit down", "stretch": done on the spot while she's the stick figure
+  const ASKED = [[/robot/, "robot_dance"], [/tail/, "chase_tail"], [/cane|fist/, "grumble"], [/recharge/, "recharge"], [/scan/, "scan"], [/beg/, "beg"], [/cartwheel/, "cartwheel"], [/twirl|spin/, "twirl"], [/stretch/, "stretch"], [/nap|sleep/, "nap"], [/sit( down)?|take a seat/, "sit"], [/jumping jacks?/, "jacks"], [/jump rope|skip/, "jump_rope"], [/pace|walk around|go for a walk/, "pace"], [/yawn/, "yawn"], [/dance/, "dance"],
+    [/stand on one (leg|foot)|flamingo/, "flamingo"], [/juggl/, "juggle"], [/dribble|bounce (a|the) ball/, "dribble"], [/balloon/, "balloon"], [/hula/, "hula"], [/read/, "read"], [/kick/, "kickball"], [/bubble/, "bubblegum"], [/heart/, "draw_heart"],
+    [/yo-?yo/, "yoyo"], [/handstand/, "handstand"], [/skate/, "skate"], [/umbrella/, "umbrella"], [/coffee/, "coffee"], [/cat|kitty/, "cat"], [/plane/, "plane"], [/hum|whistle|sing to yourself/, "hum"]];
+  const trick = g => () => { S.gesture(g); return ""; };
+  const TRICKS = [
+    [/^(?:sit|sit down|sit up|park it)$/, trick("dog_sit")], [/^(?:stay|sit and stay|sit stay|stay there|don'?t move)$/, trick("dog_stay")],
+    [/^(?:(?:lie|lay|get) down|down)$/, trick("dog_down")], [/^roll ?over|^do a roll$/, trick("dog_roll")], [/^(?:play dead|bang|bang bang|dead dog|you'?re dead)$/, trick("dog_dead")],
+    [/^(?:shake|shake hands|shake a paw|paw|(?:give|gimme) (?:me )?(?:your |a )?paw|(?:give|gimme) (?:me )?(?:your |the )?hand)$/, trick("dog_paw")], [/^(?:high five|(?:give|gimme) (?:me )?(?:a )?(?:high )?five|up top)$/, trick("dog_five")],
+    [/^(?:speak|bark|use your voice)$/, () => { S.gesture("dog_speak"); return "Woof! Woof! Woof!"; }], [/^(?:beg|say please|sit pretty)$/, trick("beg")],
+    [/^(?:spin|turn around|twirl|spin around|circle)$/, trick("chase_tail")], [/^(?:jump|hop|jump up)$/, trick("dog_jump")],
+    [/^(?:good (?:boy|girl|dog|puppy|pup)|who'?s a good (?:boy|girl|dog)|well done|that'?s a good (?:boy|girl|dog)|atta ?boy)$/, trick("dog_good")], [/^wag(?: your tail)?$/, trick("pant")],
+    [/^(?:come|come here|here boy|heel|come back|c'?mere)$/, () => { if (gest) endGest(); parked = false; startPlay("come", true); return ""; }],
+    [/^(?:drop it|drop|drop the ball|leave it|let go|give it(?: here| to me| back)?|release)$/, () => { if (tug) { tug = null; Object.assign(ball, { held: "finger", x: ball.fx, y: ball.fy, grabAt: performance.now(), nearAt: 0 }); } else if (ball.held === "mouth") endPlay(); else S.gesture("nod"); return ""; }]
+  ];
+  S.tricks = TRICKS.length;
+  const quick = () => { if (!window.Quick) return;
+    // the two looks, switched at once (no brain involved)
+    Quick.before.push(async (text, low) => {
+      if (window.Dark?.on) return null;                    // ("show your face" with the screen dark means: screen on)
+      const pre = "(?:(?:go|switch|change)(?: back)? (?:to|into) |be (?:in )?|use |turn on |show (?:me )?|bring back )(?:your |the )?";
+      const to = new RegExp("^(?:" + pre + ")?(?:light mode|stick(?: figure| man)? mode|stick figure)$").test(low) ? "stick"
+        : /^(?:avatar(?: mode)?|(?:face|colou?r(?:ed)?|body|robot) mode)$/.test(low) || new RegExp("^" + pre + "(?:avatar|face|colou?r(?:ed)? body|robot body)(?: mode)?$").test(low) ? "avatar" : "";
+      if (!to) return null;
+      settings.light = to === "stick"; saveSettings(); const box = document.querySelector("#setLight"); if (box) box.checked = settings.light;
+      const was = S.look(); S.show(to, "asked");
+      return was === to ? (to === "stick" ? "Already in light mode." : "Already showing.") : to === "stick" ? "Light mode." : "Avatar.";
+    });
+    Quick.before.push(async (text, low) => {
+      if (!hasBall() || !/^(?:(?:go )?fetch|(?:go )?get (?:the|your) ball|(?:let'?s )?play (?:ball|fetch|catch)|where(?:'?s| is) (?:the|your) ball|catch|(?:go )?get it|go get (?:it|the ball|your ball)|ok(?:ay)? go|go on)$/.test(low)) return null;
+      return S.throwBall() ? "Ball!" : null;
+    });
+    // the puppy's tricks: the plain words you'd say to a dog
+    Quick.before.push(async (text, low) => {
+      if (!hasBall()) return null;
+      const said = low.replace(/^(?:(?:can|could|will|would) you |please |now |ok(?:ay)?,? |and |sparky,? )+/, "").trim(), bare = said.replace(/(?:,? (?:boy|girl|buddy|pup|puppy|sparky|please|for me|now|again))+$/, "").trim();
+      const hit = TRICKS.find(([re]) => re.test(said)) || TRICKS.find(([re]) => re.test(bare)); if (!hit) return null;      // ("good boy" is a thing to say; "sit, boy" is "sit")
+      const out = hit[1](); wake(800);
+      return out || ["Woof!", "Arf!", "Ruff!"][Math.floor(Math.random() * 3)];
+    });
+    Quick.after.push(async (text, low) => {
+    if (!S.on) return null;
+    const said = ["Watch.", "Fine.", "Here goes.", "Like this?"][Math.floor(Math.random() * 4)];
+    if (/^(?:do something|show me something|entertain me|do a trick|what can you do with your body|amuse me)$/.test(low)) { S.idle(); return said; }
+    const m = low.match(/^(?:do (?:a |an |some |the |your )?|go |have a |give me a |show me (?:a |your )?|take a |play with (?:a |the |your )?|blow a |draw (?:me )?a |throw a |ride (?:a |your )?|pet (?:a |the |your )?|get (?:a |your )?|can you )?(cartwheel|twirl|spin|stretch|nap|sit down|sit|take a seat|jumping jacks?|jump rope|skip rope|pace|walk around|go for a walk|yawn|dance|little dance|stand on one (?:leg|foot)|flamingo|juggle|juggling|dribble|bounce (?:a|the) ball|balloon|hula(?: hoop)?|read(?: a book)?|kick (?:a|the) ball|kickball|bubble(?: ?gum)?|heart|yo-?yo|handstand|skateboard|skate|umbrella|coffee|cat|kitty|paper (?:air)?plane|hum|whistle|the robot|robot dance|chase your tail|shake your cane|shake your fist|recharge|scan the room|beg)(?: for me| around| trick)?$/);
+    if (!m) return null;
+    S.idle(ASKED.find(([re]) => re.test(m[1]))[1]); return said;
+  }); };
+  let started = false;
+  // Things that happen around her, answered with her body and no words: a sound she's sure of, someone coming
+  // into view, the internet going, Darkly's day.
+  let didAt = 0;
+  const does = (g, gap = 12000) => { const t = performance.now(); if (!S.on || (gest && !gest.idle) || fl.from !== fl.to || t - didAt < gap || !GEST[g]) return false; didAt = t; S.gesture(g); if (gest) gest.idle = true; return true; };
+  S.heard = (what, score = 1, run = 1) => {
+    if (score < 0.7) return;
+    const k = kindName(), once = /knock|doorbell|glass|sneez|bang|slam|thunder|applause|clap|laugh/.test(what);
+    if (run !== (once ? 1 : 3)) return;                    // (a sound that goes on: only once she's heard it a few times running)
+    return does(/bang|slam|glass|thunder|alarm|siren/.test(what) ? "cover" : /music/.test(what) ? "sway" : /dog|bark/.test(what) ? (k === "puppy" ? "beg" : "look_around") : /knock|doorbell/.test(what) ? "look_left"
+      : /applause|clap/.test(what) ? "bow" : /laugh/.test(what) ? "giggle" : /sneez/.test(what) ? "startle" : /ringing|crying|cat|meow/.test(what) ? "look_around" : "");
+  };
+  S.news = text => does(/: up \$|\bup \$/.test(text) ? "cheer" : /: down \$|\bdown \$/.test(text) ? "facepalm" : /bought|sold/.test(text) ? "thumbs_up" : "", 3000);
+  S.shaken = () => { S.jolt = true; S.joltBig = Math.max(S.joltBig || 0, 8); wake(600); };
+  S.refresh = () => { try { if (started && !autoOn) S.show(S.wanted(), "someone else now"); } catch {} wake(700); };   // (someone else now: draw them, in their own look)
+  const start = () => {
+    if (!hook()) return setTimeout(start, 200);
+    quick();
+    started = true;
+    const ears = () => { const V = window.Vision; if (!V?.on) return setTimeout(ears, 2000); V.on("sound", e => { try { S.heard(e.what, e.score, e.run); } catch {} }); V.on("arrive", () => does("wave", 60000)); };
+    ears();
+    addEventListener("offline", () => does(/robot/.test(kindName()) || (S.skin === "avatar" && kindName() !== "puppy") ? "boing" : "shrug", 5000));
+    addEventListener("online", () => does("thumbs_up", 5000));
+    S.show(S.wanted(), "set in Settings");
+  };
+  if (document.readyState === "loading") addEventListener("DOMContentLoaded", () => setTimeout(start, 0)); else setTimeout(start, 0);
+})();

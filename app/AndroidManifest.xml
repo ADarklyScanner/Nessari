@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nessari's own app: a full-screen window onto her page (served by her server in Termux on this same phone),
+     holding the Android permissions itself so there is no browser in between asking, blocking or throttling. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.darkly.nessari" android:versionCode="5" android:versionName="1.4">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="33" />
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <!-- what she is allowed to look for on the phone: the speech services, the voices, and Termux -->
+    <queries>
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+        <package android:name="com.termux" />
+    </queries>
+
+    <!-- extractNativeLibs: her offline brain is a program packed into this app as a library (robot-app adds it on
+         the phone); Android has to unpack it onto storage for it to be run. -->
+    <application android:label="Nessari" android:icon="@drawable/icon" android:extractNativeLibs="true"
+        android:usesCleartextTraffic="true" android:hardwareAccelerated="true"
+        android:theme="@android:style/Theme.Black.NoTitleBar">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|keyboard|screenLayout|uiMode|density"
+            android:windowSoftInputMode="adjustResize" android:showWhenLocked="true" android:turnScreenOn="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <service android:name=".KeepAlive" android:exported="false" android:foregroundServiceType="microphone|camera" />
+    </application>
+</manifest>
