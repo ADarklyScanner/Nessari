@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v0.90 · My hands and my straw
+- My hands handle my straw now. One pulls it out of its clip and brings it up to my mouth, and they put it back when I'm done. In between I fidget with it in my teeth, kink it this way and that with both hands, hold it out to you ("want some?"), and offer some to Azazel. He flares at me, and a pebble rattles up the straw afterwards.
+- While I'm charging, my straw is the main thing: a short spell of chewing, then a long straw session with sips (under fifty percent) and fiddling, then a bit more chewing.
+- Ask for it: "bend your straw", "fidget with your straw", "share your straw" / "can I have some", "give Azazel some", "take a sip".
+
 ## 2026-10-14 · v0.89 · Updates show up without reopening me
 - After robot-update, my page reloads itself within a few seconds, so new things appear without closing and reopening my app. (It waits if I'm in the middle of talking or a ghost watch.)
 - "Take a sip" or "show me your straw" gets my charging straw out any time on my face screen. The valve only lets power through under fifty percent.

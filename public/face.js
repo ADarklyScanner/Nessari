@@ -830,12 +830,58 @@
           ctx.strokeStyle = `hsla(190,100%,75%,${(1 - k) * 0.55 * (f - 0.2) * a})`; ctx.beginPath(); ctx.moveTo(x1, yy); ctx.quadraticCurveTo((x1 + x2) / 2, yy - r * 0.15 * Math.sin(k * 6 + i), x2, yy); ctx.stroke(); } }
     }
   }
+  // What her hands do with it. Every act is a path in face units (x to the screen's right, y down from the middle of
+  // her face) for the straw's top end and its bend, and where each hand is, second by second; hands.js follows
+  // Face's lead (Hands.lead) while one runs. pull: a hand takes it from the clip up to her mouth. away: back down
+  // into the guard. fidget: she worries it in her teeth and jiggles it. bend: two hands kink it this way and that.
+  // share_you: out of her mouth and held toward you ("want some?"). share_rock: lowered to Azazel, who flares; he
+  // gets a pebble stuck in it, and it rattles up to her when she puts it back in her mouth.
+  const SACT = { pull: 2.2, away: 2.2, fidget: 3.4, bend: 3.6, share_you: 4.2, share_rock: 4.8 };
+  let sAct = null, sHands = null, pebbleAt = -1;
+  const sm = (s, a, b) => { const k = clamp((s - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+  const mix = (p, q, k) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
+  const PINCH = [0.6, 0.7, 0.9, 1, 1];
+  const handAt = (p, side = 1, o = {}) => ({ x: side * p[0] + 0.03, y: p[1] + 0.14, rot: side > 0 ? -0.25 : -0.25, s: 0.85, a: 1, f: PINCH, spread: 0.2, ...o });
+  function strawGeo(t) {
+    const M = [mg.w * 0.18 / U, mg.my / U + 0.005], K0 = [0.52, 0.64], G = [0.76, 0.74], stub = [0.74, 0.66];
+    let top = M, bend = K0, L = null, R = null, open = 0;
+    if (sAct) {
+      const s = (nowMs() - sAct.t0) / 1000, n = sAct.name;
+      if (s > SACT[n]) { if (n === "away") prim.strawOn = false; if (n === "share_rock") pebbleAt = nowMs(); sAct = null; }
+      else if (n === "pull" || n === "away") {
+        const k = n === "pull" ? sm(s, 0.5, 1.5) : 1 - sm(s, 0.6, 1.6);
+        top = mix(stub, M, k); bend = mix(mix(G, top, 0.5), K0, k);
+        const grab = n === "pull" ? s < 1.8 : s > 0.25;
+        if (grab) R = handAt(n === "pull" && s < 0.5 ? mix([0.62, 1.1], stub, sm(s, 0, 0.5)) : top);
+      } else if (n === "fidget") {
+        const w = sm(s, 0, 0.4) * (1 - sm(s, 3.0, 3.4));
+        top = [M[0] + Math.sin(s * 5.5) * 0.035 * w, M[1] + Math.sin(s * 3.1) * 0.012 * w];
+        bend = [K0[0] + Math.sin(s * 3.3) * 0.06 * w, K0[1] + Math.cos(s * 4.1) * 0.05 * w];
+        if (s > 0.2 && s < 3.1) R = handAt(bend, 1, { wob: { rot: 0.15, hz: 3 } });
+      } else if (n === "bend") {
+        bend = mix(mix(mix(K0, [0.38, 0.84], sm(s, 0.4, 1.3)), [0.64, 0.48], sm(s, 1.4, 2.4)), K0, sm(s, 2.6, 3.3));
+        if (s > 0.2 && s < 3.4) { R = handAt(bend); L = handAt(mix(top, bend, 0.45), -1, { rot: 0.3 }); }
+      } else if (n === "share_you" || n === "share_rock") {
+        const you = n === "share_you", far = you ? [0.04, 0.74] : [0.03, 1.02], end = you ? 3.6 : 4.0;
+        const k = sm(s, 0.6, 1.5) * (1 - sm(s, end - 0.9, end));
+        top = mix(M, far, k); bend = mix(K0, you ? [0.5, 0.78] : [0.48, 0.9], k); open = you ? k : 0;
+        if (s > 0.15 && s < end + 0.25) R = handAt(top, 1, s > 1.5 && s < end - 0.9 ? { wob: { y: 0.01, hz: 1.4 } } : {});
+        if (you && s > 1.5 && s < 1.6 && !sAct.said) { sAct.said = true; trans = { until: nowMs() + 1800, props: { browY: -0.45, browAsym: 0.4, mouth: 0.5, open: 0.95 } }; }
+        if (!you && s > 1.7 && !sAct.flared) { sAct.flared = true; azPokeAt = nowMs(); }
+      }
+    }
+    sHands = L || R ? { L, R } : null;
+    return { top, bend, open, M };
+  }
   function straw(t, dt) {
     const valveOpen = prim.level == null || prim.level < 0.5;                            // her flow valve: power only comes up it under fifty percent
-    prim.straw = lerp(prim.straw, prim.strawOn ? 1 : 0, 1 - Math.exp(-dt * 3.5));
-    prim.sip = lerp(prim.sip, prim.sipOn && valveOpen && !st.talking && prim.straw > 0.85 ? 1 : 0, 1 - Math.exp(-dt * 6));
+    const out = prim.strawOn || !!sAct;
+    prim.straw = lerp(prim.straw, out ? 1 : 0, 1 - Math.exp(-dt * (out ? 6 : 3)));
+    const geo = strawGeo(t), atMouth = !sAct || sAct.name === "fidget";
+    prim.sip = lerp(prim.sip, prim.sipOn && valveOpen && atMouth && !st.talking && prim.straw > 0.85 ? 1 : 0, 1 - Math.exp(-dt * 6));
+    if (window.Hands) Hands.lead = sHands ? () => sHands : null;
     if (prim.straw < 0.02) return;
-    const k = prim.straw, a = cur.dim * k, slide = (1 - k) * 0.45 * U;
+    const k = prim.straw, a = cur.dim * k;
     // the charging cable, coming up from the bottom of the screen
     const cx = 0.76 * U, clipY = 0.85 * U;
     ctx.save(); ctx.globalAlpha = k;
@@ -843,25 +889,26 @@
     ctx.beginPath(); ctx.moveTo(cx + U * 0.06, H); ctx.quadraticCurveTo(cx + U * 0.1, clipY + 0.4 * U, cx, clipY + 0.12 * U); ctx.lineTo(cx, clipY - 0.03 * U); ctx.stroke();
     ctx.strokeStyle = "rgba(7,3,13,0.8)"; ctx.lineWidth = U * 0.01; ctx.stroke();
     ctx.restore();
-    ctx.save(); ctx.translate(0, slide);
+    ctx.save();
     // the clip on the cable: two jaws round it, a hinge pin
     ctx.fillStyle = "rgba(7,3,13,0.95)"; ctx.strokeStyle = col(15, 0.9 * a); ctx.lineWidth = U * 0.007;
     ctx.beginPath(); ctx.roundRect(cx - U * 0.035, clipY - U * 0.03, U * 0.07, U * 0.075, U * 0.012); ctx.fill(); glow(true, 0.04); ctx.stroke(); glow(false);
     for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(cx + sd * U * 0.035, clipY - U * 0.01); ctx.lineTo(cx + sd * U * 0.05, clipY + U * 0.005); ctx.lineTo(cx + sd * U * 0.035, clipY + U * 0.03); ctx.stroke(); }
     ctx.fillStyle = col(25, 0.8 * a); ctx.beginPath(); ctx.arc(cx, clipY + U * 0.025, U * 0.007, 0, TAU); ctx.fill();
-    // the spill guard: a little collar over the clip (Azazel would dust it)
-    ctx.strokeStyle = col(10, 0.75 * a); ctx.fillStyle = col(-15, 0.25 * a); ctx.lineWidth = U * 0.006;
-    ctx.beginPath(); ctx.moveTo(cx - U * 0.065, clipY - U * 0.075); ctx.lineTo(cx + U * 0.065, clipY - U * 0.075); ctx.lineTo(cx + U * 0.04, clipY - U * 0.035); ctx.lineTo(cx - U * 0.04, clipY - U * 0.035); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(cx, clipY - U * 0.075, U * 0.065, U * 0.012, 0, 0, TAU); ctx.stroke();
-    // the straw: from the corner of her mouth, a bend, down into the guard; striped, with the ridges at the bend
-    const m0 = [mg.w * 0.18, mg.my + U * 0.005], bend = [0.52 * U, 0.64 * U], vy = clipY - U * 0.14, end = [cx, clipY - U * 0.07];
-    const path = () => { ctx.beginPath(); ctx.moveTo(...m0); ctx.lineTo(...bend); ctx.lineTo(cx, vy); ctx.lineTo(...end); };
+    // the straw: from the guard up through the valve, a bend, to wherever its top end is; striped, ridged at the bend
+    const vy = clipY - U * 0.14, end = [cx, clipY - U * 0.07], B = [geo.bend[0] * U, geo.bend[1] * U], T = [geo.top[0] * U, geo.top[1] * U];
+    const path = () => { ctx.beginPath(); ctx.moveTo(...end); ctx.lineTo(cx, vy); ctx.lineTo(...B); ctx.lineTo(...T); };
     ctx.lineCap = "round"; ctx.lineJoin = "round";
     path(); ctx.strokeStyle = col(20, 0.9 * a); ctx.lineWidth = U * 0.03; ctx.stroke();
     path(); ctx.strokeStyle = "rgba(7,3,13,0.92)"; ctx.lineWidth = U * 0.018; ctx.stroke();
     ctx.setLineDash([U * 0.022, U * 0.022]); path(); ctx.strokeStyle = `hsla(${(cur.hue + 40) % 360},90%,70%,${0.45 * a})`; ctx.lineWidth = U * 0.012; ctx.stroke(); ctx.setLineDash([]);
-    { const ux = cx - bend[0], uy = vy - bend[1], L = Math.hypot(ux, uy), nx = -uy / L, ny = ux / L; ctx.strokeStyle = col(25, 0.7 * a); ctx.lineWidth = 1;
-      for (let i = 0; i < 4; i++) { const f = 0.03 + i * 0.03, x = bend[0] + ux * f, y = bend[1] + uy * f; ctx.beginPath(); ctx.moveTo(x - nx * U * 0.016, y - ny * U * 0.016); ctx.lineTo(x + nx * U * 0.016, y + ny * U * 0.016); ctx.stroke(); } }
+    { const ux = T[0] - B[0], uy = T[1] - B[1], L = Math.hypot(ux, uy) || 1, nx = -uy / L, ny = ux / L, squeeze = sAct?.name === "bend" ? 7 : 4; ctx.strokeStyle = col(25, 0.7 * a); ctx.lineWidth = 1;
+      for (let i = 0; i < squeeze; i++) { const f = (0.02 + i * 0.022) * (0.3 * U / L), x = B[0] + ux * f, y = B[1] + uy * f; ctx.beginPath(); ctx.moveTo(x - nx * U * 0.016, y - ny * U * 0.016); ctx.lineTo(x + nx * U * 0.016, y + ny * U * 0.016); ctx.stroke(); } }
+    if (geo.open > 0.05) {                                   // held out toward you: its open end, coming at the camera
+      const r = U * (0.016 + 0.03 * geo.open); ctx.fillStyle = "rgba(7,3,13,0.95)"; ctx.strokeStyle = col(25, 0.95 * a); ctx.lineWidth = U * 0.008;
+      ctx.beginPath(); ctx.ellipse(T[0], T[1], r, r * 0.8, 0, 0, TAU); ctx.fill(); glow(true, 0.05); ctx.stroke(); glow(false);
+      ctx.strokeStyle = `hsla(${(cur.hue + 40) % 360},90%,70%,${0.6 * a})`; ctx.beginPath(); ctx.ellipse(T[0], T[1], r * 0.6, r * 0.48, 0, 0, TAU); ctx.stroke();
+    }
     // the flow valve: a little wheel on the straw, green and turned open under fifty percent, red and shut above
     { const vx = cx, vyy = vy + U * 0.035, r = U * 0.022, green = valveOpen;
       ctx.fillStyle = "rgba(7,3,13,0.95)"; ctx.strokeStyle = green ? `rgba(80,255,140,${0.9 * a})` : `rgba(255,80,80,${0.9 * a})`; ctx.lineWidth = U * 0.006;
@@ -869,16 +916,25 @@
       const an = green ? Math.PI / 2 : 0; ctx.beginPath(); ctx.moveTo(vx - Math.cos(an) * r * 0.75, vyy - Math.sin(an) * r * 0.75); ctx.lineTo(vx + Math.cos(an) * r * 0.75, vyy + Math.sin(an) * r * 0.75); ctx.stroke();
       ctx.fillStyle = ctx.strokeStyle; ctx.beginPath(); ctx.arc(vx, vyy, r * 0.2, 0, TAU); ctx.fill();
       ctx.font = `${Math.round(U * 0.022)}px ui-monospace, monospace`; ctx.textAlign = "left"; ctx.fillText(green ? "FLOW" : "FULL", vx + r * 1.4, vyy + U * 0.008); }
+    // the spill guard: a little collar over the clip (Azazel would dust it), drawn over the straw's foot
+    ctx.strokeStyle = col(10, 0.75 * a); ctx.fillStyle = col(-15, 0.35 * a); ctx.lineWidth = U * 0.006;
+    ctx.beginPath(); ctx.moveTo(cx - U * 0.065, clipY - U * 0.075); ctx.lineTo(cx + U * 0.065, clipY - U * 0.075); ctx.lineTo(cx + U * 0.04, clipY - U * 0.035); ctx.lineTo(cx - U * 0.04, clipY - U * 0.035); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(cx, clipY - U * 0.075, U * 0.065, U * 0.012, 0, 0, TAU); ctx.stroke();
+    const along = (pts, f) => { const seg = []; let tot = 0; for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); tot += d; }
+      let d = f * tot, j = 0; while (j < seg.length - 1 && d > seg[j]) { d -= seg[j]; j++; } const p = pts[j], q = pts[j + 1], g = Math.min(1, d / (seg[j] || 1)); return [p[0] + (q[0] - p[0]) * g, p[1] + (q[1] - p[1]) * g]; };
+    const route = [[cx, clipY], end, [cx, vy], B, T];
     // the power going up it while she sips: little sparks from the cable into her mouth
     if (prim.sip > 0.05) {
-      const pts = [[cx, clipY], end, [cx, vy], bend, m0], seg = [], tot = (() => { let s = 0; for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); s += d; } return s; })();
       ctx.fillStyle = `hsla(52,100%,65%,${0.95 * prim.sip * cur.dim})`; ctx.save(); ctx.shadowColor = "rgba(255,230,80,0.9)"; ctx.shadowBlur = lowPower ? 0 : U * 0.03;
-      for (let i = 0; i < 8; i++) { let d = ((t * 1.4 + i / 8) % 1) * tot, j = 0; while (j < seg.length - 1 && d > seg[j]) { d -= seg[j]; j++; } const p = pts[j], q = pts[j + 1], f = Math.min(1, d / seg[j]);
-        ctx.beginPath(); ctx.arc(p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, U * 0.006, 0, TAU); ctx.fill(); }
+      for (let i = 0; i < 8; i++) { const [x, y] = along(route, (t * 1.4 + i / 8) % 1); ctx.beginPath(); ctx.arc(x, y, U * 0.006, 0, TAU); ctx.fill(); }
       ctx.restore();
       ctx.strokeStyle = col(10, 0.4 * prim.sip * cur.dim); ctx.lineWidth = U * 0.006;                       // her cheeks drawing in
       for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * 0.36 * U, 0.4 * U, U * 0.07, s > 0 ? Math.PI * 0.7 : -Math.PI * 0.3, s > 0 ? Math.PI * 1.3 : Math.PI * 0.3); ctx.stroke(); }
     }
+    // Azazel's pebble, stuck in it, rattling up to her
+    if (pebbleAt > 0) { const p = (nowMs() - pebbleAt) / 1400;
+      if (p >= 1) { pebbleAt = -1; prim.puffs.push({ life: 0, x: 0.05, s: 1.2 }); trans = { until: nowMs() + 1300, props: { browY: 0.4, browA: 0.5, mouth: -0.3, open: 0.5 } }; shakeUntil = nowMs() + 250; }
+      else { const [x, y] = along([B, T], p); ctx.fillStyle = `rgba(150,150,160,${a})`; ctx.strokeStyle = col(25, a); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x + Math.sin(p * 40) * U * 0.004, y, U * 0.011, 0, TAU); ctx.fill(); ctx.stroke(); } }
     ctx.restore();
   }
   // ---------- Azazel, as a hologram ----------
@@ -1400,7 +1456,12 @@
       chew(on, rate = 1.6) { prim.chewOn = !!on; prim.chewRate = rate; },
       swallow() { prim.swallowT = 0; },
       fan(level = 0.8, ms = 4000) { prim.fanT = clamp(level, 0, 1); prim.fanUntil = nowMs() + ms; },      // spin her fans up for a while
-      straw(on) { prim.strawOn = !!on; if (!on) prim.sipOn = false; },                                         // the drink box and its straw, out or away
+      // her charging straw: on = her hand pulls it from the clip to her mouth; off = puts it back. Seconds it takes.
+      straw(on) { if (on && !prim.strawOn) { prim.strawOn = true; sAct = { name: "pull", t0: nowMs() }; return SACT.pull; }
+        if (!on && prim.strawOn && sAct?.name !== "away") { prim.sipOn = false; sAct = { name: "away", t0: nowMs() }; return SACT.away; } return 0; },
+      // something with it while it's out: fidget, bend, share_you, share_rock. Seconds it takes (0: not now).
+      strawAct(name) { if (!prim.strawOn || !SACT[name] || name === "pull" || name === "away" || (sAct && sAct.name !== "fidget")) return 0;
+        if (name === "share_rock" && !azOn()) return 0; prim.sipOn = false; sAct = { name, t0: nowMs() }; return SACT[name]; },
       sip(on) { prim.sipOn = !!on; },
       tremble(amount = 1, ms = 600) { prim.tremble = amount; prim.trembleUntil = nowMs() + ms; },
       yawn(seconds = 2.4) { prim.yawnDur = seconds; prim.yawnT = 0; },

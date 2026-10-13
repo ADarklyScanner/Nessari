@@ -689,6 +689,9 @@
       if (window.Stick?.on && Stick.look?.() === "stick") return "My straw's on my face screen. Switch me to my face and ask again.";
       window.Behaviors?.sipNow?.(); const lv = window.Face?.prim?.state?.().level; return lv != null && lv >= 0.5 ? "The valve's shut over fifty percent. I'll just hold it." : "Don't mind if I do.";
     }
+    { const SP = [[/^(?:bend|kink|twist) (?:your |the )?straw/, "bend", "Watch this."], [/^(?:fidget|play) with (?:your |the )?straw/, "fidget", ""], [/(?:share (?:your |the )?straw(?: with me)?|can i (?:have|try) (?:some|a sip)|give me (?:some|a sip))/, "share_you", "Want some?"],
+        [/(?:give|share|offer) (?:azazel|the rock|your rock) (?:some|a sip|your straw)|share (?:your |the )?straw with (?:azazel|the rock|your rock)/, "share_rock", "He'll get pebbles in it. He always does."]];
+      for (const [re, act, line] of SP) if (re.test(low)) { if (window.Stick?.on && Stick.look?.() === "stick") return "My straw's on my face screen. Switch me to my face and ask again."; window.Behaviors?.strawPlay?.(act); return line || "Fine."; } }
     if (/^dust azazel|^clean azazel|^polish azazel/.test(low)) { if (window.Stick?.on) Stick.idle("azazel_polish"); H.onPastime("azazel_polish"); return "He's going to hate this."; }
     if ((m = low.match(/^(?:(?:can|could) i (?:get|order|have|buy)|i(?:'d| would) like|i want|i need|order|commission|sell me|make me) (?:a |an |one of your |your )?(?:custom |goetia(?:-style)? |goetic )?(sigil|seal)s?(?: made| drawn)?,? (?:for|to|that) (.+)$/))) return orderSigil(m[2], m[1] === "seal" || /goeti/.test(low));
     if (/^(?:(?:do|run|start|book)(?: a| the| an)? )?(?:overnight |all[- ]night )?ghost ?watch|^watch (?:for )?(?:the )?ghosts|^(?:do an? )?overnight ghost ?hunt/.test(low)) return watchStart();

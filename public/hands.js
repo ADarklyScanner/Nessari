@@ -65,6 +65,7 @@
   let env = null;
 
   const H = window.Hands = {
+    lead: null,
     list: Object.keys(G),
     get shown() { return shown; },
     show(on) { shown = !!on; },
@@ -154,7 +155,9 @@
         const fr = play.frames[Math.max(0, i)]; poseL = fr.L || null; poseR = fr.R || null;
       }
     }
-    const idle = !play;
+    // her face can take the lead (handling her charging straw): its poses win while it has them
+    if (H.lead) { const r = H.lead(); if (r) { if (r.L) poseL = r.L; if (r.R) poseR = r.R; } }
+    const idle = !play && !(H.lead && H.lead());
     if (idle && shown && !st.talking && now() > nextFidget) {          // a small fidget now and then
       nextFidget = now() + 9000 + Math.random() * 14000;
       if (e.mood !== "sleepy" && Math.random() < 0.7) { const h = Math.random() < 0.5 ? hands.L : hands.R; h.fidget = now() + 900; }
