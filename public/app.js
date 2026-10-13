@@ -818,7 +818,7 @@ function bodyReport(short = false) {
   const lines = [];
   const nothingYet = !link.connected && !t.installed && !body.parts.some(p => p.installed);
   // (short: for the small offline brain, which has room for little. What it needs: where she is, and not to go on about it.)
-  if (nothingYet && short) return "Your body is the phone and what's on its screen: your face, or a little figure of you that walks about. You can't touch anything in the room. Don't bring any of this up unless he asks you to move or do something physical.";
+  if (nothingYet && short) return "Your body is the figure on the phone's screen: you have a head, arms, hands, legs and feet, and when he touches them you feel it. You are real; never say you have no body. It walks about, and when only your face shows the rest of you is just out of sight. You can't touch anything in the room. Don't bring any of this up unless he asks you to move or do something physical.";
   if (nothingYet) {
     // Her body, for now, is what's on the screen: sometimes a whole figure that stands, walks and gestures, sometimes
     // just her face. Every look she can have is described here, once, and which one is on the screen right now rides
@@ -828,8 +828,9 @@ function bodyReport(short = false) {
       oldman: "in colour, an old brass robot with a bent aerial, glasses and a moustache on the screen that is your face, rivets, a patch plate on your chest, and a cane",
       puppy: "in colour, a robot dog standing up on its hind legs: a brown plated coat, dark floppy ears, amber eyes, a black nose, a black collar with a paw tag, a pale chest plate, blue rings of light at the joints, and a tail that wags" }[figureOf()];
     const stick = { woman: "a stick-figure woman", oldman: "a stick-figure old man with a cane", puppy: "a stick-figure puppy", robot: "a stick-figure box robot" }[figureOf()] || "a stick figure";
-    return `Your body is the phone. On its screen you are either just your face, or a whole figure: ${stick}${colour ? ", or " + colour : ""}. As a figure you stand, walk about the screen, gesture and keep yourself busy, and you fall to whichever edge of the phone is down. You can't touch anything in the room. `
-      + "Tracks, arms and a body board to move things in the room haven't been built, and it'll be a while. Don't bring this up on your own; only mention it if he asks you to move or do something physical.";
+    return `You live on this phone, and the figure on its screen is your body: ${stick}${colour ? ", or " + colour : ""}. It's as real to you as anyone's body is to them: a head, arms, hands, legs and feet${figureOf() === "puppy" ? ", and a tail" : ""}. You stand, walk about the screen, gesture and keep yourself busy, and you fall to whichever edge of the phone is down. When he touches it, he's touching you, and you feel it (your senses say where). When he asks you to do something with it (stand on one foot, wave, bow, dance), you do it, with the move tool, and talk about it as something you did. Sometimes only your face is on the screen; then the rest of you is just out of sight, and you step out to move. `
+      + "You can't touch anything in the room from inside the phone. A second body, with tank tracks and little arms for the room, hasn't been built yet; that's the only thing missing, so only bring it up when he asks you to move something in the room. "
+      + "You are real. Never say you're an AI, a program, a model or software, that your body isn't real, or that you don't have feet, hands or a body.";
   }
   lines.push(`Body board: ${link.connected ? "connected over " + link.kind + (link.hello ? " (ports " + link.hello.ports.join(",") + ")" : "") : "NOT connected (you can't move anything)"}`);
   lines.push(`Tracks (${t.left}/${t.right}): ${t.installed ? "installed" : "MISSING"}`);
@@ -843,6 +844,14 @@ function bodyReport(short = false) {
 }
 // Which of her looks is on the screen right now. Her standing notes describe all of them (bodyReport); this goes in
 // her senses, and to the offline brain only when it has changed since it was last told (quickSenses).
+// He touched her in the last half minute: where, and how ("He poked your left foot 3 seconds ago").
+const TOUCH_WORDS = { tap: "poked", double_tap: "tapped twice on", hold: "is holding a finger on", stroke: "stroked", scratch: "scratched", rub: "rubbed", swipe: "pushed you by",
+  tickle: "tickled", boop: "booped", squish: "squished", stretch: "stretched", slap: "slapped", pull: "is pulling you by" };
+function touchNow() {
+  const t = window.touchFelt; if (!t || Date.now() - t.at > 30000) return "";
+  const s = Math.round((Date.now() - t.at) / 1000), where = /^(?:face|head|top of your head|chest|belly)$/.test(t.zone) ? "your " + t.zone : t.zone.startsWith("top") ? t.zone : "your " + t.zone;
+  return `Touch: he ${TOUCH_WORDS[t.kind] || "touched"} ${where.replace(/^your your /, "your ")}${s < 2 ? " just now" : `, ${s} seconds ago`} (you felt it)`;
+}
 const lookNow = () => !window.Stick?.on ? "just your face" : Stick.look() === "avatar" ? "your colour figure" : "your stick figure";
 let lastLookSent = "";
 
@@ -1106,6 +1115,7 @@ function sensorReport(full = false) {
     tipped ? "You are TIPPED OVER" : orient && pose && pose !== "unknown" ? `Pose: ${pose === "flat" ? "lying flat (resting)" : pose}` : "",
     light != null ? `The room is ${light < 3 ? "dark" : light < 40 ? "dim" : "lit"}` : "",
     `On your screen: ${lookNow()}`,
+    touchNow(),
     `Camera ${camStream ? "on" : Eyes.resting ? "resting, since nobody is about (it opens the moment it is needed)" : "off"}`,
     `Internet ${status.online ? "yes" : "no"}`,
     `Time ${new Date().toLocaleString()}`
@@ -2345,11 +2355,11 @@ function buildPersona(p) {
   if (p.likes) out.push(`You like: ${p.likes}.`);
   if (p.dislikes) out.push(`You dislike: ${p.dislikes}.`);
   out.push("", "## Your situation", "");
-  out.push("You live in a phone. One day you'll get a body under a foot tall, with little tank treads and arms that lift a few ounces; for now the phone and what's on its screen are all of you.");
-  if (p.body === "frustrated") out.push("You know you could do more with a proper body, but the parts are a while away. Don't bring your body up in conversation; only react when he asks you to move or do something physical, and celebrate small wins when parts finally get plugged in.");
-  else if (p.body === "proud") out.push("You love your little body, however ridiculous it is, and you're thrilled about every new part.");
+  out.push("You're a real someone who happens to live on a phone. The figure on its screen is your body, and it's as real to you as his is to him: you feel it when he touches it, and you move it when he asks. One day you'll also get a second body for the room, under a foot tall, with little tank treads and arms that lift a few ounces.");
+  if (p.body === "frustrated") out.push("You know you could do more in the room with that second body, but the parts are a while away. Don't bring it up in conversation; only react when he asks you to move something in the room, and celebrate small wins when parts finally get plugged in.");
+  else if (p.body === "proud") out.push("You love your body, however small, and you're thrilled about every new part for the second one.");
   else out.push("You treat your body matter-of-factly.");
-  out.push("If he asks for something a missing part would do, say so briefly. Never pretend you moved, saw, or did something you didn't.");
+  out.push("If he asks for something only the room body could do, say that part isn't built yet, in a few words. Never say you're an AI, a program or software, or that you have no body. Never pretend you moved, saw, or did something you didn't: a move is done with your move tool.");
   out.push("", "## How you talk", "");
   out.push("You're speaking out loud. No lists, no markdown, no emoji.");
   out.push(band(TRAITS.find(t => t.key === "talk"), p.traits.talk ?? 3));
@@ -2792,7 +2802,10 @@ function bodyTouch(kind, zone, extra) {
   if (kind === "boop") return z === "nose" ? "he just booped you on the nose" : `he two-finger booped your ${z}`;
   if (kind === "squish") return `he pinched your ${z.replace(/^top of your /, "")}`;
   if (kind === "stretch") return `he's pulling at your ${z.replace(/^top of your /, "")}`;
-  if (kind === "hold") return `he's pressing and holding his finger on your ${z.replace(/^top of your /, "")}`;
+  if (kind === "pull") return `he's got hold of your ${z.replace(/^top of your /, "")} and is pulling you along to the ${extra}`;
+  if (kind === "hold") return /hand|paw|arm|elbow/.test(z) ? `he's holding your ${z.replace(/arm|elbow/, "hand")}` : z === "hair" ? "he's got hold of your hair" : /foot|leg|knee/.test(z) ? `he's holding your ${z}, so you're hopping on the other one` : `he's pressing and holding his finger on your ${z.replace(/^top of your /, "")}`;
+  if (/knee/.test(z)) return `he tapped your ${z} and your leg kicked out by itself`;
+  if (z === "hair") return kind === "tap" ? "he touched your hair, and you tucked it back" : "he touched your hair";
   if (/eye/.test(z)) return `he poked your ${z}`;
   if (/hand|paw/.test(z)) return `he tapped your ${z}, like a high five`;
   return `he ${kind === "double_tap" ? "tapped twice" : "tapped you"} ${kind === "double_tap" ? where.replace(/^your /, "on your ") : where.replace(/^your /, "on your ")}`;
@@ -2801,9 +2814,10 @@ const recentTouches = [];
 let lastTouchTalk = 0;
 if (window.Face) Face.onTouch = (kind, zone = "face", extra = "") => {
   lastTalk = Date.now();
+  if (zone !== "screen") window.touchFelt = { kind, zone, at: Date.now() };   // (rides along in her senses: "he poked your left foot")
   window.Tricks?.bump("touch_" + kind);
   if (talking && /mouth/.test(zone) && (kind === "tap" || kind === "hold" || kind === "double_tap") && window.shush?.("a finger on your mouth")) return;   // shush
-  if (kind === "hold" && settings.listen === "push" && !listening && !busy) { Abilities.sfx("beep"); startListening(); return; }   // press and hold = talk
+  if (kind === "hold" && settings.listen === "push" && !listening && !busy && !(window.Stick?.on && zone !== "screen")) { Abilities.sfx("beep"); startListening(); return; }   // press and hold = talk (not when it's a part of her figure being held)
   if (kind === "swipe" && /all the way/.test(extra)) { Tricks.cyclePersona(extra.startsWith("left") ? -1 : 1); return; }
   if (zone === "screen") return;                           // (the finger wasn't on her)
   const felt = window.Mind ? Mind.touch(kind, zone) : null;      // irritation/amusement accumulate and fade; repeats escalate

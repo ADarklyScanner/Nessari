@@ -950,7 +950,7 @@
         rev: 0, lastDx: 0, lastDy: 0, ang: 0, lastA: null, minX: e.clientX, maxX: e.clientX, minY: e.clientY, maxY: e.clientY,
         pinch0: null, pinch1: null, live: null };
       gest.timer = setTimeout(() => {
-        if (gest && gest.maxP === 1 && gest.dist < 25) { gest.held = true; const z = zoneAt(gest.x, gest.y); if (!figure()) react("hold"); Face.onTouch?.("hold", z || "screen"); }
+        if (gest && gest.maxP === 1 && gest.dist < 25) { gest.held = true; const z = zoneAt(gest.x, gest.y); if (!figure()) react("hold"); else if (z) { window.Stick.hold(z); gest.holding = z; } Face.onTouch?.("hold", z || "screen"); }
       }, 650);
     }
     gest.maxP = Math.max(gest.maxP, ptrs.size);
@@ -962,6 +962,7 @@
     const p = ptrs.get(e.pointerId); if (!p || !gest) return;
     const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
     if (ptrs.size >= 2) { const [a, b] = [...ptrs.values()]; gest.pinch1 = Math.hypot(a.x - b.x, a.y - b.y); return; }
+    if (gest.holding) { window.Stick.pull(e.clientX - gest.x); if (!gest.pullSaid && Math.abs(e.clientX - gest.x) > 40) { gest.pullSaid = true; Face.onTouch?.("pull", gest.holding, e.clientX > gest.x ? "right" : "left"); } return; }
     gest.dist += Math.hypot(dx, dy);
     gest.path.push([e.clientX, e.clientY, nowMs()]);
     gest.minX = Math.min(gest.minX, e.clientX); gest.maxX = Math.max(gest.maxX, e.clientX);
@@ -990,7 +991,7 @@
     if (!gest || ptrs.size > 0) return;      // wait until every finger is up
     clearTimeout(gest.timer);
     const g2 = gest; gest = null;
-    if (g2.held) return;
+    if (g2.held) { if (g2.holding) window.Stick.release(); return; }
     const dur = nowMs() - g2.t, zone = zoneAt(g2.x, g2.y);
     const [lx, ly] = g2.path[g2.path.length - 1];
     const net = Math.hypot(lx - g2.x, ly - g2.y), boxW = g2.maxX - g2.minX, boxH = g2.maxY - g2.minY;
@@ -1012,7 +1013,7 @@
     }
     else if (Math.abs(g2.ang) > Math.PI * 1.6) kind = "rub";
     else if (g2.rev >= 4 && Math.max(boxW, boxH) < U * 0.6) kind = "scratch";
-    else if (net / g2.dist > 0.75 && net / Math.max(dur, 1) > 0.7) {
+    else if (net / g2.dist > 0.75 && (net / Math.max(dur, 1) > 0.7 || (figure() && zone && net > 70 && !zoneAt(lx, ly)))) {
       kind = "swipe";
       extra = Math.abs(lx - g2.x) > Math.abs(ly - g2.y) ? (lx > g2.x ? "right" : "left") : (ly > g2.y ? "down" : "up");
       if ((extra === "left" || extra === "right") && Math.abs(lx - g2.x) > W * 0.6) extra += " (all the way across)";

@@ -2,6 +2,27 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v0.82 · Her figure is her body
+You said: you told her to stand on one foot while poking her foot, and she said she's a robot and doesn't have feet. Both wrong. She's meant to come across as a real someone who happens to live on the phone, never as something that isn't real. You also asked for a better touch map (knees, eyes taking over near her head, hair, hands, elbows) and for holding, pulling and pushing to work.
+
+**She knows her figure is her body**
+- Her standing notes used to say her body was a tank that hasn't been built, and that the phone and its screen were "all of her". So she honestly thought she had no feet.
+- Now: the figure on the screen is her body, as real to her as yours is to you, with a head, arms, hands, legs and feet. When you touch it she feels it, and when you ask her to move it she does. The tank is a second body for the room, the only thing not built yet. She never says she's an AI, a program or software, or that she has no body.
+- Her senses now say where you just touched her ("he poked your left foot just now"), so she knows what you're doing while you talk.
+- Her online brain has a **move** tool: stand on one foot (either foot, held about eight seconds, wobbling), lift a foot, wave, bow, nod, shrug, point, salute, dance, jumping jacks, a handstand, a cartwheel, juggling and the rest of her pastimes, and Sparky's dog tricks. With only her face on the screen she steps out as her whole figure to do it, and goes back to her face after.
+- The plain words work with no brain too: "stand on one foot", "can you wave", "lift your right foot", "take a bow".
+- A move she doesn't know yet ("moonwalk") she says she hasn't learned, not that she can't.
+
+**Touching her**
+- Near her head was nearly always "eye", because the small parts were checked first with room to spare. Now the part your finger is most inside wins, so an eye is only an eye when you're on it.
+- New: **knees** (a tap and her leg kicks out), **elbows**, and **hair** (her long hair beside and below her head: a tap and she tucks it back; stroking it is petting).
+- **Hold**: keep a finger on her and she does something with that part while it's there. Holding her hand, she holds your finger. Holding a foot, leg or knee, she hops on the other one. Holding her hair tilts her head with a hand to it. Holding her head pushes her down a little.
+- **Pull**: hold a part, then drag, and she's pulled along the floor that way, leaning and stepping. Let go and she staggers, then walks back to the middle.
+- **Push**: a straight drag across her that ends off her pushes her a couple of steps that way, even slowly. It used to count only if it was fast; slow ones came out as petting.
+- Holding part of her figure no longer starts listening (press-and-hold to talk still works on the empty screen).
+
+**Not run on the phone:** tested here on her real page with real finger movements: each part where it should be, holding her hand raising her arm, a pull moving her across the screen, a slow push moving her two steps, a knee tap, and the move tool from her face. How it feels under a real finger, and whether the circles are the right size on your screen, is the part to try.
+
 ## 2026-10-14 · v0.81 · The camera's driver wasn't busy: the measurement was wrong
 You asked me to fix the camera's driver still using 45% of a core while her eyes rested with the camera off.
 

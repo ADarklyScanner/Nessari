@@ -344,6 +344,7 @@
     if (st.thinking && !gest) Object.assign(goal, { ra: 30, rf: 150, head: 9 });
     if (st.listening && !st.talking && !gest) Object.assign(goal, { head: (goal.head || 0) - 7, lean: (goal.lean || 0) - 2 });
     if (gest) Object.assign(goal, gest.frames[gest.i][1]);
+    else if (held) Object.assign(goal, heldPose());
     // walked by hand (a controller's stick): she steps that way, and stays where she's left until she does something else
     if ((steer || steerZ) && !gest) { const ph = Math.floor(performance.now() / 240) % 2; Object.assign(goal, { headX: Math.sign(steer), [ph ? "lfl" : "rfl"]: 0.45, la: ph ? 28 : 2, ra: ph ? 2 : 28 }); }
     // Gravity. The phone is tipped, so her floor is a slope, and she deals with it instead of talking about it:
@@ -415,6 +416,51 @@
       dog_jump: [[0.15, { squat: 0.45, la: 50, ra: 50 }], [0.22, { hop: 1.1, la: 124, ra: 124, mouth: 0.8 }], [0.15, { squat: 0.3 }], [0.22, { hop: 0.9, la: 124, ra: 124, mouth: 0.8 }], [0.15, { squat: 0.25 }], [0.25, {}]],
       dog_good: [...rep(3, [0.17, { la: 150, ra: 150, hop: 0.45, mouth: 1 }], [0.17, { la: 120, ra: 120, mouth: 0.8 }]), ...rep(4, [0.16, { la: 44, ra: 44, hop: 0.2, mouth: 0.55, lean: 4 }], [0.16, { la: 40, ra: 40, mouth: 0.4, lean: -4 }]), [0.3, {}]]
     }); }
+  // Standing on one foot when asked: held for a while, arms out, wobbling to keep her balance (the flamingo is
+  // a pastime, over in three seconds).
+  const bal = (side, s) => ({ [side === "l" ? "lfl" : "rfl"]: 1.7, la: s > 0 ? 100 : 74, ra: s > 0 ? 74 : 100, lean: s * 3 });
+  GEST.knee_l = [[0.06, { lfl: 0.35 }], [0.1, { lfl: 1.1, ll: 0, la: 30, mouth: 0.5 }], [0.18, { lfl: 0.2 }], [0.25, {}]];   // the knee-jerk: tap, kick
+  GEST.knee_r = [[0.06, { rfl: 0.35 }], [0.1, { rfl: 1.1, rl: 0, ra: 30, mouth: 0.5 }], [0.18, { rfl: 0.2 }], [0.25, {}]];
+  for (const side of ["l", "r"]) GEST["one_foot_" + side] = [[0.4, { ...bal(side, 0), la: 88, ra: 88 }], ...rep(6, [0.6, bal(side, 1)], [0.6, bal(side, -1)]), [0.3, { hop: 0.15 }], [0.3, {}]];
+
+  // ---------- moving when asked ----------
+  // The figure on the screen is her body, and he can ask her to use it ("stand on one foot", "wave", "bow"); her
+  // online brain does it with the move tool, the plain words do it with no brain. With only her face on the screen
+  // she steps out as her figure for it and goes back to her face a little after.
+  const MOVE_WORDS = [
+    [/\bright (?:foot|leg)\b/, /\b(?:stand|balance|hop)\b/, "one_foot_r"], [/\b(?:one|left) (?:foot|leg)\b|flamingo|\bbalance\b/, /\b(?:stand|balance|hop|flamingo)\b/, "one_foot_l"],
+    [/\bright (?:foot|leg)\b/, null, "foot_r"], [/\b(?:left )?(?:foot|leg)\b/, /\b(?:lift|raise|pick up|show)\b/, "foot_l"],
+    [/\bwave\b/, null, "wave"], [/\bnod\b/, null, "nod"], [/\bshake (?:your )?head\b/, null, "shake"], [/\bshrug\b/, null, "shrug"], [/\bthink(?:ing)?\b/, null, "think"],
+    [/\bpoint(?: up)\b/, null, "point_up"], [/\bpoint\b/, null, "point"], [/thumbs? down/, null, "thumbs_down"], [/thumbs? up/, null, "thumbs_up"], [/\bcheer\b|celebrate/, null, "cheer"],
+    [/face ?palm/, null, "facepalm"], [/cover (?:your )?(?:eyes|face)/, null, "cover"], [/\bsalute\b/, null, "salute"], [/\bbow\b/, null, "bow"], [/\bdance\b/, null, "dance"],
+    [/\bjump(?:ing)? jacks?\b/, null, "jacks"], [/\bstumble|trip\b/, null, "stumble"], [/\bgiggle|laugh\b/, null, "giggle"]];
+  S.moveName = what => {
+    const low = String(what || "").toLowerCase().replace(/_/g, " ").replace(/[^a-z' ]+/g, " ").replace(/\s+/g, " ").trim(), k = kindName();
+    const ok = n => GEST[n] && (!ACTS[n]?.only || ACTS[n].only === k) && (!/^dog_/.test(n) || k === "puppy");
+    const direct = low.replace(/ /g, "_"); if (ok(direct)) return direct;
+    for (const [re, need, n] of MOVE_WORDS) if (re.test(low) && (!need || need.test(low)) && ok(n)) return n;
+    if (k === "puppy") for (const [re, n] of [[/\bsit\b/, "dog_sit"], [/\bstay\b/, "dog_stay"], [/\b(?:lie|lay|get) down\b/, "dog_down"], [/roll ?over/, "dog_roll"], [/play dead/, "dog_dead"],
+      [/\bpaw\b|shake hands/, "dog_paw"], [/high five/, "dog_five"], [/\bspeak\b|\bbark\b/, "dog_speak"], [/\bjump\b/, "dog_jump"], [/\bspin\b|chase (?:your )?tail/, "chase_tail"], [/\bbeg\b/, "beg"]]) if (re.test(low) && ok(n)) return n;
+    const a = ASKED.find(([re]) => re.test(low)); if (a && ok(a[1])) return a[1];
+    return "";
+  };
+  S.moveList = () => { const k = kindName(); return [...new Set(["stand on one foot", "lift a foot", ...Object.keys(GEST).filter(n => !/^(?:one_foot|foot_|ow_|high_|look_|shove_|dog_|land|knocked|count|startle|squash|petted|tickled|boing)/.test(n) && (!ACTS[n]?.only || ACTS[n].only === k)).map(n => n.replace(/_/g, " "))])]; };
+  let moveBack = 0;
+  S.move = async what => {
+    const name = S.moveName(what);
+    if (!name) return `FAILED: "${what}" isn't a move you've learned yet. Moves you know: ${S.moveList().join(", ")}. Do the nearest one, or say you haven't learned that one yet. (Your body is real; it's the move you don't know.)`;
+    let stepped = false;
+    if (!S.on) { S.show("stick", "to move"); stepped = true; await new Promise(r => setTimeout(r, 450)); }
+    if (!S.on) return "FAILED: your figure couldn't come out just now.";
+    if (play) endPlay(); if (gest) endGest();
+    if (ACTS[name]?.play) startPlay(ACTS[name].play); else S.gesture(name);
+    const secs = Math.round((GEST[name] || []).reduce((n, f) => n + f[0], 0) * (KINDS[kindName()].slow || 1));
+    clearTimeout(moveBack);
+    if (stepped) moveBack = setTimeout(() => { if (S.wanted() !== "stick" && S.look() === "stick") S.show(S.wanted(), "done moving"); }, (secs + 6) * 1000);
+    const LABEL = { one_foot_l: "standing on your left foot", one_foot_r: "standing on your right foot", foot_l: "lifting your left foot", foot_r: "lifting your right foot" };
+    return `Done: your body did it (${LABEL[name] || name.replace(/^dog_/, "").replace(/_/g, " ")}, about ${Math.max(1, secs)} seconds)${stepped ? "; you stepped out as your whole figure to do it" : ""}. Say it as something you did.`;
+  };
+
   S.gesture = name => {
     if (!S.on) return;
     const frames = GEST[name]; if (!frames) return;
@@ -568,7 +614,7 @@
       else if (AV) { limb(from, j, u * 0.44); limb(j, e, u * 0.38); joint(from, u * 0.4); joint(j, u * 0.27); }
       else line(from, j, e);
       if (kn === "robot") { ctx.beginPath(); ctx.rect(j.x - u * 0.11, j.y - u * 0.11, u * 0.22, u * 0.22); blank(); }   // (an elbow joint)
-      mark(hers(side) + "arm", mid(from, j), u * 0.55); mark(hers(side) + "arm", j, u * 0.55); mark(hers(side) + "arm", mid(j, e), u * 0.5);
+      mark(hers(side) + "arm", mid(from, j), u * 0.55); mark(hers(side) + "elbow", j, u * 0.42); mark(hers(side) + "arm", mid(j, e), u * 0.5);
       e.dx = Math.sin(a2); e.dy = Math.cos(a2); return e;                                  // (which way the forearm points, for what's in the hand)
     };
     const blank = () => { ctx.fillStyle = "#000"; ctx.fill(); ctx.stroke(); ctx.fillStyle = INK; };   // an outline nothing shows through
@@ -601,7 +647,7 @@
       const out = (px * ft.side - py * 0.3) >= (-px * ft.side + py * 0.3) ? 1 : -1;       // knees go outward (and up, when sitting)
       const knee = { x: (h.x + ax) / 2 + px * bend * out, y: (h.y + ay) / 2 + py * bend * out };
       ank.push({ x: ax, y: ay }); tops.push(h);
-      mark(hers(ft.side) + "leg", mid(h, knee), u * 0.6); mark(hers(ft.side) + "leg", knee, u * 0.6); mark(hers(ft.side) + "leg", mid(knee, { x: ax, y: ay }), u * 0.55);
+      mark(hers(ft.side) + "leg", mid(h, knee), u * 0.6); mark(hers(ft.side) + "knee", knee, u * 0.45); mark(hers(ft.side) + "leg", mid(knee, { x: ax, y: ay }), u * 0.55);
       mark(hers(ft.side) + "foot", { x: ax + ft.side * u * 0.3, y: ay - u * 0.2 }, u * 0.75);
       const air = (ft.side < 0 ? cur.lfl : cur.rfl) > 0.12 || cur.hop > 0.3;   // off the floor: toes hang (not on a skateboard)
       if (DOG) {                                           // plated hind legs, a ring of light at the knee, a black paw with pale toes
@@ -722,6 +768,7 @@
       ctx.arc(head.x, head.y, hr * 1.2, -Math.PI / 2 - 1.25 + tl, -Math.PI / 2 + 1.25 + tl);
       const c1 = hx(1.75, hr * 1.5); ctx.quadraticCurveTo(c1.x, c1.y, s1.x, s1.y);
       ctx.stroke();
+      for (const sd of [-1, 1]) { mark("hair", hx(sd * 1.5, hr * 1.48), hr * 0.34); mark("hair", hx(sd * 1.95, hr * 1.65), hr * 0.45); mark("hair", hx(sd * 2.35, hr * 1.95), hr * 0.4); }
     }
     // head (from here on, drawn around its own middle and turned with its tilt)
     if (DOG) {
@@ -1017,21 +1064,67 @@
   // ---------- being touched ----------
   // What a finger is on. Small things first (an eye, the nose, a hand), then limbs, then the head and the trunk.
   // Nothing under the finger: null, and the touch isn't for her.
-  const TIERS = [["left eye", "right eye", "nose", "aerial", "mouth"], ["left hand", "right hand", "left foot", "right foot", "tail", "left ear", "right ear"],
-    ["left shoulder", "right shoulder"], ["left arm", "right arm", "left leg", "right leg"], ["top of your head"], ["head"], ["chest", "belly"]];
+  // It used to take the small things first, whatever else the finger was on, so anywhere near her head counted as
+  // an eye. Now each part scores how far inside its own circle the finger is (0 at its middle, 1 at its edge), small
+  // parts a little favoured, and the best score wins: an eye only when the finger is on the eye.
+  const SMALL = new Set(["left eye", "right eye", "nose", "aerial", "mouth"]),
+    MID = new Set(["left hand", "right hand", "left foot", "right foot", "left knee", "right knee", "left elbow", "right elbow", "tail", "left ear", "right ear", "hair", "left shoulder", "right shoulder"]);
   S.zoneAt = (x, y) => {
     const P = S.parts; if (!S.on || !P || !P.length) return null;
-    for (let i = 0; i < TIERS.length; i++) {               // (within a kind, whichever is nearest: a stick figure's shoulders are a finger's width apart)
-      let best = null, by = Infinity; const slop = i === 0 ? 2 : i === 1 ? 5 : 9;
-      for (const p of P) if (TIERS[i].includes(p.n)) { const d = Math.hypot(x - p.x, y - p.y); if (d <= p.r + slop && d - p.r < by) { by = d - p.r; best = p.n; } }
-      if (best) return best;
+    let best = null, bs = Infinity;
+    for (const p of P) {
+      const small = SMALL.has(p.n), mid = MID.has(p.n), d = Math.hypot(x - p.x, y - p.y);
+      if (d > p.r + (small ? 0 : mid ? 4 : 9)) continue;   // (a finger's slack on the big parts; none on an eye)
+      const s = d / p.r * (small ? 0.42 : mid ? 0.72 : 1);
+      if (s < bs) { bs = s; best = p.n; }
     }
-    return null;
+    return best;
   };
   // What her body does. A poke in the eye: a hand goes to it and she leans away. A hand tapped: a high five. A foot:
   // she lifts it. A shoulder: she looks round. Petted: she leans into it. Tickled: she squirms. Pushed: she staggers
   // that way and catches herself. Each personality does the in-between ones its own way.
   const SOFT = { woman: "giggle", oldman: "grumble", puppy: "pant", robot: "nod" };
+  // ---------- held and pulled ----------
+  // A finger held on her: she does something with that part for as long as it stays (her hand holds the finger, a
+  // held foot leaves her hopping on the other, a held head pushes her down a little, held hair tilts her head). Move
+  // the finger while holding and she's pulled along the floor that way, leaning and stepping; let go and she's left
+  // there, catching her balance, and walks back to the middle in her own time.
+  let held = null;
+  S.hold = zone => {
+    if (!S.on || !zone || fl.from !== fl.to) return;
+    if (gest && gest.idle) endGest(); if (play) endPlay();
+    held = { zone, part: zone.replace(/^(?:left|right) /, ""), scr: /^right /.test(zone) ? "l" : /^left /.test(zone) ? "r" : "", x0: offset, pulled: 0, at: performance.now() };
+    steer = 0; slid = false; wake(800);
+  };
+  S.pull = dxPx => {
+    if (!held) return;
+    const f0 = frameOf(fl.to), lim = Math.max(0, f0.LW / (2 * f0.u) - 1.8) / scaleAt(depth);
+    const to = clamp(held.x0 + dxPx / (f0.u * scaleAt(depth)), -lim, lim);
+    held.pulled = Math.abs(to - offset) > 0.01 ? Math.sign(to - offset) : held.pulled;
+    offset = to; activeUntil = Math.max(activeUntil, performance.now() + 400); wake(400);
+  };
+  S.release = () => {
+    if (!held) return;
+    const was = held; held = null; slid = true;           // (left where she was pulled to; she walks back when she's ready)
+    if (was.pulled) { S.gesture(was.pulled > 0 ? "shove_r" : "shove_l"); if (gest) { gest.idle = true; gest.stay = true; } }
+    wake(700);
+  };
+  S.held = () => held && { ...held };
+  function heldPose() {
+    const h = held, s = h.scr || "l", A = s === "l" ? "la" : "ra", F = s === "l" ? "lf" : "rf", FL = s === "l" ? "lfl" : "rfl", O = s === "l" ? "ra" : "la";
+    const ph = Math.floor(performance.now() / 200) % 2, pulled = h.pulled && performance.now() - h.at > 150;
+    const steps = pulled ? { [ph ? "lfl" : "rfl"]: 0.5, lean: h.pulled * 7, headX: h.pulled } : {};
+    switch (h.part) {
+      case "hand": case "arm": case "elbow": return { [A]: 118, [F]: 6, head: -4, mouth: 0.3, ...steps };              // holding his finger
+      case "foot": case "leg": case "knee": return { [FL]: 1.3, [O]: 100 + (ph ? 12 : -12), [A]: 60, mouth: 0.6, lean: pulled ? -h.pulled * 9 : (ph ? 3 : -3) };   // hopping on the other foot
+      case "hair": return { head: s === "l" ? -12 : 12, [A]: 150, [F]: 70, mouth: 0.7, ...steps };                  // ow: a hand to her head
+      case "head": case "top of your head": return { squat: 0.25, eyes: 0.6, head: 6, mouth: 0.2, ...steps };     // pushed down a little
+      case "eye": return { la: 150, lf: 140, ra: 150, rf: 140, head: 8 };
+      case "belly": case "chest": return { lean: ph ? 4 : -4, mouth: 0.8, la: 50, ra: 50, ...steps };             // squirming
+      case "tail": return { head: 12, headX: s === "l" ? -1 : 1, mouth: 0.5, ...steps };
+      default: return { mouth: 0.4, ...steps };
+    }
+  }
   S.touched = (kind, zone, extra = "") => {
     if (!S.on || !zone || fl.from !== fl.to) return;
     const scr = /^right /.test(zone) ? "l" : /^left /.test(zone) ? "r" : "", k = kindName(), part = zone.replace(/^(?:left|right) /, "");
@@ -1046,6 +1139,9 @@
     else if (part === "nose" || part === "mouth") g = k === "puppy" ? "giggle" : "shake";
     else if (part === "aerial") g = "boing";
     else if (part === "hand") g = "high_" + scr;
+    else if (part === "knee") g = "knee_" + scr;                       // the knee-jerk
+    else if (part === "elbow") g = scr === "l" ? "look_left" : "look_right";
+    else if (part === "hair") g = GEST.tuck && k === "woman" ? "tuck" : "nod";
     else if (part === "foot" || part === "leg") g = "foot_" + scr;
     else if (part === "shoulder" || part === "arm" || part === "ear") g = scr === "l" ? "look_left" : "look_right";
     else if (part === "tail") g = "chase_tail";
@@ -1054,6 +1150,10 @@
     else g = "startle";
     if (!GEST[g]) g = "startle";
     S.gesture(g); if (gest) gest.idle = true;
+    if ((kind === "swipe" && (extra.startsWith("left") || extra.startsWith("right"))) || kind === "slap") {
+      const f0 = frameOf(fl.to), lim = Math.max(0, f0.LW / (2 * f0.u) - 1.8) / scaleAt(depth), dir = g === "shove_l" ? -1 : 1;
+      offset = clamp(offset + dir * 1.6, -lim, lim); slid = true; if (gest) gest.stay = true;
+    }
     return g;
   };
   // ---------- the puppy's ball ----------
@@ -1328,7 +1428,7 @@
       if (!atWall) activeUntil = Math.max(activeUntil, t + 300);
       lastBusy = t;
     }
-    else if (gest && offset) offset = Math.abs(offset) < 0.05 ? 0 : offset * 0.7;     // (her own pastimes happen in the middle, where their props are)
+    else if (gest && offset && !gest.stay && !held) offset = Math.abs(offset) < 0.05 ? 0 : offset * 0.7;     // (her own pastimes happen in the middle, where their props are)
     else if (offset && slid && !steer && !falling) { offset = Math.abs(offset) < 0.14 ? 0 : offset - Math.sign(offset) * 0.14; if (!offset) slid = false; activeUntil = Math.max(activeUntil, t + 300); lastBusy = t; }   // level again: back to the middle, a step at a time
     if (gest && depth > 0 && !play) { depth = depth < 0.05 ? 0 : depth * 0.75; parked = false; }   // (and at the front)
     if (!depth) parked = false;
@@ -1494,8 +1594,13 @@
       return out || ["Woof!", "Arf!", "Ruff!"][Math.floor(Math.random() * 3)];
     });
     Quick.after.push(async (text, low) => {
-    if (!S.on) return null;
     const said = ["Watch.", "Fine.", "Here goes.", "Like this?"][Math.floor(Math.random() * 4)];
+    // "stand on one foot", "can you wave", "lift your right foot", "take a bow": her body, no brain needed
+    const plain = low.replace(/^(?:(?:can|could|will|would) you |please |now |ok(?:ay)?,? |hey,? |nessari,? |go ahead and )+/, "").replace(/(?:,? (?:please|for me|now|again))+$/, "").trim();
+    if (/^(?:stand|balance|hop|lift|raise|wave|nod|shake your head|shrug|point|give (?:me )?a thumbs|thumbs|do (?:a |the )?(?:dance|salute|bow|facepalm|jumping jacks)|salute|take a bow|bow|dance|cheer|facepalm|cover your|jumping jacks)\b/.test(plain) && plain.split(" ").length <= 7) {
+      const n = S.moveName(plain); if (n) { await S.move(plain); return said; }
+    }
+    if (!S.on) return null;
     if (/^(?:do something|show me something|entertain me|do a trick|what can you do with your body|amuse me)$/.test(low)) { S.idle(); return said; }
     const m = low.match(/^(?:do (?:a |an |some |the |your )?|go |have a |give me a |show me (?:a |your )?|take a |play with (?:a |the |your )?|blow a |draw (?:me )?a |throw a |ride (?:a |your )?|pet (?:a |the |your )?|get (?:a |your )?|can you )?(cartwheel|twirl|spin|stretch|nap|sit down|sit|take a seat|jumping jacks?|jump rope|skip rope|pace|walk around|go for a walk|yawn|dance|little dance|stand on one (?:leg|foot)|flamingo|juggle|juggling|dribble|bounce (?:a|the) ball|balloon|hula(?: hoop)?|read(?: a book)?|kick (?:a|the) ball|kickball|bubble(?: ?gum)?|heart|yo-?yo|handstand|skateboard|skate|umbrella|coffee|cat|kitty|paper (?:air)?plane|hum|whistle|the robot|robot dance|chase your tail|shake your cane|shake your fist|recharge|scan the room|beg)(?: for me| around| trick)?$/);
     if (!m) return null;
