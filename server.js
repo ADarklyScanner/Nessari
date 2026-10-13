@@ -16,9 +16,11 @@ import * as host from "./brainhost.js";
 import * as ears from "./hearhost.js";
 import * as darkly from "./darkly.js";
 import * as lookups from "./lookups.js";
+import * as library from "./library.js";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.ROBOT_DATA || path.join(ROOT, "data");
+library.setup(ROOT, DATA);
 const PUBLIC = path.join(ROOT, "public");
 const LOG_FILE = path.join(DATA, "logs", "robot-log.jsonl");
 
@@ -1209,6 +1211,11 @@ const server = http.createServer(async (req, res) => {
       if (!j?.extract) return send(res, 404, { error: `I couldn't find anything about "${q}".` });
       return send(res, 200, { title: j.title, kind: j.type, text: j.extract, source: "Wikipedia" });
     }
+
+    // ---- her library (library.js): public-domain books on the phone, searched and read with no network and no brain ----
+    if (p === "/api/library") return send(res, 200, { books: library.list() });
+    if (p === "/api/library/search") return send(res, 200, library.search(url.searchParams.get("q"), { book: url.searchParams.get("book") || "", n: Math.min(10, Number(url.searchParams.get("n")) || 5) }));
+    if (p === "/api/library/read") return send(res, 200, library.read(url.searchParams.get("book"), url.searchParams.get("at"), url.searchParams.get("n")));
 
     // ---- look-ups from public services (lookups.js): a definition, a price, a score, a recipe... ----
     if (p === "/api/find") {

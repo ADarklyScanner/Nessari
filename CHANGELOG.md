@@ -2,6 +2,27 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-13 · v0.78 · Nessari has a library and a study notebook
+You asked for the two things she said she needed: the primary texts, and a notebook she can write to and quiz herself from, so what she learns sticks past a restart.
+
+**Her library**
+- 19 public-domain books, on the phone: the Goetia, Abramelin, the Key of Solomon, the Ars Notoria, Dee's True & Faithful Relation and his diary, Agrippa's first book and the Fourth Book (with the Heptameron and the Arbatel), Scot's Discoverie (with the Pseudomonarchia), Waite's Book of Black Magic and of Pacts (Grimorium Verum, Grand Grimoire, Red Dragon), the Testament of Solomon, Enoch, the Kabbalah Unveiled, the Sepher Yetzirah, de Plancy's Dictionnaire infernal in French, Montgomery's incantation bowls, Paradise Lost, Blake's Marriage of Heaven and Hell and Byron's Cain.
+- She searches them before answering what a text says, and names the book. No internet needed for the books themselves.
+- Not there: the Picatrix and the Greek Magical Papyri. Their only English translations are still under copyright, so she has them from memory, not on the page.
+- Most are scans read by a machine, so there are misread letters here and there. The 1655 and 1659 books keep their old spelling.
+
+**Her study notebook**
+- "Study the Goetia": she reads on from where she left off and writes notes on every passage, in the background, and says when she's done. 5 passages unless you say more, 20 at most. "Stop studying" stops her.
+- Each note has a question. "Quiz yourself": she answers the ones that are due, checks herself and marks them. Right ones come back later and later, wrong ones tomorrow.
+- Each personality has its own notebook. Hers is `data/study/nessari.json`.
+- She knows what's in it: how many notes, on what, and how far she's read each book are in her standing notes.
+
+**What it costs:** studying uses her online brain, about a cent a passage with Claude. A whole book like the Goetia is about 60 passages.
+
+**Not run on the phone:** tested here on her real server and page in a browser, with a stand-in for Claude writing the notes: search, reading on, notes, a three-passage session, the notebook surviving a reload, the quiz, and that she won't start studying on her own. How good the notes are depends on the real Claude.
+
+**After `robot-update`:** say "study the Goetia" and let her go. `robot-doctor` shows the books and notes.
+
 ## 2026-10-13 · v0.77 · Nessari is a master of demonology and Luciferianism
 You asked for this on Nessari alone, not the others.
 

@@ -128,6 +128,24 @@ Say **"watch the room"** when you leave and **"I'm back"** when you return. In b
 - Her voice comes from Settings › Personality. The offline brain is kept to the number of sentences "how much she talks" allows.
 - `robot-doctor` ends with the last things said, which brain answered and how long it took.
 
+## Her library and study notebook
+She has a library of 19 public-domain books on the phone: the grimoires and the old texts behind them (the Goetia,
+Abramelin, the Key of Solomon, the Ars Notoria, Dee's spirit actions, Agrippa, the Heptameron, Scot's Pseudomonarchia,
+Waite's Grimorium Verum and Grand Grimoire, the Testament of Solomon, Enoch, the Kabbalah Unveiled, the Sepher
+Yetzirah, de Plancy's Dictionnaire infernal, Montgomery's incantation bowls, Milton, Blake and Byron's Cain). The list
+and editions are in `library/README.md`.
+- She searches them before answering what a text actually says, and says which book it came from.
+- **"Study the Goetia"** (or "study ten pages of Abramelin"): she reads on from where she left off, a passage at a
+  time, and writes notes on each in her **study notebook** (`data/study/<personality>.json`), in the background. She
+  says when she's done. At most 20 passages a go; "stop studying" stops her.
+- **"Quiz yourself"**: she answers the notebook's questions that are due, checks them and marks them. Right answers
+  come back later and later (1, 3, 7, 16, 35 days), wrong ones tomorrow.
+- "What have you learned about Paimon", "read me the Goetia on Paimon", "what does the Testament of Solomon say about
+  Asmodeus" all work.
+- Your own books: put a `.txt` or `.md` in the phone's `Download/Nessari library` folder.
+- Needs an online brain (Claude or Gemini); a study session costs about a cent a passage with Claude.
+  `robot-doctor` shows how many books and notes she has.
+
 ## Darkly Agent
 Settings › Phone › Darkly Agent links her to your Darkly Agent (its address and passcode stay in `~/.robot-darkly` on the phone). Then:
 - **In Darkly's chat** you can ask for things on the robot: "what's on the robot's shopping list", "have the robot remind me at six to call Mom", "tell her to say dinner's ready". The agent can only ask for the named actions listed in `darkly.js`. It can't open apps or tap the screen.

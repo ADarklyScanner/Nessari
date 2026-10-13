@@ -1248,6 +1248,7 @@ const TOOLS = [
   ...(window.Tricks?.tools || []),
   ...(window.Mind?.tools || []),
   ...(window.Extras?.tools || []),
+  ...(window.Study?.tools || []),
   { name: "use_phone", description: "Operate the phone you live on to do a multi-step task he asks for: open apps, read the screen, tap, scroll, type (e.g. 'open YouTube and search for cat videos', 'check if I have new emails'). It runs on its own and comes back to your face when done, with a summary. Closing everything in the background ('close all background apps'), switching the bloat apps back off ('turn the bloat back off') and wifi, bluetooth, mobile data, airplane mode, location, dark mode, do not disturb, battery saver and auto rotate ('turn off bluetooth') are done at once with no tapping: put them in the goal in those plain words, and don't add steps like 'open settings'. Tell him what the result says and nothing else: never guess at a cause it doesn't state. Only when he asks. Anything that spends money, sends messages, posts or deletes needs to be in his request.",
     input_schema: { type: "object", properties: { goal: { type: "string" } }, required: ["goal"] } },
   { name: "open_app", description: "Just open an app on the phone (instant). He'll see it instead of your face until he comes back.", input_schema: { type: "object", properties: { app: { type: "string" } }, required: ["app"] } },
@@ -1311,7 +1312,7 @@ let turnTools = [], turnSaid = "";
 async function runTool(name, input) {
   turnTools.push(name);
   // her "thinking" look matches what she's doing: looking at something, or digging through memory
-  const style = /^(see_|what_color|take_photo|look|scan_code|read_phone_screen)/.test(name) ? "visual" : /^(recall|recent_events|read_|list_notes)/.test(name) ? "memory" : null;
+  const style = /^(see_|what_color|take_photo|look|scan_code|read_phone_screen)/.test(name) ? "visual" : /^(recall|recent_events|read_|list_notes|library_|study_)/.test(name) ? "memory" : null;
   if (style) window.Face?.thinkStyle(style);
   const out = await runToolInner(name, input).finally(() => { if (style) window.Face?.thinkStyle("online"); });
   try { window.Mind?.onAction(name, input, Array.isArray(out) ? "(photo)" : out); } catch {}
@@ -1321,6 +1322,7 @@ async function runToolInner(name, input) {
   try {
     if (window.Mind?.handles(name)) return await Mind.run(name, input);
     if (window.Extras?.handles(name)) return await Extras.run(name, input);
+    if (window.Study?.handles(name)) return await Study.run(name, input);
     if (name === "ask_darkly") return window.Agent?.tool ? await Agent.tool(input.message, { auto: autoTurn, used: turnTools.slice(0, -1), said: turnSaid }) : "FAILED: Darkly Agent isn't set up on this phone.";
     if (["use_phone", "open_app", "phone_key", "read_phone_screen"].includes(name)) {
       if (autoTurn) return "FAILED: you only operate the phone when he asks you to.";
@@ -1495,7 +1497,8 @@ You work for him. He built you to be useful to him, and he doesn't chat: he says
   }
   // In two parts for Claude (parts = true): what hardly ever changes, then what changes now and then, each cached on its own.
   const head = `${who}\n\n${job}\n${voice ? "\n" + voice + "\n" : ""}\n## Rules\n${rules}${agentLine ? "\n" + agentLine : ""}\n${tail}`;
-  const rest = `## Your body right now\n${bodyNow}${recent ? "\n\n## The last few times you two talked\n" + recent : ""}\n\n## What you know and remember\n${mem}`;
+  const study = !offline && window.Study ? Study.context() : "";        // (the offline brain has no tools for her books)
+  const rest = `## Your body right now\n${bodyNow}${recent ? "\n\n## The last few times you two talked\n" + recent : ""}${study ? "\n\n" + study : ""}\n\n## What you know and remember\n${mem}`;
   return parts ? { head, rest } : `${head}\n\n${rest}`;
 }
 // The offline brain's copy of her notes is frozen between full re-reads (an "epoch"): a changed note means it reads

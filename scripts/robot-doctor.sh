@@ -185,6 +185,10 @@ command -v tesseract >/dev/null && ok "Offline text reader installed (she can re
   || warn "Offline text reader not installed" "pkg install tesseract"
 [ -s "$DIR/public/vendor/mediapipe-text/universal_sentence_encoder.tflite" ] && ok "Memory-by-meaning model installed" \
   || warn "Memory-by-meaning model not downloaded (she still finds memories by their words)" "With internet on: robot-vision-download"
+NBOOKS=$(ls "$DIR/library/"*.txt "$DIR/data/library/"*.txt "$DIR/data/library/"*.md "$HOME/storage/shared/Download/Nessari library/"*.txt "$HOME/storage/shared/Download/Nessari library/"*.md 2>/dev/null | wc -l)
+NNOTES=$(cat "$DIR/data/study/"*.json 2>/dev/null | grep -o '"note":' | wc -l)
+[ "$NBOOKS" -gt 0 ] && ok "Her library: $NBOOKS books; her study notebooks: $NNOTES notes" \
+  || warn "Her library is empty" "Run robot-update: the books come with her code"
 # Connected the way she does it herself (adb-find.js): what's already up, her fixed port, then Wireless debugging found by looking.
 PCTL=$(node "$DIR/adb-find.js" 2>/dev/null); PCTL_RC=$?
 if [ -n "$PCTL" ]; then
