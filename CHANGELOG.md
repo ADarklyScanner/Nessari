@@ -2,6 +2,21 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v0.80 · She knows her name the way you say it
+You said she doesn't understand her name the way you pronounce it, and that the keyboard's speech-to-text writes it as "nasari", and sometimes "dasarni".
+
+**What changed**
+- She already allowed one letter off from "Nessari", so "nasari" got through. "Dasarni" starts with a different letter, so it never did. Both are now on her list of how her name sounds, so she answers to them as of this update.
+- **"Learn how I say your name"** (or "you don't understand your name"): she asks you to say just her name, three times, listening each time without needing her name. Whatever the recognizer writes that she didn't already take for her name goes on the list. "How do I say your name" reads the list; "forget how I say your name" clears it.
+- If you're on purple, tap first (green) or type it, since that sentence doesn't have her name in it yet.
+- The list is in Settings > Personality > "What her name sounds like", where you can type spellings in yourself, commas between.
+- What's learned is matched loosely: the words run together and a letter or two of slack, because the recognizer writes it a bit differently every time. I checked it against ordinary words so it doesn't fire on "disarray" or "dinner"; "Dasani" (the water) would count.
+- Each personality has its own list. Gus doesn't answer to your way of saying Nessari.
+
+**Not run on the phone:** tested here on her real page with typed-in recognizer results.
+
+**After `robot-update`:** say "Nessari" (purple) a few times. If she still misses it, tap her and say "learn how I say your name".
+
 ## 2026-10-14 · v0.79 · Tap-to-talk and the keyboard's voice typing
 You said tapping to talk never works: she doesn't hear you, green or purple, and even the keyboard's own voice typing picks nothing up. She still hears noises.
 

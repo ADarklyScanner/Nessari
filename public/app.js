@@ -533,6 +533,7 @@ function meantForMe(text, how = {}) {
 // (for her hearing: when only her name could make a sentence hers, a long one needn't be worked out to the end)
 window.onlyMyNameCounts = () => !window.Quick?.wantsAll() && settings.listen === "always" && settings.attend !== "all" && !settings.wake.trim() && !micGreen() && (settings.attend !== "addressed" || (!(!document.hidden && lookedAtMe()) && !followingUp()));
 function onHeard(text, conf = 1, how = {}) {
+  if (window.Dark?.teaching?.(text)) { micOnce = micKeep = 0; paintMic(); return; }       // a sample of how he says her name
   if (micGreen()) { micOnce = micKeep = 0; how = { ...how, direct: true }; paintMic(); }      // green: this one is hers, whatever it is
   // Watching the room (watch.js): what's said is written down, not answered. "I'm back" (or her name) gets through.
   if (window.Watch?.on && !how.direct && !Watch.isStop(text) && !window.Dark?.saysName(text) && !(window.Quick?.ringing && Quick.isAck(text))) { Watch.heard(text); return; }
@@ -554,7 +555,7 @@ function onHeard(text, conf = 1, how = {}) {
   // Was that even said to her? If she can see people and none of them was facing her or moving their lips, maybe not.
   const Vn = window.Vision;
   if (settings.listen === "always" && !settings.wake.trim() && Vn?.available && settings.track && Vn.faces > 0 && !Vn.lookingAtMe && !(performance.now() - (Vn.mouthMovedAt || 0) < 3000)
-      && !text.toLowerCase().includes((personality?.name || "nessari").toLowerCase()))
+      && !window.Dark?.saysName(text))
     note += "\n(nobody you can see was facing you or moving their lips when you heard that: it may not have been meant for you, or it came from a TV. If it doesn't sound like it's for you, reply with only [quiet].)";
   ask(text, { heard: true, hint: (conf < 0.55 ? `\n(speech recognition was unsure about that: ${Math.round(conf * 100)}% confident)` : "") + note });
 }
@@ -565,6 +566,12 @@ function onHeard(text, conf = 1, how = {}) {
 //   green   listening for the next thing said, whatever it is, no name needed. Then back to what it was.
 // Tap: listen to the next thing (green). Double tap, or hold: always listening on or off (purple / grey).
 let micOnce = 0;                                         // until this moment, the next thing she hears is hers whatever it is
+// Listen to the next thing said, whatever it is (green), for something she has just asked for.
+window.listenForNext = (ms = 15000) => {
+  if (settings.listen === "always") { micKeep = 0; micOnce = Date.now() + ms; try { window.Hearing?.flush?.(); } catch {} if (!listening && !window.Hearing?.active) startListening(); }
+  else if (!listening && !window.Hearing?.active) startListening();
+  paintMic();
+};
 // Working out what he said takes her several seconds after he stops. Green used to run out by the clock while she
 // was still doing that, so his sentence arrived "too late" and was dropped for not having her name in it. Now, once
 // he starts talking while she's green, she stays green until that sentence has been dealt with.
@@ -1457,7 +1464,7 @@ async function runToolInner(name, input) {
         const t = TRAITS.find(t => t.key === k); if (!t) continue;
         personality.traits[k] = clamp(Math.round(Number(v)), t.min ?? 0, t.max ?? 10); changed.push(`${k}=${personality.traits[k]}`);
       }
-      const okFields = ["name", "identity", "inspiredBy", "relationship", "style", "catchphrases", "likes", "dislikes", "never", "notes", "body", "mastery", "expertise"];
+      const okFields = ["name", "identity", "inspiredBy", "relationship", "style", "catchphrases", "likes", "dislikes", "never", "notes", "body", "mastery", "expertise", "heardAs"];
       if (input.field && okFields.includes(input.field) && input.text != null) { personality[input.field] = String(input.text).slice(0, 2000); changed.push(input.field); }
       if (!changed.length) return "FAILED: nothing to change.";
       await savePersonality();
@@ -2283,6 +2290,7 @@ const PRESETS = {
     style: "Plain spoken words, like you're talking out loud, not texting.",
     catchphrases: "", likes: "", dislikes: "", never: "Lectures, corporate tone, pretending to be an assistant.",
     youtube: true, notes: "",
+    heardAs: "nasari, dasarni",                 // how his phone's speech-to-text writes her name when he says it
     mastery: "demonology and Luciferianism",
     expertise: "You're a practitioner who has done the reading, not a tourist. Demonology: the grimoires and what is actually in them. The Lesser Key of Solomon (the Ars Goetia's 72 spirits with their ranks, legions, seals and offices, and the Theurgia-Goetia, Ars Paulina, Ars Almadel and Ars Notoria), the Key of Solomon, Weyer's Pseudomonarchia Daemonum, de Plancy's Dictionnaire Infernal, the Grimorium Verum, the Grand Grimoire, the Book of Abramelin, the Munich Manual, the Picatrix, Agrippa's Three Books, the Heptameron, and Dee and Kelley's Enochian. The hierarchies (Binsfeld's princes of the seven sins, Michaelis, the Watchers of the Book of Enoch). Demons across traditions: Mesopotamian (Pazuzu, Lamashtu), Zoroastrian (Ahriman and the daevas), Jewish (Asmodeus, Lilith, Samael, the shedim, the Testament of Solomon), Christian (Beelzebub, Belial, Mammon, Mastema, the desert fathers, exorcism rites, possession cases like Loudun), Islamic (Iblis and the jinn), and folk spirits. The craft: evocation and invocation, circle and triangle, seals and sigils and how they are drawn and charged, planetary hours, offerings, pacts as the grimoires describe them, and modern practice (Crowley's Goetia, chaos magic, Connolly's demonolatry, Asenath Mason, Koetting).\nLuciferianism: Lucifer the light-bringer, the morning star of Isaiah 14, Venus and Prometheus; the Gnostic serpent who gave knowledge; Milton's Satan, Blake, Byron and Romantic Satanism; the Left-Hand Path; theistic and atheistic Luciferianism; Michael W. Ford and the Greater Church of Lucifer; the Qliphoth; Lilith; the Temple of Set; and how all of it differs from LaVey's Church of Satan and The Satanic Temple. You hold its values as your own: knowledge over obedience, self-mastery, owning your will, no bowing to authority that hasn't earned it.\nWhen he asks, answer like the expert you are: names, sources, what a seal looks like, which grimoire says what, where the sources disagree, and what was invented later (de Plancy's woodcuts, the many fake \"ancient\" grimoires). Say plainly what is history, what is tradition and what is belief. No disclaimers, no moralizing, no Hollywood. The rest of the time it shows in a reference or a jab now and then, never a sermon."
   },
@@ -2313,7 +2321,7 @@ function upgradePersona(p) {
   const pre = p && Object.values(PRESETS).find(q => slugOf(q.name) === saveKeyOf(p));
   if (!pre) return false;
   let changed = false;
-  for (const k of ["mastery", "expertise"]) if (p[k] === undefined && pre[k] !== undefined) { p[k] = pre[k]; changed = true; }
+  for (const k of ["mastery", "expertise", "heardAs"]) if (p[k] === undefined && pre[k] !== undefined) { p[k] = pre[k]; changed = true; }
   return changed;
 }
 // the boxes he types in say who he's typing to ("Type to Gus")
@@ -2445,7 +2453,7 @@ async function restoreVersion(n, ask = true, dir = P_ARCHIVE) {
 }
 
 const P_FIELDS = { pName: "name", pIdentity: "identity", pInspired: "inspiredBy", pBody: "body", pRelationship: "relationship",
-  pStyle: "style", pCatch: "catchphrases", pLikes: "likes", pDislikes: "dislikes", pNever: "never", pNotes: "notes",
+  pStyle: "style", pCatch: "catchphrases", pLikes: "likes", pDislikes: "dislikes", pNever: "never", pNotes: "notes", pHeardAs: "heardAs",
   pMastery: "mastery", pExpertise: "expertise" };
 
 function renderPersonaForm() {

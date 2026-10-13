@@ -82,8 +82,21 @@
   };
   // spelled the way it sounds: z as s, y as i, doubled letters once ("Nazari", "Nessary" and "Nessari" all become close)
   const sound = w => w.replace(/z/g, "s").replace(/y/g, "i").replace(/ph/g, "f").replace(/ck/g, "k").replace(/(.)\1+/g, "$1");
+  // How he says her name, as the recognizer writes it (learned with "learn how I say your name", or typed in
+  // Settings > Personality > What her name sounds like): one personality's list, comma separated.
+  const heardAs = () => String((typeof personality !== "undefined" && personality?.heardAs) || "").split(",").map(s => s.trim()).filter(Boolean);
+  D.heardAs = heardAs;
   D.saysName = text => {
     const words = String(text || "").toLowerCase().replace(/[^a-z' ]+/g, " ").split(/\s+/).filter(Boolean).map(sound);
+    // learned ones, spaces out ("nestor e" -> "nestore"): the recognizer splits his way of saying it differently
+    // each time, so they're matched against one, two or three words run together, a letter or two of slack
+    for (const f of heardAs().map(h => sound(h.toLowerCase().replace(/[^a-z]+/g, ""))).filter(f => f.length >= 3)) {
+      const slack = f.length >= 8 ? 2 : f.length >= 5 ? 1 : 0;      // (2 at 7 letters let "disarray" through for "dasarni")
+      for (let i = 0; i < words.length; i++) for (let k = 1; k <= 3 && i + k <= words.length; k++) {
+        const w = sound(words.slice(i, i + k).join(""));
+        if (w[0] === f[0] && Math.abs(w.length - f.length) <= slack && lev(w, f) <= slack) return true;
+      }
+    }
     const names = [herName(), "robot", (S().wake || "").trim()].filter(Boolean).map(n => n.toLowerCase().replace(/[^a-z ]+/g, "")).map(n => n.includes(" ") ? n : sound(n));
     for (const n of names) {
       if (n.includes(" ")) { if (words.join(" ").includes(n.split(" ").map(sound).join(" "))) return true; continue; }
@@ -94,6 +107,53 @@
     }
     return false;
   };
+  // ---- learning how he says her name ----
+  // "Learn how I say your name": she asks for it three times, listening each time for the next thing said (no name
+  // needed, it's what's being learned), and keeps what the recognizer wrote for any that it didn't already take
+  // for her name. "Forget how I say your name" clears the list; "how do I say your name" reads it.
+  let teach = null;
+  const nameWords = t => String(t || "").toLowerCase().replace(/[^a-z' ]+/g, " ").replace(/'/g, "").split(/\s+/).filter(Boolean);
+  async function askAgain(line) {
+    await speak(line);
+    for (let i = 0; i < 50 && talking; i++) await new Promise(r => setTimeout(r, 300));     // (not while she's still saying it)
+    if (teach) window.listenForNext?.(15000);
+  }
+  D.teaching = text => {                                   // onHeard asks first: true when this was a sample, not a request
+    if (!teach) return false;
+    if (Date.now() > teach.until) { teach = null; return false; }
+    const w = nameWords(text);
+    if (/^(stop|cancel|never ?mind|forget it)$/.test(w.join(" "))) { teach = null; speak("Okay, never mind."); return true; }
+    if (!w.length || w.length > 3) { askAgain("Just my name, nothing else."); return true; }
+    teach.got.push(w.join(" ")); teach.until = Date.now() + 60000;
+    logEvent("auto", { where: "ears", detail: `her name, sample ${teach.got.length}: "${text}"` });
+    if (teach.got.length < 3) { askAgain(["Again.", "Once more."][teach.got.length - 1]); return true; }
+    const had = new Set(heardAs().map(s => s.toLowerCase()));
+    const fresh = [...new Set(teach.got)].filter(f => !had.has(f) && !D.saysName(f));
+    teach = null;
+    if (!fresh.length) { speak(`That one I already get. If I miss it, it's the room, not how you say it.`); return true; }
+    personality.heardAs = [...heardAs(), ...fresh].join(", ");
+    savePersonality().catch(() => {});
+    try { if (!$("#tab-persona").hidden) renderPersonaForm(); } catch {}
+    logEvent("persona", { detail: "her name is also heard as: " + fresh.join(", ") });
+    speak(`Got it. "${fresh.join('", "')}" is me now.`);
+    return true;
+  };
+  D.teachCommand = (text, low) => {
+    if (/\b(forget|clear|reset)\b.*\b(how|way) i (say|pronounce)\b.*\byour name\b/.test(low)) {
+      if (!heardAs().length) return "There was nothing to forget.";
+      personality.heardAs = ""; savePersonality().catch(() => {}); return "Forgotten. Just my name as it's spelled now.";
+    }
+    if (/\bhow (do|does) (i|he) (say|pronounce) your name\b/.test(low))
+      return heardAs().length ? `I also answer to "${heardAs().join('", "')}".` : `Just ${herName()}, as it's spelled. "Learn how I say your name" teaches me yours.`;
+    if (/\b(learn|teach|listen to|get)\b.*\b(how|way) i (say|pronounce)\b.*\byour name\b|\b(learn|teach you) your name\b|\byou (don'?t|never|can'?t) (hear|understand|get|catch|recogni[sz]e) your (own )?name\b/.test(low)) {
+      teach = { got: [], until: Date.now() + 60000 };
+      askAgain(`Say my name the way you say it. Just my name.`);
+      return "[quiet]";                                    // (she has just said what to do)
+    }
+    return null;
+  };
+  addEventListener("load", () => window.Quick?.before.push((text, low) => D.teachCommand(text, low)));
+
   // With the screen off: answer only when named, or while a conversation is going (45 s after she last spoke).
   D.forMe = text => D.saysName(text) || Date.now() - (window.lastSpokeAt || 0) < 45000;
 
