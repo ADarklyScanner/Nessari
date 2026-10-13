@@ -849,7 +849,7 @@ const TOUCH_WORDS = { tap: "poked", double_tap: "tapped twice on", hold: "is hol
   tickle: "tickled", boop: "booped", squish: "squished", stretch: "stretched", slap: "slapped", pull: "is pulling you by" };
 function touchNow() {
   const t = window.touchFelt; if (!t || Date.now() - t.at > 30000) return "";
-  const s = Math.round((Date.now() - t.at) / 1000), where = /^(?:face|head|top of your head|chest|belly)$/.test(t.zone) ? "your " + t.zone : t.zone.startsWith("top") ? t.zone : "your " + t.zone;
+  const s = Math.round((Date.now() - t.at) / 1000), where = t.zone === "Azazel" ? "Azazel, your pet rock (not you)" : /^(?:face|head|top of your head|chest|belly)$/.test(t.zone) ? "your " + t.zone : t.zone.startsWith("top") ? t.zone : "your " + t.zone;
   return `Touch: he ${TOUCH_WORDS[t.kind] || "touched"} ${where.replace(/^your your /, "your ")}${s < 2 ? " just now" : `, ${s} seconds ago`} (you felt it)`;
 }
 const lookNow = () => !window.Stick?.on ? "just your face" : Stick.look() === "avatar" ? "your colour figure" : "your stick figure";
@@ -1299,6 +1299,7 @@ const TOOLS = [
   ...(window.Mind?.tools || []),
   ...(window.Extras?.tools || []),
   ...(window.Study?.tools || []),
+  ...(window.Hobbies?.tools || []),
   { name: "use_phone", description: "Operate the phone you live on to do a multi-step task he asks for: open apps, read the screen, tap, scroll, type (e.g. 'open YouTube and search for cat videos', 'check if I have new emails'). It runs on its own and comes back to your face when done, with a summary. Closing everything in the background ('close all background apps'), switching the bloat apps back off ('turn the bloat back off') and wifi, bluetooth, mobile data, airplane mode, location, dark mode, do not disturb, battery saver and auto rotate ('turn off bluetooth') are done at once with no tapping: put them in the goal in those plain words, and don't add steps like 'open settings'. Tell him what the result says and nothing else: never guess at a cause it doesn't state. Only when he asks. Anything that spends money, sends messages, posts or deletes needs to be in his request.",
     input_schema: { type: "object", properties: { goal: { type: "string" } }, required: ["goal"] } },
   { name: "open_app", description: "Just open an app on the phone (instant). He'll see it instead of your face until he comes back.", input_schema: { type: "object", properties: { app: { type: "string" } }, required: ["app"] } },
@@ -1373,6 +1374,7 @@ async function runToolInner(name, input) {
     if (window.Mind?.handles(name)) return await Mind.run(name, input);
     if (window.Extras?.handles(name)) return await Extras.run(name, input);
     if (window.Study?.handles(name)) return await Study.run(name, input);
+    if (window.Hobbies?.handles(name)) return await Hobbies.run(name, input);
     if (name === "ask_darkly") return window.Agent?.tool ? await Agent.tool(input.message, { auto: autoTurn, used: turnTools.slice(0, -1), said: turnSaid }) : "FAILED: Darkly Agent isn't set up on this phone.";
     if (["use_phone", "open_app", "phone_key", "read_phone_screen"].includes(name)) {
       if (autoTurn) return "FAILED: you only operate the phone when he asks you to.";
@@ -2793,6 +2795,7 @@ const TOUCH_VERB = {
 };
 // The same, when it's her whole figure that's touched (light mode, or a colour body) and not just a face.
 function bodyTouch(kind, zone, extra) {
+  if (zone === "Azazel") return kind === "hold" ? "he's got his finger on Azazel, your pet rock" : kind === "swipe" ? "he just shoved Azazel, your pet rock" : "he poked Azazel, your pet rock";
   const z = figureOf() === "puppy" ? zone.replace(/hand/, "paw") : zone, on = /shoulder|head|nose|belly|chest/.test(z) ? "on the" : "your";
   const where = on === "on the" ? `on the ${z.replace(/^top of your head$/, "top of the head")}` : `your ${z}`;
   if (kind === "swipe") return extra === "left" || extra === "right" ? `he shoved you to the ${extra}, and you staggered and caught your balance` : extra === "down" ? "he pushed you down by the " + z.replace(/^top of your /, "") : "he flicked you upward";
@@ -2926,6 +2929,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 $("#openPanel").onclick = () => { $("#panel").hidden = false; document.body.classList.add("panel-open"); showTab("home"); };
+$("#openStuff").onclick = () => { $("#panel").hidden = false; document.body.classList.add("panel-open"); showTab("stuff"); };
 $("#openTalk").onclick = () => { $("#panel").hidden = false; document.body.classList.add("panel-open"); showTab("talk"); $("#typeBox").focus(); };
 function renderMute() { $("#muteBtn").textContent = settings.muted ? "🔇" : "🔊"; $("#muteBtn").classList.toggle("muted", !!settings.muted); }
 $("#muteBtn").onclick = () => {
@@ -2962,7 +2966,7 @@ if (inApp) {
 
 $("#closePanel").onclick = () => { $("#panel").hidden = true; document.body.classList.remove("panel-open"); };
 $$("#tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
-const TAB_TITLES = { home: "Settings", talk: "Chat", status: "Status", persona: "Personality", voice: "Voice and hearing", brain: "Brain", look: "Look and screen",
+const TAB_TITLES = { home: "Settings", talk: "Chat", stuff: "Her stuff", status: "Status", persona: "Personality", voice: "Voice and hearing", brain: "Brain", look: "Look and screen",
   sensors: "Eyes and senses", life: "Behaviour", reminders: "Timers and reminders", watch: "Room watch", tricks: "Tricks and fun", body: "Body", phone: "Phone and app", files: "Files", logs: "Logs" };
 let tabNow = "home";
 $("#panelBack").onclick = () => showTab("home");
@@ -2982,6 +2986,7 @@ function showTab(name) {
   if (name === "watch") window.Watch?.render();
   if (name === "sensors") $("#sensorDump").textContent = sensorReport(true);
   if (name === "talk") scrollChat();
+  if (name === "stuff") window.Hobbies?.render();
 }
 // newest message at the bottom, always (also after opening the tab: a hidden list can't scroll)
 function scrollChat() { const t = $("#transcript"); requestAnimationFrame(() => { t.scrollTop = t.scrollHeight; }); }

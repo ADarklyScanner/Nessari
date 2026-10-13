@@ -207,3 +207,15 @@ body.typing #whoBtn,body.panel-open #whoBtn,body.panel-open #whoPop{display:none
 /* the row of status chips is as wide as the screen but mostly empty: a touch between the chips goes through to her */
 #chips{pointer-events:none}
 #chips .chip{pointer-events:auto}
+
+/* Her stuff (hobbies.js) */
+#stuffList details.stuff { margin: 0 0 14px; border: 1px solid rgba(185, 140, 255, .25); border-radius: 10px; padding: 8px 10px; }
+#stuffList summary { cursor: pointer; padding: 4px 0; }
+#stuffList .sigils { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+#stuffList button.sigil { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; background: rgba(0, 0, 0, .35); font-size: 11px; line-height: 1.2; }
+#stuffList .piece { align-items: center; gap: 10px; margin: 6px 0; }
+#stuffList .piece button { min-width: 40px; }
+#stuffList table.hours { width: 100%; border-collapse: collapse; }
+#stuffList table.hours td { padding: 4px 6px; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+#stuffList table.hours tr.now td { color: #c9a7ff; font-weight: 600; }
+#stuffList p.diary { font-style: italic; margin: 8px 0; }

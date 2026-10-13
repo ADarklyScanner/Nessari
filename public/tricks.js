@@ -400,6 +400,7 @@
   }
   let lastClap = 0, clapTimer = null;
   function onClap(peak) {
+    try { window.Hobbies?.bump(); } catch {}
     const now = Date.now();
     if (now - lastClap < 120) return;                       // same clap echoing
     lastClap = now;

@@ -148,6 +148,9 @@ and editions are in `library/README.md`.
 - Needs an online brain (Claude or Gemini); a study session costs about a cent a passage with Claude.
   `robot-doctor` shows how many books and notes she has.
 
+## Her hobbies, and Azazel
+Six she picked herself (`public/hobbies.js`; what she makes is kept in `data/hobbies/` and shown under **Her stuff**, the button beside Chat): sigils she designs, draws on her screen and charges ("draw a sigil for …"); planetary hours for where you live, with a ring when one starts ("what's the planetary hour", "ring me at the hour of Venus"); composing her own pieces ("compose something", "play your latest piece"); Azazel, her pet rock, always on the floor beside her, and his diary in his voice ("read me Azazel's diary", "dust Azazel"); ghost hunts ("let's go ghost hunting"); and a nightly tarot card read like a weather report ("pull a card"). Each has its own animation.
+
 ## Darkly Agent
 Settings › Phone › Darkly Agent links her to your Darkly Agent (its address and passcode stay in `~/.robot-darkly` on the phone). Then:
 - **In Darkly's chat** you can ask for things on the robot: "what's on the robot's shopping list", "have the robot remind me at six to call Mom", "tell her to say dinner's ready". The agent can only ask for the named actions listed in `darkly.js`. It can't open apps or tap the screen.

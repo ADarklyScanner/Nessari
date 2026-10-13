@@ -22,6 +22,7 @@
   </div>
   <div id="faceBtns">
     <button id="openTalk" class="ghost" aria-label="Open chat">Chat</button>
+    <button id="openStuff" class="ghost" aria-label="Her stuff">Her stuff</button>
     <button id="openPanel" class="ghost" aria-label="Open settings">Settings</button>
   </div>
   <button id="muteBtn" class="ghost" aria-label="Mute">🔊</button>
@@ -64,6 +65,7 @@
   <div class="tab" id="tab-home">
     <nav id="tabs">
       <button data-tab="talk"><span class="ico">💬</span><span><b>Chat</b></span><span class="go">›</span></button>
+      <button data-tab="stuff"><span class="ico">🜏</span><span><b>Her stuff</b></span><span class="go">›</span></button>
       <button data-tab="status"><span class="ico">📋</span><span><b>Status</b></span><span class="go">›</span></button>
       <button data-tab="reminders"><span class="ico">⏰</span><span><b>Timers and reminders</b></span><span class="go">›</span></button>
       <button data-tab="watch"><span class="ico">🛡</span><span><b>Room watch</b></span><span class="go">›</span></button>
@@ -218,6 +220,10 @@
     <div class="row"><button id="watchDelete" class="ghost danger">Delete this watch and its pictures</button></div>
   </div>
 
+  <div class="tab" id="tab-stuff" hidden>
+    <div id="stuffList"></div>
+  </div>
+
   <div class="tab" id="tab-reminders" hidden>
     <div id="remList"></div>
   </div>
@@ -345,6 +351,7 @@
 <script src="selfcare.js"></script>
 <script src="dark.js"></script>
 <script src="study.js"></script>
+<script src="hobbies.js"></script>
 <script src="app.js"></script>
 <script src="stick.js"></script>
 <script src="quick.js"></script>

@@ -81,7 +81,27 @@
   // la/ra: upper arm, lf/rf: forearm relative to the upper arm, ll/rl: legs, head: tilt, lean: body, hop: lift, bob: bounce
   // squat: 0 standing .. 1 sitting on the floor; dx: steps to the side; lfl/rfl: a foot lifted; spin: a turn on the
   // spot; roll: head over heels; mouth: held open (a yawn)
-  const REST = { la: 20, lf: 4, ra: 20, rf: 4, ll: 9, rl: 9, head: 0, lean: 0, hop: 0, bob: 0, squat: 0, dx: 0, dz: 0, low: 0, lfl: 0, rfl: 0, spin: 0, roll: 0, mouth: 0, eyes: 0 };
+  const REST = { la: 20, lf: 4, ra: 20, rf: 4, ll: 9, rl: 9, head: 0, lean: 0, hop: 0, bob: 0, squat: 0, dx: 0, dz: 0, low: 0, lfl: 0, rfl: 0, spin: 0, roll: 0, mouth: 0, eyes: 0, bl: 0, br: 0, bk: 0 };   // bl/br: each eyebrow up (or down), bk: knit together
+  // where her eyebrows sit for each mood: [her left up, her right up, knit together]
+  const MOOD_BROW = { calm: [0, 0, 0], happy: [0.25, 0.25, -0.1], excited: [0.6, 0.6, -0.2], smug: [-0.05, 0.45, 0.15], annoyed: [-0.15, -0.15, 0.7], angry: [-0.25, -0.25, 1.1],
+    sad: [0.15, 0.15, -0.9], sleepy: [-0.3, -0.3, -0.2], confused: [0.55, -0.15, 0.1], flirty: [0.5, 0.1, -0.1], bored: [-0.2, -0.2, 0], suspicious: [-0.2, 0.4, 0.45] };
+  // Brow moments: a short lift or frown laid over the mood, started by what's going on (talking, a surprise, a question,
+  // her own thoughts) and, now and then, by nothing at all. browNow(t) is what they add right now.
+  let browLive = { l: 0, r: 0, k: 0, from: 0, until: 0 }, browNext = performance.now() + 6000, wasTalking = false, wasListening = false;
+  const browMoment = (l, r, k, ms) => { browLive = { l, r, k, from: performance.now(), until: performance.now() + ms }; };
+  S.brow = browMoment;
+  function browNow(t) {
+    if (st.talking && !wasTalking && Math.random() < 0.55) browMoment(0.6, 0.6, 0, 600);        // a lift as she starts to say something
+    if (st.listening && !wasListening) browMoment(0.4, 0.4, 0, 900);                             // and as she starts to listen
+    wasTalking = st.talking; wasListening = st.listening;
+    if (t > browNext && !gest && !st.talking) {                                                  // now and then, on her own
+      browNext = t + 7000 + Math.random() * 14000; const r = Math.random(), side = Math.random() < 0.5;
+      if (r < 0.45) browMoment(side ? 0.9 : -0.15, side ? -0.15 : 0.9, 0.1, 1300); else if (r < 0.75) browMoment(0.8, 0.8, 0, 420); else browMoment(-0.2, -0.2, 0.8, 1100);
+    }
+    if (t > browLive.until) return { l: 0, r: 0, k: 0 };
+    const e = Math.min(1, (t - browLive.from) / 120, (browLive.until - t) / 200);              // in quickly, out a little slower
+    return { l: browLive.l * e, r: browLive.r * e, k: browLive.k * e };
+  }
   const MOOD_POSE = {
     calm: {}, happy: { la: 22, ra: 22, bob: 0.25 }, excited: { la: 128, lf: 12, ra: 128, rf: 12, bob: 1 },
     smug: { la: 50, lf: -100, ra: 14, head: 7 }, annoyed: { la: 50, lf: -100, ra: 50, rf: -100, head: -5 },
@@ -168,6 +188,32 @@
     coffee: { prop: "cup", ms: 150, calm: true, frames: [[0.5, { ra: 40, rf: -70 }], [1.6, { ra: 40, rf: -70, head: 6 }], [0.5, { ra: 120, rf: 120, head: -6 }], [0.9, { ra: 120, rf: 120, head: -8 }], [0.5, { ra: 40, rf: -70 }], [1.8, { ra: 40, rf: -70, head: 4 }], [0.5, { ra: 120, rf: 120, head: -6 }], [0.9, { ra: 120, rf: 120, head: -8 }], [0.5, { ra: 40, rf: -70 }], [1.2, { ra: 40, rf: -70 }], [0.3, {}]] },
     sneeze: { prop: "achoo", ms: 80, small: true, frames: [[0.6, { head: -14, la: 30, ra: 30, lean: -3 }], [0.14, { head: 22, lean: 8, hop: 0.25, mouth: 1 }], [0.4, { head: 10 }], [0.6, { ra: 120, rf: 120 }], [0.3, {}]] },
     hum: { prop: "notes", ms: 130, small: true, frames: [...rep(4, [0.6, { lean: 3, head: 5, la: 26 }], [0.6, { lean: -3, head: -5, ra: 26 }]), [0.3, {}]] },
+    // her hobbies (hobbies.js keeps what she makes; these are her doing them)
+    sigil: { only: "woman", prop: "sigil", ms: 80, frames: [[0.5, { ra: 128, rf: 20, head: -8, headX: 0.5 }],
+      ...rep(5, [0.32, { ra: 140, rf: 34, head: -8, headX: 0.5 }], [0.32, { ra: 118, rf: 8, head: -8, headX: 0.5 }]),
+      [0.5, { la: 160, ra: 160, lf: 10, rf: 10, head: -10, mouth: 0.3 }], [1.6, { la: 165, ra: 165, lf: 5, rf: 5, head: -12, mouth: 0.4, hop: 0.1 }],
+      [0.4, { la: 40, ra: 40, head: 4, headX: 0.5 }], [0.3, {}]] },                                                             // traces it in the air, then charges it, arms up
+    compose: { only: "woman", prop: "score", ms: 110, calm: true, frames: [[0.5, { la: 40, lf: -70, ra: 40, rf: -60, head: 12 }],
+      ...rep(6, [0.28, { la: 40, lf: -70, ra: 44, rf: -48, head: 12 }], [0.28, { la: 40, lf: -70, ra: 38, rf: -72, head: 12 }]),
+      [0.4, { la: 40, lf: -70, ra: 40, rf: -60, head: 2, headX: 0.6, mouth: 0.3 }],
+      ...rep(4, [0.35, { la: 40, lf: -70, ra: 132, rf: 30, head: -4, mouth: 0.35 }], [0.35, { la: 40, lf: -70, ra: 100, rf: 60, head: 4, mouth: 0.2 }]),       // writes, then conducts it
+      [0.6, { la: 40, lf: -70, ra: 40, rf: -60, head: 10, mouth: 0.4 }], [0.3, {}]] },
+    tarot: { only: "woman", prop: "cards", ms: 110, calm: true, frames: [[0.5, { la: 40, lf: -70, ra: 40, rf: -70, head: 10 }],
+      ...rep(4, [0.2, { la: 44, lf: -62, ra: 36, rf: -78, head: 10 }], [0.2, { la: 36, lf: -78, ra: 44, rf: -62, head: 10 }]),
+      [0.4, { la: 40, lf: -70, ra: 92, rf: 70, head: 2 }], [1.8, { la: 40, lf: -70, ra: 95, rf: 72, head: 6, eyes: 0.3, mouth: 0.25 }], [0.5, { ra: 40, rf: 30, headX: 0.6 }], [0.3, {}]] },   // shuffles, turns one over, reads it
+    ghost_scan: { only: "woman", prop: "emf", ms: 100, calm: true, frames: [[0.5, { squat: 0.25, ra: 85, rf: 15, head: 4 }],
+      [1.4, { squat: 0.25, ra: 88, rf: 18, headX: -1, head: 4 }], [1.4, { squat: 0.3, ra: 80, rf: 10, headX: 1, head: 6 }], [0.3, { squat: 0.3, ra: 92, rf: 20, eyes: 0, mouth: 0.6, hop: 0.15 }],
+      [1.2, { squat: 0.25, ra: 88, rf: 18, headX: 1, head: 2 }], [0.3, {}]] },
+    // Azazel, her pet rock, on the floor beside her (to her left on the screen, where her right hand reaches)
+    azazel_pet: { only: "woman", ms: 110, calm: true, frames: [[0.5, { squat: 0.75, lean: 12, ra: 30, rf: -4, head: 14, headX: 0.8 }],
+      ...rep(4, [0.4, { squat: 0.75, lean: 12, ra: 34, rf: 2, head: 14, headX: 0.8, mouth: 0.2 }], [0.4, { squat: 0.75, lean: 12, ra: 26, rf: -8, head: 14, headX: 0.8 }]), [0.4, {}]] },
+    azazel_talk: { only: "woman", ms: 110, calm: true, frames: [[0.5, { squat: 0.75, lean: 10, head: 16, headX: 0.8 }],
+      ...rep(5, [0.3, { squat: 0.75, lean: 10, head: 16, headX: 0.8, mouth: 0.6 }], [0.3, { squat: 0.75, lean: 10, head: 18, headX: 0.8, mouth: 0.1 }]),
+      [1.0, { squat: 0.75, lean: 10, head: 10, headX: 0.8, la: 34, lf: -110, mouth: 0 }], [0.4, {}]] },                     // tells him things; he says nothing, as usual
+    azazel_polish: { only: "woman", prop: "cloth", ms: 90, calm: true, frames: [[0.5, { squat: 0.75, lean: 12, ra: 30, rf: -4, head: 14, headX: 0.8 }],
+      ...rep(6, [0.18, { squat: 0.75, lean: 12, ra: 36, rf: 6, head: 14, headX: 0.8 }], [0.18, { squat: 0.75, lean: 12, ra: 24, rf: -12, head: 14, headX: 0.8 }]), [0.5, { squat: 0.2, head: 6, headX: 0.8, mouth: 0.3 }], [0.3, {}]] },   // dusting him (he hates it)
+    azazel_show: { only: "woman", prop: "azazel", ms: 110, calm: true, frames: [[0.5, { squat: 0.75, lean: 12, ra: 30, rf: -4, head: 14, headX: 0.8 }],
+      [0.5, { ra: 120, rf: 30, head: -4 }], [1.8, { ra: 150, rf: 10, head: -10, mouth: 0.5, hop: 0.05 }], [0.8, { ra: 100, rf: 70, head: 4, headX: 0.5 }], [0.6, { squat: 0.75, lean: 12, ra: 30, rf: -4, head: 14, headX: 0.8 }], [0.3, {}]] },   // holds him up for the room to admire
     // her makeup and her hair (hers alone): a hand mirror in one hand, the thing in the other. Hand to her mouth is
     // ra 120 / rf 120 (as with her coffee), to her cheek or ear ra 122 / rf 112 (as when she tucks her hair), to the
     // top of her head ra 150 / rf 70; the mirror is held up in front of her face with la 108 / lf 98, and things at her chest with 40 / -70 (as her cup).
@@ -200,6 +246,8 @@
       ...rep(3, [0.3, { la: 152, lf: 76, ra: 148, rf: 64, head: 9 }], [0.3, { la: 148, lf: 64, ra: 152, rf: 76, head: 9 }]), [0.6, { la: 150, lf: 70, ra: 40, rf: 30, head: 4 }], [0.6, { headX: 0.7 }], [0.3, {}]] },
     earrings: { only: "woman", prop: "earring", ms: 120, calm: true, small: true, frames: [[0.4, { ra: 122, rf: 112, head: -8 }], [1.0, { ra: 126, rf: 118, head: -10 }],
       [0.4, { la: 122, lf: 112, head: 8 }], [1.0, { la: 126, lf: 118, head: 10 }], [0.6, { headX: 0.6, head: 4 }], [0.3, {}]] },
+    // her eyebrows, on their own
+    brow_raise: { small: true, frames: null }, brow_wiggle: { small: true, frames: null }, frown: { small: true, frames: null },
     // small ones, for in between
     neck: { small: true, frames: [[0.5, { head: 16 }], [0.7, { head: 16 }], [0.5, { head: -16 }], [0.7, { head: -16 }], [0.3, {}]] },
     hips: { small: true, frames: [[0.4, akimbo], [2.2, { ...akimbo, headX: 1 }], [1.4, { ...akimbo, headX: -1 }], [0.3, {}]] },
@@ -226,6 +274,29 @@
   for (const [k, frames] of Object.entries(IDLE)) ACTS[k] = ACTS[k] || { frames, small: /yawn|look_around|watch|scuff|sway|tap_foot/.test(k) };
   // what's drawn with her: (the canvas, where her hands, head and feet are, seconds since she started)
   const PROPS = {
+    // ---- her hobbies ----
+    sigil(c, J, s) { const pts = S.sigilShape || DEF_SIGIL, k = Math.min(1, s / 3.2), u = J.u, cx = J.head.x + u * 2.2, cy = J.head.y - u * 1.4, R = u * 1.25;
+      c.save(); c.strokeStyle = "#b98cff"; c.shadowColor = "#b98cff"; c.shadowBlur = u * (s > 3.7 && s < 5.4 ? 0.9 + 0.6 * Math.sin(s * 12) : 0.5); c.lineWidth = Math.max(1, u * 0.07);
+      c.globalAlpha = s > 5.6 ? Math.max(0, 1 - (s - 5.6) / 0.6) : 1; const n = Math.max(2, Math.ceil(pts.length * k));
+      c.beginPath(); c.arc(cx + pts[0][0] * R, cy + pts[0][1] * R, u * 0.12, 0, TAU); c.stroke();
+      c.beginPath(); c.moveTo(cx + pts[0][0] * R, cy + pts[0][1] * R); for (let i = 1; i < n; i++) c.lineTo(cx + pts[i][0] * R, cy + pts[i][1] * R); c.stroke();
+      c.restore(); },
+    score(c, J, s) { const u = J.u, x = (J.lh.x + J.rh.x) / 2, y = Math.max(J.lh.y, J.rh.y) - u * 0.2;
+      J.line({ x: x - u * 0.6, y: y - u * 0.45 }, { x: x + u * 0.6, y: y - u * 0.45 }, { x: x + u * 0.6, y: y + u * 0.35 }, { x: x - u * 0.6, y: y + u * 0.35 }, { x: x - u * 0.6, y: y - u * 0.45 });
+      const k = Math.min(6, Math.floor(s / 0.55)); for (let i = 0; i < k; i++) J.dot(x - u * 0.45 + i * u * 0.18, y - u * 0.25 + ((i * 37) % 5) * u * 0.08, u * 0.045);
+      if (s > 4.2 && s < 7.2) PROPS.notes(c, J, s); },
+    cards(c, J, s) { const u = J.u, card = (x, y, face) => { J.line({ x: x - u * 0.24, y: y - u * 0.36 }, { x: x + u * 0.24, y: y - u * 0.36 }, { x: x + u * 0.24, y: y + u * 0.36 }, { x: x - u * 0.24, y: y + u * 0.36 }, { x: x - u * 0.24, y: y - u * 0.36 });
+        if (face) { c.font = `${Math.round(u * 0.42)}px system-ui, sans-serif`; c.fillText(face, x, y + u * 0.15); } };
+      for (let i = 0; i < 3; i++) card(J.lh.x + i * u * 0.05, J.lh.y - u * 0.1 - i * u * 0.05, "");
+      if (s > 2.2) card(J.rh.x, J.rh.y - u * 0.3, S.tarotFace || "★"); },
+    emf(c, J, s) { const u = J.u, x = J.rh.x, y = J.rh.y - u * 0.1;
+      J.line({ x: x - u * 0.22, y: y + u * 0.45 }, { x: x - u * 0.22, y: y - u * 0.35 }, { x: x + u * 0.22, y: y - u * 0.35 }, { x: x + u * 0.22, y: y + u * 0.45 }, { x: x - u * 0.22, y: y + u * 0.45 });
+      const lit = Math.max(1, Math.round(2 + 2 * Math.sin(s * 3.1) * Math.sin(s * 1.7) + (S.emfSpike && performance.now() - S.emfSpike < 1500 ? 3 : 0)));
+      for (let i = 0; i < 5; i++) { c.globalAlpha = i < lit ? 1 : 0.2; c.fillStyle = i < 2 ? "#5f5" : i < 4 ? "#fd4" : "#f44"; J.dot(x, y + u * 0.3 - i * u * 0.13, u * 0.05); }
+      c.globalAlpha = 1; c.fillStyle = J.ink; },
+    cloth(c, J, s) { const u = J.u, x = J.rh.x, y = J.rh.y + u * 0.1; J.line({ x: x - u * 0.25, y: y - u * 0.1 }, { x: x + u * 0.25, y: y - u * 0.05 }, { x: x + u * 0.15, y: y + u * 0.2 }, { x: x - u * 0.2, y: y + u * 0.18 }, { x: x - u * 0.25, y: y - u * 0.1 });
+      if (Math.sin(s * 9) > 0.6) { c.globalAlpha = 0.5; J.dot(x + u * 0.4, y - u * 0.3, u * 0.04); J.dot(x + u * 0.55, y - u * 0.1, u * 0.03); c.globalAlpha = 1; } },     // a little dust flying
+    azazel(c, J, s) { if (s > 0.5 && s < 4.1) drawAzazel(c, J.rh.x, J.rh.y - J.u * 0.25, J.u * 0.75, J.line, false); },
     // ---- her makeup ----
     mirror(c, J) { const u = J.u, x = J.lh.x, y = J.lh.y - u * 0.15; J.ringFill(x, y - u * 0.35, u * 0.42); J.line({ x, y: y + u * 0.07 }, { x, y: y + u * 0.45 });
       c.globalAlpha = 0.5; J.line({ x: x - u * 0.18, y: y - u * 0.5 }, { x: x - u * 0.05, y: y - u * 0.62 }); c.globalAlpha = 1; },
@@ -475,6 +546,12 @@
   // Standing on one foot when asked: held for a while, arms out, wobbling to keep her balance (the flamingo is
   // a pastime, over in three seconds).
   const bal = (side, s) => ({ [side === "l" ? "lfl" : "rfl"]: 1.7, la: s > 0 ? 100 : 74, ra: s > 0 ? 74 : 100, lean: s * 3 });
+  // her eyebrows on their own: one up (skeptical), a wiggle, a flash, a frown
+  GEST.brow_raise = [[0.15, { br: 0.9, bl: -0.15, head: -3 }], [1.3, { br: 1, bl: -0.2, head: -4, eyes: 0.15 }], [0.3, {}]];
+  GEST.brow_raise_l = [[0.15, { bl: 0.9, br: -0.15, head: 3 }], [1.3, { bl: 1, br: -0.2, head: 4, eyes: 0.15 }], [0.3, {}]];
+  GEST.brow_wiggle = [...rep(3, [0.14, { bl: 1, br: 1, mouth: 0.15 }], [0.14, { bl: -0.1, br: -0.1 }]), [0.3, {}]];
+  GEST.brow_flash = [[0.12, { bl: 1, br: 1 }], [0.35, { bl: 1, br: 1 }], [0.25, {}]];
+  GEST.frown = [[0.2, { bk: 1, bl: -0.3, br: -0.3, head: 4 }], [1.2, { bk: 1, bl: -0.3, br: -0.3, head: 5, mouth: 0 }], [0.3, {}]];
   GEST.knee_l = [[0.06, { lfl: 0.35 }], [0.1, { lfl: 1.1, ll: 0, la: 30, mouth: 0.5 }], [0.18, { lfl: 0.2 }], [0.25, {}]];   // the knee-jerk: tap, kick
   GEST.knee_r = [[0.06, { rfl: 0.35 }], [0.1, { rfl: 1.1, rl: 0, ra: 30, mouth: 0.5 }], [0.18, { rfl: 0.2 }], [0.25, {}]];
   for (const side of ["l", "r"]) GEST["one_foot_" + side] = [[0.4, { ...bal(side, 0), la: 88, ra: 88 }], ...rep(6, [0.6, bal(side, 1)], [0.6, bal(side, -1)]), [0.3, { hop: 0.15 }], [0.3, {}]];
@@ -486,6 +563,7 @@
   const MOVE_WORDS = [
     [/\bright (?:foot|leg)\b/, /\b(?:stand|balance|hop)\b/, "one_foot_r"], [/\b(?:one|left) (?:foot|leg)\b|flamingo|\bbalance\b/, /\b(?:stand|balance|hop|flamingo)\b/, "one_foot_l"],
     [/\bright (?:foot|leg)\b/, null, "foot_r"], [/\b(?:left )?(?:foot|leg)\b/, /\b(?:lift|raise|pick up|show)\b/, "foot_l"],
+[/(?:raise|lift|arch) (?:an |your |one )?(?:eye ?)?brows?|eyebrow up/, null, "brow_raise"], [/wiggle (?:your )?(?:eye ?)?brows|eyebrows? (?:wiggle|dance)/, null, "brow_wiggle"], [/\bfrown\b|furrow/, null, "frown"],
     [/\bwave\b/, null, "wave"], [/\bnod\b/, null, "nod"], [/\bshake (?:your )?head\b/, null, "shake"], [/\bshrug\b/, null, "shrug"], [/\bthink(?:ing)?\b/, null, "think"],
     [/\bpoint(?: up)\b/, null, "point_up"], [/\bpoint\b/, null, "point"], [/thumbs? down/, null, "thumbs_down"], [/thumbs? up/, null, "thumbs_up"], [/\bcheer\b|celebrate/, null, "cheer"],
     [/face ?palm/, null, "facepalm"], [/cover (?:your )?(?:eyes|face)/, null, "cover"], [/\bsalute\b/, null, "salute"], [/\bbow\b/, null, "bow"], [/\bdance\b/, null, "dance"],
@@ -524,6 +602,12 @@
     if (play) endPlay();
     if (gest) endGest();
     const slow = KINDS[kindName()].slow;
+    if (/^(?:startle|knocked|stumble|boing|land|alarm|knee_)/.test(name)) browMoment(1, 1, -0.2, 900);
+    else if (/^(?:ow_|grumble|facepalm|shake|thumbs_down|back_ache)/.test(name)) browMoment(-0.3, -0.3, 1, 1200);
+    else if (/^(?:think|scratch|ghost_scan)/.test(name)) browMoment(0.1, 0.4, 0.5, 1800);
+    else if (/^(?:shrug|giggle|tickled|high_|cheer|wave)/.test(name)) browMoment(0.7, 0.7, 0, 800);
+    else if (/^(?:mirror|azazel_talk|tarot|hips|lipstick)/.test(name)) browMoment(Math.random() < 0.5 ? 0.8 : -0.1, Math.random() < 0.5 ? 0.8 : -0.1, 0, 1600);
+    else if (/^mascara/.test(name)) browMoment(1, 1, -0.3, 3200);                                // eyebrows up, mouth open
     gest = { frames, i: 0, until: performance.now() + frames[0][0] * 1000 * slow, name, t0: performance.now(), ms: ACTS[name]?.ms || 80, prop: ACTS[name]?.prop || "", slow };
     wake(frames.reduce((a, f) => a + f[0], 0) * 1000 * slow + 600);
   };
@@ -970,10 +1054,22 @@
       if (blink) { ctx.beginPath(); ctx.moveTo(gx + s * ex - er * 1.3, ey); ctx.lineTo(gx + s * ex + er * 1.3, ey); ctx.stroke(); }
       else if (kn === "robot") ctx.fillRect(gx + ox + s * ex - er * 1.2 * big, ey - er * 1.2 * big, er * 2.4 * big, er * 2.4 * big);   // square eyes
       else { ctx.beginPath(); ctx.arc(gx + ox + s * ex, ey, er * big, 0, TAU); ctx.fill(); }
-      // brows carry most of the mood (the old man's are heavy, and never quite relax)
-      let b = { angry: 0.45, annoyed: 0.3, suspicious: 0.22, sad: -0.4, confused: s > 0 ? -0.35 : 0.2, smug: s > 0 ? -0.3 : 0, flirty: s > 0 ? -0.3 : 0 }[st.mood];
-      if (kn === "oldman") { b = (b ?? 0) + 0.2; ctx.lineWidth = FINE * 2.2; }
-      if (b !== undefined) { const bx = gx + s * ex, by = ey - hr * (kn === "oldman" ? 0.36 : 0.3), bl = er * (kn === "oldman" ? 2.3 : 1.7); ctx.beginPath(); ctx.moveTo(bx - s * bl, by + b * hr * 0.2); ctx.lineTo(bx + s * bl, by - b * hr * 0.2); ctx.stroke(); }
+      // Eyebrows, always there, and used: the mood sets where they sit (arched when happy, knit when annoyed, one up
+      // when suspicious or smug, the inner ends up when sad); then whatever she's doing moves them: both up as she starts
+      // talking or listening, a lift on the stressed words, knit while she thinks, up in surprise, one up at whatever
+      // she doubts (browNow). The old man's are heavier and never quite relax.
+      { const mb = MOOD_BROW[st.mood] || [0, 0, 0], live = browNow(t);
+        // (hers, as she wanted them: thin, sharply arched, her left one always a little higher, "the look of someone who
+        // read the footnotes and found your mistake". Her left is on the right of the screen.)
+        const up = (s < 0 ? mb[0] + cur.bl : mb[1] + cur.br) + (s < 0 ? live.l : live.r) + (st.talking ? 0.22 * st.kick : 0) + (st.listening && !st.talking ? 0.12 : 0) + (kn === "oldman" ? -0.15 : 0) + (kn === "woman" && s > 0 ? 0.22 : 0);
+        const knit = mb[2] + cur.bk + live.k + (st.thinking ? 0.55 : 0) + (kn === "oldman" ? 0.3 : 0);
+        const bx = gx + ox * 0.5 + s * ex, by = ey - hr * (kn === "oldman" ? 0.34 : 0.3) - clamp(up, -0.6, 1.3) * hr * 0.13, half = er * (kn === "oldman" ? 2.2 : 1.75);
+        const inY = by + clamp(knit, -1, 1.2) * hr * 0.075, outY = by - clamp(knit, -1, 1.2) * hr * 0.03, arch = hr * (0.035 + 0.03 * Math.max(0, up)) * (knit > 0.6 ? 0.3 : 1);
+        ctx.lineWidth = FINE * (kn === "oldman" ? 2.4 : kn === "woman" ? 1 : 1.35); ctx.lineCap = "round"; ctx.lineJoin = "round";
+        ctx.beginPath(); ctx.moveTo(bx - s * half, inY);
+        if (kn === "woman") ctx.lineTo(bx + s * half * 0.3, Math.min(inY, outY) - arch * 1.9); else ctx.quadraticCurveTo(bx, Math.min(inY, outY) - arch, bx, Math.min(inY, outY) - arch);   // (hers peak sharply, two thirds out)
+        ctx.lineTo(bx + s * half, outY + (kn === "woman" ? hr * 0.03 : 0)); ctx.stroke(); }
+      if (false) { const b = 0, bx = gx + s * ex, by = ey - hr * (kn === "oldman" ? 0.36 : 0.3), bl = er * (kn === "oldman" ? 2.3 : 1.7); ctx.beginPath(); ctx.moveTo(bx - s * bl, by + b * hr * 0.2); ctx.lineTo(bx + s * bl, by - b * hr * 0.2); ctx.stroke(); }
       ctx.lineWidth = FINE;
       if (kn === "oldman") { ctx.beginPath(); ctx.arc(gx + s * ex, ey, er * 2.5, 0, TAU); ctx.stroke(); line({ x: gx + s * (ex + er * 2.5), y: ey }, { x: s * hr * 0.97, y: ey - hr * 0.08 }); }   // glasses
     }
@@ -1010,9 +1106,14 @@
     ctx.restore();
     ctx.restore();                                         // (out of the turn and the roll: the signs below stay the right way up)
     S.at = fl.to === 0 && fl.from === 0 ? { x: cx, y: ground - u * 5, w: u * 2.8, h: u * 5.6 } : null;
+    // Azazel, on the floor beside her (not while she's holding him up)
+    if (kn === "woman" && !(typeof settings !== "undefined" && settings.azazel === false) && !(gest && gest.prop === "azazel" && (t - gest.t0) / 1000 > 0.5 && (t - gest.t0) / 1000 < 4.1) && fl.from === fl.to) {
+      ctx.lineWidth = THICK; ctx.strokeStyle = INK; const az = drawAzazel(ctx, LW / 2 + u * 2.6, ground, u * 0.75, line);
+      mark("Azazel", { x: az.x, y: az.y }, az.r);
+    }
     // whatever she has with her: a ball, a balloon, a book, a cat
     if (gest && gest.prop && PROPS[gest.prop]) {
-      const J = { lh, rh, head, hr, neck, hip, ank, cx, cx0: LW / 2, ground, u, LW, LH, line,
+      const J = { lh, rh, head, hr, neck, hip, ank, cx, cx0: LW / 2, ground, u, LW, LH, line, ink: INK,
         ring: (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke(); },
         ringFill: (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = "#000"; ctx.fill(); ctx.stroke(); ctx.fillStyle = INK; },
         dot: (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); } };
@@ -1055,7 +1156,9 @@
   }
   let lastBusy = performance.now(), idleGap = 9000;
   const lately = [];                                       // the last few things she did, so she doesn't do them again straight away
-  const doneAt = {};                                       // when she last did each one: the longer ago, the likelier (so all of them come round, not the same few)
+  const doneAt = {};
+  S.prefer = {};
+  S.lately = () => lately.slice();                                       // when she last did each one: the longer ago, the likelier (so all of them come round, not the same few)
   // What she feels like doing depends on what's going on: the hour, the weather she last looked up, whether her
   // music is on, whether a timer is running, her mood.
   const raining = () => { try { const w = JSON.parse(localStorage.getItem("nessariWeather") || "null"); return !!w && Date.now() - w.at < 3 * 3600000 && /rain|drizzle|shower|thunder|snow/.test(w.now?.sky || ""); } catch { return false; } };
@@ -1079,6 +1182,8 @@
     w *= ago == null ? 1.6 : Math.min(1, Math.max(0.06, ago));
     if (hot() && LIVELY.test(name)) w *= 0.4;              // (a hot phone: the big, busy ones less often, not never)
     if (aloneGap) w *= a.calm || a.small ? 1.8 : 0.6;
+    if (S.prefer[name]) w *= S.prefer[name];                // (hobbies.js: a ghost hunt has her scanning most of the time)
+    if (/^azazel_/.test(name)) w *= 1.3;
     const cx = CTX();
     if (a.when) { if (!cx[a.when] || (a.when === "meal" && kn === "robot")) return 0; w *= a.when === "meal" ? 2.5 : 8; return w; }   // (only with a reason; and then often)
     if (TASTE[kn]) w *= TASTE[kn](name, lively);
@@ -1106,6 +1211,7 @@
       if (!pick) return "";
     }
     lately.push(pick); while (lately.length > 12) lately.shift(); doneAt[pick] = performance.now();
+    try { window.Hobbies?.onPastime?.(pick); } catch {}
     if (ACTS[pick].play) { startPlay(ACTS[pick].play); return pick; }
     S.gesture(pick); if (gest) gest.idle = true;
     return pick;
@@ -1151,6 +1257,34 @@
   // she lifts it. A shoulder: she looks round. Petted: she leans into it. Tickled: she squirms. Pushed: she staggers
   // that way and catches herself. Each personality does the in-between ones its own way.
   const SOFT = { woman: "giggle", oldman: "grumble", puppy: "pant", robot: "nod" };
+
+  // ---------- Azazel ----------
+  // Her pet rock, always on the floor beside her, the way the puppy always has his ball. A river stone a little wider
+  // than tall: basalt grey, a pale quartz vein across him like a lightning bolt, a dull red fleck near the top (his
+  // third eye), rough on top and smooth below, and a shallow pit on one side that gives him a permanent skeptical
+  // squint. He sits on a round base of black felt with a chalk sigil under it. A copper-wire crown for formal
+  // occasions, a scrap of red cloth when he's in trouble (S.azazel, set by hobbies.js). He never moves.
+  S.azazel = { crown: false, cloth: false };
+  const DEF_SIGIL = [[-0.6, 0.5], [0.1, -0.7], [0.5, 0.2], [-0.3, -0.1], [0.6, -0.5], [0.2, 0.7]];
+  function drawAzazel(c, x, ground, sc, line, onFloor = true) {
+    const w = sc * 1.5, h = sc * 1.05, top = ground - h - (onFloor ? sc * 0.18 : 0);
+    if (onFloor) { c.beginPath(); c.ellipse(x, ground - sc * 0.09, w * 0.65, sc * 0.12, 0, 0, TAU); c.stroke(); }          // the felt
+    c.beginPath();                                          // rough on top, flat-ish below
+    c.moveTo(x - w / 2, top + h * 0.75);
+    c.quadraticCurveTo(x - w * 0.52, top + h * 0.2, x - w * 0.2, top + h * 0.06); c.lineTo(x - w * 0.05, top + h * 0.0); c.lineTo(x + w * 0.12, top + h * 0.05);
+    c.quadraticCurveTo(x + w * 0.5, top + h * 0.1, x + w / 2, top + h * 0.7);
+    c.quadraticCurveTo(x + w * 0.42, top + h, x, top + h); c.quadraticCurveTo(x - w * 0.45, top + h, x - w / 2, top + h * 0.75);
+    c.closePath(); c.fillStyle = "#000"; c.fill(); c.stroke();
+    c.save(); c.globalAlpha = 0.7;                           // the quartz vein, a lightning bolt across him
+    line({ x: x - w * 0.36, y: top + h * 0.32 }, { x: x - w * 0.08, y: top + h * 0.5 }, { x: x - w * 0.14, y: top + h * 0.6 }, { x: x + w * 0.3, y: top + h * 0.84 }); c.restore();
+    c.beginPath(); c.arc(x - w * 0.24, top + h * 0.36, sc * 0.11, Math.PI * 1.1, Math.PI * 1.9); c.stroke();               // the pit: a skeptical squint
+    { const lw = c.lineWidth; c.lineWidth = lw * 2.6; c.lineCap = "round";                                                     // his eyebrows (she says he'd want them thick, heavy and uneven, like he's judging you)
+      line({ x: x - w * 0.36, y: top + h * 0.19 }, { x: x - w * 0.13, y: top + h * 0.27 }); line({ x: x + w * 0.08, y: top + h * 0.33 }, { x: x + w * 0.32, y: top + h * 0.22 }); c.lineWidth = lw; }
+    c.save(); c.fillStyle = "#c33"; c.beginPath(); c.arc(x + w * 0.04, top + h * 0.2, sc * 0.06, 0, TAU); c.fill(); c.restore();   // the red fleck, his third eye
+    if (S.azazel.crown) line({ x: x - w * 0.2, y: top + h * 0.06 }, { x: x - w * 0.2, y: top - sc * 0.32 }, { x: x - w * 0.07, y: top - sc * 0.12 }, { x: x, y: top - sc * 0.38 }, { x: x + w * 0.07, y: top - sc * 0.12 }, { x: x + w * 0.2, y: top - sc * 0.32 }, { x: x + w * 0.2, y: top + h * 0.06 });
+    if (S.azazel.cloth) { c.save(); c.strokeStyle = "#c33"; line({ x: x + w * 0.1, y: top + h * 0.05 }, { x: x + w * 0.52, y: top + h * 0.55 }, { x: x + w * 0.3, y: top + h * 0.75 }, { x: x + w * 0.1, y: top + h * 0.05 }); c.restore(); }
+    return { x, y: top + h / 2, r: Math.max(w, h) * 0.6 };
+  }
   // ---------- held and pulled ----------
   // A finger held on her: she does something with that part for as long as it stays (her hand holds the finger, a
   // held foot leaves her hopping on the other, a held head pushes her down a little, held hair tilts her head). Move
@@ -1206,6 +1340,7 @@
     else if (part === "nose" || part === "mouth") g = k === "puppy" ? "giggle" : "shake";
     else if (part === "aerial") g = "boing";
     else if (part === "hand") g = "high_" + scr;
+    else if (zone === "Azazel") g = k === "woman" ? "look_right" : "startle";      // (a hand off her rock)
     else if (part === "knee") g = "knee_" + scr;                       // the knee-jerk
     else if (part === "elbow") g = scr === "l" ? "look_left" : "look_right";
     else if (part === "hair") g = GEST.tuck && k === "woman" ? "tuck" : "nod";

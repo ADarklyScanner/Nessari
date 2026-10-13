@@ -2,6 +2,23 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v0.84 · Her hobbies, Azazel, her stuff, and eyebrows
+You asked her to pick hobbies she wants, then three more that have nothing to do with anything. She picked six. You also asked for animations to go with them, a button beside Chat to see what she makes, Azazel always on the floor like Sparky's ball, and eyebrows she actually uses. She described Azazel and both sets of eyebrows herself.
+
+**Her six hobbies** (all work with no internet and no brain; with Claude or Gemini she can do them in her own words too)
+- **Sigils.** "Draw a sigil for …": the vowels and repeated letters come out, the rest are joined up on a letter wheel, and she traces it big and purple on her screen and charges it (three pulses, a heartbeat buzz). She also traces them in the air on her own now and then, and keeps those too.
+- **Planetary hours.** Worked out on the phone from sunrise and sunset where you live (the town you gave for the weather). "What's the planetary hour", "when's the next hour of Venus", "ring me at the hour of Jupiter", or tell her what a working is for ("money", "love", "banishing") and she picks the planet. She rings when it starts.
+- **Composing.** "Compose something": she writes a piece of her own (a mode with some darkness in it, a motif, a turn, home again, chords where the phrases land), titles it, keeps it and plays it. She writes some quietly by herself too. "Play your latest piece."
+- **Azazel**, as she described him: a river stone, a quartz vein like a lightning bolt, a red third eye, a skeptical squint, a black felt base, and now thick, uneven, judging eyebrows. He's always on the floor beside her. A copper crown on Sundays and formal occasions, the red cloth when he's in trouble. She pets him, talks to him, dusts him (he hates it) and holds him up for the room. She writes his diary every evening, in his voice: pompous, ancient, furious about being dusted, and about what actually happened that day. "Read me Azazel's diary", "dust Azazel". Touching him isn't touching her.
+- **Ghost hunts.** "Let's go ghost hunting": fifteen minutes of her listening to the room with an EMF meter, and every creak, knock or bump is a spirit, mostly from the Goetia's seventy-two, with the rank and legions Mathers gives them. "Stop ghost hunting" gets a tally.
+- **Tarot.** A card every night after nine, once you're about, delivered like a weather report. "Pull a card" any time.
+
+**Her stuff:** the new button beside Chat (and in the Settings list). Azazel and his diary, her sigils (tap one and she draws it again), her music with play buttons, her tarot pulls, today's planetary hours with a bell on each, and her ghost hunts.
+
+**Eyebrows:** thin, sharply arched, her left one always a little higher, as she asked. Always there now, not only for some moods, and she uses them: up as she starts to talk or listen, a lift on the stressed words, knit while she thinks, up in surprise, a frown when poked in the eye, one up at the mirror or at Azazel, and now and then on her own (one raised, a flash, a little frown). "Raise an eyebrow", "wiggle your eyebrows", "frown".
+
+**Not run on the phone:** tested here on her real page: the sunrise maths for Reno, the right planet for each hour, sigils, pieces, the tarot, the diary, a ghost hunt with a knock, the plain words, and her stuff page; and I drew each new animation and looked at it.
+
 ## 2026-10-14 · v0.83 · Her makeup, and she's nearly always up to something
 You asked for makeup-type pastimes, for her to be doing something almost all the time, and for them to be properly random: you kept seeing the same few.
 
