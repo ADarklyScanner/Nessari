@@ -2,6 +2,17 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-13 · v0.76 · Her code has its own home: the Nessari repo
+You asked for her to be moved out of Darkly's repo and into her own. Her code now lives in `ADarklyScanner/Nessari`, with all of her history, and `robot-update` gets her from there.
+
+**What changed**
+- `robot-update` now pulls from Nessari's main branch. It uses the same GitHub login the phone already had, so nothing to set up if that login can read Nessari.
+- If it can't (a token made for darkly-agent alone), she still updates from darkly-agent's old robot branch and the update says so. That branch won't get anything new, so give the token access to Nessari when you see that line.
+- Nothing about her changed: same face, brains, memory, settings and app (1.4). Her folder on the phone is still `~/darkly-robot`.
+- The Lottery app that was sitting in Nessari's `app/` folder is gone; her own app is there now.
+
+**After `robot-update`:** nothing else. The next `robot-update` is the first from Nessari.
+
 ## 2026-10-06 · v0.75 · Heat: her camera opens small, and her eyes rest when nobody is about
 You said heat next, and that the phone has been hot for over a year, so better, not perfect. This goes after the two warmest things she runs that aren't her brain: the camera and the screen.
 

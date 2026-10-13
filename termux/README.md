@@ -9,5 +9,5 @@ installer, from before the robot app:
   `nessari` start command. It now downloads the page from this repo.
 
 This repo is private, so `install.sh` can only fetch the page with a
-GitHub token; the robot itself (`~/robot` on the phone) does not use
-these files and is not in this repo yet.
+GitHub token. The robot (the rest of this repo, installed to `~/robot`
+on the phone) does not use these files.

@@ -26,7 +26,7 @@ You need a Google account. A computer is easier than a phone for this part, beca
 about an hour.
 
 1. Go to colab.research.google.com. **File > Open notebook > GitHub**, tick **Include private repositories**, sign in,
-   pick `ADarklyScanner/darkly-agent`, branch `robot`, and open `training/nessari_voice.ipynb`.
+   pick `ADarklyScanner/Nessari`, branch `main`, and open `training/nessari_voice.ipynb`.
    (Or download that file from GitHub and use **File > Upload notebook**.)
 2. **Runtime > Change runtime type > T4 GPU.** The free one is enough.
 3. **Runtime > Run all.** Leave the tab open.

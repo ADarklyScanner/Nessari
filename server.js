@@ -1200,7 +1200,7 @@ const server = http.createServer(async (req, res) => {
       const q = String(url.searchParams.get("q") || "").trim().slice(0, 120);
       if (!q) return send(res, 400, { error: "Look up what?" });
       const base = process.env.ROBOT_WIKI_URL || "https://en.wikipedia.org";
-      const ua = { headers: { "user-agent": "NessariRobot/1.0 (personal robot; github.com/ADarklyScanner/darkly-agent)" } };
+      const ua = { headers: { "user-agent": "NessariRobot/1.0 (personal robot; github.com/ADarklyScanner/Nessari)" } };
       const s = await timedFetch(`${base}/w/api.php?action=query&list=search&format=json&srlimit=1&srsearch=${encodeURIComponent(q)}`, ua, 9000).then(r => r.json()).catch(() => null);
       if (!s?.query) return send(res, 502, { error: "Wikipedia didn't answer." });
       const title = s.query.search?.[0]?.title;
