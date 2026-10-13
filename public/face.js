@@ -54,6 +54,7 @@
     saccAmp: 1, saccRate: 1, wander: 1, eyeSpeed: 1,   // idle eye darts and drift
     freezeUntil: 0, snapUntil: 0,                      // gaze locked / eyes jump fast
     chew: 0, chewOn: false, chewRate: 1.6, chewPh: 0, swallowT: -1,
+    fan: 0, fanT: 0, fanUntil: 0, fanPh: 0, straw: 0, strawOn: false, sip: 0, sipOn: false,   // her cooling fans; the straw she drinks from while charging
     tremble: 0, trembleUntil: 0, puffs: [],
     blinkMs: 130, thinkKind: "online", thinkSince: 0, ahaUntil: 0,
     yawnT: -1, yawnDur: 2.4, yawn: 0,                  // a yawn: eyes squeeze shut while the mouth opens wide
@@ -223,7 +224,7 @@
     prim.sqL = lerp(prim.sqL, prim.sqTL, pk); prim.sqR = lerp(prim.sqR, prim.sqTR, pk);
     if (nowMs() > prim.pupilUntil) prim.pupilT = 1;
     prim.pupil = lerp(prim.pupil, prim.pupilT, pk);
-    const chewing = prim.chewOn && !st.talking && prim.swallowT < 0;
+    const chewing = prim.chewOn && !st.talking && prim.swallowT < 0 && !prim.strawOn;
     prim.chew = lerp(prim.chew, chewing ? 1 : 0, 1 - Math.exp(-dt * 4));
     if (chewing) prim.chewPh += dt * prim.chewRate * TAU;
     if (prim.swallowT >= 0) { prim.swallowT += dt; if (prim.swallowT > 0.8) prim.swallowT = -1; }
@@ -500,7 +501,7 @@
     const loud = Math.min(1, amp * 1.6);
     const round = st.talking ? clamp((noise(3, t * 0.33) - 0.42) * 2.4, 0, 1) : 0;       // "oo"
     const wide = st.talking ? clamp((noise(7, t * 0.27) - 0.5) * 2.2, 0, 1) : 0;         // "ee"
-    const w = 0.66 * U * cur.mouthW * (1 - prim.chew * 0.25) * (1 - prim.yawn * 0.4) * (1 - 0.3 * round * loud) * (1 + 0.08 * wide * loud);
+    const w = 0.66 * U * cur.mouthW * (1 - prim.chew * 0.25) * (1 - prim.sip * 0.45) * (1 - prim.yawn * 0.4) * (1 - 0.3 * round * loud) * (1 + 0.08 * wide * loud);
     const my = 0.45 * U + chewOpen * 0.025 * U;
     const open = clamp(amp * (0.8 + 0.4 * round - 0.35 * wide) + prim.yawn * 1.9 + chewOpen * 0.35 + st.listening * 0.05, 0, 2.2) * (prim.swallowT >= 0 ? 0.4 : 1);
     return { w, my, open, round, chewOpen };
@@ -781,6 +782,234 @@
     if (quiet && (idleDim > 0 || window.Mind?.isSleeping?.())) f = Math.min(f, 9);
     return f;
   }
+  // ---------- her fans, and the straw ----------
+  // Two little cooling fans low on the sides of her face, under her ears. They idle slowly, and spin up when the
+  // phone is warm, when she's thinking hard, while she talks, while she charges, when she's worked up, and in short
+  // whirrs of their own every minute or so; at speed they blow little streams of air out to the sides.
+  // The straw (her own design): a bendy straw that clips onto the charging cable, so she can sip the power instead of
+  // chugging it off the cable. A tiny flow valve lets it through only under fifty percent; a spill guard over the
+  // clip, because Azazel would try to dust it; and a slurp when she hits full (behaviors.js).
+  let fanBurstAt = performance.now() + 20000;
+  function fanTarget(t) {
+    let f = 0.04;
+    const temp = typeof hw !== "undefined" && hw?.battery?.temperature;
+    if (temp) f = Math.max(f, clamp((temp - 35) / 7, 0, 1));
+    if (typeof hw !== "undefined" && hw?.battery?.status === "CHARGING") f = Math.max(f, 0.35);
+    f = Math.max(f, st.thinking * 0.65, st.talking ? 0.3 : 0, mood === "excited" ? 0.55 : 0, mood === "angry" ? 1 : mood === "annoyed" ? 0.5 : 0, cur.vents * 0.9);
+    if (nowMs() < prim.fanUntil) f = Math.max(f, prim.fanT);
+    if (nowMs() > fanBurstAt) { fanBurstAt = nowMs() + rand(35000, 90000); if (!paused) { prim.fanT = rand(0.5, 0.95); prim.fanUntil = nowMs() + rand(2500, 7000); } }
+    return f;
+  }
+  function fans(t, dt) {
+    prim.fan = lerp(prim.fan, fanTarget(t), 1 - Math.exp(-dt * 1.6));
+    prim.fanPh += dt * (1.2 + 26 * prim.fan);
+    const a = cur.dim, f = prim.fan;
+    for (const s of [-1, 1]) {
+      const x = s * 0.9 * U, y = 0.47 * U, r = 0.08 * U;
+      ctx.strokeStyle = col(5, 0.25 * a); ctx.lineWidth = 1;                                                  // tied to her cheekbone
+      ctx.beginPath(); ctx.moveTo(x - s * r * 0.7, y - r * 0.7); ctx.lineTo(s * 0.79 * U, 0.23 * U); ctx.stroke();
+      ctx.fillStyle = "#07030d"; ctx.strokeStyle = col(10, (0.45 + 0.35 * f) * a); ctx.lineWidth = U * 0.008;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); if (f > 0.25) glow(true, 0.04 + 0.04 * f); ctx.stroke(); glow(false);
+      ctx.strokeStyle = col(0, 0.2 * a); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, r * 0.82, 0, TAU); ctx.stroke();
+      for (let i = 0; i < 12; i++) { const an = i / 12 * TAU; ctx.beginPath(); ctx.moveTo(x + Math.cos(an) * r * 0.86, y + Math.sin(an) * r * 0.86); ctx.lineTo(x + Math.cos(an) * r * 0.95, y + Math.sin(an) * r * 0.95); ctx.stroke(); }
+      // the blades, blurring into a disc as they speed up
+      if (f > 0.55) { ctx.fillStyle = col(15, 0.12 * f * a); ctx.beginPath(); ctx.arc(x, y, r * 0.78, 0, TAU); ctx.fill(); }
+      ctx.fillStyle = col(15, (0.55 - 0.25 * Math.max(0, f - 0.55)) * a);
+      const ph = prim.fanPh * s;
+      for (let i = 0; i < 5; i++) {
+        const an = ph + i / 5 * TAU; ctx.beginPath(); ctx.moveTo(x + Math.cos(an) * r * 0.18, y + Math.sin(an) * r * 0.18);
+        ctx.quadraticCurveTo(x + Math.cos(an + 0.5) * r * 0.55, y + Math.sin(an + 0.5) * r * 0.55, x + Math.cos(an + 0.35) * r * 0.76, y + Math.sin(an + 0.35) * r * 0.76);
+        ctx.lineTo(x + Math.cos(an - 0.12) * r * 0.76, y + Math.sin(an - 0.12) * r * 0.76);
+        ctx.quadraticCurveTo(x + Math.cos(an + 0.05) * r * 0.45, y + Math.sin(an + 0.05) * r * 0.45, x + Math.cos(an - 0.4) * r * 0.18, y + Math.sin(an - 0.4) * r * 0.18); ctx.closePath(); ctx.fill();
+      }
+      ctx.fillStyle = "#07030d"; ctx.strokeStyle = col(20, 0.8 * a); ctx.lineWidth = U * 0.006; ctx.beginPath(); ctx.arc(x, y, r * 0.17, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = col(30, (0.3 + 0.6 * f) * a); ctx.beginPath(); ctx.arc(x, y, r * 0.07, 0, TAU); ctx.fill();
+      // the air it moves
+      if (f > 0.2) { ctx.lineWidth = U * 0.006; ctx.lineCap = "round";
+        for (let i = 0; i < 4; i++) { const k = (t * (0.8 + f) + i / 4) % 1, yy = y + (i - 1.5) * r * 0.45 + Math.sin(t * 6 + i) * r * 0.08, x1 = x + s * (r * 1.1 + k * U * 0.22), x2 = x1 + s * U * (0.04 + 0.05 * f);
+          ctx.strokeStyle = `hsla(190,100%,75%,${(1 - k) * 0.55 * (f - 0.2) * a})`; ctx.beginPath(); ctx.moveTo(x1, yy); ctx.quadraticCurveTo((x1 + x2) / 2, yy - r * 0.15 * Math.sin(k * 6 + i), x2, yy); ctx.stroke(); } }
+    }
+  }
+  function straw(t, dt) {
+    const valveOpen = prim.level == null || prim.level < 0.5;                            // her flow valve: power only comes up it under fifty percent
+    prim.straw = lerp(prim.straw, prim.strawOn ? 1 : 0, 1 - Math.exp(-dt * 3.5));
+    prim.sip = lerp(prim.sip, prim.sipOn && valveOpen && !st.talking && prim.straw > 0.85 ? 1 : 0, 1 - Math.exp(-dt * 6));
+    if (prim.straw < 0.02) return;
+    const k = prim.straw, a = cur.dim * k, slide = (1 - k) * 0.45 * U;
+    // the charging cable, coming up from the bottom of the screen
+    const cx = 0.76 * U, clipY = 0.85 * U;
+    ctx.save(); ctx.globalAlpha = k;
+    ctx.strokeStyle = col(-5, 0.75 * cur.dim); ctx.lineWidth = U * 0.024; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(cx + U * 0.06, H); ctx.quadraticCurveTo(cx + U * 0.1, clipY + 0.4 * U, cx, clipY + 0.12 * U); ctx.lineTo(cx, clipY - 0.03 * U); ctx.stroke();
+    ctx.strokeStyle = "rgba(7,3,13,0.8)"; ctx.lineWidth = U * 0.01; ctx.stroke();
+    ctx.restore();
+    ctx.save(); ctx.translate(0, slide);
+    // the clip on the cable: two jaws round it, a hinge pin
+    ctx.fillStyle = "rgba(7,3,13,0.95)"; ctx.strokeStyle = col(15, 0.9 * a); ctx.lineWidth = U * 0.007;
+    ctx.beginPath(); ctx.roundRect(cx - U * 0.035, clipY - U * 0.03, U * 0.07, U * 0.075, U * 0.012); ctx.fill(); glow(true, 0.04); ctx.stroke(); glow(false);
+    for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(cx + sd * U * 0.035, clipY - U * 0.01); ctx.lineTo(cx + sd * U * 0.05, clipY + U * 0.005); ctx.lineTo(cx + sd * U * 0.035, clipY + U * 0.03); ctx.stroke(); }
+    ctx.fillStyle = col(25, 0.8 * a); ctx.beginPath(); ctx.arc(cx, clipY + U * 0.025, U * 0.007, 0, TAU); ctx.fill();
+    // the spill guard: a little collar over the clip (Azazel would dust it)
+    ctx.strokeStyle = col(10, 0.75 * a); ctx.fillStyle = col(-15, 0.25 * a); ctx.lineWidth = U * 0.006;
+    ctx.beginPath(); ctx.moveTo(cx - U * 0.065, clipY - U * 0.075); ctx.lineTo(cx + U * 0.065, clipY - U * 0.075); ctx.lineTo(cx + U * 0.04, clipY - U * 0.035); ctx.lineTo(cx - U * 0.04, clipY - U * 0.035); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(cx, clipY - U * 0.075, U * 0.065, U * 0.012, 0, 0, TAU); ctx.stroke();
+    // the straw: from the corner of her mouth, a bend, down into the guard; striped, with the ridges at the bend
+    const m0 = [mg.w * 0.18, mg.my + U * 0.005], bend = [0.52 * U, 0.64 * U], vy = clipY - U * 0.14, end = [cx, clipY - U * 0.07];
+    const path = () => { ctx.beginPath(); ctx.moveTo(...m0); ctx.lineTo(...bend); ctx.lineTo(cx, vy); ctx.lineTo(...end); };
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    path(); ctx.strokeStyle = col(20, 0.9 * a); ctx.lineWidth = U * 0.03; ctx.stroke();
+    path(); ctx.strokeStyle = "rgba(7,3,13,0.92)"; ctx.lineWidth = U * 0.018; ctx.stroke();
+    ctx.setLineDash([U * 0.022, U * 0.022]); path(); ctx.strokeStyle = `hsla(${(cur.hue + 40) % 360},90%,70%,${0.45 * a})`; ctx.lineWidth = U * 0.012; ctx.stroke(); ctx.setLineDash([]);
+    { const ux = cx - bend[0], uy = vy - bend[1], L = Math.hypot(ux, uy), nx = -uy / L, ny = ux / L; ctx.strokeStyle = col(25, 0.7 * a); ctx.lineWidth = 1;
+      for (let i = 0; i < 4; i++) { const f = 0.03 + i * 0.03, x = bend[0] + ux * f, y = bend[1] + uy * f; ctx.beginPath(); ctx.moveTo(x - nx * U * 0.016, y - ny * U * 0.016); ctx.lineTo(x + nx * U * 0.016, y + ny * U * 0.016); ctx.stroke(); } }
+    // the flow valve: a little wheel on the straw, green and turned open under fifty percent, red and shut above
+    { const vx = cx, vyy = vy + U * 0.035, r = U * 0.022, green = valveOpen;
+      ctx.fillStyle = "rgba(7,3,13,0.95)"; ctx.strokeStyle = green ? `rgba(80,255,140,${0.9 * a})` : `rgba(255,80,80,${0.9 * a})`; ctx.lineWidth = U * 0.006;
+      ctx.beginPath(); ctx.arc(vx, vyy, r, 0, TAU); ctx.fill(); ctx.save(); ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = lowPower ? 0 : U * 0.03; ctx.stroke(); ctx.restore();
+      const an = green ? Math.PI / 2 : 0; ctx.beginPath(); ctx.moveTo(vx - Math.cos(an) * r * 0.75, vyy - Math.sin(an) * r * 0.75); ctx.lineTo(vx + Math.cos(an) * r * 0.75, vyy + Math.sin(an) * r * 0.75); ctx.stroke();
+      ctx.fillStyle = ctx.strokeStyle; ctx.beginPath(); ctx.arc(vx, vyy, r * 0.2, 0, TAU); ctx.fill();
+      ctx.font = `${Math.round(U * 0.022)}px ui-monospace, monospace`; ctx.textAlign = "left"; ctx.fillText(green ? "FLOW" : "FULL", vx + r * 1.4, vyy + U * 0.008); }
+    // the power going up it while she sips: little sparks from the cable into her mouth
+    if (prim.sip > 0.05) {
+      const pts = [[cx, clipY], end, [cx, vy], bend, m0], seg = [], tot = (() => { let s = 0; for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); s += d; } return s; })();
+      ctx.fillStyle = `hsla(52,100%,65%,${0.95 * prim.sip * cur.dim})`; ctx.save(); ctx.shadowColor = "rgba(255,230,80,0.9)"; ctx.shadowBlur = lowPower ? 0 : U * 0.03;
+      for (let i = 0; i < 8; i++) { let d = ((t * 1.4 + i / 8) % 1) * tot, j = 0; while (j < seg.length - 1 && d > seg[j]) { d -= seg[j]; j++; } const p = pts[j], q = pts[j + 1], f = Math.min(1, d / seg[j]);
+        ctx.beginPath(); ctx.arc(p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, U * 0.006, 0, TAU); ctx.fill(); }
+      ctx.restore();
+      ctx.strokeStyle = col(10, 0.4 * prim.sip * cur.dim); ctx.lineWidth = U * 0.006;                       // her cheeks drawing in
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * 0.36 * U, 0.4 * U, U * 0.07, s > 0 ? Math.PI * 0.7 : -Math.PI * 0.3, s > 0 ? Math.PI * 1.3 : Math.PI * 0.3); ctx.stroke(); }
+    }
+    ctx.restore();
+  }
+  // ---------- Azazel, as a hologram ----------
+  // Her pet rock, here too: projected on a little pad below her chin, between her hands, in her colours. Every bit
+  // of him, overdone: a faceted wireframe through the basalt, the quartz vein lit like lightning with a spark running
+  // along it, the red fleck of his third eye pulsing behind a crosshair, the pit that makes his squint, his heavy,
+  // uneven, judging eyebrows (they answer her moods, and one goes up now and then on its own), his black felt and
+  // the chalk sigil under it, his crown or his red cloth when the stick figure's Azazel has them on, a scan line
+  // sweeping down him, a targeting frame, and a readout. The projector flickers; he never moves.
+  const AZ_OUT = [[-0.5, 0.25], [-0.5, 0.05], [-0.46, -0.12], [-0.38, -0.26], [-0.3, -0.33], [-0.22, -0.38], [-0.14, -0.43], [-0.08, -0.46], [-0.02, -0.5], [0.05, -0.47], [0.12, -0.45],
+    [0.2, -0.43], [0.28, -0.38], [0.36, -0.3], [0.43, -0.18], [0.48, -0.04], [0.5, 0.12], [0.47, 0.28], [0.38, 0.4], [0.22, 0.48], [0, 0.5], [-0.22, 0.49], [-0.38, 0.43], [-0.47, 0.36]];
+  const AZ_IN = [[-0.27, -0.08], [0.04, -0.24], [0.3, -0.06], [-0.08, 0.16], [0.22, 0.26], [-0.33, 0.2], [0.08, 0.02]];
+  const AZ_EDGES = (() => {                                 // each inner node to its two nearest inner nodes and two nearest edge points
+    const e = [], d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    AZ_IN.forEach((p, i) => {
+      AZ_IN.map((q, j) => [d(p, q), j]).filter(([, j]) => j !== i).sort((a, b) => a[0] - b[0]).slice(0, 2).forEach(([, j]) => { if (i < j || !e.some(x => x[0] === AZ_IN[j] && x[1] === p)) e.push([p, AZ_IN[j]]); });
+      AZ_OUT.map((q, j) => [d(p, q), j]).sort((a, b) => a[0] - b[0]).slice(0, 2).forEach(([, j]) => e.push([p, AZ_OUT[j]]));
+    });
+    return e;
+  })();
+  const AZ_SIGIL = [[-0.6, 0.5], [0.1, -0.7], [0.5, 0.2], [-0.3, -0.1], [0.6, -0.5], [0.2, 0.7]];
+  const AZ_STATUS = ["JUDGING", "UNIMPRESSED", "OBSERVING", "DISAPPROVES", "ETERNAL", "NOT MOVING (BY CHOICE)", "NOTED", "OLDER THAN YOU"];
+  const AZ_BROWS = { happy: [0.2, 0.25], excited: [0.3, 0.3], flirty: [0.3, -0.2], angry: [-0.5, -0.4], sad: [0, -0.3], sleepy: [0.25, 0.15], smug: [0.15, -0.45], confused: [0, -0.6], suspicious: [0.2, -0.5], annoyed: [0.1, -0.2] };
+  const azB = { l: 0, r: 0 };
+  let azPokeAt = -1e9, azGlanceAt = performance.now() + 30000, azGlitchUntil = 0;
+  const azOn = () => { try { return !figure() && (typeof settings === "undefined" || settings.azazel !== false) && (typeof figureOf !== "function" || figureOf() === "woman"); } catch { return false; } };
+  const azAt = () => ({ x: CX, y: CY + 1.26 * U });
+  function azazel(t, dt) {
+    if (!azOn()) return;
+    const { x: ax, y: ay } = azAt(), w = 0.46 * U, h = 0.32 * U, a = cur.dim, Z = window.Stick?.azazel || {};
+    const P = ([x, y]) => [x * w, y * h];
+    // his brows: her mood sets them (+ is a frown, lower and in; - is that one raised), a judging lift every so often, a jolt when poked
+    const mb = AZ_BROWS[mood] || [0.05, -0.1], judge = Math.max(0, Math.sin(t * 0.21) * 3 - 2.2), poke = Math.max(0, 1 - (nowMs() - azPokeAt) / 1200);
+    azB.l += ((mb[0] + poke * -0.6) - azB.l) * Math.min(1, dt * 3); azB.r += ((mb[1] - judge * 0.6 + poke * -0.8) - azB.r) * Math.min(1, dt * 3);
+    // she looks down at him now and then
+    if (nowMs() > azGlanceAt) { azGlanceAt = nowMs() + rand(45000, 120000); if (!st.talking && !st.listening) lookAtScreen(ax, ay, 1400); }
+    if (t > azGlitchUntil && Math.random() < dt * 0.08) azGlitchUntil = t + rand(0.05, 0.15);
+    const glitching = t < azGlitchUntil, flick = (0.86 + 0.14 * Math.sin(t * 31) * Math.sin(t * 7.3)) * a;
+    ctx.save(); ctx.translate(ax + (glitching ? rand(-1, 1) * U * 0.03 : 0), ay); ctx.scale(1.2, 1.2);
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    const padY = h * 0.5 + 0.055 * U;
+    // the projector pad: rings, ticks, a core, two little emitters
+    ctx.lineWidth = 1; ctx.strokeStyle = col(0, 0.35 * a);
+    ctx.setLineDash([U * 0.012, U * 0.02]); ctx.lineDashOffset = -t * 12;
+    ctx.beginPath(); ctx.ellipse(0, padY, 0.36 * U, 0.062 * U, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    for (let i = 0; i < 24; i++) { const an = i / 24 * TAU + t * 0.25, c = Math.cos(an), s = Math.sin(an); ctx.strokeStyle = col(10, (i % 6 ? 0.18 : 0.5) * a);
+      ctx.beginPath(); ctx.moveTo(c * 0.3 * U, padY + s * 0.05 * U); ctx.lineTo(c * (i % 6 ? 0.32 : 0.335) * U, padY + s * (i % 6 ? 0.054 : 0.057) * U); ctx.stroke(); }
+    ctx.fillStyle = "rgba(7,3,13,0.8)"; ctx.strokeStyle = col(10, 0.6 * a); ctx.lineWidth = U * 0.006;
+    ctx.beginPath(); ctx.ellipse(0, padY, 0.27 * U, 0.045 * U, 0, 0, TAU); ctx.fill(); ctx.stroke();
+    glow(true, 0.06); ctx.fillStyle = col(25, (0.35 + 0.15 * Math.sin(t * 3)) * a); ctx.beginPath(); ctx.ellipse(0, padY, 0.16 * U, 0.022 * U, 0, 0, TAU); ctx.fill(); glow(false);
+    for (const s of [-1, 1]) { ctx.fillStyle = col(30, (0.5 + 0.5 * Math.sin(t * 5 + s)) * a); ctx.beginPath(); ctx.arc(s * 0.3 * U, padY, U * 0.008, 0, TAU); ctx.fill(); }
+    // the beam, with its lines climbing
+    { const g = ctx.createLinearGradient(0, padY, 0, -h * 0.7); g.addColorStop(0, col(20, 0.2 * a)); g.addColorStop(1, col(20, 0)); ctx.fillStyle = g;
+      ctx.beginPath(); ctx.moveTo(-0.24 * U, padY); ctx.lineTo(-w * 0.62, -h * 0.7); ctx.lineTo(w * 0.62, -h * 0.7); ctx.lineTo(0.24 * U, padY); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = col(20, 0.12 * a); ctx.lineWidth = 1;
+      for (let i = 0; i < 4; i++) { const k = ((t * 0.35 + i / 4) % 1), y = padY - k * (padY + h * 0.7), hw = 0.24 * U + (w * 0.62 - 0.24 * U) * k; ctx.globalAlpha = 1 - k; ctx.beginPath(); ctx.moveTo(-hw, y); ctx.lineTo(hw, y); ctx.stroke(); }
+      ctx.globalAlpha = 1; }
+    // his felt, and the chalk sigil under it showing through
+    const fy = h * 0.5 + 0.012 * U;
+    ctx.fillStyle = "rgba(4,2,8,0.92)"; ctx.strokeStyle = col(-5, 0.55 * a); ctx.lineWidth = U * 0.005;
+    ctx.beginPath(); ctx.ellipse(0, fy, w * 0.62, 0.034 * U, 0, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = col(0, 0.25 * a); for (let i = 0; i < 28; i++) { const an = i / 28 * TAU, c = Math.cos(an), s = Math.sin(an); ctx.beginPath(); ctx.moveTo(c * w * 0.62, fy + s * 0.034 * U); ctx.lineTo(c * w * 0.65, fy + s * 0.036 * U + U * 0.004); ctx.stroke(); }
+    ctx.strokeStyle = `rgba(235,235,255,${0.35 * flick})`; ctx.lineWidth = 1; ctx.beginPath();
+    AZ_SIGIL.forEach(([x, y], i) => { const px = x * w * 0.4, py = fy + y * 0.02 * U; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.stroke();
+    // him: the stone, shaded, with his facets
+    const outline = () => { ctx.beginPath(); const pts = AZ_OUT.map(P), n = pts.length; ctx.moveTo((pts[n - 1][0] + pts[0][0]) / 2, (pts[n - 1][1] + pts[0][1]) / 2);
+      for (let i = 0; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n]; ctx.quadraticCurveTo(p[0], p[1], (p[0] + q[0]) / 2, (p[1] + q[1]) / 2); } ctx.closePath(); };
+    outline(); { const g = ctx.createRadialGradient(-w * 0.18, -h * 0.25, 0, 0, 0, w * 0.62); g.addColorStop(0, col(-25, 0.55 * flick, 0)); g.addColorStop(0.6, "rgba(12,8,20,0.88)"); g.addColorStop(1, "rgba(5,3,9,0.95)"); ctx.fillStyle = g; ctx.fill(); }
+    ctx.save(); outline(); ctx.clip();
+    ctx.strokeStyle = col(10, 0.16 * flick); ctx.lineWidth = 1;
+    for (const [p, q] of AZ_EDGES) { const [x1, y1] = P(p), [x2, y2] = P(q); ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
+    ctx.fillStyle = col(20, 0.35 * flick); for (const p of AZ_IN) { const [x, y] = P(p); ctx.beginPath(); ctx.arc(x, y, U * 0.005, 0, TAU); ctx.fill(); }
+    ctx.strokeStyle = col(5, 0.1 * flick); for (let y = -h / 2; y < h / 2; y += U * 0.012) { ctx.beginPath(); ctx.moveTo(-w / 2, y); ctx.lineTo(w / 2, y); ctx.stroke(); }   // the hologram's own lines
+    for (let i = 0; i < 9; i++) { const yy = -h * 0.42 + (i % 3) * h * 0.05, xx = -w * 0.3 + i * w * 0.07; ctx.fillStyle = col(15, 0.2 * flick); ctx.fillRect(xx, yy, U * 0.004, U * 0.004); }   // grit, rough on top
+    { const k = (t * 0.28) % 1.4, y = -h * 0.6 + k * h * 1.3; if (k < 1) { const g = ctx.createLinearGradient(0, y - U * 0.04, 0, y); g.addColorStop(0, col(30, 0)); g.addColorStop(1, col(30, 0.35 * flick)); ctx.fillStyle = g; ctx.fillRect(-w, y - U * 0.04, w * 2, U * 0.04);
+      ctx.strokeStyle = col(40, 0.7 * flick); ctx.beginPath(); ctx.moveTo(-w, y); ctx.lineTo(w, y); ctx.stroke(); } }                                       // the scan, sweeping down
+    ctx.restore();
+    outline(); glow(true, 0.05); ctx.strokeStyle = col(15, 0.95 * flick); ctx.lineWidth = U * 0.009; ctx.stroke(); glow(false);
+    ctx.strokeStyle = col(35, 0.35 * flick); ctx.lineWidth = U * 0.004;                                   // the light catching his top edge
+    ctx.beginPath(); AZ_OUT.slice(3, 14).map(P).forEach(([x, y], i) => i ? ctx.lineTo(x * 0.96, y * 0.96 + U * 0.006) : ctx.moveTo(x * 0.96, y * 0.96 + U * 0.006)); ctx.stroke();
+    // the quartz vein: lightning, with a spark running along it
+    const vein = [[-0.36, -0.18], [-0.2, -0.08], [-0.08, 0.0], [-0.14, 0.1], [0.06, 0.2], [0.3, 0.34]].map(P);
+    ctx.strokeStyle = `rgba(245,240,255,${0.85 * flick})`; ctx.lineWidth = U * 0.009; ctx.shadowColor = "rgba(230,220,255,0.9)"; ctx.shadowBlur = lowPower ? 0 : U * 0.04;
+    ctx.beginPath(); vein.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
+    ctx.lineWidth = U * 0.004; ctx.beginPath(); ctx.moveTo(...P([-0.08, 0])); ctx.lineTo(...P([0.0, -0.1])); ctx.lineTo(...P([0.04, -0.08])); ctx.moveTo(...P([0.06, 0.2])); ctx.lineTo(...P([0.12, 0.12])); ctx.stroke();
+    { const k = (t * 0.5) % 1.8; if (k < 1) { const seg = k * (vein.length - 1), i = Math.floor(seg), f = seg - i, [x1, y1] = vein[i], [x2, y2] = vein[Math.min(i + 1, vein.length - 1)];
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(x1 + (x2 - x1) * f, y1 + (y2 - y1) * f, U * 0.012, 0, TAU); ctx.fill(); } }
+    ctx.shadowBlur = 0;
+    // the pit: his permanent skeptical squint, hatched, with a glint
+    { const [px, py] = P([-0.24, -0.12]), r = U * 0.042;
+      ctx.strokeStyle = col(20, 0.9 * flick); ctx.lineWidth = U * 0.007; ctx.beginPath(); ctx.arc(px, py, r, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+      ctx.strokeStyle = col(5, 0.45 * flick); ctx.lineWidth = 1; for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(px + i * r * 0.32, py - r * 0.55); ctx.lineTo(px + i * r * 0.32 + r * 0.18, py + r * 0.05); ctx.stroke(); }
+      ctx.beginPath(); ctx.arc(px, py + r * 0.15, r * 0.75, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+      ctx.fillStyle = `rgba(255,255,255,${0.7 * flick})`; ctx.beginPath(); ctx.arc(px + r * 0.35, py - r * 0.35, U * 0.005, 0, TAU); ctx.fill(); }
+    // his third eye: the dull red fleck, pulsing, in a crosshair
+    { const [ex, ey] = P([0.04, -0.3]), pulse = 0.5 + 0.5 * Math.sin(t * 1.6), r = U * 0.016 * (1 + poke * 0.6);
+      ctx.save(); ctx.shadowColor = "rgba(255,40,40,0.9)"; ctx.shadowBlur = lowPower ? 0 : U * (0.03 + 0.03 * pulse + poke * 0.05);
+      ctx.fillStyle = `rgba(${200 + 55 * poke},${40 + 20 * pulse},${40},${0.9 * flick})`; ctx.beginPath(); ctx.arc(ex, ey, r, 0, TAU); ctx.fill(); ctx.restore();
+      ctx.strokeStyle = `rgba(255,80,80,${(0.25 + 0.3 * pulse) * flick})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(ex, ey, r * (2 + pulse), 0, TAU); ctx.stroke();
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.beginPath(); ctx.moveTo(ex + dx * r * 2.6, ey + dy * r * 2.6); ctx.lineTo(ex + dx * r * 3.6, ey + dy * r * 3.6); ctx.stroke(); } }
+    // his eyebrows: thick, heavy and uneven (his right, the screen's left, lower and longer; his left higher and shorter)
+    const brow = (x1, y1, x2, y2, th, up) => {
+      const [a1, b1] = P([x1, y1 - up * 0.12]), [a2, b2] = P([x2, y2 - up * 0.12]), nx = -(b2 - b1), ny = a2 - a1, L = Math.hypot(nx, ny) || 1, ox = nx / L, oy = ny / L;
+      ctx.fillStyle = col(30, 0.95 * flick); ctx.beginPath();
+      ctx.moveTo(a1 + ox * th * 0.3, b1 + oy * th * 0.3); ctx.quadraticCurveTo((a1 + a2) / 2 + ox * th * 0.9, (b1 + b2) / 2 + oy * th * 0.9, a2 + ox * th * 0.2, b2 + oy * th * 0.2);
+      ctx.lineTo(a2 - ox * th * 0.6, b2 - oy * th * 0.6); ctx.quadraticCurveTo((a1 + a2) / 2 - ox * th * 0.6, (b1 + b2) / 2 - oy * th * 0.6, a1 - ox * th * 0.7, b1 - oy * th * 0.7); ctx.closePath();
+      glow(true, 0.04); ctx.fill(); glow(false);
+      ctx.strokeStyle = "rgba(7,3,13,0.6)"; ctx.lineWidth = 1;                                              // the hairs in them
+      for (let i = 1; i < 9; i++) { const f = i / 9, x = a1 + (a2 - a1) * f, y = b1 + (b2 - b1) * f; ctx.beginPath(); ctx.moveTo(x - ox * th * 0.4, y - oy * th * 0.4); ctx.lineTo(x + ox * th * 0.3 + (a2 - a1) * 0.03, y + oy * th * 0.3); ctx.stroke(); }
+    };
+    brow(-0.38, -0.3 + azB.l * 0.12, -0.12, -0.2 + azB.l * 0.2, U * 0.024, 0);
+    brow(0.1, -0.15 + azB.r * 0.12 + 0.05, 0.33, -0.27 - (azB.r < 0 ? -azB.r * 0.15 : 0), U * 0.028, azB.r < 0 ? -azB.r : 0);
+    // his crown (copper wire) for formal occasions; his red cloth when he's in trouble
+    if (Z.crown) { const top = -h * 0.5; ctx.strokeStyle = `hsla(28,85%,58%,${0.95 * flick})`; ctx.lineWidth = U * 0.007; glow(true, 0.04);
+      ctx.beginPath(); [[-0.12, 0.02], [-0.12, -0.2], [-0.06, -0.08], [0, -0.24], [0.06, -0.08], [0.12, -0.2], [0.12, 0.02]].forEach(([x, y], i) => { const px = x * w, py = top + y * h; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.stroke(); glow(false);
+      for (const x of [-0.12, 0, 0.12]) { ctx.fillStyle = "hsla(28,90%,70%,0.9)"; ctx.beginPath(); ctx.arc(x * w, top + (x ? -0.2 : -0.24) * h, U * 0.006, 0, TAU); ctx.fill(); } }
+    if (Z.cloth) { ctx.fillStyle = `rgba(200,30,40,${0.75 * flick})`; ctx.strokeStyle = "rgba(255,90,90,0.9)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(...P([0.08, -0.42])); ctx.lineTo(...P([0.52, 0.08])); ctx.lineTo(...P([0.3, 0.3])); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    // the targeting frame
+    { const bx = 0.31 * U, by0 = -h * 0.5 - 0.06 * U, by1 = padY + 0.03 * U, L = 0.05 * U; ctx.strokeStyle = col(10, 0.4 * a); ctx.lineWidth = 1.5;
+      for (const [x, y, sx, sy] of [[-bx, by0, 1, 1], [bx, by0, -1, 1], [-bx, by1, 1, -1], [bx, by1, -1, -1]]) { ctx.beginPath(); ctx.moveTo(x, y + sy * L); ctx.lineTo(x, y); ctx.lineTo(x + sx * L, y); ctx.stroke(); }
+      const ty = by0 + (by1 - by0) * ((Math.sin(t * 0.7) + 1) / 2); ctx.strokeStyle = col(20, 0.5 * a); ctx.beginPath(); ctx.moveTo(-bx, ty); ctx.lineTo(-bx + U * 0.02, ty); ctx.moveTo(bx, ty); ctx.lineTo(bx - U * 0.02, ty); ctx.stroke(); }
+    // the readout
+    { const status = poke > 0.2 ? "DO NOT TOUCH" : AZ_STATUS[Math.floor(t / 7) % AZ_STATUS.length], y = padY + 0.11 * U;
+      ctx.font = `${Math.round(U * 0.036)}px ui-monospace, monospace`; ctx.textAlign = "center"; ctx.fillStyle = col(15, 0.65 * a);
+      ctx.fillText(`AZAZEL // ${status}`, 0, y);
+      const segs = 10, on = 7 + Math.round(poke * 3 + Math.max(0, Math.sin(t * 0.21)) * 1.5); for (let i = 0; i < segs; i++) { ctx.fillStyle = i < on ? (i > 7 ? "rgba(255,70,70,0.75)" : col(15, 0.55 * a)) : col(0, 0.12 * a); ctx.fillRect(-0.15 * U + i * 0.03 * U, y + 0.02 * U, 0.022 * U, 0.012 * U); }
+      ctx.font = `${Math.round(U * 0.026)}px ui-monospace, monospace`; ctx.fillStyle = col(10, 0.4 * a); ctx.fillText("CONTEMPT", 0, y + 0.065 * U);
+      ctx.textAlign = "left"; ctx.fillText("BASALT · QTZ", 0.31 * U + U * 0.01, -h * 0.5 - 0.03 * U); ctx.textAlign = "right"; ctx.fillText(`MOVT 0.000`, -0.31 * U - U * 0.01, -h * 0.5 - 0.03 * U); }
+    ctx.restore();
+  }
   function frame(now) {
     if (paused) { last = now; setTimeout(() => requestAnimationFrame(frame), 500); return; }
     // Phones refresh the screen up to 120 times a second; her face doesn't need that, and every frame she draws
@@ -810,14 +1039,17 @@
     structure(t);
     ears(t);
     cheeks(t);
+    fans(t, dt);
     eye(-1, t); eye(1, t);
     if (fxOn("heart_eyes")) hearts(t);
     if (fxOn("laser_eyes")) lasers(t);
     brows();
     if (fxOn("shades")) shades(t);
     mouth(t);
+    straw(t, dt);
     extras(t);
     ctx.restore();
+    try { azazel(t, dt); } catch (e) { if (!azazel.warned) { azazel.warned = true; console.error(e); } }   // her pet rock, projected below her chin
     try { window.Hands?.frame(handEnv, t, dt); } catch (e) { if (!frame.warned) { frame.warned = true; console.error(e); } }   // her floating hands (hands.js)
     if (highlight && nowMs() < highlight.until) {
       const a = (highlight.until - nowMs()) / highlight.ms;
@@ -921,6 +1153,7 @@
   function zoneAt(x, y) {
     if (figure()) return window.Stick.zoneAt(x, y);
     const hz = window.Hands?.hit?.(x, y); if (hz) return hz;
+    if (azOn() && Math.hypot((x - CX) / (0.36 * U), (y - (CY + 1.26 * U)) / (0.26 * U)) < 1) { azPokeAt = nowMs(); return "Azazel"; }
     const fx = (x - CX) / U, fy = (y - CY) / U, her = fx < 0 ? "right" : "left";
     if (Math.hypot(Math.abs(fx) - 0.42, fy + 0.12) < 0.33) return her + " eye";
     if (fy < -1.15) return "top of your head";
@@ -1166,6 +1399,9 @@
       wander(scale = 1, speed = 1) { prim.wander = scale; prim.eyeSpeed = speed; },
       chew(on, rate = 1.6) { prim.chewOn = !!on; prim.chewRate = rate; },
       swallow() { prim.swallowT = 0; },
+      fan(level = 0.8, ms = 4000) { prim.fanT = clamp(level, 0, 1); prim.fanUntil = nowMs() + ms; },      // spin her fans up for a while
+      straw(on) { prim.strawOn = !!on; if (!on) prim.sipOn = false; },                                         // the drink box and its straw, out or away
+      sip(on) { prim.sipOn = !!on; },
       tremble(amount = 1, ms = 600) { prim.tremble = amount; prim.trembleUntil = nowMs() + ms; },
       yawn(seconds = 2.4) { prim.yawnDur = seconds; prim.yawnT = 0; },
       tilt(amount = 0.12, ms = 1500) { prim.tiltT = clamp(amount, -0.35, 0.35); prim.tiltUntil = nowMs() + ms; },          // radians; + = clockwise

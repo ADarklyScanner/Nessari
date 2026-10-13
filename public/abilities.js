@@ -233,6 +233,9 @@
     heartbeat() { const t = ac.currentTime; for (let i = 0; i < 3; i++) { DRUMS.K(t + i * 0.9); DRUMS.K(t + i * 0.9 + 0.22); } vibrate("heartbeat"); return 2.8; },
     glitch_scream() { const t = ac.currentTime; for (let i = 0; i < 34; i++) osc(Math.random() < 0.5 ? "square" : "sawtooth", 100 + Math.random() * 2000, t + i * 0.03, 0.03, 0.1); return 1.1; },
     tada() { const t = ac.currentTime; ["C5", "E5", "G5", "C6"].forEach((n, i) => INSTRUMENTS.bell(freqOf(midiOf(n)), t + (i < 2 ? i * 0.1 : 0.2), 1.2, 0.8)); return 1.6; },
+    slurp() { const t = ac.currentTime;                                    // the last of it, through her straw
+      for (const [s, d, f0, f1] of [[0, 0.22, 900, 1700], [0.26, 0.16, 1100, 2000], [0.46, 0.42, 1500, 520]]) { const n = noise(t + s, d, 0.35, "bandpass", f0); n.f.Q.value = 6; n.f.frequency.exponentialRampToValueAtTime(f1, t + s + d); }
+      return 1; },
     whistle() { const t = ac.currentTime, o = osc("sine", 1200, t, 0.9, 0.25); o.frequency.exponentialRampToValueAtTime(2400, t + 0.3); o.frequency.exponentialRampToValueAtTime(900, t + 0.9); return 1; }
   };
   async function sfx(name) {

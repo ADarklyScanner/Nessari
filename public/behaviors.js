@@ -99,7 +99,28 @@
     if (fullDone) return;
     after(900, () => { P().chew(true, chewRate() * 1.3); did("charging:chew-start"); });   // eager at first
     after(6000, () => P().chew(true, chewRate()));
-    scheduleSwallow();
+    scheduleSwallow(); scheduleSip();
+  }
+  // now and then, between chews, under fifty percent (her straw's flow valve): the straw clipped onto the charging cable,
+  // a sip or two, a little "ahh", away again. When she hits full, a slurp.
+  let sipTimer = null;
+  function scheduleSip() {
+    clearTimeout(sipTimer);
+    sipTimer = after(rand(16000, 38000), () => {
+      if (!battery?.charging || fullDone) return;
+      if (busyFace() || battery.level >= 0.5) return scheduleSip();
+      P().chew(false); P().straw(true); did("charging:straw");
+      const sip = (n) => {
+        after(900, () => { P().sip(true); P().pupils(1.2, 2500); });
+        after(900 + rand(2200, 4500), () => {
+          P().sip(false); P().swallow();
+          if (n < 2 && chance(0.4)) return after(rand(900, 1800), () => sip(n + 1));
+          after(500, () => { P().puff(1); if (chance(0.5)) P().hold({ low: 0.35, mouth: 0.55 }, 900); });
+          after(1100, () => { P().straw(false); after(800, () => { if (battery?.charging && !fullDone) P().chew(true, chewRate()); }); scheduleSip(); });
+        });
+      };
+      sip(1);
+    });
   }
   function scheduleSwallow() {
     clearTimeout(swallowTimer);
@@ -115,12 +136,13 @@
   }
   function fullyCharged() {
     if (fullDone) return; fullDone = true;
-    P().chew(false); P().swallow();
+    P().chew(false); P().straw(false); P().swallow();
+    try { window.Abilities?.sfx?.("slurp"); } catch {}
     after(700, () => { P().puff(2); P().hold({ mouth: 0.3, browY: -0.4 }, 500); did("charging:burp"); });
     after(1400, () => { P().blink({ ms: 340 }); P().hold({ open: 0.5, low: 0.4, mouth: 0.75, blush: 0.4 }, 2600); did("charging:full"); });
   }
   function unplugged() {
-    P().chew(false); clearTimeout(swallowTimer);
+    P().chew(false); P().straw(false); clearTimeout(swallowTimer); clearTimeout(sipTimer);
     plugTimes = plugTimes.filter(t => now() - t < 30000);
     if (plugTimes.length >= 3) { P().squint(0.6, 0.6, 2000); P().hold({ browA: 0.7, browY: 0.4, mouth: -0.4 }, 2000); did("charging:fiddled-annoyed"); }
     else { P().squint(1.15, 1.15, 500); P().pupils(0.7, 600); did("charging:unplug-surprise"); }
@@ -348,7 +370,7 @@
     else if (key === "face-close") startle(0.4);
   };
 
-  B.primitives = ["gaze", "blink", "squint", "pupils", "freeze", "saccades", "wander", "chew", "swallow", "tremble", "puff", "hold"];
+  B.primitives = ["gaze", "blink", "squint", "pupils", "freeze", "saccades", "wander", "chew", "swallow", "fan", "straw", "sip", "tremble", "puff", "hold"];
   B.startle = startle; B.shaken = shaken; B.fell = fell; B.heardName = heardName; B.fullyCharged = fullyCharged;
   // pretend charging (a trick, and for testing): level 0..1
   B.startCharging = (level = 0.4) => { battery = { level, charging: true, real: battery?.real || battery }; startCharging(); };
