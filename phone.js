@@ -243,7 +243,11 @@ const NAMES = [[/libllama-server\.so/, "her brain"], [/libwhisper-server\.so/, "
   [/^com\.google\.android\.webview/, "her page (drawing and eyes)"], [/audio\.service|^audioserver/, "sound"], [/^com\.termux$|^node$/, "Termux (her server)"], [/^system_server/, "Android itself"], [/surfaceflinger/, "the screen's compositor"]];
 export async function busiest() {
   if (!serial || task?.state === "running") return null;
-  const o = (await shell("top -b -q -n 2 -d 2 -m 10 -o %CPU,ARGS -s 1", 15000)).out || "";
+  // Every process, in both readings: top's first reading is each one's average since it started, and only the second
+  // is "now". With the list cut to the busiest ten, a process that had gone quiet was missing from the second reading
+  // and kept its average since it started: the camera's driver showed 45% "resting, camera off" after a day of
+  // being busy with her eyes open, when it was doing nothing.
+  const o = (await shell("top -b -q -n 2 -d 2 -m 5000 -o %CPU,ARGS -s 1", 20000)).out || "";
   const seen = new Map();
   for (const line of o.split("\n")) {
     const m = line.trim().match(/^(\d+(?:\.\d+)?)\s+(\S+)/); if (!m) continue;

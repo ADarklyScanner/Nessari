@@ -320,7 +320,7 @@ if [ -n "$PCTL" ]; then
   PWR=$(for ns in global system secure; do adb -s "$PCTL" shell settings list $ns 2>/dev/null | tr -d '\r' | grep -i -E 'low_power|power|psm_|pms_|saving|perf|thermal|heat|speed|cpu_|processing|restrict|adaptive_battery|protect_battery|game_' | grep -v -i 'key\|token\|account\|password\|=$' | sed "s/^/$ns:/"; done | head -40 | tr '\n' ' ')
   [ -n "$PWR" ] && echo "  the phone's power settings: $PWR"
   # what on the whole phone is using the processor (her brain, hearing and server are counted above; this is everything else too)
-  BUSY=$(adb -s "$PCTL" shell top -b -q -n 2 -d 2 -m 8 -o %CPU,ARGS -s 1 2>/dev/null | tr -d '\r' | awk '$1+0 >= 0 && NF >= 2 {p=$1; $1=""; sub(/^ +/, ""); sub(/:.*/, ""); sub(/^com\.darkly\.nessari$/, "her app (her face, eyes and ears)"); v[$0]=p+0} END {for (k in v) if (v[k] >= 8) printf "%d\t%s\n", v[k], k}' | sort -rn | head -5 | awk -F'\t' '{printf "%s%s %d%%", (NR>1?", ":""), substr($2, 1, 44), $1}')
+  BUSY=$(adb -s "$PCTL" shell top -b -q -n 2 -d 2 -m 5000 -o %CPU,ARGS -s 1 2>/dev/null | tr -d '\r' | awk '$1+0 >= 0 && NF >= 2 {p=$1; $1=""; sub(/^ +/, ""); sub(/:.*/, ""); sub(/^com\.darkly\.nessari$/, "her app (her face, eyes and ears)"); v[$0]=p+0} END {for (k in v) if (v[k] >= 8) printf "%d\t%s\n", v[k], k}' | sort -rn | head -5 | awk -F'\t' '{printf "%s%s %d%%", (NR>1?", ":""), substr($2, 1, 44), $1}')
   [ -n "$BUSY" ] && echo "  busiest on the phone right now (of one core): $BUSY"
 fi
 

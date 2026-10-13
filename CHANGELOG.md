@@ -2,6 +2,18 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v0.81 · The camera's driver wasn't busy: the measurement was wrong
+You asked me to fix the camera's driver still using 45% of a core while her eyes rested with the camera off.
+
+**What it was**
+- It wasn't the camera. The way the processor was measured was wrong. `top` takes two readings; the first is each program's average since it started, and only the second is "right now". The code asked for the busiest ten in each reading and kept the second. A program that had gone quiet wasn't in the busiest ten the second time, so its average since it started was left standing.
+- The camera's driver had been flat out for hours with her eyes open, so its average since it started was about 45%. That's the figure that was printed for "resting, camera off", when it was really doing nothing.
+- Now both readings list every program, so the second reading always replaces the first. The check-up's "busiest on the phone right now" line had the same fault and is fixed too, so some figures there may have been too high before.
+
+**So what resting really saves** is still to be measured properly. Her next "eyes resting" line in the check-up will be the real one.
+
+**After `robot-update`:** leave her alone for about five minutes with her face on the screen (dark is fine), then `robot-doctor`. Send me the two lines under "what was using the processor".
+
 ## 2026-10-14 · v0.80 · She knows her name the way you say it
 You said she doesn't understand her name the way you pronounce it, and that the keyboard's speech-to-text writes it as "nasari", and sometimes "dasarni".
 
