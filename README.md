@@ -122,6 +122,7 @@ Say **"watch the room"** when you leave and **"I'm back"** when you return. In b
 
 ## Talking with her
 - The circle by the chat box shows how she's listening. **Grey:** not at all. **Purple:** always, and she answers only what has her name in it (plus an answer she's waiting for, like yes or no). **Green:** the next thing you say, no name needed. Tap for green; double tap (or hold) to switch purple on or off.
+- Tap-to-talk in her app uses her own hearing; if it misses two taps in a row she switches to the phone's speech service for half an hour. While a text box has the keyboard up she lets go of the microphone, so the keyboard's voice typing works.
 - The first thing you say after hours away, she knows how long it's been and what you talked about last.
 - After a conversation goes quiet she writes down what it was about and anything lasting you told her about yourself. "What do you know about me" reads it back. "Forget about …" takes a note out. "Remember that …" adds one.
 - "Ask me something", "let's talk" or "I'm bored": she asks about you.

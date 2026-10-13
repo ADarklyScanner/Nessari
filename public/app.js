@@ -230,8 +230,41 @@ const HOST = inApp ? "Android" : "Chrome";               // who hands out the mi
 const offScreenEars = () => inApp && settings.offListen !== false;   // her app can listen with the screen off; a browser can't
 let rec = null, listening = false, pausedForSpeech = false;
 
+// The keyboard's voice typing (the microphone key on the keyboard) is another app asking for the microphone. While
+// her ears hold it open, Android gives that app silence: it heard nothing at all. So while one of her text boxes has
+// the keyboard up, she lets go of the microphone, and takes it back a moment after the keyboard goes.
+const isTextBox = el => !!el && (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && /^(text|search|url|email|number|tel|password|)$/i.test(el.type || "")) || el.isContentEditable);
+window.micLent = false;
+function lendMic(on) {
+  if (window.micLent === on) return;
+  window.micLent = on;
+  if (on) {
+    if (window.Hearing?.active) Hearing.stop();
+    if (rec) { try { rec.abort(); } catch {} }
+    window.Tricks?.earsStop();
+    logEvent("auto", { where: "ears", detail: "lent the microphone to the keyboard" });
+  } else setTimeout(() => {
+    if (window.micLent) return;
+    if (settings.listen === "always" && !listenPaused) startListening(); else window.Tricks?.earsStart();
+  }, 700);
+}
+document.addEventListener("focusin", e => { if (isTextBox(e.target)) lendMic(true); });
+document.addEventListener("focusout", e => { if (!isTextBox(e.relatedTarget)) lendMic(false); });   // (at once: a tap on the talk circle is what took the focus)
+// Android's Back closes the keyboard without taking the focus off the box: when the screen grows back to its full
+// height with the microphone still lent, the box lets go, so she isn't left deaf with no keyboard up.
+let fullH = 0, fullW = 0, kbTimer = 0;
+const kbCheck = () => {
+  const h = Math.round(window.visualViewport?.height || window.innerHeight);
+  if (window.innerWidth !== fullW) { fullW = window.innerWidth; fullH = h; }                 // (turned on its side: a new full height)
+  else if (h > fullH) fullH = h;
+  clearTimeout(kbTimer);
+  kbTimer = setTimeout(() => { if (window.micLent && fullH - Math.round(window.visualViewport?.height || window.innerHeight) < 120 && isTextBox(document.activeElement)) document.activeElement.blur(); }, 500);
+};
+window.addEventListener("resize", kbCheck); window.visualViewport?.addEventListener("resize", kbCheck); kbCheck();
+
 let hearingHelpShown = false;
 function startListening() {
+  if (window.micLent) return;                            // the keyboard has the microphone (lendMic)
   // No internet (or set to offline): listen with the phone's own recognizer instead of Chrome's online one.
   if (window.Hearing?.useOffline()) { if (!Hearing.active) Hearing.start({ oneShot: settings.listen !== "always" }); return; }
   if (document.hidden && !offScreenEars()) return;       // off screen Chrome refuses the microphone; the watchdog starts her again when she's back (her own app keeps it)

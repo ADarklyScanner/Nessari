@@ -2,6 +2,25 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v0.79 · Tap-to-talk and the keyboard's voice typing
+You said tapping to talk never works: she doesn't hear you, green or purple, and even the keyboard's own voice typing picks nothing up. She still hears noises.
+
+**Why the keyboard heard nothing**
+- Her ears (knocks, claps, music, and her own hearing) keep the microphone open all the time. Android gives the microphone to one app at a time and hands everyone else silence. The keyboard's voice typing is another app, so it got silence.
+- Now, while one of her text boxes has the keyboard up, she lets go of the microphone. She takes it back as soon as the keyboard goes away, including when you close it with Back.
+
+**Why she didn't hear you**
+- In her app, tap-to-talk doesn't use the phone's speech service. Her ears record you and her own offline hearing turns that into words. Your last check-up showed it hadn't turned a single sentence into words since it moved into her app in 0.74.
+- Now, if you tap and her own hearing gets nothing twice in a row (no sentence noticed, or one that came back empty or with an error), tap-to-talk switches to the phone's speech service for half an hour. Her ears let go of the microphone while it listens, so it isn't handed silence too. You'll see a line saying so under her face. Tap again.
+- Each miss goes in her log with the reason and how loud you and the room were, so the next check-up says what's wrong with her own hearing instead of me guessing.
+
+**Not run on the phone:** tested here in a browser on her real page: the microphone let go when a text box has focus and taken back after it, the keyboard closing without the box losing focus, and two missed taps switching her over. Whether her own hearing inside her app works at all is the thing the log will tell us.
+
+**After `robot-update`:**
+1. Tap her and say something, twice if the first gets nothing. The third tap should work.
+2. Try the keyboard's microphone key in her chat box.
+3. `robot-doctor`, and send me the "Offline hearing" lines and any "tap-to-talk got nothing" lines.
+
 ## 2026-10-13 · v0.78 · Nessari has a library and a study notebook
 You asked for the two things she said she needed: the primary texts, and a notebook she can write to and quiz herself from, so what she learns sticks past a restart.
 

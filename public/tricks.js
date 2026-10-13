@@ -346,6 +346,7 @@
   const ears = { running: false, stream: null, ctx: null, an: null, timer: null, base: 0.02, prev: 0, loudSince: 0 };
   let claps = [], clapCount = 0, clapGameActive = false;
   async function earsStart(force = false) {
+    if (window.micLent) return false;            // lent to the keyboard's voice typing (app.js, lendMic): not even when forced
     if (ears.running) { ears.ctx?.resume?.(); return true; }
     // offline hearing (hearing.js) listens through this same microphone, so it keeps the ears open
     if (!force && !window.Hearing?.active && (!settings.ears || settings.listen === "always" || listening)) return false;

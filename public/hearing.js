@@ -19,6 +19,7 @@
     if (window.srBroken) return true;                              // Google's recognizer is refused on this phone right now
     if (want === "online") return false;
     if (want === "offline") return true;
+    if (now() < H.notWorkingUntil && (window.SpeechRecognition || window.webkitSpeechRecognition)) return false;   // her own hearing missed his taps (tapMissed)
     // In her own app this is how she listens unless told otherwise: she holds the microphone open herself, so
     // nothing starts and stops (no beeps), the first words aren't lost, and a pause doesn't cut you off.
     if (window.NessariApp) return true;
@@ -27,6 +28,22 @@
   };
   // Chrome's recognizer just failed for lack of network: stay on offline hearing for a while.
   H.preferOffline = (minutes = 5) => { H.forcedUntil = now() + minutes * 60000; };
+  // He tapped the circle to talk and her own hearing got nothing: no sentence noticed, or a sentence that came back
+  // with no words or an error. Twice in a row and it's her hearing, not him: tap-to-talk goes to the phone's speech
+  // service for half an hour (her ears let go of the microphone for it, so it isn't handed silence). The reason, with
+  // how loud the room and the loudest sound were, goes in her log for the check-up.
+  let missed = 0, loudest = 0;
+  H.notWorkingUntil = 0;
+  function tapMissed(why) {
+    if (!H.oneShot) return;
+    missed++;
+    const detail = `tap-to-talk got nothing from her own hearing (${why}; loudest ${loudest.toFixed(4)}, speech line ${trigger().toFixed(4)}, room ${floor.toFixed(4)})`;
+    try { logEvent("error", { where: "offline hearing", detail: detail + (missed >= 2 ? ": switching to the phone's speech service for 30 minutes" : "") }); } catch {}
+    if (missed < 2) return;
+    missed = 0; H.notWorkingUntil = now() + 30 * 60000;
+    try { $("#heard").textContent = "(my own hearing isn't catching you: the phone's speech service listens for now. Tap again.)"; } catch {}
+  }
+  const tapHeard = () => { if (H.oneShot) missed = 0; };
 
   // ---- voice activity detection ----
   let floor = 0.003;                      // the room's background level, learned as it goes
@@ -56,7 +73,7 @@
     const rms = Math.sqrt(sum / block.length);
     const blockMs = block.length / sampleRate * 1000;
     preBlocks = Math.max(2, Math.round(PRE_MS / blockMs));
-    H.level = rms; H.floor = floor;
+    H.level = rms; H.floor = floor; if (rms > loudest) loudest = rms;
     if (capture) { capture.blocks.push(new Float32Array(block)); capture.levels.push(rms); return; }   // the hearing test is recording: nothing else acts on this sound
     const loud = rms > trigger();
     if (!rec) {
@@ -74,7 +91,7 @@
         try { window.onSpeechStart?.(); } catch {}
         try { listening = true; setFaceState("listening", true); $("#heard").textContent = "…"; } catch {}   // "listening" also stops her talking over you
         window.Mind?.onUserSpeaking?.("");
-      } else if (H.oneShot && !sending && now() - idleSince > 12000) H.stop();   // tapped the circle, said nothing (not while what he said is still being worked out)
+      } else if (H.oneShot && !sending && now() - idleSince > 12000) { tapMissed("no sentence noticed in 12 seconds"); H.stop(); }   // tapped the circle, said nothing (not while what he said is still being worked out)
       return;
     }
     rec.push(new Float32Array(block)); if (loud) recLevels.push(rms);
@@ -174,7 +191,8 @@
     if (skipped) { try { window.onSpeechNothing?.(); } catch {} H.state = H.active ? "listening" : "idle"; idleSince = now(); try { if (!rec) { listening = false; setFaceState("listening", false); $("#heard").textContent = ""; } } catch {} return; }
     H.state = H.active ? "listening" : "idle"; idleSince = now();
     try { if (!rec) { listening = false; setFaceState("listening", false); $("#heard").textContent = text; } } catch {}
-    if (!text) { try { window.onSpeechNothing?.(); } catch {} if (H.oneShot) H.stop(); return; }
+    if (!text) { try { window.onSpeechNothing?.(); } catch {} if (H.oneShot) { tapMissed(H.lastError ? "error: " + H.lastError : `a ${secs}s sentence came back with no words`); H.stop(); } return; }
+    tapHeard();
     H.heardCount++; H.lastError = ""; try { hearState.lastHeardAt = Date.now(); } catch {}
     const wasOneShot = !!H.oneShot;
     if (H.oneShot) H.stop();
@@ -200,7 +218,7 @@
 
   // ---- start / stop ----
   H.start = async ({ oneShot = false } = {}) => {
-    H.oneShot = oneShot; H.active = true; H.state = "listening"; idleSince = now(); reset(); pre = [];
+    H.oneShot = oneShot; H.active = true; H.state = "listening"; idleSince = now(); reset(); pre = []; loudest = 0; H.lastError = "";
     const ok = await window.Tricks?.earsStart?.(true);              // opens the microphone (shared with her ears)
     if (!ok) {
       H.active = false; H.state = "idle"; H.lastError = "couldn't open the microphone";
