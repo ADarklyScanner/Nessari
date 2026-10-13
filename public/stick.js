@@ -65,7 +65,7 @@
 
   // ---------- what she is doing (fed by the hooks at the bottom) ----------
   const st = { mood: "calm", talking: false, listening: false, thinking: false, offline: false, kick: 0, lookX: 0, lookY: 0, lookUntil: 0 };
-  let blinkAt = 0, blinkNext = performance.now() + 2500, lastDraw = 0, activeUntil = 0;
+  let blinkAt = 0, blinkLen = 130, blinkNext = performance.now() + 2500, lastDraw = 0, activeUntil = 0;
   // the puppy's ball (its own section, further down): where it is (x across, y up, z into the background), who has it
   // ("" | "finger" | "mouth" | "tug"), the game being played with it, and how far into the background he is himself
   const BR = 0.55, ball = { x: 3.1, y: BR, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, held: "", still: true, trail: [], fx: 0, fy: 0, freeAt: 0, grabAt: 0, nearAt: 0 };
@@ -167,6 +167,8 @@
   const glide = (from, to, base = {}, step = 0.16) => { const f = [], n = Math.max(1, Math.round(Math.abs(to - from) / 0.45)); for (let i = 1; i <= n; i++) f.push([step, { ...base, dx: from + (to - from) * i / n }]); return f; };
   const jug = { la: 30, lf: 40, ra: 30, rf: 40, head: 8 }, book = { ...sat, la: 38, lf: -95, ra: 38, rf: -95, head: 14 };
   const rope = { la: 42, lf: 30, ra: 42, rf: 30 }, hoop = { la: 125, ra: 125, lf: 15, rf: 15 }, board = { hop: 0.22, la: 62, ra: 62 }, akimbo = { la: 48, lf: -92, ra: 48, rf: -92 };
+  const AZR = { squat: 0.75, lean: 12, ra: 30, rf: -4, head: 14, headX: 0.8 };            // knelt to Azazel, her hand on him
+  const leash = (from, to) => { const f = [], n = Math.max(1, Math.round(Math.abs(to - from) / 0.55)), d = Math.sign(to - from); for (let i = 1; i <= n; i++) f.push([0.36, { dx: from + (to - from) * i / n, headX: i % 3 === 0 ? -d : d, lean: d * 4, [i % 2 ? "lfl" : "rfl"]: 0.4, la: i % 2 ? 30 : 4, ra: 38, rf: 14 }]); return f; };
   const ACTS = {
     juggle: { prop: "juggle", ms: 90, frames: [[0.4, jug], ...rep(11, [0.27, { ...jug, rf: 30, lf: 48 }], [0.27, { ...jug, rf: 48, lf: 30 }]), [0.5, { la: 60, ra: 60, hop: 0.2 }], [0.3, {}]] },
     dribble: { prop: "dribble", ms: 90, frames: [[0.3, { ra: 38, rf: 55, head: 10, headX: 0.5 }], ...rep(11, [0.225, { ra: 38, rf: 72, head: 10, headX: 0.5 }], [0.225, { ra: 38, rf: 48, head: 10, headX: 0.5 }]), [0.3, {}]] },
@@ -211,9 +213,42 @@
       ...rep(5, [0.3, { squat: 0.75, lean: 10, head: 16, headX: 0.8, mouth: 0.6 }], [0.3, { squat: 0.75, lean: 10, head: 18, headX: 0.8, mouth: 0.1 }]),
       [1.0, { squat: 0.75, lean: 10, head: 10, headX: 0.8, la: 34, lf: -110, mouth: 0 }], [0.4, {}]] },                     // tells him things; he says nothing, as usual
     azazel_polish: { only: "woman", prop: "cloth", ms: 90, calm: true, frames: [[0.5, { squat: 0.75, lean: 12, ra: 30, rf: -4, head: 14, headX: 0.8 }],
-      ...rep(6, [0.18, { squat: 0.75, lean: 12, ra: 36, rf: 6, head: 14, headX: 0.8 }], [0.18, { squat: 0.75, lean: 12, ra: 24, rf: -12, head: 14, headX: 0.8 }]), [0.5, { squat: 0.2, head: 6, headX: 0.8, mouth: 0.3 }], [0.3, {}]] },   // dusting him (he hates it)
+      ...rep(6, [0.18, { squat: 0.75, lean: 12, ra: 36, rf: 6, head: 14, headX: 0.8 }], [0.18, { squat: 0.75, lean: 12, ra: 24, rf: -12, head: 14, headX: 0.8 }]), [0.5, { squat: 0.2, head: 6, headX: 0.8, mouth: 0.3 }], [1.4, { ...akimbo, head: 14, headX: 0.8, bk: 1, bl: -0.35, br: -0.35 }], [0.3, {}]] },   // dusting him (he hates it), then a glare for his ingratitude
     azazel_show: { only: "woman", prop: "azazel", ms: 110, calm: true, frames: [[0.5, { squat: 0.75, lean: 12, ra: 30, rf: -4, head: 14, headX: 0.8 }],
       [0.5, { ra: 120, rf: 30, head: -4 }], [1.8, { ra: 150, rf: 10, head: -10, mouth: 0.5, hop: 0.05 }], [0.8, { ra: 100, rf: 70, head: 4, headX: 0.5 }], [0.6, { squat: 0.75, lean: 12, ra: 30, rf: -4, head: 14, headX: 0.8 }], [0.3, {}]] },   // holds him up for the room to admire
+    // more of him: walked on a leash, shown off (overhead, round the room, right up to the camera), balanced on her
+    // head, and her business done with him (his cards read to him, his chalk redrawn, the ghost meter, his pebbles)
+    azazel_leash: { only: "woman", prop: "az_leash", ms: 70, frames: [[0.5, AZR], [0.4, { ra: 35, rf: 15, headX: -1, head: 4 }], ...leash(0, -3.2),
+      [0.6, { dx: -3.2, ra: 45, rf: 10, headX: 1, head: 8 }], [0.35, { dx: -3.2, ra: 62, rf: -25, lean: -8, headX: -1 }], [0.35, { dx: -3.2, ra: 40, rf: 12, lean: 0, headX: -1 }],
+      [0.35, { dx: -3.2, ra: 62, rf: -25, lean: -8, headX: -1 }], [0.6, { dx: -3.2, ra: 40, rf: 12, headX: 1, head: 6, mouth: 0.45 }], ...leash(-3.2, 0), [0.5, { ra: 35, rf: 15, headX: 1, head: 6 }], [0.5, AZR], [0.3, {}]] },   // he does not walk; he is dragged
+    azazel_zoom: { only: "woman", prop: "az_zoom", ms: 70, frames: [[0.5, AZR], [0.7, { la: 40, lf: -70, ra: 40, rf: -70, head: 8 }], [0.6, { la: 75, lf: -30, ra: 75, rf: -30, head: -2 }],
+      [2.6, { la: 78, lf: -28, ra: 78, rf: -28, head: -2, mouth: 0.4 }], [0.6, { la: 40, lf: -70, ra: 40, rf: -70, head: 6 }], [0.7, AZR], [0.3, {}]] },     // right up to the camera, so you get a good look at him
+    azazel_present: { only: "woman", prop: "az_present", ms: 90, frames: [[0.5, AZR], [0.6, { la: 120, lf: 30, ra: 120, rf: 30, head: -4 }], [2.2, { la: 168, lf: 4, ra: 168, rf: 4, head: -14, mouth: 0.5, hop: 0.05 }],
+      [0.5, { la: 120, lf: 30, ra: 120, rf: 30 }], [0.6, AZR], [0.3, {}]] },                                                     // held up over her head, like a newborn king
+    azazel_tour: { only: "woman", prop: "az_tour", ms: 90, frames: [[0.5, AZR], [0.6, { ra: 100, rf: 10, headX: 1 }], [1.3, { ra: 100, rf: 10, la: 118, lf: 0, headX: -1, mouth: 0.4 }],
+      [1.3, { ra: 100, rf: 10, la: 60, lf: -20, headX: 1, mouth: 0.3, head: 4 }], [1.2, { ra: 128, rf: 70, head: 8, headX: 0.8, mouth: 0.5 }], [0.6, AZR], [0.3, {}]] },   // shows him the room, then whispers to him
+    azazel_balance: { only: "woman", prop: "az_balance", ms: 70, frames: [[0.5, AZR], [0.6, { ra: 150, rf: 70, head: -4 }], [0.4, { la: 60, ra: 60, head: 0 }], [0.5, { la: 85, ra: 40, lean: 6, head: 4 }],
+      [0.5, { la: 40, ra: 85, lean: -6, head: -4 }], [0.5, { la: 90, ra: 35, lean: 8, head: 5 }], [0.3, { la: 150, lf: 70, ra: 150, rf: 70, lean: 0, hop: 0.1 }], [0.6, { ra: 120, rf: 30, head: 4 }], [0.6, AZR], [0.3, {}]] },
+    azazel_reading: { only: "woman", prop: "az_cards", ms: 110, calm: true, frames: [[0.5, AZR], ...rep(3, [0.5, { ...AZR, ra: 40, rf: 4 }], [0.5, AZR]),
+      [2.4, { squat: 0.75, lean: 10, head: 16, headX: 0.8, mouth: 0.5, la: 34, lf: -110 }], [0.4, {}]] },                     // lays his three cards out in front of him and reads them to him
+    azazel_chalk: { only: "woman", prop: "az_chalk", ms: 80, calm: true, frames: [[0.5, AZR], ...rep(7, [0.3, { ...AZR, ra: 24, rf: -14 }], [0.3, { ...AZR, ra: 36, rf: 6 }]), [0.6, { squat: 0.4, head: 10, headX: 0.8 }], [0.3, {}]] },   // his chalk, redrawn
+    azazel_emf: { only: "woman", prop: "az_emf", ms: 80, frames: [[0.5, { squat: 0.6, lean: 10, ra: 45, rf: 10, head: 12, headX: 0.8 }], [1.5, { squat: 0.6, lean: 10, ra: 48, rf: 14, head: 12, headX: 0.8 }],
+      [0.2, { squat: 0.2, lean: -8, ra: 70, rf: 30, hop: 0.25, eyes: 0, mouth: 0.6 }], [1.4, { squat: 0.3, lean: -4, ra: 40, rf: -60, head: 8, headX: 0.8 }], [0.3, {}]] },   // the ghost meter on him: it spikes; she always knew
+    azazel_pay: { only: "woman", prop: "az_pebbles", ms: 90, calm: true, frames: [[0.5, AZR], ...rep(6, [0.3, { ...AZR, ra: 40, rf: 20 }], [0.3, { ...AZR, ra: 28, rf: -8, mouth: 0.3 }]), [0.8, { ...AZR, ra: 20, rf: -20, mouth: 0 }], [0.3, {}]] },   // his ten percent, in pebbles, counted out
+    azazel_sing: { only: "woman", prop: "notes", ms: 110, calm: true, frames: [[0.5, { squat: 0.75, lean: 10, head: 16, headX: 0.8 }], ...rep(4, [0.5, { squat: 0.75, lean: 13, head: 14, headX: 0.8, mouth: 0.6 }], [0.5, { squat: 0.75, lean: 7, head: 18, headX: 0.8, mouth: 0.3 }]), [0.4, {}]] },
+    azazel_nap: { only: "woman", prop: "zzz", ms: 400, calm: true, frames: [[0.6, { ...sat, ra: 30, rf: -4, head: 12, headX: 0.8 }], [9, { ...sat, ra: 30, rf: -4, lean: 6, head: 22, headX: 0.8, eyes: 1 }], [0.5, { ...sat, head: -6, la: 60, ra: 60 }], [0.5, { squat: 0.35 }], [0.3, {}]] },
+    // her own list: her reflection at the screen's edge, a compact and a lipstick swipe (and a smug blink), lint off
+    // her sleeve, a big yawn and stretch when he's ignored her a while, and glaring at Azazel
+    reflection: { only: "woman", ms: 90, frames: [...walk(0, 3.2), [0.5, { dx: 3.2, headX: 1, head: -2 }], [0.6, { dx: 3.2, headX: 1, la: 122, lf: 112, head: -4 }], [0.5, { dx: 3.2, headX: 1, la: 126, lf: 120, ra: 122, rf: 112, head: -4 }],
+      [0.4, { dx: 3.2, headX: 1, br: 1, bl: 0.2, mouth: 0.15 }], [0.5, { dx: 3.2, headX: 1, head: 6, eyes: 1, mouth: 0 }], [0.3, { dx: 3.2, headX: 1 }], ...walk(3.2, 0), [0.3, {}]] },
+    compact_lip: { only: "woman", prop: "compact_lip", ms: 100, calm: true, frames: [[0.5, { la: 108, lf: 98, head: -3 }], [0.5, { la: 108, lf: 98, ra: 118, rf: 118, head: -4, mouth: 0.2 }],
+      ...rep(2, [0.35, { la: 108, lf: 98, ra: 121, rf: 112, head: -4, mouth: 0.2 }], [0.35, { la: 108, lf: 98, ra: 115, rf: 124, head: -4, mouth: 0.2 }]), [0.4, { la: 108, lf: 98, ra: 40, rf: 20, head: -4, mouth: 0 }],
+      [0.25, { la: 40, lf: -70, ra: 30, rf: 10, head: 6, br: 1, bl: 0.4 }], [0.6, { la: 40, lf: -70, ra: 30, rf: 10, head: 8, eyes: 1, br: 1, bl: 0.4 }], [0.5, { head: 4, br: 0.6 }], [0.3, {}]] },
+    lint: { only: "woman", small: true, ms: 90, frames: [[0.4, { la: 62, lf: -64, ra: 48, rf: -96, head: 14, headX: -0.4 }], ...rep(2, [0.25, { la: 62, lf: -64, ra: 52, rf: -102, head: 14, headX: -0.4 }], [0.25, { la: 62, lf: -64, ra: 46, rf: -92, head: 14, headX: -0.4 }]),
+      [0.35, { la: 62, lf: -64, ra: 50, rf: -100, head: 10, bk: 0.6 }], [0.2, { la: 30, ra: 100, rf: 40, head: 4, headX: 0.6 }], [0.4, { head: 2, mouth: 0.1 }], [0.3, {}]] },
+    ignored: { only: "woman", frames: [[0.4, { ra: 35, rf: 150, head: -10, mouth: 1 }], [1.2, { ra: 35, rf: 150, head: -12, mouth: 1 }], [0.5, { la: 165, ra: 165, lf: 10, rf: 10, hop: 0.2, lean: -3, head: -8, mouth: 0.6 }],
+      [1.0, { la: 172, ra: 172, hop: 0.25, head: -10 }], [0.5, { la: 120, ra: 120, lean: 6 }], [0.5, { la: 120, ra: 120, lean: -6 }], [0.4, { ...crossed, headX: -0.8, bk: 0.5 }], [0.9, { ...crossed, headX: -0.8, bk: 0.5, eyes: 0.3 }], [0.3, {}]] },
+    azazel_glare: { only: "woman", calm: true, frames: [[0.4, { ...akimbo, head: 12, headX: 0.8 }], [1.8, { ...akimbo, head: 14, headX: 0.8, bk: 1, bl: -0.35, br: -0.35 }], [0.3, { ...akimbo, head: 8, headX: 0.8, bk: 1, bl: -0.35, br: 0.6 }], [0.9, { ...akimbo, head: 10, headX: 0.8, bk: 1, br: 0.6 }], [0.3, {}]] },
     // her makeup and her hair (hers alone): a hand mirror in one hand, the thing in the other. Hand to her mouth is
     // ra 120 / rf 120 (as with her coffee), to her cheek or ear ra 122 / rf 112 (as when she tucks her hair), to the
     // top of her head ra 150 / rf 70; the mirror is held up in front of her face with la 108 / lf 98, and things at her chest with 40 / -70 (as her cup).
@@ -297,6 +332,44 @@
     cloth(c, J, s) { const u = J.u, x = J.rh.x, y = J.rh.y + u * 0.1; J.line({ x: x - u * 0.25, y: y - u * 0.1 }, { x: x + u * 0.25, y: y - u * 0.05 }, { x: x + u * 0.15, y: y + u * 0.2 }, { x: x - u * 0.2, y: y + u * 0.18 }, { x: x - u * 0.25, y: y - u * 0.1 });
       if (Math.sin(s * 9) > 0.6) { c.globalAlpha = 0.5; J.dot(x + u * 0.4, y - u * 0.3, u * 0.04); J.dot(x + u * 0.55, y - u * 0.1, u * 0.03); c.globalAlpha = 1; } },     // a little dust flying
     azazel(c, J, s) { if (s > 0.5 && s < 4.1) drawAzazel(c, J.rh.x, J.rh.y - J.u * 0.25, J.u * 0.75, J.line, false); },
+    // ---- Azazel, carried about (the floor one isn't drawn while she has him: AZ_CARRY) ----
+    az_leash(c, J, s) {
+      const u = J.u, st = PROPS.az_leash, home = J.cx0 + u * 2.6, T = st.T || 1e9;
+      if (s < st.s || st.x == null) { st.x = home; st.hx = J.rh.x; st.dir = -1; }
+      const dt = Math.max(0, Math.min(0.1, s - (st.s || 0))); st.s = s;
+      const v = J.rh.x - st.hx; st.hx = J.rh.x; if (Math.abs(v) > u * 0.01) st.dir = Math.sign(v);
+      const want = s < 0.9 ? home : s > T - 0.9 ? home : J.rh.x - st.dir * u * 1.9, was = st.x;
+      st.x += (want - st.x) * (1 - Math.exp(-dt * 3.2));
+      const moving = Math.abs(st.x - was) > u * 0.004, y = J.ground - (moving ? Math.abs(Math.sin(s * 14)) * u * 0.05 : 0);
+      azFelt(c, J); drawAzazel(c, st.x, y, u * 0.75, J.line, false);
+      if (s > 0.5) { const tx = st.x, ty = y - u * 0.75; c.beginPath(); c.moveTo(J.rh.x, J.rh.y); c.quadraticCurveTo((J.rh.x + tx) / 2, Math.max(J.rh.y, ty) + u * 0.5, tx, ty); c.stroke(); J.dot(tx, ty, u * 0.06); }
+      if (moving) { c.globalAlpha = 0.45; for (let i = 0; i < 3; i++) J.dot(st.x + st.dir * -u * (0.7 + i * 0.25), J.ground - u * (0.08 + ((s * 7 + i) % 1) * 0.25), u * 0.04); c.globalAlpha = 1; }
+    },
+    az_zoom(c, J, s) {
+      const w = Math.sin(s * 2.1) * 0.12, keys = [[0, "floor", 0.75], [0.5, "rh", 0.75, 0, -0.55], [1.2, "both", 0.75, 0, -0.35], [1.8, "cam", 5.6, w, 0], [4.4, "cam", 6.2, w, 0.15], [5.0, "both", 0.75, 0, -0.35], [5.7, "rh", 0.75, 0, -0.55], [5.75, "floor", 0.75]];
+      const p = azPath(c, J, s, keys);
+      if (p.sc > J.u * 2) { const r = p.sc * 0.8; c.save(); c.lineWidth *= 2; for (const sd of [-1, 1]) { c.beginPath(); c.arc(p.x + sd * r * 0.98, p.y + r * 0.25, p.sc * 0.13, sd < 0 ? -0.6 : Math.PI - 0.6 + 1.2, sd < 0 ? 1.4 : Math.PI + 0.6 + 1.2 - 2); c.stroke(); } c.restore(); }   // her thumbs at his sides
+    },
+    az_present(c, J, s) {
+      const p = azPath(c, J, s, [[0, "floor", 0.75], [0.5, "rh", 0.75, 0, -0.55], [1.1, "both", 0.75, 0, -0.55], [3.3, "both", 0.75, 0, -0.6], [3.8, "both", 0.75, 0, -0.55], [4.4, "rh", 0.75, 0, -0.55], [4.45, "floor", 0.75]]);
+      if (s > 1.3 && s < 3.4) { c.save(); c.globalAlpha = 0.35 + 0.35 * Math.sin(s * 6); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + s * 0.4, r0 = p.sc * 1.0, r1 = p.sc * 1.5; J.line({ x: p.x + Math.cos(a) * r0, y: p.y + Math.sin(a) * r0 }, { x: p.x + Math.cos(a) * r1, y: p.y + Math.sin(a) * r1 }); } c.restore(); }
+    },
+    az_tour(c, J, s) { azPath(c, J, s, [[0, "floor", 0.75], [0.5, "rh", 0.75, 0, -0.55], [4.3, "rh", 0.75, 0, -0.55], [4.9, "rh", 0.75, 0, -0.55], [4.95, "floor", 0.75]]); },
+    az_balance(c, J, s) { azPath(c, J, s, [[0, "floor", 0.75], [0.5, "rh", 0.75, 0, -0.55], [1.1, "head", 0.75, 0, -0.45], [3.0, "head", 0.75, 0, -0.45], [3.3, "both", 0.75, 0, -0.5], [3.9, "rh", 0.75, 0, -0.55], [4.5, "rh", 0.75, 0, -0.55], [4.55, "floor", 0.75]]); },
+    // ---- with him, where he sits ----
+    az_cards(c, J, s) { const u = J.u, x0 = J.cx0 + u * 1.25, y = J.ground - u * 0.3, faces = ["☽", S.tarotFace || "★", "⚡"];
+      c.font = `${Math.round(u * 0.3)}px system-ui, sans-serif`;
+      for (let i = 0; i < 3; i++) { if (s < 0.9 + i * 1.0) break; const x = x0 + i * u * 0.5; J.line({ x: x - u * 0.17, y: y - u * 0.26 }, { x: x + u * 0.17, y: y - u * 0.26 }, { x: x + u * 0.17, y: y + u * 0.26 }, { x: x - u * 0.17, y: y + u * 0.26 }, { x: x - u * 0.17, y: y - u * 0.26 }); if (s > 3.6) c.fillText(faces[i], x, y + u * 0.1); } },
+    az_chalk(c, J, s) { const u = J.u, x = J.cx0 + u * 2.6, y = J.ground - u * 0.06, k = Math.min(1, Math.max(0, (s - 0.5) / 4.0));
+      c.save(); c.strokeStyle = "#e8e8e8"; c.globalAlpha = 0.8; c.lineWidth = Math.max(1, u * 0.04);
+      c.beginPath(); c.ellipse(x, y, u * 1.05, u * 0.2, 0, Math.PI * 0.5, Math.PI * 0.5 + k * Math.PI * 2); c.stroke();
+      for (let i = 0; i < 5; i++) if (k > 0.2 + i * 0.16) { const a = i * 1.26 + 0.6; J.line({ x: x + Math.cos(a) * u * 1.05, y: y + Math.sin(a) * u * 0.2 - u * 0.08 }, { x: x + Math.cos(a) * u * 1.05, y: y + Math.sin(a) * u * 0.2 + u * 0.08 }); }
+      c.restore(); },
+    az_emf(c, J, s) { if (s > 1.95 && !PROPS.az_emf.hit) { PROPS.az_emf.hit = true; S.emfSpike = performance.now(); } if (s < 0.2) PROPS.az_emf.hit = false; PROPS.emf(c, J, s); },
+    az_pebbles(c, J, s) { const u = J.u, x = J.cx0 + u * 1.55, n = Math.min(12, Math.floor(Math.max(0, s - 0.5) / 0.6) + 1), at = [[0, 0], [0.18, 0], [-0.18, 0], [0.09, -0.13], [-0.09, -0.13], [0.27, 0.0], [-0.27, 0], [0, -0.25], [0.18, -0.13], [-0.18, -0.13], [0.09, -0.36], [-0.09, -0.36]];
+      for (let i = 0; i < n; i++) J.dot(x + at[i][0] * u, J.ground - u * 0.08 + at[i][1] * u, u * 0.08);
+      if (Math.floor(s / 0.6) % 2 === 0 && s > 0.5 && s < 7.6) J.dot(J.rh.x, J.rh.y + u * 0.1, u * 0.08); },
+
     // ---- her makeup ----
     mirror(c, J) { const u = J.u, x = J.lh.x, y = J.lh.y - u * 0.15; J.ringFill(x, y - u * 0.35, u * 0.42); J.line({ x, y: y + u * 0.07 }, { x, y: y + u * 0.45 });
       c.globalAlpha = 0.5; J.line({ x: x - u * 0.18, y: y - u * 0.5 }, { x: x - u * 0.05, y: y - u * 0.62 }); c.globalAlpha = 1; },
@@ -304,6 +377,8 @@
       const x = J.rh.x, y = J.rh.y; J.line({ x: x - u * 0.09, y: y + u * 0.15 }, { x: x - u * 0.09, y: y - u * 0.25 }, { x: x + u * 0.09, y: y - u * 0.25 }, { x: x + u * 0.09, y: y + u * 0.15 }, { x: x - u * 0.09, y: y + u * 0.15 });
       J.dot(x, y - u * 0.36, u * 0.09);
       if (s > 5.8 && s < 7.5) { const k = (s - 5.8) / 1.7; c.globalAlpha = 1 - k; J.dot(J.rh.x + k * u * 2.2, J.rh.y - k * u * 1.2, u * 0.12); J.dot(J.rh.x + k * u * 2.2 + u * 0.14, J.rh.y - k * u * 1.2, u * 0.12); c.globalAlpha = 1; } },   // the kiss, flying off
+    compact_lip(c, J, s) { PROPS.compact(c, J, s); if (s > 2.6) return; const u = J.u, x = J.rh.x, y = J.rh.y;
+      if (s > 0.5) { J.line({ x: x - u * 0.08, y: y + u * 0.14 }, { x: x - u * 0.08, y: y - u * 0.22 }, { x: x + u * 0.08, y: y - u * 0.22 }, { x: x + u * 0.08, y: y + u * 0.14 }, { x: x - u * 0.08, y: y + u * 0.14 }); J.dot(x, y - u * 0.32, u * 0.08); } },
     mascara(c, J) { const u = J.u; PROPS.mirror(c, J); const x = J.rh.x, y = J.rh.y; J.line({ x, y: y + u * 0.35 }, { x, y: y - u * 0.3 });
       for (let i = 0; i < 4; i++) J.line({ x: x - u * 0.08, y: y - u * (0.12 + i * 0.06) }, { x: x + u * 0.08, y: y - u * (0.12 + i * 0.06) }); },
     brush(c, J) { const u = J.u; PROPS.mirror(c, J); const x = J.rh.x, y = J.rh.y; J.line({ x: x + u * 0.05, y: y + u * 0.45 }, { x: x - u * 0.05, y: y - u * 0.1 }); J.ring(x - u * 0.08, y - u * 0.26, u * 0.17); },
@@ -690,7 +765,7 @@
     ctx.translate(W / 2, H / 2); ctx.rotate(rad(f.rot)); ctx.translate(-LW / 2, -LH / 2);
     const FM = ctx.getTransform();                          // the floor's own frame: the ball lives in it
     const bounce = cur.bob ? Math.abs(Math.sin(t / 260)) * cur.bob * u * 0.35 : 0;
-    const breathe = kn === "robot" || AV ? 0 : Math.sin(t / 1700) * u * 0.05;
+    const breathe = kn === "robot" || AV ? 0 : Math.sin(t / 1700) * u * (kn === "woman" ? 0.08 : 0.05);
     const cx = LW / 2 + cur.dx * u, ground = LH * f.gf;
     const INK = ink(), THICK = Math.max(1, u * (AV ? 0.085 : 0.04));      // hairlines (bolder beside a colour body, so what it's holding can be seen)
     ctx.strokeStyle = ctx.fillStyle = INK; ctx.lineWidth = THICK; ctx.lineCap = ctx.lineJoin = "round";
@@ -945,7 +1020,7 @@
       ctx.beginPath(); ctx.ellipse(0, -hr * 0.5, hr * 0.66, hr * 0.36, 0, 0, TAU); ctx.fillStyle = STEEL.lite; ctx.fill();
       ctx.strokeStyle = STEEL.dark; ctx.lineWidth = u * 0.05; ctx.beginPath(); ctx.moveTo(0, -hr * 0.98); ctx.lineTo(0, -hr * 0.32); ctx.stroke();
       ctx.beginPath(); ctx.ellipse(gx, hr * 0.45, hr * 0.56, hr * 0.44, 0, 0, TAU); ctx.fillStyle = "#3d2515"; ctx.fill(); ctx.strokeStyle = STEEL.edge; ctx.lineWidth = u * 0.05; ctx.stroke();
-      const shut = t - blinkAt < 130 || m === "sleepy" || cur.mouth > 0.6 || cur.eyes > 0.5;
+      const shut = t - blinkAt < blinkLen || m === "sleepy" || cur.mouth > 0.6 || cur.eyes > 0.5;
       const ex = hr * 0.46, ey = -hr * 0.1 + gy, er = hr * 0.2 * (m === "excited" ? 1.15 : 1);
       for (const s of [-1, 1]) {
         const x = gx + s * ex;
@@ -992,7 +1067,7 @@
       rbox(-hw + hr * 0.12, -hh + hr * 0.12, hw * 2 - hr * 0.24, hh * 2 - hr * 0.24, hr * 0.22, STEEL.screen, STEEL.edge);
       // its face is on the screen: square eyes that follow you and change shape with its mood, and a bar of a mouth
       const gx = cur.headX * hr * 0.2, gy = cur.eyeY * hr * 0.1, ox = (cur.eyeX - cur.headX * 0.5) * hr * 0.12, m = st.mood;
-      const shut = t - blinkAt < 130 || m === "sleepy" || cur.mouth > 0.6 || cur.eyes > 0.5;
+      const shut = t - blinkAt < blinkLen || m === "sleepy" || cur.mouth > 0.6 || cur.eyes > 0.5;
       const ex = hr * 0.52, ey = -hr * 0.18 + gy, es = hr * 0.32 * (m === "excited" ? 1.25 : 1);
       for (const s of [-1, 1]) {
         const x = gx + ox + s * ex, big = m === "confused" ? (s > 0 ? 1.25 : 0.75) : 1, e = es * big;
@@ -1045,15 +1120,20 @@
     }
     if (!AV) {
     const gx = cur.headX * hr * 0.28, gy = cur.eyeY * hr * 0.12, ox = (cur.eyeX - cur.headX * 0.5) * hr * 0.13;   // ox: the eyes, on top of where the head is turned
-    const blink = t - blinkAt < 130 || st.mood === "sleepy" || cur.mouth > 0.6 || cur.eyes > 0.5;
+    const blink = t - blinkAt < blinkLen || st.mood === "sleepy" || cur.mouth > 0.6 || cur.eyes > 0.5;
     const ex = hr * 0.38, ey = -hr * 0.12 + gy, er = hr * (kn === "puppy" ? 0.125 : 0.1), FINE = Math.max(0.9, u * 0.035);
     ctx.lineWidth = FINE;
     if (kn === "puppy") { ctx.beginPath(); ctx.arc(gx - ex, ey, er * 2.7, 0, TAU); ctx.stroke(); }   // a patch round one eye
     for (const s of [-1, 1]) {
       const big = st.mood === "excited" ? 1.35 : 1;
       if (blink) { ctx.beginPath(); ctx.moveTo(gx + s * ex - er * 1.3, ey); ctx.lineTo(gx + s * ex + er * 1.3, ey); ctx.stroke(); }
-      else if (kn === "robot") ctx.fillRect(gx + ox + s * ex - er * 1.2 * big, ey - er * 1.2 * big, er * 2.4 * big, er * 2.4 * big);   // square eyes
-      else { ctx.beginPath(); ctx.arc(gx + ox + s * ex, ey, er * big, 0, TAU); ctx.fill(); }
+      else {                                               // an eye with a pupil in it: the pupil goes where she looks, and opens up when she's excited
+        const px = (cur.eyeX - cur.headX * 0.5) * er * 0.55, py = cur.eyeY * er * 0.45, R = er * 1.65, pr = er * (st.mood === "excited" ? 0.95 : st.mood === "sleepy" ? 0.6 : 0.78);
+        const x0 = gx + ox * 0.5 + s * ex;
+        if (kn === "robot") { ctx.strokeRect(x0 - R, ey - R, R * 2, R * 2); ctx.fillRect(x0 + px - pr, ey + py - pr, pr * 2, pr * 2); }   // square eyes
+        else { ctx.beginPath(); ctx.arc(x0, ey, R, 0, TAU); ctx.stroke(); ctx.beginPath(); ctx.arc(x0 + px, ey + py, pr * big * 0.9, 0, TAU); ctx.fill();
+          ctx.save(); ctx.globalAlpha = 0.85; ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(x0 + px - pr * 0.35, ey + py - pr * 0.35, pr * 0.28, 0, TAU); ctx.fill(); ctx.restore(); }   // (and a glint)
+      }
       // Eyebrows, always there, and used: the mood sets where they sit (arched when happy, knit when annoyed, one up
       // when suspicious or smug, the inner ends up when sad); then whatever she's doing moves them: both up as she starts
       // talking or listening, a lift on the stressed words, knit while she thinks, up in surprise, one up at whatever
@@ -1107,7 +1187,7 @@
     ctx.restore();                                         // (out of the turn and the roll: the signs below stay the right way up)
     S.at = fl.to === 0 && fl.from === 0 ? { x: cx, y: ground - u * 5, w: u * 2.8, h: u * 5.6 } : null;
     // Azazel, on the floor beside her (not while she's holding him up)
-    if (kn === "woman" && !(typeof settings !== "undefined" && settings.azazel === false) && !(gest && gest.prop === "azazel" && (t - gest.t0) / 1000 > 0.5 && (t - gest.t0) / 1000 < 4.1) && fl.from === fl.to) {
+    if (kn === "woman" && !(typeof settings !== "undefined" && settings.azazel === false) && !(gest && gest.prop === "azazel" && (t - gest.t0) / 1000 > 0.5 && (t - gest.t0) / 1000 < 4.1) && !(gest && AZ_CARRY.has(gest.prop)) && fl.from === fl.to) {
       ctx.lineWidth = THICK; ctx.strokeStyle = INK; const az = drawAzazel(ctx, LW / 2 + u * 2.6, ground, u * 0.75, line);
       mark("Azazel", { x: az.x, y: az.y }, az.r);
     }
@@ -1182,6 +1262,8 @@
     w *= ago == null ? 1.6 : Math.min(1, Math.max(0.06, ago));
     if (hot() && LIVELY.test(name)) w *= 0.4;              // (a hot phone: the big, busy ones less often, not never)
     if (aloneGap) w *= a.calm || a.small ? 1.8 : 0.6;
+    { const quietFor = Date.now() - ((typeof lastTalk !== "undefined" && lastTalk) || window.lastTalk || Date.now());        // he's about but hasn't said anything in a while
+      if (/^(ignored|yawn|stretch|tap_foot|lint)$/.test(name)) w *= quietFor > 20 * 60000 ? 4 : quietFor > 8 * 60000 ? 2 : name === "ignored" ? 0.3 : 1; }
     if (S.prefer[name]) w *= S.prefer[name];                // (hobbies.js: a ghost hunt has her scanning most of the time)
     if (/^azazel_/.test(name)) w *= 1.3;
     const cx = CTX();
@@ -1265,6 +1347,25 @@
   // squint. He sits on a round base of black felt with a chalk sigil under it. A copper-wire crown for formal
   // occasions, a scrap of red cloth when he's in trouble (S.azazel, set by hobbies.js). He never moves.
   S.azazel = { crown: false, cloth: false };
+  // Azazel moved along a path of places, for the acts where she carries him: keys are [second, where, size (×u),
+  // dx, dy (×u)], where is "floor" (his spot), "rh"/"lh" (a hand), "both" (between her hands), "head" (on top of her
+  // head) or "cam" (right up to the camera); smoothed between. His felt stays on the floor meanwhile.
+  const AZ_CARRY = new Set(["az_leash", "az_zoom", "az_present", "az_tour", "az_balance"]);
+  function azFelt(c, J) { const u = J.u, sc = u * 0.75; c.beginPath(); c.ellipse(J.cx0 + u * 2.6, J.ground - sc * 0.09, sc * 1.5 * 0.65, sc * 0.12, 0, 0, TAU); c.stroke(); }
+  function azPath(c, J, s, keys) {
+    let i = 0; while (i < keys.length - 1 && s >= keys[i + 1][0]) i++;
+    const a = keys[i], b = keys[Math.min(i + 1, keys.length - 1)], u = J.u;
+    const k = b[0] > a[0] ? Math.max(0, Math.min(1, (s - a[0]) / (b[0] - a[0]))) : 1, e = k * k * (3 - 2 * k);
+    const P = ([, w, sc, dx = 0, dy = 0]) => { const p = w === "floor" ? { x: J.cx0 + u * 2.6, y: J.ground - u * 0.53 } : w === "lh" ? J.lh : w === "both" ? { x: (J.lh.x + J.rh.x) / 2, y: (J.lh.y + J.rh.y) / 2 }
+      : w === "head" ? { x: J.head.x, y: J.head.y - J.hr } : w === "cam" ? { x: J.LW / 2, y: J.head.y + J.hr * 0.8 } : J.rh; return { x: p.x + dx * u, y: p.y + dy * u, sc: sc * u }; };
+    if (a[1] === "floor" && (b[1] === "floor" || s >= b[0] || i === keys.length - 1 || k === 0) && (i === keys.length - 1 || s < a[0] + 0.001 || b === a)) { drawAzazel(c, J.cx0 + u * 2.6, J.ground, u * 0.75, J.line, true); return P(a); }
+    const p = P(a), q = P(b), x = p.x + (q.x - p.x) * e, y = p.y + (q.y - p.y) * e, sc = p.sc + (q.sc - p.sc) * e;
+    azFelt(c, J);
+    const lw = c.lineWidth; c.lineWidth = lw * Math.max(1, Math.pow(sc / (u * 0.75), 0.7));
+    drawAzazel(c, x, y + sc * 0.525, sc, J.line, false); c.lineWidth = lw;
+    return { x, y, sc };
+  }
+
   const DEF_SIGIL = [[-0.6, 0.5], [0.1, -0.7], [0.5, 0.2], [-0.3, -0.1], [0.6, -0.5], [0.2, 0.7]];
   function drawAzazel(c, x, ground, sc, line, onFloor = true) {
     const w = sc * 1.5, h = sc * 1.05, top = ground - h - (onFloor ? sc * 0.18 : 0);
@@ -1658,7 +1759,7 @@
     if (S.jolt && hasBall() && !ball.held && t - ballJoltAt > 500) { ballJoltAt = t; ball.vy = Math.max(ball.vy, 6 + Math.min(10, (S.joltBig || 6) * 0.5)); ball.vx += (S.joltDir || (Math.random() - 0.5) * 2) * 4; ball.still = false; }   // (a knock makes it jump)
     S.jolt = false; S.joltBig = 0;
     if (window.Quick?.ringing && (!gest || gest.idle) && !falling && t - ringAt > 2000) { ringAt = t; S.gesture("alarm"); if (gest) gest.idle = true; }
-    if (t >= blinkNext) { blinkAt = t; blinkNext = t + 2200 + Math.random() * 3800; wake(260); }
+    if (t >= blinkNext) { blinkAt = t; blinkLen = Math.random() < 0.25 ? 420 : 130; blinkNext = t + 2200 + Math.random() * 3800; wake(260); }
     target();
     let moving = false;
     let body = false;                                      // (her eyes and head turning alone don't need twelve frames a second)

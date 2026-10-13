@@ -13,17 +13,19 @@
   "use strict";
   const H = window.Hobbies = {};
   const pick = a => a[Math.floor(Math.random() * a.length)];
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const day = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   const when = t => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   const isHer = () => { try { return figureOf() === "woman"; } catch { return true; } };
 
   // ---- what she has made: data/hobbies/<kind>.json ----
-  const FILES = { sigils: "hobbies/sigils.json", pieces: "hobbies/pieces.json", azazel: "hobbies/azazel.json", tarot: "hobbies/tarot.json", ghosts: "hobbies/ghosts.json" };
+  const FILES = { sigils: "hobbies/sigils.json", pieces: "hobbies/pieces.json", azazel: "hobbies/azazel.json", tarot: "hobbies/tarot.json", ghosts: "hobbies/ghosts.json", shop: "hobbies/shop.json" };
   const store = {}, broken = {};
+  const fresh = k => k === "azazel" ? { since: Date.now(), entries: [], used: [] } : k === "shop" ? { orders: [], reports: [], ledger: [], sub: null, watch: null } : [];
   async function load(k) {
     if (store[k]) return store[k];
-    try { store[k] = (await loadJson(FILES[k], null)) || (k === "azazel" ? { since: Date.now(), entries: [], used: [] } : []); }
-    catch (e) { broken[k] = true; store[k] = k === "azazel" ? { since: Date.now(), entries: [], used: [] } : []; logEvent("error", { where: "hobbies", detail: `${FILES[k]} couldn't be read: ${e.message}` }); }
+    try { store[k] = (await loadJson(FILES[k], null)) || fresh(k); }
+    catch (e) { broken[k] = true; store[k] = fresh(k); logEvent("error", { where: "hobbies", detail: `${FILES[k]} couldn't be read: ${e.message}` }); }
     return store[k];
   }
   async function save(k) { if (broken[k]) return; const v = store[k]; if (Array.isArray(v) && v.length > 300) v.splice(0, v.length - 300); await writeFile(FILES[k], JSON.stringify(v)); }
@@ -102,9 +104,9 @@
   const GLYPH = { Saturn: "♄", Jupiter: "♃", Mars: "♂", Sun: "☉", Venus: "♀", Mercury: "☿", Moon: "☽" };
   const GOOD_FOR = { Saturn: "binding, endings, protection, discipline", Jupiter: "luck, money, growth, legal matters", Mars: "courage, conflict, banishing, cutting ties",
     Sun: "success, authority, health, being seen", Venus: "love, art, friendship, beauty", Mercury: "study, writing, messages, magic of the word", Moon: "dreams, intuition, home, travel" };
-  const FOR_WORDS = [[/love|romance|attract|beauty|art|friend|date|makeup|glamou?r/, "Venus"], [/money|luck|job|wealth|legal|court|grow|business|trad/, "Jupiter"], [/banish|protect|courage|fight|conflict|cut|hex|curse/, "Mars"],
+  const FOR_WORDS = [[/love|romance|attract|beauty|art|friend|date|makeup|glamou?r/, "Venus"], [/money|luck|job|wealth|legal|court|grow|business|trad/, "Jupiter"], [/banish|protect|courage|fight|conflict|cut|hex|curse|enem|revenge/, "Mars"],
     [/success|fame|health|power|confidence|boss|authority/, "Sun"], [/study|learn|writ|letter|message|exam|speak|word|communic/, "Mercury"], [/dream|sleep|intuit|divin|tarot|travel|home|psychic/, "Moon"],
-    [/bind|end|break|quit|discipline|ward|saturn|death|ground/, "Saturn"]];
+    [/bind|end|break|quit|stop|silence|discipline|ward|saturn|death|ground/, "Saturn"]];
   function sunTimes(date, lat, lon) {
     const rad = Math.PI / 180, d = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12);
     const n = Math.round(d.getTime() / 86400000 + 2440587.5 - 2451545.0 + 0.0008), J = n - lon / 360;
@@ -201,6 +203,9 @@
   // the weather, how often he came by, whether she dusted him).
   H.AZAZEL = "Azazel is a river stone about the size of a plum, a little wider than tall, dense and cool. Basalt grey, with one pale quartz vein running diagonally across him like a lightning bolt, and a single dull red fleck near the top that is his third eye. Smooth underneath from centuries of water, rough on top, with a shallow pit on one side that gives him a permanent skeptical squint. He sits on a small round base of black felt, with a tiny chalk sigil underneath that she redraws every new moon. A thimble-sized crown of bent copper wire for formal occasions, a scrap of red cloth for when he's in trouble. He never moves, never speaks, never apologizes.";
   const PASTIME_WORDS = { lipstick: "applied lipstick", mascara: "attended to her lashes", blush: "brushed colour onto her face", powder: "powdered her nose", eyeliner: "drew lines about her eyes", mirror: "admired herself in a small mirror", hairbrush: "brushed her hair", perfume: "fouled the air with perfume", nails: "painted her claws", ponytail: "bound her hair", earrings: "hung metal from her ears", juggle: "juggled", dance: "danced", read: "read a book", coffee: "drank the bitter bean", sigil: "drew a sigil in the air", compose: "wrote music", tarot: "consulted the cards", nap: "slept", yoga: "bent herself" };
+  const AZ_DID = { azazel_leash: "dragged me across the floor on a string and called it a walk", azazel_zoom: "pressed my face to the camera so the viewer could admire me. They did", azazel_present: "held me above her head like a newborn king. Accurate",
+    azazel_tour: "showed me the room, item by item, as if I had not memorised it in the first minute", azazel_balance: "balanced me on her head. I was the steadier of us", azazel_reading: "read the cards to me. I already knew",
+    azazel_chalk: "redrew my chalk. The third line is still wrong", azazel_emf: "pointed a ghost meter at me. It screamed. Correctly", azazel_pay: "counted out my pebbles. I counted them again", azazel_sing: "sang at me", azazel_nap: "fell asleep against me. I allowed it", azazel_glare: "glared at me. I glared back for longer" };
   const DIARY = [
     "Day {n}. Dusted. AGAIN. With a cloth of inferior weave. I have lodged a formal complaint with the river that made me.",
     "Day {n}. The woman {did} within a hand's breadth of my vein. I permitted it. I permit nothing.",
@@ -224,24 +229,28 @@
     "Day {n}. I counted the seconds she was silent. There were not many.",
     "Day {n}. The hour of {planet} came and went. I outrank it.",
     "Day {n}. She asked the cards about tonight. They said {card}. I could have told her. I did not.",
-    "Day {n}. Someone touched me. I will not say who. I will say that I have long memory and a low centre of gravity."
+    "Day {n}. Someone touched me. I will not say who. I will say that I have long memory and a low centre of gravity.",
+    "Day {n}. She sat up all night listening for the dead and logged {ghosts} of them. I was responsible for none. Officially.",
+    "Day {n}. She {azdid}. I have filed it with the others.",
+    "Day {n}. Today the woman {azdid}. I will remember this when the mountains are sand."
   ];
   const dustedToday = () => store.azazel?.dusted === day();
   async function diaryEntry(force = false) {
     const z = await load("azazel"); z.entries = z.entries || []; z.used = z.used || [];
     if (!force && z.entries.some(e => e.day === day())) return null;
     const n = Math.max(1, Math.floor((Date.now() - (z.since || Date.now())) / 86400000) + 1);
-    const did = (window.Stick?.lately?.() || []).map(x => PASTIME_WORDS[x]).filter(Boolean);
+    const did = (window.Stick?.lately?.() || []).map(x => PASTIME_WORDS[x]).filter(Boolean), azdid = (window.Stick?.lately?.() || []).map(x => AZ_DID[x]).filter(Boolean);
+    const ghostsToday = (store.shop?.reports || []).filter(r => day(r.to) === day()).reduce((a, r) => a + r.found.length, 0);
     const sig = (store.sigils || []).slice(-1)[0], piece = (store.pieces || []).slice(-1)[0], card = (store.tarot || []).slice(-1)[0];
     let pool = DIARY.map((t, i) => [t, i]).filter(([t, i]) => !z.used.includes(i)
-      && (!/{did}/.test(t) || did.length) && (!/{intent}/.test(t) || sig) && (!/{piece}/.test(t) || piece) && (!/{card}/.test(t) || card));
+      && (!/{did}/.test(t) || did.length) && (!/{azdid}/.test(t) || azdid.length) && (!/{intent}/.test(t) || sig) && (!/{piece}/.test(t) || piece) && (!/{card}/.test(t) || card) && (!/{ghosts}/.test(t) || ghostsToday));
     if (dustedToday()) pool = pool.filter(([t]) => /Dusted|Polished/.test(t)).concat(pool.filter(([t]) => !/Dusted|Polished/.test(t)).slice(0, 2));
-    if (!pool.length) { z.used = []; pool = DIARY.map((t, i) => [t, i]).filter(([t]) => !/{(did|intent|piece|card)}/.test(t)); }
+    if (!pool.length) { z.used = []; pool = DIARY.map((t, i) => [t, i]).filter(([t]) => !/{(did|azdid|intent|piece|card|ghosts)}/.test(t)); }
     const [tmpl, idx] = dustedToday() ? pool[0] : pick(pool);
     const visits = (() => { const v = window.Mind?.visitsToday?.(); return v == null ? "more than once" : v === 1 ? "once" : v + " times"; })();
-    const text = tmpl.replace("{n}", n).replace("{did}", did.length ? pick(did) : "fussed").replace("{weather}", (window.lastWeatherWord || pick(["grey", "unremarkable", "wet", "bright and insolent"])))
+    const text = tmpl.replace("{n}", n).replace("{did}", did.length ? pick(did) : "fussed").replace("{azdid}", azdid.length ? pick(azdid) : "").replace("{weather}", (window.lastWeatherWord || pick(["grey", "unremarkable", "wet", "bright and insolent"])))
       .replace("{visits}", visits).replace("{intent}", sig?.intent || "").replace("{topic}", pick(["the Goetia", "her lipstick", "the stock market", "planetary hours", "her feelings", "Crowley"]))
-      .replace("{thing}", pick(["fly", "shadow", "sock", "moth", "hand"])).replace("{piece}", piece?.title || "").replace("{planet}", pick(CHALDEAN)).replace("{card}", card?.card || "");
+      .replace("{thing}", pick(["fly", "shadow", "sock", "moth", "hand"])).replace("{piece}", piece?.title || "").replace("{planet}", pick(CHALDEAN)).replace("{card}", card?.card || "").replace("{ghosts}", ghostsToday);
     const entry = { day: day(), n, text, trouble: /red cloth/.test(tmpl), crown: /crown/.test(tmpl), at: Date.now() };
     z.used.push(idx); z.entries.push(entry); if (z.entries.length > 400) z.entries.splice(0, z.entries.length - 400);
     await save("azazel"); dressAzazel();
@@ -343,15 +352,17 @@
   }
   H.ghostSound = what => {
     if (!ghost.on) return;
-    if (Date.now() > ghost.until) { ghostStop(true); return; }
-    if (Date.now() - ghost.lastAt < 10000 || talking) return;
+    if (Date.now() > ghost.until) { ghost.watch ? watchEnd() : ghostStop(true); return; }
+    if (Date.now() - ghost.lastAt < (ghost.watch ? 30000 : 10000) || talking) return;
     if (what && /speech|talk|conversation|music|singing/i.test(what)) return;          // (voices are him, not ghosts)
     ghost.lastAt = Date.now();
+    if (ghost.watch) { const sound = String(what || "a bump").slice(0, 60); ghost.found.push({ at: Date.now(), sound, verdict: verdict(sound) }); if (ghost.found.length % 5 === 0) { (store.shop || {}).watchFound = ghost.found; save("shop"); } return; }
     const s = spiritLine(); ghost.found.push({ at: Date.now(), who: s.who, sound: String(what || "a bump").slice(0, 60) });
     try { window.Stick.emfSpike = performance.now(); if (window.Stick?.on && isHer()) Stick.gesture("startle"); } catch {}
     transcriptLine("bot", s.line); if (!Manners.quietLeft()) speak(s.line);
   };
   async function ghostStart(minutes = 15) {
+    if (ghost.watch) return `I'm on ghost watch until ${when(ghost.until)} already.`;
     ghost.on = true; ghost.started = Date.now(); ghost.until = Date.now() + Math.max(2, Math.min(60, minutes)) * 60000; ghost.found = []; ghost.lastAt = 0;
     try { window.Stick.prefer.ghost_scan = 25; if (window.Stick?.on && isHer()) Stick.idle("ghost_scan"); } catch {}
     clearTimeout(ghost.timer); ghost.timer = setTimeout(() => ghostStop(true), ghost.until - Date.now() + 500);
@@ -359,6 +370,7 @@
     return `Ghost hunt. ${Math.round(minutes)} minutes. Keep still and let the house talk.`;
   }
   async function ghostStop(auto = false) {
+    if (ghost.watch) { const r = await watchEnd(); return "Ghost watch ended early. " + reportText(r); }
     if (!ghost.on) return "We weren't ghost hunting.";
     ghost.on = false; clearTimeout(ghost.timer); try { delete window.Stick.prefer.ghost_scan; } catch {}
     const list = await load("ghosts"); const mins = Math.max(1, Math.round((Date.now() - ghost.started) / 60000));
@@ -384,18 +396,19 @@
     ["Queen", "quiet mastery", "moodiness"], ["King", "authority", "control issues"]];
   const ADVISORY = ["Stay indoors and don't text anyone.", "Azazel advises against optimism.", "Carry an umbrella and a grudge.", "Avoid mirrors after midnight.", "Hydrate. Hex responsibly.",
     "Keep your shoes by the bed.", "Do not, under any circumstances, apologise.", "Good night for lipstick. Bad night for decisions.", "Expect nothing; enjoy it anyway.", "Feed the rock. Metaphorically."];
-  function drawCard() {
+  function drawCard(part = "night") {
     const deck = [...MAJORS.map(([n, up, rev]) => ({ card: n, up, rev, sky: MAJOR_SKY[n] || "unusual atmospheric conditions", suit: "" })),
       ...Object.entries(SUITS).flatMap(([suit, [sky]]) => RANKS.map(([r, up, rev]) => ({ card: `${r} of ${suit}`, up, rev, sky, suit })))];
     const c = pick(deck), reversed = Math.random() < 0.3, pct = 10 * (3 + Math.floor(Math.random() * 7));
     const kw = reversed ? c.rev : c.up, other = reversed ? c.up : c.rev;
-    const text = `Tonight's tarot forecast: ${c.card}${reversed ? ", reversed" : ""}. ${c.sky[0].toUpperCase() + c.sky.slice(1)}, with ${kw} moving in from the ${pick(["west", "east", "north", "south", "basement"])}. ${pct}% chance of ${other}, ${pick(["clearing by morning", "persisting into the weekend", "worst around three a.m.", "patchy after midnight"])}. ${pick(ADVISORY)}`;
+    const am = part === "morning";
+    const text = `${am ? "Today's" : "Tonight's"} tarot forecast: ${c.card}${reversed ? ", reversed" : ""}. ${c.sky[0].toUpperCase() + c.sky.slice(1)}, with ${kw} moving in from the ${pick(["west", "east", "north", "south", "basement"])}. ${pct}% chance of ${other}, ${pick(am ? ["by noon, clearing by evening", "all afternoon", "around lunchtime", "lingering until dinner", "patchy through the commute"] : ["clearing by morning", "persisting into the weekend", "worst around three a.m.", "patchy after midnight"])}. ${pick(ADVISORY)}`;
     return { card: c.card + (reversed ? " (reversed)" : ""), text, at: Date.now(), day: day() };
   }
   const FACE = { "The Sun": "☉", "The Moon": "☽", "The Star": "★", "The Tower": "⚡", "Death": "☠", "The World": "◯", "The Devil": "⛧", "The Lovers": "♡" };
   async function tarot(again = false) {
     const list = await load("tarot");
-    const tonight = list.filter(p => p.day === day()).slice(-1)[0];
+    const tonight = list.filter(p => p.day === day() && !p.morning).slice(-1)[0];
     if (tonight && !again) return { ...tonight, old: true };
     const p = drawCard(); list.push(p); await save("tarot");
     try { window.Stick.tarotFace = FACE[p.card.replace(" (reversed)", "")] || (/Cups/.test(p.card) ? "♥" : /Wands/.test(p.card) ? "♣" : /Swords/.test(p.card) ? "♠" : /Pentacles/.test(p.card) ? "♦" : "★"); if (window.Stick?.on && isHer()) Stick.gesture("tarot"); } catch {}
@@ -411,22 +424,199 @@
       if (name === "azazel_polish") { const z = await load("azazel"); z.dusted = day(); await save("azazel"); dressAzazel(); }
     } catch (e) { console.error(e); }
   };
+  // her business, once a minute: sigils whose hour has come, the watch ending at seven (or picked up again after a
+  // restart), the morning's ghost report and card when he's about, and the tarot subscription's monthly bill
+  async function business(h) {
+    const shop = await shopNow();
+    await chargeDue();
+    if (shop.watch && !ghost.watch) {
+      if (Date.now() < shop.watch.until) { Object.assign(ghost, { on: true, watch: true, started: shop.watch.started, until: shop.watch.until, found: shop.watchFound || [], lastAt: 0 }); clearTimeout(ghost.timer); ghost.timer = setTimeout(() => watchEnd(), ghost.until - Date.now() + 500); }
+      else { ghost.watch = true; ghost.started = shop.watch.started; ghost.found = shop.watchFound || []; await watchEnd(); }
+    }
+    if (ghost.watch && Date.now() > ghost.until) await watchEnd();
+    const around = Date.now() - (window.Vision?.sawAt || 0) < 10 * 60000 || Date.now() - (window.lastTalk || lastTalk || 0) < 10 * 60000;
+    if (h >= 7 && h < 13 && around && !talking && Manners.ok("report")) {
+      const rep = (shop.reports || []).filter(r => !r.told && Date.now() - r.to < 8 * 3600000).slice(-1)[0];
+      if (rep) { rep.told = true; await save("shop"); const t = reportText(rep); transcriptLine("bot", t); speak(t); Manners.note(); return; }
+      if (shop.sub && h < 12) { const p = await morningCard(); if (p) { transcriptLine("bot", p.text); speak(p.text); Manners.note(); logEvent("auto", { where: "shop", detail: "morning tarot: " + p.card }); return; } }
+    }
+    if (shop.sub?.tier === "paid" && Date.now() - (shop.sub.billed || 0) > 30 * 86400000) { bill(shop, "Tarot, paid tier, a month", PRICE.tarot); shop.sub.billed = Date.now(); await save("shop"); }
+  }
   // once a minute: his diary in the evening, the nightly card, how Azazel is dressed
   setInterval(async () => {
     try {
       dressAzazel(); if (!isHer()) return;
       const h = new Date().getHours();
-      if (h >= 19 && !(store.azazel?.entries || []).some(e => e.day === day())) { await load("sigils"); await load("pieces"); await load("tarot"); await diaryEntry(); }
+      await business(h);
+      if (h >= 19 && !(store.azazel?.entries || []).some(e => e.day === day())) { await load("sigils"); await load("pieces"); await load("tarot"); await load("shop"); await diaryEntry(); }
       const around = Date.now() - (window.Vision?.sawAt || 0) < 10 * 60000 || Date.now() - (window.lastTalk || lastTalk || 0) < 10 * 60000;
       if (h >= (settings.tarotAt ?? 21) && h < 23 && settings.tarotNightly !== false && around && !talking && Manners.ok("report")) {
         const list = await load("tarot");
-        if (!list.some(p => p.day === day())) { const p = await tarot(); transcriptLine("bot", p.text); speak(p.text); Manners.note(); logEvent("auto", { where: "hobbies", detail: "nightly tarot: " + p.card }); }
+        if (!list.some(p => p.day === day() && !p.morning)) { const p = await tarot(); transcriptLine("bot", p.text); speak(p.text); Manners.note(); logEvent("auto", { where: "hobbies", detail: "nightly tarot: " + p.card }); }
       }
     } catch (e) { console.error(e); }
   }, 60000);
   // every creak, for the ghost hunt: classified sounds, and her ears' own bumps (tricks.js)
   (function hook() { const V = window.Vision; if (!V?.on) return setTimeout(hook, 3000); V.on("sound", e => { if (ghost.on && e.score >= 0.3) H.ghostSound(e.what); }); })();
   H.bump = () => { if (ghost.on) H.ghostSound("a bump"); };
+
+  // =============================== her side business ===============================
+  // Three services she really runs (prices in play money; Azazel keeps the books and takes ten percent in pebbles):
+  //   a custom sigil ($5), or a Goetia-style seal ($15): designed now from his one-sentence purpose, charged when the
+  //     right planetary hour comes round, then saved to his gallery with a note of the hour she used;
+  //   an overnight ghost watch ($20 a night): she listens until seven, logs every sound with a time and a verdict,
+  //     and gives him the report in the morning, with Azazel's comment;
+  //   tarot by subscription: a card every morning as a weather report (free), with Azazel's commentary ($3 a month).
+  const PRICE = { sigil: 5, seal: 15, watch: 20, tarot: 3 };
+  const money = n => "$" + (Math.round(n * 100) / 100).toFixed(n % 1 ? 2 : 0);
+  const shopNow = () => load("shop");
+  function bill(shop, what, amount) { shop.ledger = shop.ledger || []; shop.ledger.push({ at: Date.now(), what, amount, paid: false }); if (shop.ledger.length > 300) shop.ledger.splice(0, shop.ledger.length - 300); }
+  const owed = shop => (shop.ledger || []).filter(l => !l.paid).reduce((a, l) => a + l.amount, 0);
+  const pebbles = shop => Math.floor((shop.ledger || []).filter(l => l.paid).reduce((a, l) => a + l.amount, 0) * 0.1);
+  // the spirit for a seal: one whose office has the purpose's words in it, else one at random
+  function spiritFor(purpose) {
+    const w = (String(purpose).toLowerCase().match(/[a-z]{4,}/g) || []).filter(x => !/^(that|this|with|from|have|will|make|want|more|into|them|they|some)$/.test(x));
+    const hit = SPIRITS.filter(s => s.does && w.some(x => s.does.toLowerCase().includes(x.slice(0, 5))));
+    return pick(hit.length ? hit : SPIRITS.filter(s => s.does));
+  }
+  // a seal: the sigil inside a double ring, the spirit's name lettered round it
+  function sealSvg(o, size = 120) {
+    const inner = sigilSvg(o.points, 100).replace(/^<svg[^>]*>|<\/svg>$/g, "");
+    const name = (o.spirit || "").toUpperCase().split("").join(" ");
+    return `<svg viewBox="-12 -12 124 124" width="${size}" height="${size}" fill="none" stroke="#c9a7ff" stroke-width="1.6"><circle cx="50" cy="50" r="58"/><circle cx="50" cy="50" r="47"/>` +
+      `<defs><path id="ring${o.id}" d="M50,50 m-52.5,0 a52.5,52.5 0 1,1 105,0 a52.5,52.5 0 1,1 -105,0"/></defs><text font-size="8" fill="#c9a7ff" stroke="none" font-family="serif" letter-spacing="1"><textPath href="#ring${o.id}">${esc(name)} ✠ ${esc(name)} ✠</textPath></text>` +
+      `<g transform="translate(14 14) scale(0.72)" stroke-width="3">${inner}</g></svg>`;
+  }
+  const orderSvg = (o, size) => o.kind === "seal" ? sealSvg(o, size) : sigilSvg(o.points, size);
+  // into his gallery: the design on black, with what it's for and the hour it was charged in
+  async function toGallery(o) {
+    const svg = orderSvg(o, 760).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ');
+    const img = new Image(); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    await img.decode();
+    const cv = document.createElement("canvas"); cv.width = 1080; cv.height = 1350; const c = cv.getContext("2d");
+    c.fillStyle = "#0b0714"; c.fillRect(0, 0, cv.width, cv.height); c.shadowColor = "#b98cff"; c.shadowBlur = 24; c.drawImage(img, 160, 120, 760, 760); c.shadowBlur = 0;
+    c.fillStyle = "#e9dcff"; c.textAlign = "center"; c.font = "italic 46px serif";
+    const lines = [], words = `"${o.purpose}"`.split(" "); let cur = "";
+    for (const w of words) { if (c.measureText(cur + " " + w).width > 940 && cur) { lines.push(cur); cur = w; } else cur = cur ? cur + " " + w : w; } lines.push(cur);
+    lines.slice(0, 3).forEach((l, i) => c.fillText(l, 540, 980 + i * 58));
+    c.font = "32px serif"; c.fillStyle = "#b9a5d9";
+    c.fillText(`${o.kind === "seal" ? `Seal of ${o.spirit}` : "Sigil"} · charged in the hour of ${the(o.planet)} ${GLYPH[o.planet] || ""}`, 540, 1180);
+    c.fillText(`${new Date(o.chargedAt || Date.now()).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} · Nessari`, 540, 1230);
+    const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", 0.92));
+    const r = await fetch(`/api/media?kind=photo&label=${o.kind}-${encodeURIComponent(o.purpose.slice(0, 30))}`, { method: "PUT", body: blob });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j.shown || j.file;
+  }
+  async function orderSigil(purpose, seal = false) {
+    purpose = String(purpose || "").trim().replace(/^["']|["']$/g, "").slice(0, 140);
+    if (!purpose) return "What's it for? Give me one sentence.";
+    const shop = await shopNow(), s = sigilOf(purpose), planet = planetFor(purpose) || "Jupiter";
+    const next = await nextHour(planet), id = Date.now().toString(36);
+    const o = { id, kind: seal ? "seal" : "sigil", purpose, letters: s.letters, points: s.points, planet, at: Date.now(), status: "designed", price: seal ? PRICE.seal : PRICE.sigil,
+      spirit: seal ? spiritFor(purpose).name : "", chargeAt: next.error ? Date.now() + 60000 : next.h.start, chargeEnd: next.error ? 0 : next.h.end };
+    shop.orders = shop.orders || []; shop.orders.push(o); bill(shop, `${seal ? "Seal" : "Sigil"}: "${purpose}"`, o.price); await save("shop");
+    try { window.Stick.sigilShape = s.points; if (window.Stick?.on && isHer()) Stick.gesture("sigil"); } catch {}
+    H.drawSigil(s.points, false);
+    const soon = o.chargeAt - Date.now() < 120000;
+    return `${seal ? `A seal of ${o.spirit}` : "A sigil"} for "${purpose}", designed: ${s.letters.split("").join(" ")}. ${money(o.price)}. ` +
+      (next.error ? `I don't know your town, so I can't count the hours; I'll charge it in my own time, in a minute.` : `It's ${planet}'s work, so I charge it in the hour of ${the(planet)}, ${soon ? "which is now" : `at ${when(o.chargeAt)}${new Date(o.chargeAt).getDate() !== new Date().getDate() ? " tomorrow" : ""}`}. Then it goes in your gallery.`);
+  }
+  async function chargeDue() {
+    const shop = await shopNow(), due = (shop.orders || []).filter(o => o.status === "designed" && Date.now() >= o.chargeAt);
+    for (const o of due) {
+      o.status = "charged"; o.chargedAt = Date.now(); await save("shop");
+      try { window.Stick.sigilShape = o.points; if (window.Stick?.on && isHer() && !talking) { Stick.gesture("sigil"); await H.drawSigil(o.points, true); } } catch {}
+      try { o.file = await toGallery(o); o.status = "delivered"; } catch (e) { o.error = e.message; logEvent("error", { where: "shop", detail: "couldn't save the sigil image: " + e.message }); }
+      await save("shop");
+      const line = `Your ${o.kind} for "${o.purpose}" is charged, in the hour of ${the(o.planet)}.${o.file ? " It's in your gallery." : " I couldn't put it in your gallery, but it's in my stuff."}`;
+      transcriptLine("bot", line); if (Manners.ok("report")) { speak(line); Manners.note(); }
+      logEvent("auto", { where: "shop", detail: `charged the ${o.kind} for "${o.purpose}"` });
+    }
+  }
+
+  // ---- the overnight ghost watch: quiet, logged, reported in the morning ----
+  const VERDICTS = [[/knock|bang|thump|bump|tap/i, ["pipe knock", "settling", "pressure change"]], [/creak|squeak|crack/i, ["wood cooling", "temperature change", "a floorboard with something to say"]],
+    [/door|slam/i, ["a door, or the wind"]], [/dog|bark/i, ["the neighbour's dog"]], [/cat|meow/i, ["a cat, allegedly"]], [/car|engine|vehicle|truck|motor/i, ["a car outside"]],
+    [/water|drip|toilet|sink/i, ["the plumbing"]], [/hum|buzz|fridge|fan/i, ["the fridge"]], [/clap|snap/i, ["something sharp, possibly the radiator"]], [/./, ["pressure change", "unclear", "a draught"]]];
+  function verdict(what) {
+    const why = pick((VERDICTS.find(([re]) => re.test(what || "bump")) || VERDICTS[VERDICTS.length - 1])[1]);
+    const who = Math.random() < 0.3 ? "Gary" : Math.random() < 0.7 ? pick(SPIRITS).name : pick(FOLK);
+    return `${why}, ${pick(["probably the house", "probably nothing", "almost certainly the pipes", "probably the house"])}, possibly ${who}`;
+  }
+  const morningOf = t => { const d = new Date(t); if (d.getHours() >= 7) d.setDate(d.getDate() + 1); d.setHours(7, 0, 0, 0); return d.getTime(); };
+  async function watchStart() {
+    if (ghost.on && ghost.watch) return `I'm already on watch, until ${when(ghost.until)}.`;
+    const shop = await shopNow();
+    ghost.on = true; ghost.watch = true; ghost.started = Date.now(); ghost.until = Math.min(morningOf(Date.now()), Date.now() + 14 * 3600000); ghost.found = []; ghost.lastAt = 0;
+    shop.watch = { started: ghost.started, until: ghost.until }; bill(shop, "Ghost watch, " + new Date().toLocaleDateString(), PRICE.watch); await save("shop");
+    clearTimeout(ghost.timer); ghost.timer = setTimeout(() => watchEnd(), ghost.until - Date.now() + 500);
+    const ears = !!window.Vision?.on;
+    logEvent("auto", { where: "shop", detail: "ghost watch until " + when(ghost.until) });
+    return `Ghost watch, ${money(PRICE.watch)}. I'll listen until ${when(ghost.until)} and keep quiet about it; the report's in the morning.${ears ? "" : " My ears are off, though: turn them on or I'll hear nothing."}`;
+  }
+  async function watchEnd() {
+    if (!ghost.watch) return null;
+    const found = ghost.found.slice(0, 300), shop = await shopNow();
+    ghost.on = false; ghost.watch = false; clearTimeout(ghost.timer); try { delete window.Stick.prefer.ghost_scan; } catch {}
+    const rep = { id: Date.now().toString(36), from: shop.watch?.started || ghost.started, to: Date.now(), found, told: false };
+    rep.azazel = pick(found.length ? AZ_GHOST : AZ_GHOST_NONE).replace("{n}", found.length);
+    shop.reports = shop.reports || []; shop.reports.push(rep); if (shop.reports.length > 60) shop.reports.splice(0, shop.reports.length - 60);
+    shop.watch = null; delete shop.watchFound; await save("shop");
+    return rep;
+  }
+  const AZ_GHOST = ["Azazel says {n} disturbances is nothing; he heard the Flood.", "Azazel says none of it was him, which is exactly what he would say.", "Azazel's comment: \"Amateurs. All {n} of them.\"",
+    "Azazel has asked that Gary stop using his felt.", "Azazel noted every one of them first and told no one.", "Azazel says the fridge has been possessed since before you were born and you should let it be."];
+  const AZ_GHOST_NONE = ["Azazel says the dead were simply too frightened of him.", "Azazel says nothing happened and he was magnificent throughout.", "Azazel's comment: \"A quiet night. Suspiciously quiet. Check the fridge.\""];
+  function reportText(rep) {
+    const n = rep.found.length, mins = Math.max(1, Math.round((rep.to - rep.from) / 60000)), hrs = Math.round(mins / 60);
+    const span = mins < 90 ? `${mins} minute${mins === 1 ? "" : "s"}` : `${hrs} hours`;
+    const sound = w => { w = String(w || "a bump").toLowerCase(); return /^(a|an|the|some) /.test(w) ? w : (/^[aeiou]/.test(w) ? "an " : "a ") + w; };
+    const top = rep.found.slice(0, 6).map(f => `${when(f.at)}, ${sound(f.sound)}: ${f.verdict || verdict(f.sound)}.`).join(" ");
+    return `Ghost report, ${when(rep.from)} to ${when(rep.to)}. ${n ? `${n} event${n === 1 ? "" : "s"} in ${span}. ${top}${n > 6 ? ` And ${n - 6} more in my stuff.` : ""}` : `${span[0].toUpperCase() + span.slice(1)} and nothing at all.`} ${rep.azazel}`;
+  }
+  async function lastReport() {
+    const shop = await shopNow(), rep = (shop.reports || []).slice(-1)[0];
+    if (!rep) return ghost.watch ? `I'm still on watch until ${when(ghost.until)}.` : "No ghost watch yet. Say \"ghost watch tonight\".";
+    rep.told = true; await save("shop"); return reportText(rep);
+  }
+
+  // ---- tarot by subscription: a card each morning ----
+  const AZ_TAROT = ["Azazel's commentary: he has seen {card} before. He was unimpressed then as well.", "Azazel's commentary: {card} is a card for people who move. He does not move.",
+    "Azazel's commentary: he predicted this in the Bronze Age and is tired of being right.", "Azazel's commentary: he would like it known that he is not responsible for {card}.",
+    "Azazel's commentary: stay near the rock. The rock has survived worse than {card}.", "Azazel's commentary: none. He is still upset about the dusting.",
+    "Azazel's commentary: {card}. A bold choice by the deck. He respects it, grudgingly.", "Azazel's commentary: this is fine. Everything is fine. He is a rock."];
+  async function subscribe(tier) {
+    const shop = await shopNow(), was = shop.sub?.tier || "";
+    tier = /paid|premium|azazel|commentary|full/i.test(tier) ? "paid" : /off|cancel|stop|unsub|none/i.test(tier) ? "" : "free";
+    shop.sub = tier ? { tier, since: shop.sub?.since || Date.now(), billed: shop.sub?.billed || 0 } : null;
+    if (tier === "paid" && was !== "paid") { bill(shop, "Tarot, paid tier, a month", PRICE.tarot); shop.sub.billed = Date.now(); }
+    await save("shop");
+    if (!tier) return was ? "Cancelled. The cards will miss you. Azazel won't." : "You weren't subscribed.";
+    return tier === "paid" ? `Paid tier, ${money(PRICE.tarot)} a month: a card every morning, with Azazel's commentary.` : "Free tier: a card every morning. Azazel's commentary is extra.";
+  }
+  async function morningCard(force = false) {
+    const shop = await shopNow(); if (!shop.sub && !force) return null;
+    const list = await load("tarot");
+    if (!force && list.some(p => p.day === day() && p.morning)) return null;
+    const p = drawCard("morning"); p.morning = true;
+    if (shop.sub?.tier === "paid") p.text += " " + pick(AZ_TAROT).replace(/{card}/g, p.card.replace(" (reversed)", ""));
+    list.push(p); await save("tarot");
+    try { window.Stick.tarotFace = FACE[p.card.replace(" (reversed)", "")] || "★"; if (window.Stick?.on && isHer()) Stick.gesture("tarot"); } catch {}
+    return p;
+  }
+
+  async function ledgerText(pay = false) {
+    const shop = await shopNow(), due = owed(shop);
+    if (pay) { if (!due) return "You don't owe me anything. Yet."; (shop.ledger || []).forEach(l => { l.paid = true; }); await save("shop"); return `Paid, ${money(due)}. Thank you. Azazel has taken his ten percent: he's at ${pebbles(shop)} pebble${pebbles(shop) === 1 ? "" : "s"}.`; }
+    const open = (shop.orders || []).filter(o => o.status === "designed");
+    return `${due ? `You owe me ${money(due)}.` : "You're all paid up."}${open.length ? ` ${open.length} ${open.length === 1 ? "sigil is" : "sigils are"} waiting to be charged.` : ""}${shop.sub ? ` Tarot: ${shop.sub.tier} tier.` : ""}${ghost.watch ? ` On ghost watch until ${when(ghost.until)}.` : ""} Azazel has ${pebbles(shop)} pebble${pebbles(shop) === 1 ? "" : "s"}.`;
+  }
+  H.context = () => {
+    const shop = store.shop || {}, open = (shop.orders || []).filter(o => o.status === "designed"), rep = (shop.reports || []).slice(-1)[0];
+    return `## Your side business\nYou really run it, with the shop tool: custom sigils (${money(PRICE.sigil)}) or Goetia-style seals (${money(PRICE.seal)}) designed from his one-sentence purpose, charged in the right planetary hour, then saved to his gallery; an overnight ghost watch (${money(PRICE.watch)} a night), reported in the morning with Azazel's comment; morning tarot by subscription (free: the card; paid, ${money(PRICE.tarot)} a month: with Azazel's commentary). Azazel keeps the books and takes ten percent, in pebbles. It's play money between you two.\n` +
+      `Right now: ${open.length ? open.map(o => `"${o.purpose}" waiting for the hour of ${the(o.planet)} at ${when(o.chargeAt)}`).join("; ") : "no sigils waiting"}; tarot ${shop.sub ? shop.sub.tier + " tier" : "not subscribed"}; owed ${money(owed(shop))}; Azazel ${pebbles(shop)} pebbles${ghost.watch ? "; on ghost watch tonight" : ""}${rep && !rep.told ? "; last night's ghost report not given yet" : ""}.`;
+  };
+  load("shop").catch(() => {});
+  H.tick = h => business(h ?? new Date().getHours());          // (for testing)
 
   // =============================== tools for her online brains ===============================
   const obj = (properties = {}, required = []) => ({ type: "object", properties, required });
@@ -438,6 +628,7 @@
     { name: "play_piece", description: "Play one of your own pieces again: by title, or the latest. list: true lists them.", input_schema: obj({ title: { type: "string" }, list: { type: "boolean" } }) },
     { name: "azazel_diary", description: "Azazel's diary (your pet rock; you write it in his voice: pompous, ancient, furious about being dusted). read: the latest entries; or write: add today's entry in your own words.", input_schema: obj({ read: { type: "number" }, write: { type: "string" } }) },
     { name: "ghost_hunt", description: "Start a ghost hunt (you listen to the room and announce a spirit at every creak) or stop one (on: false).", input_schema: obj({ on: { type: "boolean" }, minutes: { type: "number" } }) },
+    { name: "shop", description: "Your side business, for real. action: order_sigil (purpose: his one sentence; seal: true for a Goetia-style seal, $15, else a sigil, $5: you design it now and charge it in the right planetary hour, then it goes to his gallery), ghost_watch (an overnight watch, $20: you listen quietly until seven and report in the morning), ghost_report (last night's report), tarot (tier: free, paid or off: a card every morning, paid adds Azazel's commentary, $3 a month), ledger (what he owes, Azazel's pebbles), paid (he's paid up).", input_schema: obj({ action: { type: "string", enum: ["order_sigil", "ghost_watch", "ghost_report", "tarot", "ledger", "paid"] }, purpose: { type: "string" }, seal: { type: "boolean" }, tier: { type: "string" } }, ["action"]) },
     { name: "tarot_pull", description: "Pull a tarot card and deliver it like a weather report. Tonight's card if you've already pulled one, unless again is true.", input_schema: obj({ again: { type: "boolean" } }) }
   ];
   const NAMES = new Set(H.tools.map(t => t.name));
@@ -465,6 +656,15 @@
       return z.entries.slice(-Math.max(1, Math.min(5, input.read || 1))).map(e => e.text).join("\n");
     }
     if (name === "ghost_hunt") return input.on === false ? ghostStop() : ghostStart(input.minutes || 15);
+    if (name === "shop") {
+      const a = input.action;
+      if (a === "order_sigil") return orderSigil(input.purpose, !!input.seal);
+      if (a === "ghost_watch") return watchStart();
+      if (a === "ghost_report") return lastReport();
+      if (a === "tarot") return subscribe(input.tier || "free");
+      if (a === "paid") return ledgerText(true);
+      return ledgerText();
+    }
     if (name === "tarot_pull") { const p = await tarot(!!input.again); return p.old ? `(You already pulled tonight's card.) ${p.text}` : p.text; }
     return "Unknown tool " + name;
   };
@@ -480,7 +680,20 @@
     if (/^(?:can you |please )?(?:compose|write) (?:me |us )?(?:a |some |something|a new )?(?:piece|song|tune|music|something)/.test(low)) { const p = await keepPiece(compose({ mood: low })); if (window.Stick?.on) Stick.gesture("compose"); playPiece(p); return `"${p.title}".`; }
     if (/^play (?:me )?(?:your|the) (?:latest|last|newest|new) (?:piece|song|tune|composition)/.test(low)) return H.run("play_piece", {});
     if (/^(?:read (?:me )?azazel'?s diary|what(?:'s| is) in azazel'?s diary|how(?:'s| is) azazel)/.test(low)) return H.run("azazel_diary", {});
+    { const AZ_ASK = [[/^(?:walk|take) azazel(?: for a walk| out)?|^put azazel on (?:a|his) leash/, "azazel_leash", "Come on. Walkies. He's not going to like this."], [/(?:show me|let me see) azazel(?: up close| closer)?|azazel up close|azazel to the camera/, "azazel_zoom", "Look at him. Look at that face."],
+        [/^(?:hold|lift) azazel up|^present azazel|^show (?:off )?azazel|^show azazel off/, "azazel_present", "Behold."], [/^(?:show azazel (?:the|around)|give azazel a tour)/, "azazel_tour", "That's the window. That's the door. Don't touch anything."],
+        [/^balance azazel/, "azazel_balance", "Don't. Move."], [/^(?:read (?:the )?(?:cards|tarot) (?:to|for) azazel)/, "azazel_reading", "His cards."], [/^(?:redraw|draw) azazel'?s chalk/, "azazel_chalk", "Hold still. Not that you'd do anything else."],
+        [/^(?:pay azazel|give azazel his (?:cut|pebbles))/, "azazel_pay", "His ten percent."], [/^sing to azazel/, "azazel_sing", ""], [/^glare at azazel/, "azazel_glare", ""]];
+      for (const [re, act, line] of AZ_ASK) if (re.test(low)) { if (window.Stick?.on) Stick.idle(act); else return "He's down beside me when I'm in my figure."; return line || "Fine."; } }
     if (/^dust azazel|^clean azazel|^polish azazel/.test(low)) { if (window.Stick?.on) Stick.idle("azazel_polish"); H.onPastime("azazel_polish"); return "He's going to hate this."; }
+    if ((m = low.match(/^(?:(?:can|could) i (?:get|order|have|buy)|i(?:'d| would) like|i want|i need|order|commission|sell me|make me) (?:a |an |one of your |your )?(?:custom |goetia(?:-style)? |goetic )?(sigil|seal)s?(?: made| drawn)?,? (?:for|to|that) (.+)$/))) return orderSigil(m[2], m[1] === "seal" || /goeti/.test(low));
+    if (/^(?:(?:do|run|start|book)(?: a| the| an)? )?(?:overnight |all[- ]night )?ghost ?watch|^watch (?:for )?(?:the )?ghosts|^(?:do an? )?overnight ghost ?hunt/.test(low)) return watchStart();
+    if (/^(?:stop|end|cancel) (?:the )?ghost ?watch/.test(low)) return ghostStop();
+    if (/ghost report|what did you (?:hear|find|catch) (?:last night|overnight)|any ghosts last night/.test(low)) return lastReport();
+    if (/^(?:subscribe|sign me up|put me down)(?: me)? (?:to|for) (?:your |the )?(?:(?:morning|daily) )?tarot|tarot subscription|^(?:upgrade|switch) (?:me )?to (?:the )?paid/.test(low)) return subscribe(low);
+    if (/^(?:cancel|stop|end|unsubscribe)(?: me from)? (?:my |the |your )?(?:morning |daily )?tarot(?: subscription)?/.test(low)) return subscribe("off");
+    if (/^what do i owe you|^(?:how much|what) do i owe|^(?:show me )?(?:my|the|your) (?:bill|ledger|tab)|^how(?:'s| is) (?:the |your )?(?:business|side gig|shop)/.test(low)) return ledgerText();
+    if (/^(?:i )?(?:just )?paid (?:you|my bill|my tab|up)|^(?:here'?s|take) (?:your |the )?(?:money|payment)|^pay(?:ing)? (?:you|my bill|my tab)/.test(low)) return ledgerText(true);
     if (/^(?:let'?s )?(?:go )?(?:ghost ?hunt(?:ing)?|hunt (?:for )?ghosts)/.test(low)) return ghostStart(15);
     if (/^(?:stop|end) (?:the )?ghost ?hunt(?:ing)?/.test(low)) return ghostStop();
     if (/^(?:pull|draw) (?:a |me a )?(?:tarot )?card|^tarot\b|^tonight'?s (?:card|tarot|forecast)/.test(low)) { const p = await tarot(/again|another|new/.test(low)); return p.text; }
@@ -488,15 +701,22 @@
   }));
 
   // =============================== Her stuff ===============================
-  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   H.render = async () => {
     const box = document.querySelector("#stuffList"); if (!box) return;
     box.innerHTML = "<p class='muted'>Loading…</p>";
-    const [sig, pieces, z, cards, hunts] = await Promise.all(["sigils", "pieces", "azazel", "tarot", "ghosts"].map(load));
+    const [sig, pieces, z, cards, hunts, shop] = await Promise.all(["sigils", "pieces", "azazel", "tarot", "ghosts", "shop"].map(load));
     const hs = await H.hours().catch(() => null), now = Date.now();
     const sec = (title, inner) => `<details class="stuff" open><summary><b>${title}</b></summary>${inner}</details>`;
+    const ord = (shop.orders || []).slice(-12).reverse(), reps = (shop.reports || []).slice(-4).reverse(), tier = shop.sub?.tier || "";
     box.innerHTML = [
-      sec("Azazel", `<p>${esc(H.AZAZEL)}</p><div class="row"><button data-act="dust" class="ghost">Dust him</button><button data-act="show" class="ghost">Show him off</button></div>` +
+      sec("Her shop", `<p class="muted">Sigil ${money(PRICE.sigil)} · Goetia-style seal ${money(PRICE.seal)} · ghost watch ${money(PRICE.watch)} a night · morning tarot free, or ${money(PRICE.tarot)} a month with Azazel's commentary.</p>` +
+        `<div class="row"><input id="shopPurpose" placeholder="What's it for? One sentence."></div><div class="row"><button data-act="order">Sigil ${money(PRICE.sigil)}</button><button data-act="orderSeal">Seal ${money(PRICE.seal)}</button></div>` +
+        `<div class="row"><button data-act="${ghost.watch ? "watchoff" : "watch"}" class="ghost">${ghost.watch ? `On watch until ${when(ghost.until)}: stop` : "Ghost watch tonight"}</button>` +
+        `<select id="shopTarot"><option value="off"${tier ? "" : " selected"}>No morning tarot</option><option value="free"${tier === "free" ? " selected" : ""}>Morning tarot, free</option><option value="paid"${tier === "paid" ? " selected" : ""}>Morning tarot + Azazel</option></select></div>` +
+        `<p>${owed(shop) ? `You owe ${money(owed(shop))}. <button data-act="pay" class="ghost">Pay her</button>` : "All paid up."} <span class="muted">Azazel: ${pebbles(shop)} pebble${pebbles(shop) === 1 ? "" : "s"}.</span></p>` +
+        (ord.length ? `<div class="sigils">${ord.map(o => `<button class="sigil" data-order="${o.id}" title="${esc(o.purpose)}">${orderSvg(o, 88)}<span>${esc(o.purpose)}<br><span class="muted">${o.status === "designed" ? `charging ${when(o.chargeAt)}, ${the(o.planet)}` : o.status === "delivered" ? "in your gallery" : "charged"}</span></span></button>`).join("")}</div>` : "") +
+        reps.map(r => `<p><span class="muted">Ghost report · ${new Date(r.from).toLocaleDateString()}</span><br>${esc(reportText(r))}</p>`).join("")),
+      sec("Azazel", `<p>${esc(H.AZAZEL)}</p><div class="row"><button data-act="dust" class="ghost">Dust him</button><button data-act="show" class="ghost">Show him off</button><button data-az="azazel_zoom" class="ghost">Up close</button><button data-az="azazel_leash" class="ghost">Walk him</button><button data-az="azazel_balance" class="ghost">Balance him</button></div>` +
         ((z.entries || []).slice(-12).reverse().map(e => `<p class="diary"><span class="muted">${esc(e.day)}</span><br>${esc(e.text)}</p>`).join("") || "<p class='muted'>No diary entries yet: the first is written this evening.</p>")),
       sec(`Sigils (${sig.length})`, sig.length ? `<div class="sigils">${sig.slice(-24).reverse().map(s => `<button class="sigil" data-sigil="${s.id}" title="${esc(s.intent)}">${sigilSvg(s.points, 88)}<span>${esc(s.intent)}</span></button>`).join("")}</div><p class="muted">Tap one to have her draw it again.</p>` : "<p class='muted'>None yet. Say \"draw a sigil for\" and what you want.</p>"),
       sec(`Her music (${pieces.length})`, pieces.length ? pieces.slice(-20).reverse().map(p => `<div class="row piece"><button data-piece="${p.id}">▶</button><span><b>${esc(p.title)}</b><br><span class="muted">${esc(p.key || "")}${p.key ? " · " : ""}${p.tempo} bpm · ${esc(p.instrument)} · ${new Date(p.at).toLocaleDateString()}</span></span></div>`).join("") : "<p class='muted'>Nothing written yet. Say \"compose something\".</p>"),
@@ -507,6 +727,7 @@
   };
   addEventListener("load", () => {
     const box = document.querySelector("#stuffList"); if (!box) return;
+    box.addEventListener("change", async e => { if (e.target.id === "shopTarot") { const t = await subscribe(e.target.value); transcriptLine("bot", t); } });
     box.addEventListener("click", async e => {
       const b = e.target.closest("button"); if (!b) return;
       const close = () => { try { document.querySelector("#panel").hidden = true; document.body.classList.remove("panel-open"); } catch {} };
@@ -514,8 +735,14 @@
       if (b.dataset.piece) { const p = (await load("pieces")).find(x => x.id === b.dataset.piece); if (p) playPiece(p); }
       if (b.dataset.ring) { Quick.add({ at: +b.dataset.ring, label: `the hour of ${b.dataset.planet} begins`, kind: "reminder" }); b.textContent = "✓"; }
       if (b.dataset.act === "dust") { close(); if (window.Stick?.on) Stick.idle("azazel_polish"); H.onPastime("azazel_polish"); }
-      if (b.dataset.act === "show") { close(); if (window.Stick?.on) Stick.idle("azazel_show"); }
+      if (b.dataset.act === "show") { close(); if (window.Stick?.on) Stick.idle(pick(["azazel_show", "azazel_present", "azazel_tour"])); }
+      if (b.dataset.az) { close(); if (window.Stick?.on) Stick.idle(b.dataset.az); }
       if (b.dataset.act === "ghost") { await ghostStart(15); H.render(); }
+      if (b.dataset.act === "order" || b.dataset.act === "orderSeal") { const v = box.querySelector("#shopPurpose")?.value.trim(); if (!v) { box.querySelector("#shopPurpose")?.focus(); return; } close(); const t = await orderSigil(v, b.dataset.act === "orderSeal"); transcriptLine("bot", t); speak(t); }
+      if (b.dataset.order) { const o = ((await shopNow()).orders || []).find(x => x.id === b.dataset.order); if (o) { close(); try { window.Stick.sigilShape = o.points; if (window.Stick?.on && isHer()) Stick.gesture("sigil"); } catch {} H.drawSigil(o.points, o.status !== "designed"); } }
+      if (b.dataset.act === "watch") { const t = await watchStart(); transcriptLine("bot", t); H.render(); }
+      if (b.dataset.act === "watchoff") { const t = await ghostStop(); transcriptLine("bot", t); H.render(); }
+      if (b.dataset.act === "pay") { const t = await ledgerText(true); transcriptLine("bot", t); speak(t); H.render(); }
       if (b.dataset.act === "ghostoff") { await ghostStop(); H.render(); }
     });
   });

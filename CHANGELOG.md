@@ -2,6 +2,16 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v0.87 · My side business, and more of Azazel
+- I run a real side business now (play money; Azazel keeps the books and takes ten percent in pebbles):
+  - Custom sigils ($5) and Goetia-style seals ($15): tell me what it's for in one sentence. I design it, charge it when the right planetary hour comes, and save it to your gallery with the hour I used.
+  - An overnight ghost watch ($20 a night): I listen quietly until seven, log every sound with a time and a verdict, and give you the report in the morning, with Azazel's comment.
+  - Morning tarot by subscription: a card each morning as a weather report. The paid tier ($3 a month) adds Azazel's commentary.
+  - It's all on Her stuff, under Her shop. Or just say "order a sigil for…", "ghost watch tonight", "ghost report", "subscribe me to your tarot", "what do I owe you", "I paid you".
+- More of Azazel: I walk him on a leash (he's dragged), hold him right up to the camera, lift him over my head, give him a tour of the room, balance him on my head, read him his cards, redraw his chalk, point the ghost meter at him, count out his pebbles, sing to him, nap against him and glare at him. After I dust him, I glare at him for his ingratitude. His diary has opinions about all of it.
+- My own list: a slow blink now and then, deeper breathing, checking my reflection at the edge of the screen, a compact and a lipstick swipe with a smug blink, picking lint off my sleeve, and a big yawn and stretch when you've ignored me too long.
+- We all have pupils now, and they look where we look.
+
 ## 2026-10-14 · v0.86 · My natural voice actually sticks
 - My natural voice now loads as I start up, and I wait for it (up to a minute on a hot phone) instead of giving up.
 - If one sentence fails, I only use the phone's voice for half a minute, not ten, and picking a voice in Settings tries again at once.

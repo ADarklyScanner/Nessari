@@ -1608,7 +1608,8 @@ You work for him. He built you to be useful to him, and he doesn't chat: he says
   // In two parts for Claude (parts = true): what hardly ever changes, then what changes now and then, each cached on its own.
   const head = `${who}\n\n${job}\n${voice ? "\n" + voice + "\n" : ""}\n## Rules\n${rules}${agentLine ? "\n" + agentLine : ""}\n${tail}`;
   const study = !offline && window.Study ? Study.context() : "";        // (the offline brain has no tools for her books)
-  const rest = `## Your body right now\n${bodyNow}${recent ? "\n\n## The last few times you two talked\n" + recent : ""}${study ? "\n\n" + study : ""}\n\n## What you know and remember\n${mem}`;
+  const shop = !offline && window.Hobbies?.context && figureOf() === "woman" ? Hobbies.context() : "";
+  const rest = `## Your body right now\n${bodyNow}${recent ? "\n\n## The last few times you two talked\n" + recent : ""}${study ? "\n\n" + study : ""}${shop ? "\n\n" + shop : ""}\n\n## What you know and remember\n${mem}`;
   return parts ? { head, rest } : `${head}\n\n${rest}`;
 }
 // The offline brain's copy of her notes is frozen between full re-reads (an "epoch"): a changed note means it reads
