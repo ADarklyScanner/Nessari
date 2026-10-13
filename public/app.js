@@ -217,7 +217,10 @@ async function piperSpeak(parts, my, vs, pv) {
   const rate = clamp(settings.rate * vs.rate * pv.rate, 0.5, 2);
   let next = piperFetch(parts[0].trim(), rate);
   for (let i = 0; i < parts.length; i++) {
-    let got; try { got = await next; } catch (e) { piperBrokenUntil = Date.now() + 10 * 60000; logEvent("error", { where: "piper voice", detail: e.message + "; using the phone's voice for a while" }); return parts.slice(i).join(" "); }
+    let got; try { got = await next; } catch (e) {
+      // One sentence in the phone's voice, then the natural voice again: only a voice that isn't there at all keeps her off it longer.
+      const gone = /No Piper voice|404/.test(e.message); piperBrokenUntil = Date.now() + (gone ? 5 * 60000 : 30000);
+      logEvent("error", { where: "piper voice", detail: e.message + (gone ? "; the phone's voice for 5 minutes" : "; the phone's voice for this sentence") }); return parts.slice(i).join(" "); }
     if (i + 1 < parts.length) next = piperFetch(parts[i + 1].trim(), rate); next?.catch?.(() => {});
     if (my !== speakToken) { URL.revokeObjectURL(got.url); return true; }
     window.speakIndex = i; window.speakChar = 0; try { window.Behaviors?.onSentence(parts[i].trim(), i, parts.length); } catch {}
@@ -3354,6 +3357,7 @@ function bindSetting(id, key, cast = v => v) {
 function onSettingChange(key) {
   if (key === "light") window.Stick?.show(Stick.wanted(), "set in Settings");
   if (key === "listen") { stopListening(); if (settings.listen === "always") startListening(); }
+  if (key === "engine") { piperBrokenUntil = 0; speak(usePiper() ? "Natural voice." : "The phone's voice."); }
   if (key === "nfc" && settings.nfc) window.Extras?.startNfc();
   if (key === "hands") window.Hands?.show(settings.hands);
   if (key === "lockCard") settings.lockCard ? window.Dark?.startCard() : window.Dark?.stopCard();
@@ -3369,14 +3373,16 @@ for (const c of ["white", "gray", "dim", "purple", "pink", "red", "orange", "yel
 bindSetting("#setLightColor", "lightColor"); bindSetting("#setLightIdle", "lightIdle"); bindSetting("#setLightBusy", "lightBusy"); bindSetting("#setLightTurn", "lightTurn");
 // sliders show their number
 for (const id of ["#setRate", "#setPitch"]) { const el = $(id), b = el.closest("label").querySelector("b"), base = b.textContent, show = () => { b.textContent = `${base}: ${(+el.value).toFixed(2)}`; }; el.addEventListener("input", show); show(); } bindSetting("#setLockCard", "lockCard"); bindSetting("#setAutoPhoto", "autoPhoto"); bindSetting("#setListen", "listen"); bindSetting("#setEngine", "engine");
-$("#setPiperVoice").onchange = () => { settings.piperVoice = $("#setPiperVoice").value; saveSettings(); piperListed = ""; fillPiper(); speak("This is how I sound now."); }; bindSetting("#setWake", "wake");
+$("#setPiperVoice").onchange = () => { settings.piperVoice = $("#setPiperVoice").value; saveSettings(); piperListed = ""; fillPiper(); piperBrokenUntil = 0; speak("How's this?"); }; bindSetting("#setWake", "wake");
 bindSetting("#setVoice", "voice"); bindSetting("#setRate", "rate", Number); bindSetting("#setPitch", "pitch", Number);
 bindSetting("#setFacing", "facing"); bindSetting("#setTipStop", "tipStop");
 bindSetting("#setTrack", "track"); bindSetting("#setRestEyes", "restEyes"); bindSetting("#setVision", "vision"); bindSetting("#setEars", "ears"); bindSetting("#setQr", "qr");
 bindSetting("#setAuto", "auto"); bindSetting("#setReact", "react"); bindSetting("#setNight", "night"); bindSetting("#setAutoMove", "autoMove");
 $("#btnTestHearing").onclick = async () => { $("#btnTestHearing").disabled = true; $("#panel").hidden = true; document.body.classList.remove("panel-open"); try { await hearingTest(); } finally { $("#btnTestHearing").disabled = false; } };
 $("#btnFull").onclick = () => document.documentElement.requestFullscreen?.().catch(() => {});
-$("#btnTestVoice").onclick = () => speak("Testing. One two. Yes, I can hear myself, unfortunately.");
+const VOICE_TESTS = ["Hi. Is this better?", "How do I sound?", "Hello, you.", "Can you hear me all right?", "This is me.", "Mm. Like this?"];
+let voiceTestN = Math.floor(Math.random() * VOICE_TESTS.length);
+$("#btnTestVoice").onclick = () => speak(VOICE_TESTS[voiceTestN++ % VOICE_TESTS.length]);
 $("#btnForget").onclick = () => {
   if (!confirm("Clear the conversation?")) return;
   history = []; saveConversation(); $("#transcript").innerHTML = "";

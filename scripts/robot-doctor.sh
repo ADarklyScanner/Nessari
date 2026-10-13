@@ -152,7 +152,7 @@ elif { command -v whisper-server >/dev/null || [ -x "$HOME/whisper.cpp/build/bin
   warn "Offline hearing is installed but not running" "robot-stop; robot"
 else OFFLINE_OK=0; bad "No offline hearing: without internet she can't hear you (typing still works)" "With internet on, run once: robot-hearing-setup"; fi
 if [ -n "$(timeout 20 termux-tts-engines 2>/dev/null | tr -d '[:space:][]')" ]; then ok "Phone's own voice is available (backup when Chrome's voice needs internet)"
-elif [ -f "$DIR/data/.app" ]; then echo "  (Her voice is the phone's own, through her app. The backup voice through Termux didn't answer; she doesn't need it there.)"
+elif [ -f "$DIR/data/.app" ]; then echo "  (Her phone voice goes through her app; the backup through Termux didn't answer and isn't needed. Her natural voice, if installed, is checked below.)"
 else warn "Couldn't check the phone's own voice" "Settings > General management > Text-to-speech: make sure the voice data is downloaded."; fi
 [ "$OFFLINE_OK" = 1 ] && echo -e "${G}   She can work with no internet.${N}" || echo -e "${R}   She can NOT fully work without internet yet (see ✘ above).${N}"
 FREE=$(awk '/MemAvailable/ {printf "%d", $2/1024}' /proc/meminfo)
@@ -190,6 +190,7 @@ if [ "$NPIPER" -gt 0 ]; then
   if curl -s -m 30 -o /dev/null -w "%{http_code}" -X POST -H "content-type: application/json" -d '{"text":"Testing."}' "http://127.0.0.1:${PORT:-3000}/api/tts" | grep -q 200; then ok "Her natural voice (Piper): $NPIPER voices, and it speaks"
   else warn "Her natural voice (Piper): $NPIPER voices, but it didn't answer" "Run robot-piper again (it reinstalls what's missing and tests it)"; fi
 else echo "  (Her natural voice isn't installed: robot-piper. Optional; she uses the phone's voices meanwhile.)"; fi
+[ "$NPIPER" -gt 0 ] && tail -n 6000 "$DIR/data/logs/robot-log.jsonl" 2>/dev/null | grep '"piper voice"' | tail -3 | cut -c1-200 | sed 's/^/     /'
 NBOOKS=$(ls "$DIR/library/"*.txt "$DIR/data/library/"*.txt "$DIR/data/library/"*.md "$HOME/storage/shared/Download/Nessari library/"*.txt "$HOME/storage/shared/Download/Nessari library/"*.md 2>/dev/null | wc -l)
 NNOTES=$(cat "$DIR/data/study/"*.json 2>/dev/null | grep -o '"note":' | wc -l)
 [ "$NBOOKS" -gt 0 ] && ok "Her library: $NBOOKS books; her study notebooks: $NNOTES notes" \

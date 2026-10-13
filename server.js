@@ -331,9 +331,14 @@ async function piperUp() {
     piperProc.on("exit", code => { if (code) log({ kind: "error", where: "piper voice", detail: `stopped (${code}): ${piperErr.trim().split("\n").pop()}` }); });
     piperProc.on("error", e => { piperErr = e.message; });
   }
-  for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 500)); if (await ping()) { piperOk = Date.now(); return true; } if (piperProc.exitCode != null) break; }
+  for (let i = 0; i < 120; i++) { await new Promise(r => setTimeout(r, 500)); if (await ping()) { piperOk = Date.now(); return true; } if (piperProc.exitCode != null) break; }   // (a hot phone can take a while to load it)
   return false;
 }
+// Loaded as she starts, so it's ready before she first speaks (the first start used to be her first sentence, and on
+// a hot phone it took longer than the page would wait, so she fell back to the phone's voice).
+let piperWarm = null;
+const piperWarmUp = () => { if (!piperVoices().length) return; piperWarm = piperWarm || piperUp().then(ok => { log({ kind: "auto", where: "piper voice", detail: ok ? "loaded and ready" : "wouldn't start: " + (piperErr || "unknown") }); piperWarm = null;
+  if (ok) timedFetch(PIPER_URL + "/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: "Ready." }) }, 60000).catch(() => {}); return ok; }); };   // (and says one word to itself, so the voice model is really in memory)
 const findBin = name => { for (const d of WHISPER_DIRS) { const f = path.join(d, name); if (fs.existsSync(f)) return f; } return null; };
 function whisperModel() {
   const c = config().whisperModel; if (c && fs.existsSync(c.replace(/^~/, os.homedir()))) return c.replace(/^~/, os.homedir());
@@ -1148,7 +1153,7 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/tts" && req.method === "POST") {
       if (!piperVoices().length) return send(res, 404, { error: "No Piper voice installed. In Termux run: robot-piper" });
       const body = await readBody(req, 16 * 1024);
-      if (!(await piperUp())) return send(res, 503, { error: "The Piper voice wouldn't start: " + (piperErr || "unknown") });
+      if (!(await (piperWarm || piperUp()))) return send(res, 503, { error: "The Piper voice wouldn't start: " + (piperErr || "unknown") });
       try {
         const r = await timedFetch(PIPER_URL + "/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: String(body.text || "").slice(0, 2000), voice: body.voice || undefined, rate: body.rate || 1 }) }, 60000);
         const buf = Buffer.from(await r.arrayBuffer());
@@ -1377,6 +1382,7 @@ ears.init({ dataDir: DATA, log, whisperModel, script: BRAIN_SH, changed: () => {
 const powerLook = () => { if (fs.existsSync(path.join(DATA, ".disabled-packages")) && !tuning()) phone.powerWatch().catch(() => {}); };
 setTimeout(powerLook, 90 * 1000).unref?.(); setInterval(powerLook, 10 * 60 * 1000).unref?.();
 server.listen(PORT, "0.0.0.0", () => {
+  setTimeout(piperWarmUp, 4000);
   console.log(`Darkly robot brain on http://127.0.0.1:${PORT}  (files: ${DATA})`);
   log({ kind: "boot", port: PORT });
 });

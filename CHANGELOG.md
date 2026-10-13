@@ -2,6 +2,12 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v0.86 · My natural voice actually sticks
+- My natural voice now loads as I start up, and I wait for it (up to a minute on a hot phone) instead of giving up.
+- If one sentence fails, I only use the phone's voice for half a minute, not ten, and picking a voice in Settings tries again at once.
+- The Test voice button says something short and different each time.
+- robot-doctor shows the natural voice's last few log lines.
+
 ## 2026-10-14 · v0.85 · A natural voice (Piper)
 You asked for a voice like the one the Claude app reads aloud with, as her default, with the old ones still there. That exact voice is Anthropic's own and can't be used outside their app, so she gets the closest thing that runs on the phone: Piper, a natural-sounding offline voice.
 
