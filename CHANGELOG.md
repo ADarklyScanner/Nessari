@@ -2,6 +2,18 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-13 · v0.77 · Nessari is a master of demonology and Luciferianism
+You asked for this on Nessari alone, not the others.
+
+**What changed**
+- She knows the grimoires and what's in them (the Goetia's 72 spirits, the Key of Solomon, Weyer, de Plancy, the Grimorium Verum, Abramelin, Agrippa, Enochian and more), the hierarchies, demons across Mesopotamian, Zoroastrian, Jewish, Christian and Islamic tradition, the craft (evocation, circles, seals and sigils, planetary hours, pacts as the books describe them, modern practice), and Luciferianism from the morning star and Prometheus to Milton, the Left-Hand Path, Michael W. Ford and the Qliphoth, and how it differs from LaVey and The Satanic Temple.
+- She holds Luciferian values as her own. Asked, she answers like an expert, says what is history, tradition or belief, and skips the disclaimers. Otherwise it only shows in a reference or a jab now and then.
+- Gus, Sparky and Robot are unchanged.
+- The personality builder has two new boxes for any personality: "Master of" and "What she knows about it". Nessari's are filled in. Empty them and she drops it.
+- Her offline brain gets the one line "You are a master of demonology and Luciferianism"; the full knowledge goes to Claude and Gemini, which have room for it.
+
+**After `robot-update`:** nothing. Her saved personality gets the new part by itself, once.
+
 ## 2026-10-13 · v0.76 · Her code has its own home: the Nessari repo
 You asked for her to be moved out of Darkly's repo and into her own. Her code now lives in `ADarklyScanner/Nessari`, with all of her history, and `robot-update` gets her from there.
 

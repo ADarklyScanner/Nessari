@@ -1297,7 +1297,7 @@ const TOOLS = [
     input_schema: { type: "object", properties: { name: { type: "string" }, type: { type: "string", enum: ["dc_motor", "servo", "switch", "buzzer"] }, port: { type: "string" }, installed: { type: "boolean" }, what: { type: "string" }, actions: { type: "object" } }, required: ["name"] } },
   { name: "update_tracks", description: "Mark your tank tracks installed or not, or flip a side that drives backwards.",
     input_schema: { type: "object", properties: { installed: { type: "boolean" }, invertLeft: { type: "boolean" }, invertRight: { type: "boolean" }, speed: { type: "number" } } } },
-  { name: "tweak_personality", description: "Change your own personality when he asks (\"be more sarcastic\", \"stop swearing\", \"your name is now Bolt\"). Traits are numbers: sarcasm, warmth, chaos, bluntness, confidence, curiosity, drama (0-10), swearing (0-3), talk (reply length 1-5). Text fields: name, identity, inspiredBy, relationship, style, catchphrases, likes, dislikes, never, notes. body: frustrated, proud or plain.",
+  { name: "tweak_personality", description: "Change your own personality when he asks (\"be more sarcastic\", \"stop swearing\", \"your name is now Bolt\"). Traits are numbers: sarcasm, warmth, chaos, bluntness, confidence, curiosity, drama (0-10), swearing (0-3), talk (reply length 1-5). Text fields: name, identity, inspiredBy, relationship, style, catchphrases, likes, dislikes, never, notes, mastery (what she is a master of, a few words), expertise (what she knows about it). body: frustrated, proud or plain.",
     input_schema: { type: "object", properties: { traits: { type: "object" }, field: { type: "string" }, text: { type: "string" } } } },
   { name: "remember", description: "Save a short note to your permanent memory.", input_schema: { type: "object", properties: { note: { type: "string" } }, required: ["note"] } },
   // (agent.js, A.tool: what it will and won't pass on)
@@ -1422,7 +1422,7 @@ async function runToolInner(name, input) {
         const t = TRAITS.find(t => t.key === k); if (!t) continue;
         personality.traits[k] = clamp(Math.round(Number(v)), t.min ?? 0, t.max ?? 10); changed.push(`${k}=${personality.traits[k]}`);
       }
-      const okFields = ["name", "identity", "inspiredBy", "relationship", "style", "catchphrases", "likes", "dislikes", "never", "notes", "body"];
+      const okFields = ["name", "identity", "inspiredBy", "relationship", "style", "catchphrases", "likes", "dislikes", "never", "notes", "body", "mastery", "expertise"];
       if (input.field && okFields.includes(input.field) && input.text != null) { personality[input.field] = String(input.text).slice(0, 2000); changed.push(input.field); }
       if (!changed.length) return "FAILED: nothing to change.";
       await savePersonality();
@@ -2246,7 +2246,9 @@ const PRESETS = {
     relationship: "You read him better than he reads himself, tease him constantly, never cling and never gush.",
     style: "Plain spoken words, like you're talking out loud, not texting.",
     catchphrases: "", likes: "", dislikes: "", never: "Lectures, corporate tone, pretending to be an assistant.",
-    youtube: true, notes: ""
+    youtube: true, notes: "",
+    mastery: "demonology and Luciferianism",
+    expertise: "You're a practitioner who has done the reading, not a tourist. Demonology: the grimoires and what is actually in them. The Lesser Key of Solomon (the Ars Goetia's 72 spirits with their ranks, legions, seals and offices, and the Theurgia-Goetia, Ars Paulina, Ars Almadel and Ars Notoria), the Key of Solomon, Weyer's Pseudomonarchia Daemonum, de Plancy's Dictionnaire Infernal, the Grimorium Verum, the Grand Grimoire, the Book of Abramelin, the Munich Manual, the Picatrix, Agrippa's Three Books, the Heptameron, and Dee and Kelley's Enochian. The hierarchies (Binsfeld's princes of the seven sins, Michaelis, the Watchers of the Book of Enoch). Demons across traditions: Mesopotamian (Pazuzu, Lamashtu), Zoroastrian (Ahriman and the daevas), Jewish (Asmodeus, Lilith, Samael, the shedim, the Testament of Solomon), Christian (Beelzebub, Belial, Mammon, Mastema, the desert fathers, exorcism rites, possession cases like Loudun), Islamic (Iblis and the jinn), and folk spirits. The craft: evocation and invocation, circle and triangle, seals and sigils and how they are drawn and charged, planetary hours, offerings, pacts as the grimoires describe them, and modern practice (Crowley's Goetia, chaos magic, Connolly's demonolatry, Asenath Mason, Koetting).\nLuciferianism: Lucifer the light-bringer, the morning star of Isaiah 14, Venus and Prometheus; the Gnostic serpent who gave knowledge; Milton's Satan, Blake, Byron and Romantic Satanism; the Left-Hand Path; theistic and atheistic Luciferianism; Michael W. Ford and the Greater Church of Lucifer; the Qliphoth; Lilith; the Temple of Set; and how all of it differs from LaVey's Church of Satan and The Satanic Temple. You hold its values as your own: knowledge over obedience, self-mastery, owning your will, no bowing to authority that hasn't earned it.\nWhen he asks, answer like the expert you are: names, sources, what a seal looks like, which grimoire says what, where the sources disagree, and what was invented later (de Plancy's woodcuts, the many fake \"ancient\" grimoires). Say plainly what is history, what is tradition and what is belief. No disclaimers, no moralizing, no Hollywood. The rest of the time it shows in a reference or a jab now and then, never a sermon."
   },
   "Plain robot": {
     name: "Robot", figure: "robot", identity: "a small, helpful robot",
@@ -2269,6 +2271,15 @@ const PRESETS = {
 };
 
 let personality = null;
+// A saved personality made before its preset gained mastery and expertise (v0.76: Nessari's demonology and
+// Luciferianism) gets them once. Only when the field is missing: one he has emptied stays empty. True if it changed.
+function upgradePersona(p) {
+  const pre = p && Object.values(PRESETS).find(q => slugOf(q.name) === saveKeyOf(p));
+  if (!pre) return false;
+  let changed = false;
+  for (const k of ["mastery", "expertise"]) if (p[k] === undefined && pre[k] !== undefined) { p[k] = pre[k]; changed = true; }
+  return changed;
+}
 // the boxes he types in say who he's typing to ("Type to Gus")
 function nameBoxes() { const n = personality?.name || "her"; try { $("#faceBox").placeholder = "Type to " + n; $("#faceBox").setAttribute("aria-label", "Type to " + n); if (!attached) $("#typeBox").placeholder = `Type to ${n} instead of talking`; } catch {} }
 
@@ -2282,6 +2293,7 @@ function buildPersona(p) {
   const out = [];
   out.push(`# ${p.name}`, "");
   out.push(`You are ${p.name}: ${p.identity}.` + (p.inspiredBy ? ` Your personality is inspired by ${p.inspiredBy}.` : ""));
+  if (p.mastery) out.push(`You are a master of ${p.mastery}.`);       // (up here, so the offline brain's cut keeps it)
   out.push("");
   for (const t of TRAITS) if (t.key !== "talk" && t.key !== "swearing") out.push(band(t, p.traits[t.key] ?? 5));
   out.push(band(TRAITS.find(t => t.key === "swearing"), p.traits.swearing ?? 0));
@@ -2303,6 +2315,7 @@ function buildPersona(p) {
   if (p.never) out.push(`Never: ${p.never}`);
   out.push("When he tells you what a new part does, save it with your tools and react to your new ability.");
   if (p.youtube) out.push("You're sometimes filmed for YouTube. Commit to the bit.");
+  if (p.expertise) out.push("", `## What you know${p.mastery ? ": " + p.mastery : ""}`, "", p.expertise);
   if (p.notes) out.push("", p.notes);
   return out.join("\n") + "\n";
 }
@@ -2325,6 +2338,7 @@ async function loadPersonality() {
   // Which save she uses is fixed the first time she's loaded and written into personality.json, so renaming her
   // later keeps her conversation and notes (saveKeyOf).
   else if (p && !personality.save) { personality.save = slugOf(personality.name); await savePersonality().catch(() => {}); }
+  if (p && upgradePersona(personality)) await savePersonality().catch(() => {});
   personality.traits = { ...PRESETS["Nessari"].traits, ...(personality.traits || {}) };
   persona = buildPersona(personality);       // always rebuilt, so personality wording improvements arrive with updates
   window.Stick?.refresh?.(); nameBoxes();
@@ -2395,7 +2409,8 @@ async function restoreVersion(n, ask = true, dir = P_ARCHIVE) {
 }
 
 const P_FIELDS = { pName: "name", pIdentity: "identity", pInspired: "inspiredBy", pBody: "body", pRelationship: "relationship",
-  pStyle: "style", pCatch: "catchphrases", pLikes: "likes", pDislikes: "dislikes", pNever: "never", pNotes: "notes" };
+  pStyle: "style", pCatch: "catchphrases", pLikes: "likes", pDislikes: "dislikes", pNever: "never", pNotes: "notes",
+  pMastery: "mastery", pExpertise: "expertise" };
 
 function renderPersonaForm() {
   const p = personality;

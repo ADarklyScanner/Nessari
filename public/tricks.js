@@ -655,6 +655,7 @@
     let p = await keptPersona(want);
     if (!p && preset) p = structuredClone(preset);           // (a preset whose save is owned by a renamed personality was found above, not cloned afresh)
     if (!p) return "";
+    upgradePersona(p);                                       // (a kept one from before its preset gained a field)
     try { await writeFile(`personalities/${saveKeyOf(personality)}.json`, JSON.stringify(personality, null, 2)); } catch {}
     personality = p;
     await savePersonality();

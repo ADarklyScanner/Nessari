@@ -390,7 +390,8 @@ and she comments out loud now and then. Scratching her chin makes her purr.
 Settings > **Personality**. Pick a preset (Nessari, Plain robot, Grumpy old robot, Hyper puppy-bot) or build your own:
 name, who she is, who she's inspired by, trait sliders (sarcasm, warmth, chaos, bluntness, confidence,
 curiosity, drama, swearing, reply length), how she feels about her body, how she treats you, catchphrases,
-likes, dislikes, and free-form notes. The bottom of the tab shows exactly what she'll be told.
+likes, dislikes, what she's a master of and what she knows about it (Nessari: demonology and Luciferianism),
+and free-form notes. The bottom of the tab shows exactly what she'll be told.
 
 You can also just tell her: "be more sarcastic", "stop swearing", "your name is Bolt now". She changes it herself.
 
