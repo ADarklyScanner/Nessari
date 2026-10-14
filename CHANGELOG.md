@@ -2,8 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
-## 2026-10-14 · v1.07 · Questions get answers, and you can teach me words
+## 2026-10-14 · v1.07 · Questions get answers, you can teach me words, and a quieter screen
 **New for me**
+- Before, the phone's notification bar always showed across the top of my screen. Now it's hidden, and it comes down when you pull it. (My app is now 1.7. robot-go installs it.)
+- Before, "go dark" turned my screen pure black. Now I stay on it as my stick figure in a dark silver, dimmer than any text, with nothing else showing. A touch still brings everything back.
+- Before, on the stick-figure screen my suggestions (My day, News, Weather…) all showed at once. Now there's just one "Show" button until you tap it, and it still goes away by itself after a while.
 - Before, "what's missing from you" played my boot-up jingle, because "missing" has "sing" in it. Now a question that starts with what, why, how, who, where or when is always answered, never acted out with a song, trick, game or screen change.
 - Before, only Claude could add to the list of words my hearing gets wrong. Now you can teach me one: "when you hear grok, I mean Groq". "What words do you correct" reads the list, and "forget the correction for grok" takes one off.
 - Before, you only found out my phone controls were down when a phone task failed. Now a chip on my face says "controls: on" or "controls: off" (tap it to check again), "are your phone controls on?" gets a straight answer, and robot-controls in Termux checks too.

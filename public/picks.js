@@ -24,6 +24,16 @@
     const b = el(); if (!b || settings.picks === false) return;
     P.now = (list || []).filter(Boolean).slice(0, 5).map(x => typeof x === "string" ? { label: x, say: x } : x);
     b.innerHTML = "";
+    // On the stick-figure screen they start folded into one "Show" button, so the screen stays nearly empty; a tap
+    // opens them. Folded or open, they go away by themselves as before.
+    if (P.now.length && document.body.classList.contains("stick") && !P.open) {
+      const t = document.createElement("button"); t.type = "button"; t.textContent = "Show";
+      t.onclick = e => { e.stopPropagation(); P.open = true; P.show(P.now, ms); P.open = false; };
+      b.appendChild(t);
+      b.hidden = false; P.until = Date.now() + ms;
+      clearTimeout(timer); timer = setTimeout(P.hide, ms);
+      return;
+    }
     for (const p of P.now) {
       const t = document.createElement("button"); t.type = "button"; t.textContent = p.label;
       t.onclick = e => { e.stopPropagation(); P.tap(p); };
