@@ -51,10 +51,11 @@
   //            a black collar with a paw tag, a cream chest plate, blue rings at the joints. It stands up on its
   //            hind legs, because every figure here shares one two-legged skeleton.
   //   Gus      an old brass robot: bent aerial, glasses, a moustache, rivets, his cane
-  const GLOW = { woman: [79, 180, 255], oldman: [255, 176, 64], puppy: [64, 160, 255], robot: [79, 180, 255] };
-  const AVK = {}; for (const k in KINDS) AVK[k] = { ...KINDS[k], head: k === "puppy" ? 1.08 : 1, spine: k === "puppy" ? 3.7 : 4.0, size: k === "puppy" ? 0.9 : Math.max(0.9, KINDS[k].size) };
+  // (Nessari has no colour body here: her avatar is her face. Should one ever be drawn for her anyway, say for the
+  // moment between a personality change and the switch to her face, it borrows the robot's.)
+  const GLOW = { oldman: [255, 176, 64], puppy: [64, 160, 255], robot: [79, 180, 255] };
+  const AVK = {}; for (const k in KINDS) if (k !== "woman") AVK[k] = { ...KINDS[k], head: k === "puppy" ? 1.08 : 1, spine: k === "puppy" ? 3.7 : 4.0, size: k === "puppy" ? 0.9 : Math.max(0.9, KINDS[k].size) };
   const PAL = {
-    woman:  { edge: "#0d0f13", dark: "#2a2f37", mid: "#434a55", lite: "#77808c", shine: "#b4bcc8", screen: "#05070b" },
     robot:  { edge: "#0d0f13", dark: "#2a2f37", mid: "#434a55", lite: "#77808c", shine: "#b4bcc8", screen: "#05070b" },
     oldman: { edge: "#120d07", dark: "#3a2d1c", mid: "#63502f", lite: "#9a7f4d", shine: "#d4b87c", screen: "#0a0805" },
     puppy:  { edge: "#140b05", dark: "#5c3519", mid: "#9a5c2d", lite: "#bd7a40", shine: "#e2a567", screen: "#0a0806" }
@@ -66,6 +67,12 @@
   // ---------- what she is doing (fed by the hooks at the bottom) ----------
   const st = { mood: "calm", talking: false, listening: false, thinking: false, offline: false, kick: 0, lookX: 0, lookY: 0, lookUntil: 0 };
   let blinkAt = 0, blinkLen = 130, blinkNext = performance.now() + 2500, lastDraw = 0, activeUntil = 0;
+  // What the face is showing that the figure shows too (fed by the hooks at the bottom, and by her mind): a show
+  // effect and when it ends, the flash (morse, the reaction game), a lit-up spot (Simon), a held expression, a wink,
+  // a second blink to come; and her body's own state: charging (and how full), how hot, asleep (and when she was
+  // last half woken), and the beat of the music she can hear.
+  const fx = { effect: "", effectUntil: 0, effectT0: 0, flash: false, hl: null, lid: 0, lidUntil: 0, blushUntil: 0, wink: 0, winkUntil: 0, blink2: 0,
+    charging: false, level: null, chargeAt: 0, heat: 0, heatAt: 0, asleep: false, wokeAt: -1e9, beat: null };
   // the puppy's ball (its own section, further down): where it is (x across, y up, z into the background), who has it
   // ("" | "finger" | "mouth" | "tug"), the game being played with it, and how far into the background he is himself
   const BR = 0.55, ball = { x: 3.1, y: BR, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, held: "", still: true, trail: [], fx: 0, fy: 0, freeAt: 0, grabAt: 0, nearAt: 0 };
@@ -535,7 +542,9 @@
   const AS = [[/wave|hello|bye|high_five|jazz/, "wave"], [/nod|yes/, "nod"], [/shake_head|^no$/, "shake"], [/shrug/, "shrug"], [/chin|think/, "think"],
     [/point_left/, "point_left"], [/point_up/, "point_up"], [/point|finger_gun|call_me/, "point"], [/thumbs_up|^ok$|peace|rock_on/, "thumbs_up"], [/thumbs_down/, "thumbs_down"],
     [/fist_pump|cheer|celebrat/, "cheer"], [/clap|drum/, "clap"], [/facepalm/, "facepalm"], [/cover|peekaboo/, "cover"], [/stop|fist_shake/, "stop"], [/salute/, "salute"],
-    [/dance/, "dance"], [/startle|reboot|wide/, "startle"], [/please|blow_kiss/, "bow"], [/look_left|side_eye_left/, "look_left"], [/look_right|side_eye_right/, "look_right"], [/scan_room/, "shake"]];
+    [/dance/, "dance"], [/wink_left/, "wink_l"], [/wink_right/, "wink_r"], [/double_blink/, "double_blink"], [/squint/, "squint"], [/eye_roll/, "eye_roll"], [/look_up/, "look_up"], [/look_down/, "look_down"],
+    [/side_eye_left/, "side_eye_l"], [/side_eye_right/, "side_eye_r"], [/^wide$/, "wide"], [/reboot/, "reboot"], [/startle/, "startle"], [/blow_kiss/, "blow_kiss"], [/please/, "bow"],
+    [/look_left/, "look_left"], [/look_right/, "look_right"], [/scan_room/, "look_around"]];
   const cur = { ...REST, headX: 0, tilt: 0, eyeX: 0, eyeY: 0 }, goal = { ...REST, headX: 0, tilt: 0, eyeX: 0, eyeY: 0 };
   let lookGoal = 0, lookAt = 0; const eyeGoal = { x: 0, y: 0 };
   let gest = null, shown = 0;                              // the gesture playing: { frames, i, until }, and fingers held up
@@ -545,8 +554,13 @@
     Object.assign(goal, REST, KINDS[kindName()].rest, { headX: 0 }, m);
     if (st.thinking && !gest) Object.assign(goal, { ra: 30, rf: 150, head: 9 });
     if (st.listening && !st.talking && !gest) Object.assign(goal, { head: (goal.head || 0) - 7, lean: (goal.lean || 0) - 2 });
+    const now = performance.now();
     if (gest) Object.assign(goal, gest.frames[gest.i][1]);
     else if (held) Object.assign(goal, heldPose());
+    else if (fx.asleep) Object.assign(goal, sleepPose(now));
+    else if (st.talking && !steer && !steerZ) Object.assign(goal, talkPose(now));
+    else if (fx.heat > 0.5) Object.assign(goal, heatPose(now));
+    if (now < fx.lidUntil && !gest) goal.eyes = Math.max(goal.eyes || 0, fx.lid);          // a look held on her face (Face.prim.hold): lids part way down
     // walked by hand (a controller's stick): she steps that way, and stays where she's left until she does something else
     if ((steer || steerZ) && !gest) { const ph = Math.floor(performance.now() / 240) % 2; Object.assign(goal, { headX: Math.sign(steer), [ph ? "lfl" : "rfl"]: 0.45, la: ph ? 28 : 2, ra: ph ? 2 : 28 }); }
     // Gravity. The phone is tipped, so her floor is a slope, and she deals with it instead of talking about it:
@@ -573,13 +587,48 @@
     // redrawing); her head follows in half steps, a little over a second behind.
     const t = performance.now(), looking = t < st.lookUntil, lx = looking ? clamp(st.lookX, -1, 1) : 0, want = Math.round(lx * 2) / 2;
     if (want !== lookGoal && t - lookAt > 1200) { lookGoal = want; lookAt = t; }
-    if (!gest) goal.headX = lookGoal;
+    if (!gest && !fx.asleep) goal.headX = lookGoal;
     const ly = looking ? clamp(st.lookY || 0, -1, 1) : 0;
     if (Math.abs(lx - eyeGoal.x) > 0.2 || (!lx && eyeGoal.x)) eyeGoal.x = Math.round(lx * 4) / 4;      // (only when it has really moved on)
     if (Math.abs(ly - eyeGoal.y) > 0.2 || (!ly && eyeGoal.y)) eyeGoal.y = Math.round(ly * 4) / 4;
     goal.eyeX = eyeGoal.x; goal.eyeY = eyeGoal.y;
+    if (gest) { const fr = gest.frames[gest.i][1]; if ("eyeX" in fr) goal.eyeX = fr.eyeX; if ("eyeY" in fr) goal.eyeY = fr.eyeY; }   // (an eye roll, a look up: her eyes, whatever she was looking at)
     if (hasBall() && !gest) ballPose();
     goal.tilt = tiltNow;                                    // she leans against the tilt of the phone, to stay upright
+  }
+  // Talking with her hands. While she talks (and isn't busy with anything else) her hands go with what she says: one
+  // hand opened out, both, a hand to her chest, a little point, and her weight shifting from foot to foot now and
+  // then. Each lasts a second or two and the next is never the same as the last, so it never settles into a loop;
+  // a stressed word (a kick from her voice) flicks the forearm.
+  const TALK = [{}, { ra: 52, rf: 74 }, { la: 52, lf: 74 }, { la: 44, lf: 66, ra: 44, rf: 66 }, { ra: 38, rf: 128 }, { ra: 72, rf: 40, head: -3 }, { la: 34, lf: 108, ra: 58, rf: 60 },
+    { ra: 30, rf: 92 }, { la: 30, lf: 92 }, { la: 60, lf: 80, ra: 22, rf: 8, head: 3 }];
+  const SHIFT = [{}, {}, { lean: 2, ll: 13, rl: 6, head: 3 }, { lean: -2, ll: 6, rl: 13, head: -3 }, { head: 5 }, { head: -4, headX: 0.2 }];
+  let talkNow = { pose: {}, i: 0, j: 0, until: 0 };
+  function talkPose(t) {
+    if (t > talkNow.until) {
+      let i = talkNow.i; while (i === talkNow.i) i = Math.floor(Math.random() * TALK.length);
+      const j = Math.random() < 0.45 ? Math.floor(Math.random() * SHIFT.length) : 0;
+      talkNow = { i, j, until: t + 900 + Math.random() * 1500, pose: { ...TALK[i], ...SHIFT[j] } };
+      if (kindName() === "puppy") for (const k of ["lf", "rf"]) if (k in talkNow.pose) talkNow.pose[k] *= 0.6;   // (paws don't do much talking)
+    }
+    const p = { ...talkNow.pose };
+    if (st.kick > 0.55) for (const k of ["rf", "lf"]) if (k in p) p[k] += 14;
+    return p;
+  }
+  // Hot (Stick.heat over a half): every so often she fans herself with a hand for a few seconds; the sweat drops
+  // are drawn with her face.
+  function heatPose(t) {
+    const ph = ((t - (fx.heatAt || 0)) % 15000) / 1000; if (ph > 3.4) return {};
+    return { ra: 40, rf: 150 + (Math.floor(t / 180) % 2 ? 16 : -16), head: -5, mouth: 0.25 };
+  }
+  // Asleep (Stick.sleep): sat down with her head dropped (the puppy curled up on his side, the robot powered
+  // down), breathing slowly. Half woken (a touch, a word): sat up, eyes half open, for twenty seconds, then down again.
+  function sleepPose(t) {
+    const k = kindName(), groggy = t - fx.wokeAt < 20000;
+    if (groggy) return { ...sat, la: 30, lf: 20, ra: 30, rf: 20, head: 6, eyes: 0.42, mouth: 0 };
+    if (k === "puppy") return { roll: 90, low: 4.6, la: 4, lf: 28, ra: 4, rf: 28, ll: 6, rl: 6, eyes: 1, head: 10 };      // (stretched out on his side, paws together)
+    if (k === "robot") return { ...sat, la: 22, ra: 22, head: 10, eyes: 1 };
+    return { ...sat, la: 24, lf: 14, ra: 24, rf: 14, head: 20, lean: 3, eyes: 1 };
   }
   let steer = 0, steerZ = 0, offset = 0, atWall = false, slid = false;     // slid: she's away from the middle because she slipped there (not because she was walked there)
   S.steer = (x, y = 0) => { steer = Math.abs(x) < 0.25 ? 0 : clamp(x, -1, 1); steerZ = Math.abs(y) < 0.25 ? 0 : clamp(y, -1, 1); if (steer || steerZ) wake(500); };   // (y: stick up is away, into the background)
@@ -627,6 +676,49 @@
   GEST.brow_wiggle = [...rep(3, [0.14, { bl: 1, br: 1, mouth: 0.15 }], [0.14, { bl: -0.1, br: -0.1 }]), [0.3, {}]];
   GEST.brow_flash = [[0.12, { bl: 1, br: 1 }], [0.35, { bl: 1, br: 1 }], [0.25, {}]];
   GEST.frown = [[0.2, { bk: 1, bl: -0.3, br: -0.3, head: 4 }], [1.2, { bk: 1, bl: -0.3, br: -0.3, head: 5, mouth: 0 }], [0.3, {}]];
+  // The face's little eye moves, done with her figure's eyes. (eyes: 1 shut, 0.1..0.5 lids part way down, below 0
+  // wide open; eyeX/eyeY in a frame: where her eyes go, over where she'd otherwise be looking. A wink shuts one eye:
+  // fx.wink, set as it starts.)
+  Object.assign(GEST, {
+    wink_l: [[0.12, { head: 5, bl: 0.5, br: -0.2, mouth: 0.15 }], [0.5, { head: 6, bl: 0.5, br: -0.25, mouth: 0.15 }], [0.3, {}]],
+    wink_r: [[0.12, { head: -5, br: 0.5, bl: -0.2, mouth: 0.15 }], [0.5, { head: -6, br: 0.5, bl: -0.25, mouth: 0.15 }], [0.3, {}]],
+    double_blink: [[0.7, {}]],
+    squint: [[0.2, { eyes: 0.34, bk: 0.5, bl: -0.2, br: -0.2, head: 3 }], [1.3, { eyes: 0.36, bk: 0.55, bl: -0.2, br: -0.2, head: 4, headX: 0.1 }], [0.3, {}]],
+    wide: [[0.12, { eyes: -0.5, bl: 1, br: 1, head: -3 }], [0.7, { eyes: -0.5, bl: 1, br: 1, head: -3 }], [0.3, {}]],
+    reboot: [[0.1, { eyes: 1, head: 6 }], [0.55, { eyes: 1, head: 8, squat: 0.04, la: 14, ra: 14 }], [0.14, { eyes: -0.45, bl: 0.9, br: 0.9, head: -3 }], [0.45, { eyes: -0.3, bl: 0.6, br: 0.6 }], [0.3, {}]],
+    eye_roll: [[0.18, { eyeX: -0.9, eyeY: -0.3, headX: -0.3, head: -3 }], [0.18, { eyeX: -0.45, eyeY: -1, head: -8, headX: -0.2 }], [0.18, { eyeX: 0.45, eyeY: -1, head: -8, headX: 0.2 }],
+      [0.18, { eyeX: 0.9, eyeY: -0.3, headX: 0.35, head: -2 }], [0.6, { eyeX: 0, eyeY: 0, eyes: 0.3, head: 6, headX: 0.2, bl: -0.1, br: 0.35 }], [0.3, {}]],
+    look_up: [[0.2, { eyeY: -1, head: -8 }], [1.1, { eyeY: -1, head: -9 }], [0.3, {}]],
+    look_down: [[0.2, { eyeY: 1, head: 10 }], [1.1, { eyeY: 1, head: 11 }], [0.3, {}]],
+    side_eye_l: [[0.2, { eyeX: -1, eyes: 0.36, headX: 0.35, bl: 0.5, br: -0.15 }], [2.0, { eyeX: -1, eyes: 0.38, headX: 0.35, bl: 0.5, br: -0.15, ...crossed }], [0.3, {}]],
+    side_eye_r: [[0.2, { eyeX: 1, eyes: 0.36, headX: -0.35, br: 0.5, bl: -0.15 }], [2.0, { eyeX: 1, eyes: 0.38, headX: -0.35, br: 0.5, bl: -0.15, ...crossed }], [0.3, {}]],
+    blow_kiss: [[0.3, { ra: 120, rf: 120, head: 4, mouth: 0.25 }], [0.35, { ra: 122, rf: 118, head: 5, eyes: 0.4 }], [0.25, { ra: 150, rf: 10, head: -4, hop: 0.1 }], [0.8, { ra: 148, rf: 12, head: -3, mouth: 0.15 }], [0.3, {}]],
+    // her own body, felt or shown: a tap on the chest ("who, me?"), a puff of breath let out, a shiver, a
+    // waking-up-sleepy (eyes rubbed, a yawn, a stretch that doesn't get far), and the dance-on-the-spot of a strobe
+    chest: [[0.15, { ra: 26, rf: 128, head: 7, lean: -3, bl: 0.7, br: 0.7 }], [0.9, { ra: 26, rf: 130, head: 9, lean: -3, mouth: 0.3, bl: 0.6, br: 0.6 }], [0.3, {}]],
+    exhale: [[0.25, { head: -5, la: 26, ra: 26, mouth: 0.1 }], [0.7, { head: 4, la: 14, ra: 14, mouth: 0.45, squat: 0.04 }], [0.3, {}]],
+    tremble: [...rep(5, [0.08, { la: 34, lf: 130, ra: 34, rf: 130, lean: 1.5, head: 2, squat: 0.05 }], [0.08, { la: 36, lf: 128, ra: 32, rf: 132, lean: -1.5, head: -2, squat: 0.05 }]), [0.3, {}]],
+    sleepy_wake: [[0.4, { ...sat, la: 60, lf: 140, ra: 60, rf: 140, head: 6, eyes: 1 }], ...rep(2, [0.25, { ...sat, la: 64, lf: 146, ra: 56, rf: 136, head: 6, eyes: 1 }], [0.25, { ...sat, la: 56, lf: 136, ra: 64, rf: 146, head: 6, eyes: 1 }]),
+      [0.5, { ...sat, ra: 35, rf: 150, la: 30, head: -10, mouth: 1, eyes: 1 }], [1.0, { ...sat, ra: 35, rf: 150, la: 30, head: -12, mouth: 1, eyes: 1 }], [0.6, { ...sat, la: 120, ra: 120, lf: 20, rf: 20, head: -4, eyes: 0.45 }], [0.6, { ...sat, la: 30, ra: 30, lf: 20, rf: 20, head: 6, eyes: 0.4 }]],
+    charge_sit: [[0.6, { ...sat, la: 25, ra: 25, head: 6 }], [0.8, { ...sat, la: 30, lf: 20, ra: 42, rf: -72, head: 12 }], [4.5, { ...sat, la: 30, lf: 20, ra: 42, rf: -72, head: 10, eyes: 0.3 }],
+      [1.6, { ...sat, la: 30, lf: 20, ra: 42, rf: -72, head: 4, headX: 0.6 }], [3.5, { ...sat, la: 30, lf: 20, ra: 42, rf: -72, head: 14, eyes: 0.42 }], [0.5, { ...sat, head: -4, la: 40, ra: 40 }], [0.4, { squat: 0.35 }], [0.3, {}]],
+    fan_self: [[0.3, { ra: 40, rf: 150, head: -6 }], ...wag({ ra: 40, rf: 150, head: -5 }, 10, 16), [0.4, { ra: 30, rf: 40, head: 4, mouth: 0.3 }], [0.3, {}]]
+  });
+  // the props that go with those (not pastimes, so kept apart from PROPS): the charging cable, puffs of breath
+  const FXP = {
+    cable(c, J, s) {                                        // from the wall socket at the screen's edge, along the floor, up to the plug at her chest
+      const u = J.u, x0 = J.LW - u * 0.4, y0 = J.ground - u * 1.6, p = { x: J.rh.x + u * 0.1, y: J.rh.y - u * 0.15 }, y = J.ground - u * 0.05;
+      c.save(); tint(c, "#9aa3ad");
+      c.strokeRect(x0 - u * 0.1, y0 - u * 0.45, u * 0.5, u * 0.9);
+      c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(x0 - u * 0.6, y, x0 - u * 1.8, y); c.lineTo(J.cx + u * 1.6, y); c.quadraticCurveTo(J.cx + u * 0.8, y, p.x, p.y); c.stroke();
+      c.strokeRect(p.x - u * 0.13, p.y - u * 0.22, u * 0.26, u * 0.3);
+      tint(c, "#ffd23f"); const k = (s * 0.6) % 1, q = { x: x0 - (x0 - J.cx - u * 1.6) * k, y }; c.globalAlpha = 0.9; J.dot(q.x, q.y - u * 0.02, u * 0.08);   // power, running along it
+      c.restore(); c.globalAlpha = 1;
+    },
+    breath: PROPS.breath
+  };
+  // (a gesture played with one of those props: [prop, how often it's redrawn])
+  const GEST_PROP = { charge_sit: ["cable", 200], exhale: ["breath", 90], tremble: ["breath", 90] };
   GEST.knee_l = [[0.06, { lfl: 0.35 }], [0.1, { lfl: 1.1, ll: 0, la: 30, mouth: 0.5 }], [0.18, { lfl: 0.2 }], [0.25, {}]];   // the knee-jerk: tap, kick
   GEST.knee_r = [[0.06, { rfl: 0.35 }], [0.1, { rfl: 1.1, rl: 0, ra: 30, mouth: 0.5 }], [0.18, { rfl: 0.2 }], [0.25, {}]];
   for (const side of ["l", "r"]) GEST["one_foot_" + side] = [[0.4, { ...bal(side, 0), la: 88, ra: 88 }], ...rep(6, [0.6, bal(side, 1)], [0.6, bal(side, -1)]), [0.3, { hop: 0.15 }], [0.3, {}]];
@@ -654,11 +746,22 @@
     if (/make ?-?up|get ready|freshen up|primp|pretty yourself/.test(low)) { const m = ["lipstick", "mascara", "blush", "powder", "eyeliner", "mirror", "hairbrush", "perfume", "earrings"].filter(ok); if (m.length) return m[Math.floor(Math.random() * m.length)]; }
     return "";
   };
-  S.moveList = () => { const k = kindName(); return [...new Set(["stand on one foot", "lift a foot", ...Object.keys(GEST).filter(n => !/^(?:one_foot|foot_|ow_|high_|look_|shove_|dog_|land|knocked|count|startle|squash|petted|tickled|boing)/.test(n) && (!ACTS[n]?.only || ACTS[n].only === k)).map(n => n.replace(/_/g, " "))])]; };
+  S.moveList = () => { const k = kindName(); return [...new Set(["stand on one foot", "lift a foot", ...Object.keys(GEST).filter(n => !/^(?:one_foot|foot_|ow_|high_|look_|shove_|dog_|land|knocked|count|startle|squash|petted|tickled|boing|wink_|double_blink|side_eye_|wide|reboot|chest|exhale|tremble|sleepy_wake|charge_|fan_self)/.test(n) && (!ACTS[n]?.only || ACTS[n].only === k)).map(n => n.replace(/_/g, " "))])]; };
   let moveBack = 0;
+  const FACE_DOES = { nod: F => F.gesture("nod"), shake: F => F.gesture("shake_head"), look_left: F => F.gesture("look_left"), look_right: F => F.gesture("look_right"),
+    look_up: F => F.gesture("look_up"), look_down: F => F.gesture("look_down"), eye_roll: F => F.gesture("eye_roll"), squint: F => F.gesture("squint"),
+    wink_l: F => F.gesture("wink_left"), wink_r: F => F.gesture("wink_right"), brow_flash: F => F.gesture("wide"), wide: F => F.gesture("wide"),
+    brow_raise: (F, P) => P.hold({ browAsym: 0.75, browY: -0.25 }, 1600), brow_raise_l: (F, P) => P.hold({ browAsym: -0.75, browY: -0.25 }, 1600),
+    frown: (F, P) => P.hold({ browA: 0.9, browY: 0.35, mouth: -0.25 }, 1500),
+    brow_wiggle: (F, P) => { for (let i = 0; i < 6; i++) setTimeout(() => P.hold({ browY: i % 2 ? 0.1 : -0.9, mouth: 0.3 }, 200), i * 150); } };
   S.move = async what => {
     const name = S.moveName(what);
     if (!name) return `FAILED: "${what}" isn't a move you've learned yet. Moves you know: ${S.moveList().join(", ")}. Do the nearest one, or say you haven't learned that one yet. (Your body is real; it's the move you don't know.)`;
+    // With her face showing, what a face can do (a nod, a shake of the head, her eyebrows, a look) is done by the
+    // face, where she is, instead of stepping out as her figure for it.
+    const F = window.Face, P = F?.prim, onFace = !S.on && F && !window.Dark?.on && FACE_DOES[name];
+    if (onFace) { try { FACE_DOES[name](F, P); } catch (e) { console.error(e); }
+      return `Done: your face did it (${name.replace(/_/g, " ")}). Say it as something you did.`; }
     let stepped = false;
     if (!S.on) { S.show("stick", "to move"); stepped = true; await new Promise(r => setTimeout(r, 450)); }
     if (!S.on) return "FAILED: your figure couldn't come out just now.";
@@ -673,7 +776,7 @@
 
   S.gesture = name => {
     if (!S.on) return;
-    const frames = GEST[name]; if (!frames) return;
+    const frames = GEST[name] || ACTS[name]?.frames; if (!frames) return;
     if (play) endPlay();
     if (gest) endGest();
     const slow = KINDS[kindName()].slow;
@@ -683,9 +786,64 @@
     else if (/^(?:shrug|giggle|tickled|high_|cheer|wave)/.test(name)) browMoment(0.7, 0.7, 0, 800);
     else if (/^(?:mirror|azazel_talk|tarot|hips|lipstick)/.test(name)) browMoment(Math.random() < 0.5 ? 0.8 : -0.1, Math.random() < 0.5 ? 0.8 : -0.1, 0, 1600);
     else if (/^mascara/.test(name)) browMoment(1, 1, -0.3, 3200);                                // eyebrows up, mouth open
-    gest = { frames, i: 0, until: performance.now() + frames[0][0] * 1000 * slow, name, t0: performance.now(), ms: ACTS[name]?.ms || 80, prop: ACTS[name]?.prop || "", slow };
+    else if (/^(?:wide|reboot|chest)/.test(name)) browMoment(0.8, 0.8, -0.1, 900);
+    const now = performance.now(), ep = GEST_PROP[name] || [];
+    if (/^wink_/.test(name)) { fx.wink = name === "wink_l" ? 1 : -1; fx.winkUntil = now + 480; }   // (her left eye is on the right of the screen, as on her face)
+    if (name === "double_blink") { blinkAt = now; blinkLen = 130; fx.blink2 = now + 290; }
+    gest = { frames, i: 0, until: now + frames[0][0] * 1000 * slow, name, t0: now, ms: ACTS[name]?.ms || ep[1] || 80, prop: ACTS[name]?.prop || ep[0] || "", slow, beat: ONBEAT.test(name) };
+    if (gest.beat) gest.until = onBeat(now, frames[0][0] * 1000 * slow);
     wake(frames.reduce((a, f) => a + f[0], 0) * 1000 * slow + 600);
   };
+  // Dancing in time. With a beat to go by (the face's, set by her ears in audiosmarts.js, or theirs directly), each
+  // step of a dance, a sway or a hum ends on a beat (or a half beat, for slow music) instead of on its own clock.
+  const ONBEAT = /^(?:dance|sway|hum|robot_dance|rock|hula)$/;
+  const beatNow = () => { const b = fx.beat || window.AudioSmarts?.beat; return b && b.bpm > 30 && b.bpm < 260 ? b : null; };
+  function onBeat(t, ms) {
+    const b = beatNow(); if (!b) return t + ms;
+    let unit = 60000 / b.bpm; if (unit > 450) unit /= 2;
+    const t0 = b.t0 ?? 0, n = Math.max(1, Math.round(ms / unit));
+    let at = t0 + Math.round((t + n * unit - t0) / unit) * unit;
+    if (at < t + unit * 0.4) at += unit;
+    return at;
+  }
+
+  // ---------- what the face shows, the figure shows ----------
+  // Stick.effect(name, seconds): the face's show effects, on her body. The ones that are moves go on for as long as
+  // the effect does (frame() starts each again as the last ends); the rest are drawn on and round her (drawFx).
+  const EFFECT_GEST = { dance: () => kindName() === "robot" ? "robot_dance" : "dance", disco: () => kindName() === "robot" ? "robot_dance" : "dance", dizzy: () => "dizzy", strobe: () => "alarm" };
+  S.effect = (name, seconds = 6) => {
+    name = String(name || ""); const t = performance.now();
+    if (!(+seconds > 0)) { if (fx.effect === name || !name) { fx.effect = ""; if (gest && gest.fx) endGest(); } return; }      // (seconds 0: stop it)
+    fx.effect = name; fx.effectT0 = t; fx.effectUntil = t + Math.min(+seconds, 75) * 1000;
+    if (!S.on || fx.asleep) return;
+    const once = { heart_eyes: seconds >= 3 && !/^(?:robot|puppy)$/.test(kindName()) ? "draw_heart" : "blow_kiss", shades: "shades", glitch_storm: "tremble", sparkle: "giggle", rainbow: "cheer" }[name];
+    if (once && GEST[once] && (!gest || gest.idle)) { if (play) endPlay(); S.gesture(once); if (gest) { gest.idle = true; gest.fx = true; } }
+    if (EFFECT_GEST[name] && gest && gest.idle && !gest.fx) endGest();
+    wake(900);
+  };
+  // Her mind tells the body what state it's in. (The calls come from mind.js, and are safe to make whether or not the
+  // figure is up: the state is kept and shown when it is.)
+  S.charging = (on, level) => {
+    const was = fx.charging; fx.charging = !!on; if (level != null && isFinite(+level)) fx.level = clamp(+level > 1 ? +level / 100 : +level, 0, 1);
+    if (on && !was) fx.chargeAt = performance.now() - 22000;        // (plugged in: her charging thing in a few seconds)
+    if (!on && was && gest && /^charge_/.test(gest.name || "")) endGest();
+    wake(500);
+  };
+  S.heat = level => { const v = clamp(+level || 0, 0, 1); if (Math.abs(v - fx.heat) < 0.02) return; if (v > 0.5 && fx.heat <= 0.5) fx.heatAt = performance.now(); fx.heat = v; wake(500); };
+  S.sleep = on => {
+    on = !!on; if (on === fx.asleep) return;
+    fx.asleep = on; fx.wokeAt = -1e9;
+    if (on) { if (gest) endGest(); if (play) endPlay(); }
+    else if (S.on) { S.gesture(kindName() === "puppy" ? "dog_jump" : "stretch"); if (gest) gest.idle = true; }      // (up properly: a stretch)
+    lastBusy = performance.now(); wake(1200);
+  };
+  S.asleep = () => fx.asleep;
+  function wakeSleepy() {                                   // a touch or a word while she's asleep: up on one elbow, groggy
+    if (!fx.asleep || !S.on) return "";
+    const t = performance.now(), already = t - fx.wokeAt < 20000; fx.wokeAt = t;
+    if (!already && kindName() !== "robot") { S.gesture("sleepy_wake"); if (gest) gest.idle = true; return "sleepy_wake"; }
+    S.gesture("nod"); if (gest) gest.idle = true; return "nod";
+  }
 
   // ---------- drawing ----------
   function size() {
@@ -755,18 +913,132 @@
     } else { cand = -1; if (tilt !== tiltNow) { tiltNow = tilt; wake(400); } }
   }
 
+  // ---------- what's drawn on her face and round her ----------
+  // On her face (drawn in the head's own frame, so it turns with her head): her mood (tears when she's sad, a blush
+  // when she's happy, flirty or petted, steam when she's angry, sparkles when she's excited), sweat when she's hot,
+  // a spot lit up for Simon, and the face's show effects that belong on a face (hearts for eyes, lasers, shades).
+  // The stick figure gets them in her ink (light mode is one colour), the colour bodies in colour. Returns whether
+  // anything there moves, so the clock knows to keep drawing a few frames a second.
+  const HL_AT = { "left eye": [1, "eye"], "right eye": [-1, "eye"], nose: [0, 0.12], mouth: [0, 0.42], "left cheek": [0.66, 0.2], "right cheek": [-0.66, 0.2], forehead: [0, -0.7], chin: [0, 0.82] };
+  function faceFx(c, F) {
+    const { hr, u, t, AV, DOG, ink, gx } = F, m = st.mood, col = (a, b) => AV ? a : b || ink;
+    const ex = hr * (DOG ? 0.46 : AV ? 0.52 : 0.38), ey = -hr * (DOG ? 0.1 : AV ? 0.18 : 0.12), er = hr * (DOG ? 0.26 : AV ? 0.18 : 0.17);
+    const cheekX = hr * (DOG ? 0.62 : AV ? 0.72 : 0.6), cheekY = hr * (DOG ? 0.18 : AV ? 0.14 : 0.2);
+    let moving = false;
+    const drop = (x, y, r, fill) => { c.beginPath(); c.moveTo(x, y - r * 1.9); c.quadraticCurveTo(x + r * 1.1, y - r * 0.2, x, y + r); c.quadraticCurveTo(x - r * 1.1, y - r * 0.2, x, y - r * 1.9); c.closePath();
+      if (AV) { c.fillStyle = fill; c.fill(); } else { c.fillStyle = "#000"; c.fill(); c.strokeStyle = ink; c.stroke(); } };
+    c.save(); c.lineWidth = Math.max(0.9, u * (AV ? 0.06 : 0.035)); c.lineCap = "round";
+    if (!fx.asleep) {
+      if (m === "sad") for (const s of [-1, 1]) {           // tears: one at a time down each cheek
+        const ph = ((t / 2600) + (s > 0 ? 0.45 : 0)) % 1; c.globalAlpha = ph < 0.8 ? 1 : (1 - ph) * 5;
+        drop(gx + s * ex * 0.95, ey + er + ph * hr * 0.75, hr * 0.07, "#8fd0ff"); moving = true;
+      }
+      c.globalAlpha = 1;
+      if (/happy|flirty/.test(m) || t < fx.blushUntil) for (const s of [-1, 1]) {      // a blush
+        const x = gx + s * cheekX, y = cheekY;
+        if (AV) { c.fillStyle = "rgba(255,110,150,0.42)"; c.beginPath(); c.ellipse(x, y, hr * 0.2, hr * 0.1, 0, 0, TAU); c.fill(); }
+        else { c.strokeStyle = ink; for (const k of [-1, 0, 1]) { c.beginPath(); c.moveTo(x + k * hr * 0.09 - hr * 0.03, y + hr * 0.05); c.lineTo(x + k * hr * 0.09 + hr * 0.03, y - hr * 0.05); c.stroke(); } }
+      }
+      if (m === "angry") for (const s of [-1, 1]) for (let i = 0; i < 2; i++) {     // steam, puffing out of the top of her head
+        const ph = ((t / 1300) + i * 0.5 + (s > 0 ? 0.25 : 0)) % 1, x = s * hr * (0.85 + ph * 0.55), y = -hr * (0.85 + ph * 0.75);
+        const r = hr * (0.07 + ph * 0.12); c.globalAlpha = 0.9 * (1 - ph); c.strokeStyle = col("#e9edf2"); c.fillStyle = AV ? "rgba(233,237,242,0.35)" : "#000";
+        c.beginPath(); c.arc(x - r * 0.7, y + r * 0.2, r * 0.75, 0, TAU); c.arc(x, y - r * 0.35, r, 0, TAU); c.arc(x + r * 0.75, y + r * 0.2, r * 0.7, 0, TAU);   // (a little cloud: three puffs)
+        c.fill(); for (const [dx, dy, k] of [[-0.7, 0.2, 0.75], [0, -0.35, 1], [0.75, 0.2, 0.7]]) { c.beginPath(); c.arc(x + dx * r, y + dy * r, k * r, 0, TAU); c.stroke(); } moving = true;
+      }
+      c.globalAlpha = 1;
+      if (m === "excited") for (let i = 0; i < 4; i++) {   // sparkles, twinkling round her head
+        const a = -2.4 + i * 1.6, k = Math.max(0, Math.sin(t / 380 + i * 1.9)), x = Math.cos(a) * hr * 1.45, y = Math.sin(a) * hr * 1.25 - hr * 0.2, r = hr * (0.05 + 0.13 * k);
+        c.strokeStyle = col("#ffe27a"); c.globalAlpha = 0.35 + 0.65 * k; c.beginPath(); c.moveTo(x - r, y); c.lineTo(x + r, y); c.moveTo(x, y - r); c.lineTo(x, y + r); c.stroke(); moving = true;
+      }
+      c.globalAlpha = 1;
+      if (fx.heat > 0.5) {                                  // hot: sweat, running down from her temple
+        const side = hr * (DOG ? 1.0 : AV ? 1.12 : 0.98);
+        for (let i = 0; i < (fx.heat > 0.8 ? 2 : 1); i++) { const ph = ((t / 1800) + i * 0.5) % 1; c.globalAlpha = ph < 0.75 ? 1 : (1 - ph) * 4; drop(side * (i ? -1 : 1), -hr * 0.5 + ph * hr * 0.7, hr * 0.1, "#9fdcff"); }
+        c.globalAlpha = 1; moving = true;
+      }
+    }
+    if (fx.hl && t < fx.hl.until) {                         // Simon Says: that spot lit up
+      const p = HL_AT[fx.hl.zone]; if (p) { const x = p[1] === "eye" ? gx + p[0] * ex : p[0] * hr, y = p[1] === "eye" ? ey : p[1] * hr, k = clamp((fx.hl.until - t) / 150, 0, 1);
+        c.globalCompositeOperation = "lighter"; const g = c.createRadialGradient(x, y, 0, x, y, hr * 0.42);
+        g.addColorStop(0, `hsla(${fx.hl.hue},100%,62%,${0.95 * k})`); g.addColorStop(1, `hsla(${fx.hl.hue},100%,55%,0)`); c.fillStyle = g; c.beginPath(); c.arc(x, y, hr * 0.42, 0, TAU); c.fill();
+        c.globalCompositeOperation = "source-over"; moving = true; }
+    }
+    const e = fx.effect, es = (t - fx.effectT0) / 1000;
+    if (e === "heart_eyes") for (const s of [-1, 1]) {      // hearts for eyes, beating
+      const x = gx + s * ex, r = er * (1.15 + 0.15 * Math.sin(t / 110)); c.fillStyle = "#ff3d8b"; c.strokeStyle = AV ? "#7a0d33" : ink;
+      c.beginPath(); c.moveTo(x, ey + r * 0.6); c.bezierCurveTo(x - r * 1.5, ey - r * 0.4, x - r * 0.6, ey - r * 1.5, x, ey - r * 0.55); c.bezierCurveTo(x + r * 0.6, ey - r * 1.5, x + r * 1.5, ey - r * 0.4, x, ey + r * 0.6); c.fill(); c.stroke();
+    }
+    if (e === "laser_eyes") for (const s of [-1, 1]) {      // a red glow in each eye
+      const x = gx + s * ex, k = 0.75 + 0.25 * Math.sin(t / 60 + s); c.globalCompositeOperation = "lighter";
+      const g = c.createRadialGradient(x, ey, 0, x, ey, er * 2.4); g.addColorStop(0, `rgba(255,60,40,${k})`); g.addColorStop(0.35, `rgba(255,20,20,${0.5 * k})`); g.addColorStop(1, "rgba(255,0,0,0)");
+      c.fillStyle = g; c.beginPath(); c.arc(x, ey, er * 2.4, 0, TAU); c.fill(); c.globalCompositeOperation = "source-over";
+    }
+    if (e === "shades" && es > 0.6) PROPS.shades(c, { head: { x: gx * 0.5, y: 0 }, hr, line: F.line }, 2);
+    c.restore(); c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+    return moving || !!e;
+  }
+  // Round her (drawn in her floor's frame): sparkles bursting, rainbow ones, disco lights, the z's of sleep, how full
+  // she is while charging, and the flash.
+  function bodyFx(c, J) {
+    const { t, u, head, headAt, hr, hip, AV, ink, LW, ground } = J, e = fx.effect, es = (t - fx.effectT0) / 1000, mx = (head.x + hip.x) / 2, my = (head.y + hip.y) / 2;
+    let moving = false;
+    c.save(); c.lineCap = "round"; c.lineWidth = Math.max(0.9, u * (AV ? 0.07 : 0.04));
+    if (e === "sparkle" || e === "rainbow") {                // a burst of sparkles, out from her and fading, again and again
+      for (let i = 0; i < 14; i++) {
+        const ph = (es / 1.4 + rnd(i + 2)) % 1, a = rnd(i) * TAU + i, d = u * (1.6 + 3.4 * ph), x = mx + Math.cos(a) * d * 0.8, y = my + Math.sin(a) * d, r = u * 0.24 * (1 - ph * 0.6);
+        c.strokeStyle = e === "rainbow" ? `hsl(${(i * 26 + es * 120) % 360},95%,62%)` : AV ? "#ffe9a0" : ink; c.globalAlpha = 1 - ph;
+        c.beginPath(); c.moveTo(x - r, y); c.lineTo(x + r, y); c.moveTo(x, y - r); c.lineTo(x, y + r); c.stroke();
+      }
+      if (e === "rainbow") { c.globalAlpha = 0.5; for (let i = 0; i < 6; i++) { c.strokeStyle = `hsl(${i * 50},95%,60%)`; c.lineWidth = u * 0.16; c.beginPath(); c.arc(mx, ground, u * (4.6 + i * 0.2), Math.PI, TAU); c.stroke(); } }
+      moving = true;
+    }
+    if (e === "disco") {                                    // lights sweeping round the room, and over her
+      c.globalCompositeOperation = "lighter";
+      for (let i = 0; i < 4; i++) { const x = LW / 2 + Math.sin(es * (0.9 + i * 0.3) + i * 1.7) * LW * 0.42, y = ground - u * (1 + ((i * 2.3 + es * 0.7) % 7)), g = c.createRadialGradient(x, y, 0, x, y, u * 1.6);
+        g.addColorStop(0, `hsla(${(i * 90 + es * 60) % 360},100%,60%,0.45)`); g.addColorStop(1, "hsla(0,0%,0%,0)"); c.fillStyle = g; c.beginPath(); c.arc(x, y, u * 1.6, 0, TAU); c.fill(); }
+      c.globalCompositeOperation = "source-over"; moving = true;
+    }
+    if (fx.asleep && t - fx.wokeAt > 20000) {               // asleep: z's drifting up
+      c.font = `${Math.round(u * 0.85)}px system-ui, sans-serif`; c.textAlign = "center"; c.fillStyle = AV ? "#cfe3ff" : ink;
+      for (let i = 0; i < 3; i++) { const ph = (t / 3600 + i / 3) % 1; c.globalAlpha = Math.min(1, ph * 4) * (1 - ph); c.font = `${Math.round(u * (0.55 + ph * 0.7))}px system-ui, sans-serif`;
+        c.fillText(i % 2 ? "Z" : "z", headAt.x + hr * (1.0 + ph * 1.1) + Math.sin(ph * 6 + i) * u * 0.2, headAt.y - hr * (0.5 + ph * 2.2)); }
+      moving = moving || "slow";                            // (a night of it: they drift at a frame or so a second)
+    }
+    c.globalAlpha = 1;
+    if (fx.charging && !(gest && /^charge_/.test(gest.name || ""))) {   // charging: a little battery with a bolt, filling up
+      const w = u * 1.1, h = u * 0.55, x = head.x - hr * 1.9 - w, y = head.y - hr * 1.3, lv = fx.level == null ? 0.5 : fx.level, k = 0.8;   // (still: it's on for hours)
+      c.strokeStyle = c.fillStyle = AV ? "#9fe870" : ink; c.lineWidth = Math.max(0.9, u * 0.05);
+      c.strokeRect(x, y, w, h); c.fillRect(x + w, y + h * 0.3, u * 0.08, h * 0.4); c.globalAlpha = 0.35 + 0.4 * k; c.fillRect(x + u * 0.08, y + u * 0.08, (w - u * 0.16) * Math.max(0.06, lv), h - u * 0.16);
+      c.globalAlpha = 1; c.fillStyle = AV ? "#ffe14d" : ink; c.strokeStyle = "#000"; c.beginPath(); c.moveTo(x + w * 0.56, y - h * 0.1); c.lineTo(x + w * 0.38, y + h * 0.55); c.lineTo(x + w * 0.52, y + h * 0.55); c.lineTo(x + w * 0.44, y + h * 1.1); c.lineTo(x + w * 0.66, y + h * 0.4); c.lineTo(x + w * 0.52, y + h * 0.4); c.closePath(); c.fill(); c.stroke();
+    }
+    if (fx.flash) {                                         // the flash: all of her lit up at once
+      c.globalCompositeOperation = "lighter"; const R = u * 6.5, g = c.createRadialGradient(mx, my, u * 0.5, mx, my, R);
+      g.addColorStop(0, AV ? "rgba(255,255,255,0.75)" : ink); g.addColorStop(1, "rgba(255,255,255,0)"); c.globalAlpha = AV ? 1 : 0.6; c.fillStyle = g; c.beginPath(); c.arc(mx, my, R, 0, TAU); c.fill();
+      c.globalCompositeOperation = "source-over"; c.globalAlpha = 1;
+    }
+    c.restore();
+    return moving;
+  }
+  // a glitch storm: bands of the picture torn sideways, with a coloured fringe (the screen's own pixels: after everything else)
+  function glitch(c) {
+    const w = cv.width, h = cv.height; c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+    for (let i = 0; i < 6; i++) { const y = Math.random() * h, bh = 4 + Math.random() * h * 0.05, dx = (Math.random() - 0.5) * w * 0.12; try { c.drawImage(cv, 0, y, w, bh, dx, y, w, bh); } catch {}
+      c.globalAlpha = 0.35; c.fillStyle = Math.random() < 0.5 ? "#0ff" : "#f0f"; c.fillRect(0, y, w, Math.max(1, bh * 0.15)); c.globalAlpha = 1; }
+    c.restore();
+  }
   function draw(t) {
-    S.frames++; lastDraw = t;
+    S.frames++; lastDraw = t; drawnFlash = fx.flash;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
-    const who = kindName(), AV = S.skin === "avatar", kn = AV ? "avatar" : who, K = AV ? AVK[who] : KINDS[who];
-    const STEEL = PAL[who], DOG = AV && who === "puppy", OLD = AV && who === "oldman";
+    const who = kindName(), AV = S.skin === "avatar", kn = AV ? "avatar" : who, K = AV ? AVK[who] || AVK.robot : KINDS[who];
+    const STEEL = PAL[who] || PAL.robot, DOG = AV && who === "puppy", OLD = AV && who === "oldman";
     const f = floorNow(t), LW = f.LW, LH = f.LH, u = f.u * K.size;  // everything below is drawn as if her floor were at the bottom
     ctx.translate(W / 2, H / 2); ctx.rotate(rad(f.rot)); ctx.translate(-LW / 2, -LH / 2);
     const FM = ctx.getTransform();                          // the floor's own frame: the ball lives in it
     const bounce = cur.bob ? Math.abs(Math.sin(t / 260)) * cur.bob * u * 0.35 : 0;
-    const breathe = kn === "robot" || AV ? 0 : Math.sin(t / 1700) * u * (kn === "woman" ? 0.08 : 0.05);
-    const cx = LW / 2 + cur.dx * u, ground = LH * f.gf;
+    // (breathing: the colour bodies too, gently; slower and deeper asleep)
+    const breathe = (AV ? Math.sin(t / 1900) * u * 0.06 : kn === "robot" ? 0 : Math.sin(t / 1700) * u * (kn === "woman" ? 0.08 : 0.05)) * (fx.asleep ? 1.7 : 1);
+    const cx = LW / 2 + cur.dx * u + (fx.effect === "glitch_storm" ? (Math.random() - 0.5) * u * 0.6 : 0), ground = LH * f.gf;      // (a glitch storm: she jitters)
     const INK = ink(), THICK = Math.max(1, u * (AV ? 0.085 : 0.04));      // hairlines (bolder beside a colour body, so what it's holding can be seen)
     ctx.strokeStyle = ctx.fillStyle = INK; ctx.lineWidth = THICK; ctx.lineCap = ctx.lineJoin = "round";
     const pup = who === "puppy"; let ballDrawn = false;
@@ -787,7 +1059,7 @@
     const parts = [], mark = (n, p, r) => { const m = ctx.getTransform(); parts.push({ n, x: (m.a * p.x + m.c * p.y + m.e) / dpr + offX, y: (m.b * p.x + m.d * p.y + m.f) / dpr + offY, r: r * Math.hypot(m.a, m.b) / dpr }); };
     const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }), hers = sd => sd < 0 ? "right " : "left ";     // (her right is the left of the screen)
     // the colour body's parts: a steel limb, a joint, a box with rounded corners, and its light
-    const GL = GLOW[who], glow = a => `rgba(${GL[0]},${GL[1]},${GL[2]},${a})`;
+    const GL = GLOW[who] || GLOW.robot, glow = a => `rgba(${GL[0]},${GL[1]},${GL[2]},${a})`;
     const pen = () => { ctx.strokeStyle = ctx.fillStyle = INK; ctx.lineWidth = THICK; };
     const limb = (a, b, w) => {
       const dx = b.x - a.x, dy = b.y - a.y, n = Math.hypot(dx, dy) || 1, ox = -dy / n * w * 0.22, oy = dx / n * w * 0.22;
@@ -995,7 +1267,21 @@
       ctx.fillStyle = INKY; ctx.beginPath(); ctx.arc(0, u * 0.68, u * 0.11, 0, TAU); ctx.fill(); for (const k of [-1, 0, 1]) { ctx.beginPath(); ctx.arc(k * u * 0.12, u * (0.5 + Math.abs(k) * 0.04), u * 0.05, 0, TAU); ctx.fill(); }
       ctx.restore(); pen();
     } else if (AV) joint(neck, u * 0.42);
+    // What all three ways of drawing a face share: the eyebrows (browOf: how far up each is, and how knit), a wink,
+    // lids part way down (eyes 0.1..0.5), eyes wide (eyes below 0).
+    // Eyebrows, always there, and used: the mood sets where they sit (arched when happy, knit when annoyed, one up
+    // when suspicious or smug, the inner ends up when sad); then whatever she's doing moves them: both up as she starts
+    // talking or listening, a lift on the stressed words, knit while she thinks, up in surprise, one up at whatever
+    // she doubts (browNow). The old man's are heavier and never quite relax.
+    const live = browNow(t), mb = MOOD_BROW[st.mood] || [0, 0, 0];
+    // (hers, as she wanted them: thin, sharply arched, her left one always a little higher, "the look of someone who
+    // read the footnotes and found your mistake". Her left is on the right of the screen.)
+    const browOf = s => ({ up: (s < 0 ? mb[0] + cur.bl + live.l : mb[1] + cur.br + live.r) + (st.talking ? 0.22 * st.kick : 0) + (st.listening && !st.talking ? 0.12 : 0) + (who === "oldman" ? -0.15 : 0) + (who === "woman" && s > 0 ? 0.22 : 0),
+      knit: mb[2] + cur.bk + live.k + (st.thinking ? 0.55 : 0) + (who === "oldman" ? 0.3 : 0) });
+    const winkS = t < fx.winkUntil ? fx.wink : 0, lidK = cur.eyes > 0.04 && cur.eyes <= 0.5 ? Math.min(0.85, cur.eyes * 1.7) : 0, wideK = 1 + Math.max(0, -cur.eyes) * 0.45;
+    const shutAll = t - blinkAt < blinkLen || st.mood === "sleepy" || cur.mouth > 0.6 || cur.eyes > 0.5;
     ctx.save(); ctx.translate(head.x, head.y); ctx.rotate(tilt);
+    const HM = ctx.getTransform();                          // (where her head really is, turned or rolled: for the z's of sleep)
     {
       const bot = AV && !DOG, wide = bot ? 1.25 : 1.1;      // (a robot's head is a wide box with its face on a screen)
       mark("head", { x: 0, y: 0 }, hr * wide); mark("top of your head", { x: 0, y: -hr * 0.72 }, hr * 0.5);
@@ -1003,7 +1289,7 @@
         mark(hers(sd) + "eye", { x: sd * hr * (bot ? 0.52 : 0.42), y: -hr * 0.14 }, hr * 0.27);
         if (who === "puppy" || bot || kn === "robot") mark(hers(sd) + "ear", { x: sd * hr * (who === "puppy" ? 1.3 : bot ? 1.25 : 1.0), y: who === "puppy" ? hr * 0.1 : 0 }, hr * 0.4);
       }
-      if (who === "puppy") mark("nose", { x: 0, y: hr * 0.24 }, hr * 0.2);
+      mark("nose", { x: 0, y: hr * (who === "puppy" ? 0.24 : AV && !DOG ? 0.1 : 0.15) }, hr * (who === "puppy" ? 0.2 : 0.16));   // (everyone has one to tap, for Simon Says)
       mark("mouth", { x: 0, y: hr * (who === "puppy" ? 0.62 : 0.42) }, hr * 0.22);
       if (bot || kn === "robot") mark("aerial", { x: 0, y: -hr * 1.45 }, hr * 0.42);
     }
@@ -1020,17 +1306,20 @@
       ctx.beginPath(); ctx.ellipse(0, -hr * 0.5, hr * 0.66, hr * 0.36, 0, 0, TAU); ctx.fillStyle = STEEL.lite; ctx.fill();
       ctx.strokeStyle = STEEL.dark; ctx.lineWidth = u * 0.05; ctx.beginPath(); ctx.moveTo(0, -hr * 0.98); ctx.lineTo(0, -hr * 0.32); ctx.stroke();
       ctx.beginPath(); ctx.ellipse(gx, hr * 0.45, hr * 0.56, hr * 0.44, 0, 0, TAU); ctx.fillStyle = "#3d2515"; ctx.fill(); ctx.strokeStyle = STEEL.edge; ctx.lineWidth = u * 0.05; ctx.stroke();
-      const shut = t - blinkAt < blinkLen || m === "sleepy" || cur.mouth > 0.6 || cur.eyes > 0.5;
-      const ex = hr * 0.46, ey = -hr * 0.1 + gy, er = hr * 0.2 * (m === "excited" ? 1.15 : 1);
+      const ex = hr * 0.46, ey = -hr * 0.1 + gy, er = hr * 0.2 * (m === "excited" ? 1.15 : 1) * wideK;
+      // its brows: short dark plates over the eyes, moved the way hers are
+      const brow = (s, x) => { const { up, knit } = browOf(s), by = ey - er * 1.75 - clamp(up, -0.6, 1.3) * hr * 0.1, k = clamp(knit, -1, 1.2), half = er * 1.0;
+        ctx.lineCap = "round"; for (const [c, lw] of [[STEEL.edge, er * 0.5], [STEEL.dark, er * 0.32]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x - s * half, by + k * hr * 0.07); ctx.lineTo(x + s * half, by - k * hr * 0.025); ctx.stroke(); } };
       for (const s of [-1, 1]) {
-        const x = gx + s * ex;
+        const x = gx + s * ex, shut = shutAll || winkS === s;
         ctx.beginPath(); ctx.arc(x, ey, er * 1.3, 0, TAU); ctx.fillStyle = "#1c110a"; ctx.fill();
+        brow(s, x);
         if (shut) { ctx.strokeStyle = AMBER; ctx.lineWidth = er * 0.3; ctx.lineCap = "round"; ctx.beginPath(); ctx.arc(x, ey - er * 0.35, er * 0.8, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke(); continue; }
         ctx.beginPath(); ctx.arc(x, ey, er * 1.05, 0, TAU); ctx.fillStyle = "rgba(255,178,58,0.25)"; ctx.fill();
         ctx.beginPath(); ctx.arc(x, ey, er * 0.78, 0, TAU); ctx.strokeStyle = AMBER; ctx.lineWidth = er * 0.34; ctx.stroke();
         ctx.beginPath(); ctx.arc(x + ox, ey, er * 0.5, 0, TAU); ctx.fillStyle = "#120b06"; ctx.fill();
         ctx.beginPath(); ctx.arc(x + ox - er * 0.18, ey - er * 0.2, er * 0.14, 0, TAU); ctx.fillStyle = "#fff3d6"; ctx.fill();
-        const cut = { angry: 0.5, annoyed: 0.36, suspicious: 0.3 }[m] || 0, droop = m === "sad" ? 0.5 : 0, lid = m === "bored" ? 0.42 : m === "smug" && s > 0 ? 0.36 : 0;
+        const cut = { angry: 0.5, annoyed: 0.36, suspicious: 0.3 }[m] || 0, droop = m === "sad" ? 0.5 : 0, lid = Math.max(lidK * 0.8, m === "bored" ? 0.42 : m === "smug" && s > 0 ? 0.36 : 0);
         if (cut || droop || lid) {                         // a lid of its own coat over part of the eye
           const T = ey - er * 1.4, L = x - er * 1.4, R = x + er * 1.4, inL = s > 0, hL = (inL ? Math.max(cut, lid) : Math.max(droop, lid)) * er * 2.8, hR = (inL ? Math.max(droop, lid) : Math.max(cut, lid)) * er * 2.8;
           ctx.beginPath(); ctx.moveTo(L, T); ctx.lineTo(R, T); ctx.lineTo(R, T + hR); ctx.lineTo(L, T + hL); ctx.closePath(); ctx.fillStyle = STEEL.mid; ctx.fill();
@@ -1067,20 +1356,25 @@
       rbox(-hw + hr * 0.12, -hh + hr * 0.12, hw * 2 - hr * 0.24, hh * 2 - hr * 0.24, hr * 0.22, STEEL.screen, STEEL.edge);
       // its face is on the screen: square eyes that follow you and change shape with its mood, and a bar of a mouth
       const gx = cur.headX * hr * 0.2, gy = cur.eyeY * hr * 0.1, ox = (cur.eyeX - cur.headX * 0.5) * hr * 0.12, m = st.mood;
-      const shut = t - blinkAt < blinkLen || m === "sleepy" || cur.mouth > 0.6 || cur.eyes > 0.5;
-      const ex = hr * 0.52, ey = -hr * 0.18 + gy, es = hr * 0.32 * (m === "excited" ? 1.25 : 1);
+      const ex = hr * 0.52, ey = -hr * 0.18 + gy, es = hr * 0.32 * (m === "excited" ? 1.25 : 1) * wideK;
       for (const s of [-1, 1]) {
-        const x = gx + ox + s * ex, big = m === "confused" ? (s > 0 ? 1.25 : 0.75) : 1, e = es * big;
+        const x = gx + ox + s * ex, big = m === "confused" ? (s > 0 ? 1.25 : 0.75) : 1, e = es * big, shut = shutAll || winkS === s;
+        { const { up, knit } = browOf(s), k = clamp(knit, -1, 1.2), half = e * 0.55;      // its brows: bars of light over the eyes (over the glasses, on the old one)
+          const by = ey - (OLD ? es * 0.92 + hr * 0.07 : e * 0.5 + hr * 0.13) - clamp(up, -0.6, 1.3) * hr * 0.08;
+          ctx.lineCap = "round"; for (const [a, lw] of [[0.16, e * 0.4], [1, e * 0.15]]) { ctx.strokeStyle = glow(a); ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x - s * half, by + k * hr * 0.06); ctx.lineTo(x + s * half, by - k * hr * 0.025); ctx.stroke(); } }
         if (shut) lamp(x - e * 0.6, ey - e * 0.08, e * 1.2, e * 0.16);
         else if ((m === "confused" || st.thinking) && s > 0) { ctx.font = `bold ${Math.round(es * 1.9)}px system-ui, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = glow(1); ctx.fillText("?", x, ey + es * 0.08); ctx.textBaseline = "alphabetic"; }
         else if (/happy|excited|flirty/.test(m) && !(m === "flirty" && s < 0)) {     // pleased: two arches
           ctx.lineCap = "round"; ctx.strokeStyle = glow(0.16); ctx.lineWidth = e * 0.7; ctx.beginPath(); ctx.arc(x, ey + e * 0.25, e * 0.5, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
           ctx.strokeStyle = glow(1); ctx.lineWidth = e * 0.3; ctx.beginPath(); ctx.arc(x, ey + e * 0.25, e * 0.5, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
         } else {
-          const cut = ({ angry: 0.55, annoyed: 0.38, suspicious: 0.3 }[m] || 0) + (OLD ? 0.18 : 0), droop = m === "sad" ? 0.45 : 0, lid = m === "bored" ? 0.45 : m === "smug" && s > 0 ? 0.4 : m === "suspicious" ? 0.25 : 0;
+          const cut = ({ angry: 0.55, annoyed: 0.38, suspicious: 0.3 }[m] || 0) + (OLD ? 0.18 : 0), droop = m === "sad" ? 0.45 : 0, lid = Math.max(lidK * 0.8, m === "bored" ? 0.45 : m === "smug" && s > 0 ? 0.4 : m === "suspicious" ? 0.25 : 0);
           const L = x - e / 2, R = x + e / 2, T = ey - e / 2 + e * lid, B = ey + e / 2, inner = s < 0 ? R : L, outer = s < 0 ? L : R;
           rbox(L - e * 0.3, T - e * 0.3, e * 1.6, B - T + e * 0.6, e * 0.3, glow(0.14));
           ctx.beginPath(); ctx.moveTo(outer, T + e * droop); ctx.lineTo(inner, T + e * cut); ctx.lineTo(inner, B); ctx.lineTo(outer, B); ctx.closePath(); ctx.fillStyle = glow(1); ctx.fill();
+          // a pupil in it, as the stick figure has: dark, going where it looks, bigger when it's excited
+          const ps = e * (m === "excited" ? 0.5 : m === "sleepy" || m === "bored" ? 0.3 : 0.38), pcx = x + (cur.eyeX - cur.headX * 0.5) * e * 0.18, pcy = (T + B) / 2 + e * (cut + droop) * 0.25 + cur.eyeY * e * 0.15;
+          ctx.save(); ctx.clip(); rbox(pcx - ps / 2, pcy - ps / 2, ps, ps, ps * 0.3, STEEL.screen); ctx.fillStyle = glow(0.9); ctx.fillRect(pcx - ps * 0.32, pcy - ps * 0.32, ps * 0.2, ps * 0.2); ctx.restore();
         }
       }
       const open = Math.max(st.talking ? 0.25 + 0.75 * st.kick : 0, cur.mouth), mw = hr * (OLD ? 0.26 : 0.4), my = hr * (OLD ? 0.5 : 0.36);
@@ -1120,36 +1414,32 @@
     }
     if (!AV) {
     const gx = cur.headX * hr * 0.28, gy = cur.eyeY * hr * 0.12, ox = (cur.eyeX - cur.headX * 0.5) * hr * 0.13;   // ox: the eyes, on top of where the head is turned
-    const blink = t - blinkAt < blinkLen || st.mood === "sleepy" || cur.mouth > 0.6 || cur.eyes > 0.5;
+    const blink = shutAll;
     const ex = hr * 0.38, ey = -hr * 0.12 + gy, er = hr * (kn === "puppy" ? 0.125 : 0.1), FINE = Math.max(0.9, u * 0.035);
     ctx.lineWidth = FINE;
     if (kn === "puppy") { ctx.beginPath(); ctx.arc(gx - ex, ey, er * 2.7, 0, TAU); ctx.stroke(); }   // a patch round one eye
     for (const s of [-1, 1]) {
       const big = st.mood === "excited" ? 1.35 : 1;
-      if (blink) { ctx.beginPath(); ctx.moveTo(gx + s * ex - er * 1.3, ey); ctx.lineTo(gx + s * ex + er * 1.3, ey); ctx.stroke(); }
+      if (blink || winkS === s) { ctx.beginPath(); ctx.moveTo(gx + s * ex - er * 1.3, ey); ctx.lineTo(gx + s * ex + er * 1.3, ey); ctx.stroke(); }
       else {                                               // an eye with a pupil in it: the pupil goes where she looks, and opens up when she's excited
-        const px = (cur.eyeX - cur.headX * 0.5) * er * 0.55, py = cur.eyeY * er * 0.45, R = er * 1.65, pr = er * (st.mood === "excited" ? 0.95 : st.mood === "sleepy" ? 0.6 : 0.78);
+        const px = (cur.eyeX - cur.headX * 0.5) * er * 0.55, py = cur.eyeY * er * 0.45, R = er * 1.65 * wideK, pr = er * (st.mood === "excited" ? 0.95 : st.mood === "sleepy" ? 0.6 : 0.78);
         const x0 = gx + ox * 0.5 + s * ex;
         if (kn === "robot") { ctx.strokeRect(x0 - R, ey - R, R * 2, R * 2); ctx.fillRect(x0 + px - pr, ey + py - pr, pr * 2, pr * 2); }   // square eyes
         else { ctx.beginPath(); ctx.arc(x0, ey, R, 0, TAU); ctx.stroke(); ctx.beginPath(); ctx.arc(x0 + px, ey + py, pr * big * 0.9, 0, TAU); ctx.fill();
           ctx.save(); ctx.globalAlpha = 0.85; ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(x0 + px - pr * 0.35, ey + py - pr * 0.35, pr * 0.28, 0, TAU); ctx.fill(); ctx.restore(); }   // (and a glint)
+        if (lidK > 0.02) {                                 // lids part way down: black over the top of the eye, and the lid's edge across it
+          const yL = ey - R + 2 * R * lidK, sq = kn === "robot", path = () => { ctx.beginPath(); if (sq) ctx.rect(x0 - R, ey - R, R * 2, R * 2); else ctx.arc(x0, ey, R, 0, TAU); };
+          ctx.save(); path(); ctx.clip(); ctx.fillStyle = "#000"; ctx.fillRect(x0 - R - 2, ey - R - 2, R * 2 + 4, yL - ey + R + 2); ctx.restore();
+          path(); ctx.stroke(); const hw = sq ? R : Math.sqrt(Math.max(0, R * R - (yL - ey) ** 2)); line({ x: x0 - hw, y: yL }, { x: x0 + hw, y: yL });
+        }
       }
-      // Eyebrows, always there, and used: the mood sets where they sit (arched when happy, knit when annoyed, one up
-      // when suspicious or smug, the inner ends up when sad); then whatever she's doing moves them: both up as she starts
-      // talking or listening, a lift on the stressed words, knit while she thinks, up in surprise, one up at whatever
-      // she doubts (browNow). The old man's are heavier and never quite relax.
-      { const mb = MOOD_BROW[st.mood] || [0, 0, 0], live = browNow(t);
-        // (hers, as she wanted them: thin, sharply arched, her left one always a little higher, "the look of someone who
-        // read the footnotes and found your mistake". Her left is on the right of the screen.)
-        const up = (s < 0 ? mb[0] + cur.bl : mb[1] + cur.br) + (s < 0 ? live.l : live.r) + (st.talking ? 0.22 * st.kick : 0) + (st.listening && !st.talking ? 0.12 : 0) + (kn === "oldman" ? -0.15 : 0) + (kn === "woman" && s > 0 ? 0.22 : 0);
-        const knit = mb[2] + cur.bk + live.k + (st.thinking ? 0.55 : 0) + (kn === "oldman" ? 0.3 : 0);
+      { const { up, knit } = browOf(s);
         const bx = gx + ox * 0.5 + s * ex, by = ey - hr * (kn === "oldman" ? 0.34 : 0.3) - clamp(up, -0.6, 1.3) * hr * 0.13, half = er * (kn === "oldman" ? 2.2 : 1.75);
         const inY = by + clamp(knit, -1, 1.2) * hr * 0.075, outY = by - clamp(knit, -1, 1.2) * hr * 0.03, arch = hr * (0.035 + 0.03 * Math.max(0, up)) * (knit > 0.6 ? 0.3 : 1);
         ctx.lineWidth = FINE * (kn === "oldman" ? 2.4 : kn === "woman" ? 1 : 1.35); ctx.lineCap = "round"; ctx.lineJoin = "round";
         ctx.beginPath(); ctx.moveTo(bx - s * half, inY);
         if (kn === "woman") ctx.lineTo(bx + s * half * 0.3, Math.min(inY, outY) - arch * 1.9); else ctx.quadraticCurveTo(bx, Math.min(inY, outY) - arch, bx, Math.min(inY, outY) - arch);   // (hers peak sharply, two thirds out)
         ctx.lineTo(bx + s * half, outY + (kn === "woman" ? hr * 0.03 : 0)); ctx.stroke(); }
-      if (false) { const b = 0, bx = gx + s * ex, by = ey - hr * (kn === "oldman" ? 0.36 : 0.3), bl = er * (kn === "oldman" ? 2.3 : 1.7); ctx.beginPath(); ctx.moveTo(bx - s * bl, by + b * hr * 0.2); ctx.lineTo(bx + s * bl, by - b * hr * 0.2); ctx.stroke(); }
       ctx.lineWidth = FINE;
       if (kn === "oldman") { ctx.beginPath(); ctx.arc(gx + s * ex, ey, er * 2.5, 0, TAU); ctx.stroke(); line({ x: gx + s * (ex + er * 2.5), y: ey }, { x: s * hr * 0.97, y: ey - hr * 0.08 }); }   // glasses
     }
@@ -1181,6 +1471,9 @@
       else { ctx.moveTo(gx - mw, my - curve * hr * 0.12); ctx.quadraticCurveTo(gx + (st.mood === "smug" || st.mood === "flirty" ? mw * 0.4 : 0), my + curve * hr * 0.42, gx + mw, my - curve * hr * 0.12 * (st.mood === "smug" ? 2.2 : 1)); ctx.stroke(); }
     }
     }
+    let fxOn = false;                                       // (true: a few frames a second; "slow": about one)
+    try { fxOn = faceFx(ctx, { hr, u, t, AV, DOG, ink: INK, gx: cur.headX * hr * (AV ? 0.2 : 0.28), line }); } catch (e) { console.error(e); }
+    pen();
     { const hat = HATS[S.wear || CTX().wear];              // a hat for the season
       if (hat) { const bot = AV && !DOG; ctx.save(); ctx.translate(bot ? -hr * 0.6 : 0, bot ? -hr * 0.83 : -hr * 0.9); if (bot) ctx.rotate(-0.16); ctx.lineWidth = Math.max(1, hr * 0.05); ctx.lineJoin = "round"; hat(ctx, hr * (bot ? 0.8 : 1), AV, INK); ctx.restore(); pen(); } }
     ctx.restore();
@@ -1192,22 +1485,26 @@
       mark("Azazel", { x: az.x, y: az.y }, az.r);
     }
     // whatever she has with her: a ball, a balloon, a book, a cat
-    if (gest && gest.prop && PROPS[gest.prop]) {
+    const PR = gest && gest.prop && (PROPS[gest.prop] || FXP[gest.prop]);
+    if (PR) {
       const J = { lh, rh, head, hr, neck, hip, ank, cx, cx0: LW / 2, ground, u, LW, LH, line, ink: INK,
         ring: (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke(); },
         ringFill: (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = "#000"; ctx.fill(); ctx.stroke(); ctx.fillStyle = INK; },
         dot: (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); } };
       ctx.lineWidth = THICK; ctx.textAlign = "center";
-      try { PROPS[gest.prop](ctx, J, (t - gest.t0) / 1000 / (gest.slow || 1)); } catch (e) { gest.prop = ""; console.error(e); }
+      try { PR(ctx, J, (t - gest.t0) / 1000 / (gest.slow || 1)); } catch (e) { gest.prop = ""; console.error(e); }
       ctx.globalAlpha = 1; ctx.fillStyle = INK;
     }
+    let headAt = head; try { headAt = ctx.getTransform().inverse().multiply(HM).transformPoint({ x: 0, y: 0 }); } catch {}
+    try { const b = bodyFx(ctx, { t, u, head, headAt, hr, hip, AV, ink: INK, LW, ground }); fxOn = fxOn === true || b === true ? true : fxOn || b; } catch (e) { console.error(e); }
+    overlayOn = fxOn === true ? 240 : fxOn ? 800 : 0; pen();
     // small signs: listening, thinking, sleeping, no brain
     ctx.lineWidth = Math.max(0.9, u * 0.035); ctx.font = `${Math.round(u * 0.95)}px system-ui, sans-serif`; ctx.textAlign = "center";
     if (st.listening && !st.talking) for (const k of [1, 2]) { ctx.globalAlpha = 0.25 + 0.3 * (1 + Math.sin(t / 300 - k)) / 2; ctx.beginPath(); ctx.arc(head.x + hr * 0.9, head.y, hr * (0.45 + 0.32 * k), -0.6, 0.6); ctx.stroke(); }
     ctx.globalAlpha = 1;
     if (st.thinking) for (let i = 0; i < 3; i++) { ctx.globalAlpha = (Math.floor(t / 350) % 3) >= i ? 1 : 0.2; ctx.beginPath(); ctx.arc(head.x + hr * (1.2 + i * 0.5), head.y - hr * (1.1 + i * 0.35), u * (0.1 + i * 0.05), 0, TAU); ctx.fill(); }
     ctx.globalAlpha = 1;
-    if (st.mood === "sleepy" && !st.talking) ctx.fillText("z", head.x + hr * 1.3, head.y - hr * (1.0 + 0.3 * Math.sin(t / 900)));
+    if (st.mood === "sleepy" && !st.talking && !fx.asleep) ctx.fillText("z", head.x + hr * 1.3, head.y - hr * (1.0 + 0.3 * Math.sin(t / 900)));
     if (st.mood === "confused") ctx.fillText("?", head.x + hr * 1.35, head.y - hr * 1.0);
     // "no brain" only when there truly is none to answer with (her server has stopped, or there's neither an offline
     // brain nor a reachable online one). It used to show whenever her last line came from the offline brain, which,
@@ -1217,6 +1514,7 @@
     else { bmap = null; S.ballAt = null; }
     let none = false; try { none = typeof status !== "undefined" && !status.local && !(status.online && (status.hasKey || status.geminiKeyCount > 0)); } catch {}
     if (none) { ctx.globalAlpha = 0.6; ctx.fillText("no brain", LW / 2, Math.min(LH - u * 0.4, ground + u * 1.3)); ctx.globalAlpha = 1; }
+    if (fx.effect === "glitch_storm") glitch(ctx);
   }
 
   // ---------- the clock: fast only while something moves ----------
@@ -1252,6 +1550,7 @@
   function weightOf(name, smallOnly) {                   // smallOnly: true = the small things only; "calm" = small or calm (reading, a nap) ones
     const a = ACTS[name]; if (!a || a.hidden || lately.includes(name) || (smallOnly === true && !a.small)) return 0;
     const kn = kindName(); if (a.only && a.only !== kn) return 0;
+    if (/^charge_/.test(name)) return 0;                    // (those come round on their own while she's charging: frame())
     if (a.play && (!hasBall() || !canPlay() || ball.held)) return 0;
     const h = new Date().getHours(), night = h >= 22 || h < 6, morning = h >= 6 && h < 10, lively = LIVELY.test(name);
     let w = 1;
@@ -1260,7 +1559,8 @@
     // until about ten minutes have gone by; something she hasn't done since she started counts for more.
     const ago = doneAt[name] ? (performance.now() - doneAt[name]) / 600000 : null;
     w *= ago == null ? 1.6 : Math.min(1, Math.max(0.06, ago));
-    if (hot() && LIVELY.test(name)) w *= 0.4;              // (a hot phone: the big, busy ones less often, not never)
+    if (hot() && LIVELY.test(name)) w *= 0.4;
+    if (fx.heat > 0.5) w *= LIVELY.test(name) ? 0.12 : a.calm || a.small ? 2 : 0.7;     // too hot (Stick.heat): the quiet ones              // (a hot phone: the big, busy ones less often, not never)
     if (aloneGap) w *= a.calm || a.small ? 1.8 : 0.6;
     { const quietFor = Date.now() - ((typeof lastTalk !== "undefined" && lastTalk) || window.lastTalk || Date.now());        // he's about but hasn't said anything in a while
       if (/^(ignored|yawn|stretch|tap_foot|lint)$/.test(name)) w *= quietFor > 20 * 60000 ? 4 : quietFor > 8 * 60000 ? 2 : name === "ignored" ? 0.3 : 1; }
@@ -1286,6 +1586,8 @@
   // one of the things she does (a named one, or whatever she feels like now)
   S.idle = (name, smallOnly = false) => {
     if (!S.on) return "";
+    if (name && ACTS[name]?.only && ACTS[name].only !== kindName()) return false;      // (someone else's: Gus doesn't do her lipstick)
+    if (fx.asleep) return "";
     let pick = ACTS[name] ? name : "";
     if (!pick) {
       const pool = S.idles.map(n => [n, weightOf(n, smallOnly)]).filter(x => x[1] > 0); let r = Math.random() * pool.reduce((a, x) => a + x[1], 0);
@@ -1432,6 +1734,7 @@
     const scr = /^right /.test(zone) ? "l" : /^left /.test(zone) ? "r" : "", k = kindName(), part = zone.replace(/^(?:left|right) /, "");
     let g = "";
     if (kind === "hold") return;
+    if (fx.asleep) return wakeSleepy();                     // asleep: whatever it was, it half wakes her
     if (kind === "swipe") g = extra === "left" ? "shove_l" : extra === "right" ? "shove_r" : extra === "up" ? "startle" : "squash";
     else if (kind === "slap") g = Math.random() < 0.5 ? "shove_l" : "shove_r";
     else if (kind === "tickle" || ((kind === "scratch" || kind === "rub") && /belly|chest|foot/.test(part))) g = k === "oldman" ? "grumble" : "tickled";
@@ -1449,9 +1752,11 @@
     else if (part === "shoulder" || part === "arm" || part === "ear") g = scr === "l" ? "look_left" : "look_right";
     else if (part === "tail") g = "chase_tail";
     else if (part === "belly") g = k === "oldman" ? "grumble" : "tickled";
+    else if (part === "chest") g = k === "puppy" ? "pant" : "chest";        // "who, me?", a hand to her chest
     else if (/head/.test(part)) g = kind === "double_tap" ? "boing" : "nod";
     else g = "startle";
     if (!GEST[g]) g = "startle";
+    if (g === "petted") fx.blushUntil = performance.now() + 3500;
     S.gesture(g); if (gest) gest.idle = true;
     if ((kind === "swipe" && (extra.startsWith("left") || extra.startsWith("right"))) || kind === "slap") {
       const f0 = frameOf(fl.to), lim = Math.max(0, f0.LW / (2 * f0.u) - 1.8) / scaleAt(depth), dir = g === "shove_l" ? -1 : 1;
@@ -1710,7 +2015,7 @@
     return startPlay("fetch", true) || true;
   };
 
-  let joltAt = 0, joltN = 0, ringAt = 0;
+  let joltAt = 0, joltN = 0, ringAt = 0, wasHeard = false, drawnFlash = false, overlayOn = 0;
   function frame() {
     const t = performance.now();
     if (document.hidden || window.Dark?.on) return next(1500);   // nobody can see her: draw nothing
@@ -1738,11 +2043,25 @@
     { const out = zDog > 0.3 || depth > 0.3 || (hasBall() && ball.z > 0.6), now = out ? 1 : 0, dtf = Math.min(0.1, (t - (floorAt || t)) / 1000); floorAt = t;      // the floor's lines come and go with it
       if (floorShow !== now) { floorShow = Math.abs(now - floorShow) < 0.04 ? now : floorShow + (now - floorShow) * Math.min(1, 5 * dtf); activeUntil = Math.max(activeUntil, t + 200); } }
     if (Math.abs(tiltNow) < 16) atWall = false;
-    if (gest && t >= gest.until) { if (++gest.i >= gest.frames.length) endGest(); else gest.until = t + gest.frames[gest.i][0] * 1000 * (gest.slow || 1); }
+    if (gest && t >= gest.until) { if (++gest.i >= gest.frames.length) endGest(); else { const ms = gest.frames[gest.i][0] * 1000 * (gest.slow || 1); gest.until = gest.beat ? onBeat(t, ms) : t + ms; } }
     ballLive = hasBall() ? ballFrame(t, falling) : (play = null, false);
     // Left standing, she finds something to do: a few seconds' pause, then the next thing. A warm phone gets longer
     // pauses; a hot one only the small things, and rarely.
-    if (gest || st.talking || st.thinking || falling || ballLive) lastBusy = t;
+    // A show effect on her face (Face.effect) goes on with her body for as long as it lasts: a dance, again and again.
+    if (fx.effect && t > fx.effectUntil) fx.effect = "";
+    if (fx.effect && !falling && !held && !fx.asleep && (!gest || (gest.idle && !gest.fx)) && !st.talking) {
+      const g = EFFECT_GEST[fx.effect]?.(); if (g && (GEST[g] || ACTS[g])) { if (play) endPlay(); S.gesture(g); if (gest) { gest.idle = true; gest.fx = true; } }
+    }
+    // Asleep: nothing to do but sleep. A word from him half wakes her (and a touch: S.touched).
+    if (fx.asleep && st.listening && !wasHeard) wakeSleepy();
+    wasHeard = st.listening;
+    if (gest || st.talking || st.thinking || falling || ballLive || fx.asleep) lastBusy = t;
+    // Charging: every so often she does her charging thing (each personality has its own; anyone without one sits
+    // down with the cable), pastimes or no pastimes, and between times the usual ones.
+    else if (fx.charging && t - fx.chargeAt > 25000 && t - lastBusy > 1500 && !st.listening && !held) {
+      lastBusy = t; fx.chargeAt = t;
+      const cn = "charge_" + kindName(); S.gesture((GEST[cn] || ACTS[cn]?.frames) ? cn : "charge_sit"); if (gest) gest.idle = true;
+    }
     else if (t - lastBusy > idleGap && !st.listening && !(typeof settings !== "undefined" && settings.lightIdle === false)) {
       lastBusy = t; idleGap = nextGap();
       S.idle("");                                          // (what she picks leans to the calm ones when hot or alone: weightOf)
@@ -1760,20 +2079,22 @@
     S.jolt = false; S.joltBig = 0;
     if (window.Quick?.ringing && (!gest || gest.idle) && !falling && t - ringAt > 2000) { ringAt = t; S.gesture("alarm"); if (gest) gest.idle = true; }
     if (t >= blinkNext) { blinkAt = t; blinkLen = Math.random() < 0.25 ? 420 : 130; blinkNext = t + 2200 + Math.random() * 3800; wake(260); }
+    if (fx.blink2 && t >= fx.blink2) { blinkAt = t; blinkLen = 130; fx.blink2 = 0; wake(260); }       // (the second of a double blink)
     target();
     let moving = false;
     let body = false;                                      // (her eyes and head turning alone don't need twelve frames a second)
     const ease = KINDS[kindName()].ease;
     for (const k in goal) { const d = goal[k] - cur[k]; if (Math.abs(d) > 0.02) { cur[k] += d * (k === "eyeX" || k === "eyeY" ? 0.6 : ease); moving = true; if (k !== "eyeX" && k !== "eyeY" && k !== "headX") body = true; } else cur[k] = goal[k]; }
     st.kick *= 0.62;
-    const lively = moving || gest || falling || ballLive || st.talking || st.thinking || cur.bob > 0.01 || t < activeUntil;
+    const lively = moving || gest || falling || ballLive || st.talking || st.thinking || cur.bob > 0.01 || t < activeUntil || !!fx.effect || (fx.hl && t < fx.hl.until) || fx.flash !== drawnFlash;
     S.busy = moving ? "moving" : gest ? "gesture" : st.talking ? "talking" : st.thinking ? "thinking" : cur.bob > 0.01 ? "bouncing" : t < activeUntil ? "woken" : "";
-    const due = lively || st.listening ? true : t - lastDraw > 1800;
+    // (what's drawn about her face and over her: tears, steam, z's, sparkles and the rest want a few frames a second, not twelve)
+    const due = lively || st.listening ? true : t - lastDraw > (overlayOn || 1800);
     if (due) draw(t);
     const eyesOnly = moving && !body && !gest && !falling && !st.talking && !st.thinking && cur.bob <= 0.01 && t >= activeUntil;
     // her own pastimes are drawn only as often as each needs (a nap twice a second, juggling eleven times), and less on a warm phone
     const own = gest && gest.idle && !st.talking && !st.thinking && !falling ? Math.round(gest.ms * (warm() ? 1.3 : 1)) : 0;
-    next(ballLive && !hot() ? 40 : eyesOnly ? 180 : own ? own : lively ? 80 : st.listening ? 220 : 320);   // (a ball in the air wants more frames than a pose does)          // 12 a second in motion, otherwise a slow heartbeat (which also notices the phone being turned)
+    next(ballLive && !hot() ? 40 : eyesOnly ? 180 : own ? own : lively ? 80 : st.listening ? 220 : overlayOn === 240 ? 240 : 320);   // (a ball in the air wants more frames than a pose does)          // 12 a second in motion, otherwise a slow heartbeat (which also notices the phone being turned)
   }
 
   // ---------- on and off ----------
@@ -1835,6 +2156,22 @@
   };
 
   // ---------- listening in on the face and the hands ----------
+  // A look her face holds for a moment (Face.prim.hold: the face's own numbers), as near as the figure gets: brows
+  // up, down, knit, or one up; lids part way down or eyes wide; a blush.
+  let primAt = 0;
+  function holdLook(p, ms) {
+    if (!S.on) return;
+    const t = performance.now(), n = k => +p[k] || 0, a = n("browAsym");
+    if (n("blush") > 0.3) fx.blushUntil = Math.max(fx.blushUntil, t + ms);
+    if (p.open != null && n("open") < 0.5) { fx.lid = n("open") < 0.08 ? 1 : clamp(0.5 - n("open") * 0.6, 0.15, 0.48); fx.lidUntil = t + ms; }
+    else if (n("open") > 0.92 && n("browY") < -0.5 && !gest) { S.gesture("wide"); if (gest) gest.idle = true; return; }
+    if (n("browA") > 0.4) browMoment(-0.25, -0.25, Math.min(1.1, n("browA") * 1.2), ms);
+    else if (n("browA") < -0.4) browMoment(0.25, 0.25, -0.9, ms);
+    else if (Math.abs(a) > 0.25) browMoment(a < 0 ? -a * 1.1 : -0.1, a > 0 ? a * 1.1 : -0.1, 0.1, ms);
+    else if (n("browY") < -0.3) browMoment(-n("browY") * 0.9, -n("browY") * 0.9, 0, ms);
+    else if (n("browY") > 0.3) browMoment(-0.25, -0.25, 0.4, ms);
+    wake(Math.min(ms, 3000) + 200);
+  }
   function hook() {
     const F = window.Face; if (!F || F._stick) return !!F;
     F._stick = true;
@@ -1845,7 +2182,23 @@
     wrap(F, "kick", () => { st.kick = 1; });
     wrap(F, "setState", (name, on) => { if (!(name in st) || st[name] === !!on) return; st[name] = !!on; wake(500); });
     wrap(F, "lookAt", (x, y, ms = 700) => { st.lookX = x; st.lookY = y; st.lookUntil = performance.now() + ms; });   // (picked up on her next frame; never worth a frame of its own)
-    wrap(F, "gesture", name => { const m = AS.find(([re]) => re.test(String(name))); if (m) S.gesture(m[1]); });   // (winks and eye rolls have no stick-figure version)
+    wrap(F, "gesture", name => { const m = AS.find(([re]) => re.test(String(name))); if (m) S.gesture(m[1]); });
+    // the show effects, the flash (morse, the reaction game) and a lit-up spot (Simon) are shown by the figure too
+    wrap(F, "effect", (name, seconds) => S.effect(name, seconds));
+    wrap(F, "flash", on => { if (!!on !== fx.flash) { fx.flash = !!on; wake(on ? 400 : 200); } });
+    wrap(F, "highlightZone", (zone, ms = 500, hue = 50) => { fx.hl = { zone: String(zone || ""), until: performance.now() + ms, hue: +hue || 0 }; wake(ms + 150); });
+    // and the face's own small primitives (behaviors.js): a yawn, a breath let out, a shiver, a held look, the beat
+    const Pm = F.prim;
+    if (Pm) {
+      const free = (gap = 4000) => { const t = performance.now(); if (!S.on || fx.asleep || (gest && !gest.idle) || held || t - primAt < gap) return false; primAt = t; return true; };
+      wrap(Pm, "yawn", () => { if (free(6000)) { S.gesture("yawn"); if (gest) gest.idle = true; } });
+      wrap(Pm, "puff", () => { if (free()) { S.gesture("exhale"); if (gest) gest.idle = true; } });
+      wrap(Pm, "tremble", (amount = 1) => { if (amount >= 0.5 && free(2500)) { S.gesture("tremble"); if (gest) gest.idle = true; } });
+      wrap(Pm, "hold", (props, ms = 1000) => holdLook(props || {}, +ms || 1000));
+      wrap(Pm, "squint", (l = 1, r = 1, ms = 1200) => { const v = Math.min(+l, +r); if (S.on && v < 0.8) { fx.lid = v < 0.1 ? 1 : clamp(0.5 - v * 0.45, 0.15, 0.48); fx.lidUntil = performance.now() + (+ms || 1200); wake(300); } });
+      wrap(Pm, "beat", (bpm, t0) => { fx.beat = bpm ? { bpm: +bpm, t0: t0 ?? performance.now() } : null; });
+      try { const b = Pm.state?.().beat; if (b) fx.beat = b; } catch {}
+    }
     // while the stick figure is up the full face stays paused, whoever asks (dark mode un-pauses it on waking)
     realPause = F.pause.bind(F);
     F.pause = on => { wantPaused = !!on; realPause(wantPaused || S.on); };
@@ -1930,6 +2283,7 @@
     if (!hook()) return setTimeout(start, 200);
     quick();
     started = true;
+    try { if (window.Mind?.isSleeping?.()) S.sleep(true); } catch {}      // (asleep already when the page loaded)
     const ears = () => { const V = window.Vision; if (!V?.on) return setTimeout(ears, 2000); V.on("sound", e => { try { S.heard(e.what, e.score, e.run); } catch {} }); V.on("arrive", () => does("wave", 60000)); };
     ears();
     addEventListener("offline", () => does(/robot/.test(kindName()) || (S.skin === "avatar" && kindName() !== "puppy") ? "boing" : "shrug", 5000));
