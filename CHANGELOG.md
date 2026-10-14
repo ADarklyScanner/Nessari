@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v1.08 · I have a map of myself
+**New for me**
+- Before, when you asked what I can do, I answered from memory and could miss things. Now I have a map of everything I have (screens, Panel tabs, what I can do, body, sensors, what I do on my own, commands) and I read it: "what can you do", "do you have a timer", "where are my settings". The same map is on your feature tree at /tree on the Darkly console.
+
 ## 2026-10-14 · v1.07 · Questions get answers, you can teach me words, and a quieter screen
 **New for me**
 - Before, the phone's notification bar always showed across the top of my screen. Now it's hidden, and it comes down when you pull it. (My app is now 1.7. robot-go installs it.)

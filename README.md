@@ -288,6 +288,7 @@ Android only allows sound and vibration after the first tap on the page, so tap 
 - **Notes and memory:** "make a note…", "what's on my shopping list?", "forget that my cat is named Pixel".
 - **Diary and achievements:** she keeps a daily diary in `data/diary` and announces milestones.
 - **Changelog:** `CHANGELOG.md`. After an update she reads it and tells you what's new.
+- **Feature map:** `MAP.md`. Everything she has, by section; she reads it with read_my_map. Update it in the same commit as any new or changed ability.
 - **Remote control:** Settings > Phone and app > Remote control. Open the address it shows on another phone on the same Wi-Fi and enter the PIN.
   **Watch live** shows her camera with sound; tap any camera button (front, back, wide...) to switch while watching. The page also has her moods, face moves and effects, sounds and songs, her hands, body moves and vibration patterns, and voices.
 - **Mute:** the speaker button under Panel.

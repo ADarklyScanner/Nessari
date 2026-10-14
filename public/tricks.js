@@ -802,6 +802,7 @@
     { name: "mirror_mode", description: "Turn on/off copying his facial expression with your own face.", input_schema: { type: "object", properties: { on: { type: "boolean" } }, required: ["on"] } },
     { name: "vibro_spin", description: "Spin your phone body in place using only your vibration motor (works best standing or lying on a smooth hard table). degrees: how far; or face: true to turn until his face is in front of you.",
       input_schema: { type: "object", properties: { degrees: { type: "number" }, face: { type: "boolean" } } } },
+    { name: "read_my_map", description: "Read your own feature map: every screen, Panel tab, tool, body part, sensor, behavior and command you have, by section, with the words he can say. Use it when he asks what you can do, whether you have something, or where it is. find: words to look for (only matching lines come back); leave it out for the list of sections.", input_schema: { type: "object", properties: { find: { type: "string" } } } },
     { name: "read_changelog", description: "Read your own changelog, newest first: what you can do now that you couldn't before (each entry's \"New for me\" list, with the words he can use), and the details. versions: how many entries (default 3).", input_schema: { type: "object", properties: { versions: { type: "number" } } } }
   ];
   const NAMES = new Set(TOOLS.map(t => t.name));
@@ -848,6 +849,19 @@
     if (name === "write_diary") { diary(String(input.text).slice(0, 300)); return "Written."; }
     if (name === "see_people" || name === "mirror_mode" || name === "see_objects") return window.Vision?.run ? await Vision.run(name, input) : "FAILED: vision isn't loaded.";
     if (name === "vibro_spin") return await vibroSpin(input.degrees, input.face);
+    if (name === "read_my_map") {
+      let text = ""; try { text = (await api("/api/map")).text || ""; } catch (e) { return "FAILED: " + e.message; }
+      if (!text) return "My map isn't on this phone yet.";
+      const lines = text.split("\n"), words = String(input.find || "").toLowerCase().split(/\s+/).filter(w => w.length > 1);
+      if (!words.length) return lines.filter(l => /^#{1,3} /.test(l) || /^_Updated/.test(l)).join("\n") + "\n(Ask again with find to read a section's lines.)";
+      let h2 = "", h3 = ""; const out = [];
+      for (const l of lines) {
+        if (/^## /.test(l)) { h2 = l; h3 = ""; continue; }
+        if (/^### /.test(l)) { h3 = l; continue; }
+        if (/^\s*- /.test(l) && words.every(w => (h2 + " " + h3 + " " + l).toLowerCase().includes(w))) { if (h2 && !out.includes(h2)) out.push(h2); if (h3 && !out.includes(h3)) out.push(h3); out.push(l); }
+      }
+      return out.length ? out.join("\n").slice(0, 9000) : "Nothing in my map mentions that.";
+    }
     if (name === "read_changelog") { try { const secs = sectionsOf((await api("/api/changelog")).text), n = Math.max(1, Math.min(10, Number(input.versions) || 3)); return secs.slice(0, n).map(x => x.body).join("\n").slice(0, 9000); } catch (e) { return "FAILED: " + e.message; } }
     return "Unknown tool " + name;
   }

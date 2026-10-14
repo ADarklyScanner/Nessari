@@ -900,6 +900,12 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { enabled: !!cfg.remote, pin: cfg.remotePin || null, urls: lanIPs().map(ip => `http://${ip}:${PORT}/remote`) });
     }
 
+    // ---- her feature map (MAP.md): everything she can do, by section ----
+    if (p === "/api/map") {
+      let text = ""; try { text = fs.readFileSync(path.join(ROOT, "MAP.md"), "utf8"); } catch {}
+      return send(res, 200, { text });
+    }
+
     // ---- her changelog (ships with the code, so updates bring a new one) ----
     if (p === "/api/changelog") {
       let text = ""; try { text = fs.readFileSync(path.join(ROOT, "CHANGELOG.md"), "utf8"); } catch {}
