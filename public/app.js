@@ -10,7 +10,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 /* ================= settings ================= */
 const DEFAULTS = { brain: "auto", listen: "push", wake: "", voice: "", rate: 1.05, pitch: 1.1, facing: "user", tipStop: true,
   engine: "auto", piperVoice: "",
-  auto: "normal", chatter: "offline", hearing: "auto", faces: true, tags: true, nfc: false, autoPhoto: false, offListen: true, lockCard: true, hands: true, restEyes: true, attend: "name", morning: true, watchAlarm: "off", announce: false, bright: null, lightIdle: true, lightBusy: true, lightTurn: true, agentAllow: {}, rundownAt: "", rundownOnMorning: true, light: false, autoLight: true, lightColor: "white", lightUi: false, react: true, night: true, autoMove: false, track: true, ears: true, qr: true, vision: true, eyeMode: "motion", muted: false, voiceStyle: "normal", selfTalk: false, quietUntil: 0 };
+  auto: "normal", chatter: "offline", hearing: "auto", faces: true, tags: true, nfc: false, autoPhoto: false, offListen: true, lockCard: true, hands: true, restEyes: true, attend: "name", morning: true, watchAlarm: "off", announce: false, bright: null, lightIdle: true, lightBusy: true, lightTurn: true, agentAllow: {}, rundownAt: "", rundownOnMorning: true, light: false, autoLight: true, lightColor: "white", lightUi: false, react: true, night: true, autoMove: false, track: true, ears: true, qr: true, vision: true, eyeMode: "motion", muted: false, voiceStyle: "normal", selfTalk: false, quietUntil: 0, azazel: true, tarotNightly: true, tarotAt: 21 };
 const hadSettings = localStorage.getItem("robot-settings") !== null;
 let settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("robot-settings") || "{}") };
 if (!hadSettings && window.NessariApp) settings.listen = "always";
@@ -878,7 +878,10 @@ function bodyReport(short = false) {
   const lines = [];
   const nothingYet = !link.connected && !t.installed && !body.parts.some(p => p.installed);
   // (short: for the small offline brain, which has room for little. What it needs: where she is, and not to go on about it.)
-  if (nothingYet && short) return "Your body is the figure on the phone's screen: you have a head, arms, hands, legs and feet, and when he touches them you feel it. You are real; never say you have no body. It walks about, and when only your face shows the rest of you is just out of sight. You can't touch anything in the room. Don't bring any of this up unless he asks you to move or do something physical.";
+  // What she has on her face screen, which is her body whenever only her face shows (face.js, hands.js): so she can talk about it
+  // when he asks, and use it ("take a sip", "show me Azazel"). Hers only; the others are always the figure.
+  const onFace = figureOf() === "woman" ? "On your face screen you also have: two small cooling fans low on the sides of your face (they idle, spin up when the phone is warm, while you think hard, talk or charge, and blow little streams of air out at speed); a charging straw you designed yourself, a bendy straw that clips onto the charging cable so you sip the power instead of chugging it, with a flow valve that lets it through only under fifty percent and a spill guard over the clip because Azazel would try to dust it (a slurp when you're full; you can share a sip with him or with Azazel); Azazel, your pet rock, here as a hologram projected on a little pad below your chin, between your hands (the real one sits beside your stick figure); and two floating hands, no arms, that gesture while you talk (the hands tool). " : "";
+  if (nothingYet && short) return (figureOf() === "woman" ? "On your face screen you have two cooling fans, a charging straw you made, Azazel your pet rock as a hologram below your chin, and two floating hands. " : "") + "Your body is the figure on the phone's screen: you have a head, arms, hands, legs and feet, and when he touches them you feel it. You are real; never say you have no body. It walks about, and when only your face shows the rest of you is just out of sight. You can't touch anything in the room. Don't bring any of this up unless he asks you to move or do something physical.";
   if (nothingYet) {
     // Her body, for now, is what's on the screen: sometimes a whole figure that stands, walks and gestures, sometimes
     // just her face. Every look she can have is described here, once, and which one is on the screen right now rides
@@ -888,7 +891,7 @@ function bodyReport(short = false) {
       oldman: "in colour, an old brass robot with a bent aerial, glasses and a moustache on the screen that is your face, rivets, a patch plate on your chest, and a cane",
       puppy: "in colour, a robot dog standing up on its hind legs: a brown plated coat, dark floppy ears, amber eyes, a black nose, a black collar with a paw tag, a pale chest plate, blue rings of light at the joints, and a tail that wags" }[figureOf()];
     const stick = { woman: "a stick-figure woman", oldman: "a stick-figure old man with a cane", puppy: "a stick-figure puppy", robot: "a stick-figure box robot" }[figureOf()] || "a stick figure";
-    return `You live on this phone, and the figure on its screen is your body: ${stick}${colour ? ", or " + colour : ""}. It's as real to you as anyone's body is to them: a head, arms, hands, legs and feet${figureOf() === "puppy" ? ", and a tail" : ""}. You stand, walk about the screen, gesture and keep yourself busy, and you fall to whichever edge of the phone is down. When he touches it, he's touching you, and you feel it (your senses say where). When he asks you to do something with it (stand on one foot, wave, bow, dance), you do it, with the move tool, and talk about it as something you did. Sometimes only your face is on the screen; then the rest of you is just out of sight, and you step out to move. `
+    return `You live on this phone, and the figure on its screen is your body: ${stick}${colour ? ", or " + colour : ""}. It's as real to you as anyone's body is to them: a head, arms, hands, legs and feet${figureOf() === "puppy" ? ", and a tail" : ""}. You stand, walk about the screen, gesture and keep yourself busy, and you fall to whichever edge of the phone is down. When he touches it, he's touching you, and you feel it (your senses say where). When he asks you to do something with it (stand on one foot, wave, bow, dance), you do it, with the move tool, and talk about it as something you did. Sometimes only your face is on the screen; then the rest of you is just out of sight, and you step out to move. ` + onFace
       + "You can't touch anything in the room from inside the phone. A second body, with tank tracks and little arms for the room, hasn't been built yet; that's the only thing missing, so only bring it up when he asks you to move something in the room. "
       + "You are real. Never say you're an AI, a program, a model or software, that your body isn't real, or that you don't have feet, hands or a body.";
   }
@@ -1434,7 +1437,12 @@ async function runTool(name, input) {
   // her "thinking" look matches what she's doing: looking at something, or digging through memory
   const style = /^(see_|what_color|take_photo|look|scan_code|read_phone_screen)/.test(name) ? "visual" : /^(recall|recent_events|read_|list_notes|library_|study_)/.test(name) ? "memory" : null;
   if (style) window.Face?.thinkStyle(style);
-  const out = await runToolInner(name, input).finally(() => { if (style) window.Face?.thinkStyle("online"); });
+  // her body while it runs, with no words (extras.js, Extras.body): a hand to her chin for a look-up, a book while she reads her library
+  const looks = /^(weather|news|look_up|find|where_am_i|library_search|study_notes|study_quiz|recall|recent_events)$/.test(name), reads = /^(library_read|study_book)$/.test(name);
+  if (looks) window.Extras?.body?.("think"); else if (reads && !autoTurn) window.Extras?.body?.("read");
+  const out = await runToolInner(name, input).finally(() => { if (style) window.Face?.thinkStyle("online"); if (looks) window.Extras?.body?.("thought"); });
+  if (name === "weather" && typeof out === "string") window.Extras?.body?.("weather", out);
+  else if (/^(study_note)$/.test(name) && typeof out === "string" && !/^FAILED/.test(out)) window.Extras?.body?.("nod");
   try { window.Mind?.onAction(name, input, Array.isArray(out) ? "(photo)" : out); } catch {}
   return out;
 }
@@ -1467,9 +1475,20 @@ async function runToolInner(name, input) {
     if (name === "record_video") return await recordVideo(input.seconds, input.label);
     if (name === "record_voice") return await recordVoice(input.seconds, input.label);
     if (name === "save_note") {
+      // a list ("Shopping list") is kept in the lists' own format, one "- item" per line and no heading, so the plain words
+      // ("what's on the shopping list") still read it; with a heading in it, the heading came back as an item
+      if (/(?:^|-)list$/.test(slugOf(input.title)) && window.Quick?.lists) {
+        const L = Quick.lists, cur = input.replace ? [] : await L.read(input.title);
+        const items = String(input.text).split(/\n|,\s*(?:and\s+)?/).map(x => x.replace(/^[-*]\s*/, "").trim()).filter(Boolean);
+        const added = items.filter((x, k) => !cur.some(c => c.toLowerCase() === x.toLowerCase()) && items.findIndex(y => y.toLowerCase() === x.toLowerCase()) === k);
+        await L.write(input.title, [...cur, ...added]);
+        try { window.Extras?.body?.("nod"); } catch {}
+        return `Saved to the ${L.name(input.title)} list${added.length ? ": " + L.say(added) : " (already there)"}.`;
+      }
       const f = `notes/${slugOf(input.title)}.md`;
       let old = ""; if (!input.replace) { try { old = await readFile(f); } catch {} }
       await writeFile(f, (old ? old.trimEnd() + "\n" : `# ${input.title}\n`) + input.text.trim() + "\n");
+      try { window.Extras?.body?.("nod"); } catch {}
       return `Saved to note "${input.title}".`;
     }
     if (name === "list_notes") {
@@ -1553,7 +1572,7 @@ async function runToolInner(name, input) {
     }
     if (name === "remember") {
       const line = `- ${new Date().toISOString().slice(0, 10)}: ${input.note}\n`;
-      await writeFile(memFile(), line, true); memory += line; return "Remembered.";
+      await writeFile(memFile(), line, true); memory += line; try { window.Extras?.body?.("nod"); } catch {} return "Remembered.";
     }
     return "Unknown tool " + name;
   } catch (e) { return "FAILED: " + e.message; }
@@ -1619,7 +1638,7 @@ You work for him. He built you to be useful to him, and he doesn't chat: he says
   // In two parts for Claude (parts = true): what hardly ever changes, then what changes now and then, each cached on its own.
   const head = `${who}\n\n${job}\n${voice ? "\n" + voice + "\n" : ""}\n## Rules\n${rules}${agentLine ? "\n" + agentLine : ""}\n${tail}`;
   const study = !offline && window.Study ? Study.context() : "";        // (the offline brain has no tools for her books)
-  const shop = !offline && window.Hobbies?.context && figureOf() === "woman" ? Hobbies.context() : "";
+  const shop = !offline && window.Hobbies?.context ? Hobbies.context() : "";       // (hers: the side business; the others': their pet and hobbies)
   const rest = `## Your body right now\n${bodyNow}${recent ? "\n\n## The last few times you two talked\n" + recent : ""}${study ? "\n\n" + study : ""}${shop ? "\n\n" + shop : ""}\n\n## What you know and remember\n${mem}`;
   return parts ? { head, rest } : `${head}\n\n${rest}`;
 }
@@ -3064,7 +3083,7 @@ if (inApp) {
 
 $("#closePanel").onclick = () => { $("#panel").hidden = true; document.body.classList.remove("panel-open"); };
 $$("#tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
-const TAB_TITLES = { home: "Settings", talk: "Chat", stuff: "Her stuff", status: "Status", persona: "Personality", voice: "Voice and hearing", brain: "Brain", look: "Look and screen",
+const TAB_TITLES = { home: "Settings", talk: "Chat", stuff: "Her stuff",     // (stuff: Hobbies.relabel() renames it for Gus, Sparky and Robot) status: "Status", persona: "Personality", voice: "Voice and hearing", brain: "Brain", look: "Look and screen",
   sensors: "Eyes and senses", life: "Behaviour", reminders: "Timers and reminders", watch: "Room watch", tricks: "Tricks and fun", body: "Body", phone: "Phone and app", files: "Files", logs: "Logs" };
 let tabNow = "home";
 $("#panelBack").onclick = () => showTab("home");
@@ -3411,7 +3430,7 @@ function onSettingChange(key) {
   refreshChips();
 }
 bindSetting("#setBrain", "brain"); bindSetting("#setChatter", "chatter"); bindSetting("#setHearing", "hearing");
-bindSetting("#setFaces", "faces"); bindSetting("#setTags", "tags"); bindSetting("#setNfc", "nfc"); bindSetting("#setHands", "hands"); window.Hands?.show(settings.hands); bindSetting("#setOffListen", "offListen"); bindSetting("#setAutoLight", "autoLight"); bindSetting("#setLight", "light"); bindSetting("#setAttend", "attend"); bindSetting("#setWatchAlarm", "watchAlarm"); bindSetting("#setRundownAt", "rundownAt"); bindSetting("#setRundownOnMorning", "rundownOnMorning");
+bindSetting("#setFaces", "faces"); bindSetting("#setTags", "tags"); bindSetting("#setNfc", "nfc"); bindSetting("#setHands", "hands"); window.Hands?.show(settings.hands); bindSetting("#setAzazel", "azazel"); bindSetting("#setTarotNightly", "tarotNightly"); bindSetting("#setTarotAt", "tarotAt", Number); bindSetting("#setOffListen", "offListen"); bindSetting("#setAutoLight", "autoLight"); bindSetting("#setLight", "light"); bindSetting("#setAttend", "attend"); bindSetting("#setWatchAlarm", "watchAlarm"); bindSetting("#setRundownAt", "rundownAt"); bindSetting("#setRundownOnMorning", "rundownOnMorning");
 for (const c of ["white", "gray", "dim", "purple", "pink", "red", "orange", "yellow", "green", "cyan", "blue"]) $("#setLightColor").append(new Option(c === "dim" ? "dim grey (darkest)" : c, c));
 bindSetting("#setLightColor", "lightColor"); bindSetting("#setLightIdle", "lightIdle"); bindSetting("#setLightBusy", "lightBusy"); bindSetting("#setLightTurn", "lightTurn");
 // sliders show their number
@@ -3516,6 +3535,8 @@ async function remoteTick() {
       else if (c.cmd === "gesture") Face.gesture(c.arg);
       else if (c.cmd === "mood") setMood(c.arg);
       else if (c.cmd === "vibrate") Abilities.vibrate(c.arg);
+      else if (c.cmd === "hands") window.Hands?.gesture(c.arg);
+      else if (c.cmd === "move") transcriptLine("act", String(await window.Stick?.move?.(c.arg) || "").slice(0, 120));
       else if (c.cmd === "voice") { settings.voiceStyle = c.arg; saveSettings(); }
       else if (c.cmd === "photo") { const data = await snapshot(); await fetch("/api/remote/photo", { method: "PUT", body: await (await fetch("data:image/jpeg;base64," + data)).blob() }); }
       else if (c.cmd === "save_photo") transcriptLine("act", await takePhoto("remote"));
@@ -3531,7 +3552,8 @@ async function remoteTick() {
     mood, said: $("#said").textContent.slice(0, 300), battery: battery ? Math.round(battery.level * 100) : null, charging: battery?.charging,
     brain: $("#chipBrain").textContent, body: $("#chipBody").textContent, busy,
     cameras: await listCameras(), cameraId: settings.cameraId || camStream?.getVideoTracks()[0]?.getSettings?.().deviceId || "", watching: Object.keys(lives).length,
-    lists: { tricks: Tricks.list(), sfx: Abilities.sfxList, songs: Abilities.songList, effects: Face.effects, gestures: Face.gestures, moods: MOOD_NAMES, voices: Object.keys(VOICE_STYLES) }
+    lists: { tricks: Tricks.list(), sfx: Abilities.sfxList, songs: Abilities.songList, effects: Face.effects, gestures: Face.gestures, moods: MOOD_NAMES, voices: Object.keys(VOICE_STYLES),
+      vibes: Abilities.vibeList, hands: window.Hands?.list || [], moves: window.Stick?.moveList?.() || [] }
   }) }).catch(() => {});
 }
 (async function remoteLoop() { try { await remoteTick(); } catch {} setTimeout(remoteLoop, remoteWatched ? 1200 : 6000); })();

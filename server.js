@@ -1049,7 +1049,8 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       return send(res, 200, { result: await phone.direct(String(body.do || ""), { what: body.what, to: body.to }) });
     }
-    if (p === "/api/phone/status") return send(res, 200, phone.status());
+    // (/api/phone/status used to answer here with the phone task's progress; nothing asked it any more, so it's gone.
+    //  phone.status() is still in phone.js if a page ever wants it again.)
     if (p === "/api/phone/routines" && req.method === "GET") return send(res, 200, { routines: phone.listRoutines() });
     if (p === "/api/phone/routines" && req.method === "DELETE") return send(res, 200, { forgotten: phone.forgetRoutine(url.searchParams.get("goal") || "") });
     if (p === "/api/phone/quick" && req.method === "POST") {
@@ -1150,7 +1151,7 @@ const server = http.createServer(async (req, res) => {
     }
     // ---- offline voice: the phone's own text-to-speech, for when Chrome's voice needs the internet ----
     // ---- her Piper voice (piper_tts.py): natural speech made on the phone, a sentence at a time ----
-    if (p === "/api/tts/voices") return send(res, 200, { voices: piperVoices() });
+    if (p === "/api/tts/voices") return send(res, 200, { voices: piperVoices() });          // (nothing in the app asks yet; cheap, and useful for a voice picker or a check from Termux)
     if (p === "/api/tts" && req.method === "POST") {
       if (!piperVoices().length) return send(res, 404, { error: "No Piper voice installed. In Termux run: robot-piper" });
       const body = await readBody(req, 16 * 1024);
@@ -1382,6 +1383,11 @@ ears.init({ dataDir: DATA, log, whisperModel, script: BRAIN_SH, changed: () => {
 // her brain runs on. She looks every ten minutes and switches it back off if it has come on unasked (phone.js).
 const powerLook = () => { if (fs.existsSync(path.join(DATA, ".disabled-packages")) && !tuning()) phone.powerWatch().catch(() => {}); };
 setTimeout(powerLook, 90 * 1000).unref?.(); setInterval(powerLook, 10 * 60 * 1000).unref?.();
+// Her Piper voice is a child of this server: when the server goes (a stop, a restart, ctrl-c), it goes too, so a
+// restart doesn't leave the old one holding its port (and a stale voice) behind.
+const killPiper = () => { try { if (piperProc && piperProc.exitCode == null) piperProc.kill(); } catch {} };
+process.on("exit", killPiper);
+for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => { killPiper(); process.exit(0); });
 server.listen(PORT, "0.0.0.0", () => {
   setTimeout(piperWarmUp, 4000);
   console.log(`Darkly robot brain on http://127.0.0.1:${PORT}  (files: ${DATA})`);

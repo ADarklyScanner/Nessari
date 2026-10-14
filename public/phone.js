@@ -186,27 +186,31 @@
       try { const p = await api("/api/weather/place", { method: "POST", body: JSON.stringify({ name }) }); try { localStorage.removeItem(WKEY); } catch {} sync(); return `Got it: ${p.name}. That's where I'll check the weather.`; }
       catch (e) { return /couldn't find/.test(e.message) ? e.message : `I couldn't look up ${name} without internet. Tell me again when we're online.`; }
     }
-    let day = 0, place = "", kind = "", rightNow = false;
+    let day = 0, place = "", kind = "", rightNow = false, feel = "";
     const tail = "(?:\\s+(?:like|outside|out there|out|right now|now|going to be|gonna be|looking like|looking|look like))*";
     if ((m = low.match(new RegExp(`^(?:what(?:'s| is)|how(?:'s| is)|tell me|give me|check)?\\s*(?:the |today'?s |tomorrow'?s )?(?:weather|forecast|weather forecast|temperature(?: outside)?)${tail}(?:\\s+(?:for |on )?(today|tonight|tomorrow))?${tail}(?:\\s+(?:in|for|at)\\s+(.+?))?(?:\\s+(today|tonight|tomorrow))?$`)))) {
       kind = "weather"; day = /tomorrow/.test(m[0].replace(m[2] || "", "")) ? 1 : 0; place = m[2] || "";
-    } else if ((m = low.match(/^how (hot|cold|warm|cool|nice) is it(?: outside| out| out there| today| right now)*(?:\s+in\s+(.+))?$/))) { kind = "weather"; place = m[2] || ""; }
+    } else if ((m = low.match(/^how (hot|cold|warm|cool|nice) is it(?: outside| out| out there| today| right now)*(?:\s+in\s+(.+))?$/))) { kind = "weather"; place = m[2] || ""; feel = m[1]; }
     else if ((m = low.match(/^(?:is it (?:going to|gonna)|will it|is it supposed to|(?:do you think )?it(?:'s| is) going to) (rain|snow|storm)(?:ing)?( today| tonight| tomorrow)?(?:\s+in\s+(.+))?$/)) || (m = low.match(/^is it (rain|snow|storm)ing(?: outside| out| right now| now)*()(?:\s+in\s+(.+))?$/)) && (rightNow = true)) { kind = m[1]; day = /tomorrow/.test(m[2] || "") ? 1 : 0; place = m[3] || ""; }
     else if ((m = low.match(/^(?:do|will|should) i (?:need|take|bring|wear)(?: to (?:take|bring|wear))? (?:an? |my )?(umbrella|rain ?coat|jacket|coat|sweater|hoodie|shorts|sunscreen)( today| tonight| tomorrow)?$/))) { kind = m[1]; day = /tomorrow/.test(m[2] || "") ? 1 : 0; }
     else return null;
     place = place.replace(/\s+(?:today|tonight|tomorrow|right now)$/, "").trim();
     let r; try { r = await P.weather(place); } catch (e) { return e.message; }
     const w = r.w, d = w.days?.[day];
-    if (kind === "weather") return aged(r, day ? P.weatherDay(w, 1) : P.weatherNow(w));
-    if (rightNow) return aged(r, `${new RegExp(kind === "storm" ? "thunder" : kind === "rain" ? "rain|drizzle" : "snow").test(w.now.sky) ? "Yes." : "No."} ${P.weatherNow(w)}`);
+    // her body answers the weather he asked about: an umbrella for rain, a shiver for cold (extras.js: Extras.body)
+    const bodyFor = what => { try { window.Extras?.body?.(what); } catch {} };
+    const coldAt = w.unit === "°F" ? 45 : 7;
+    if (kind === "weather") { if (feel === "cold" && !day && w.now.feels <= coldAt + 8) bodyFor("shiver"); return aged(r, day ? P.weatherDay(w, 1) : P.weatherNow(w)); }
+    if (rightNow) { const yes = new RegExp(kind === "storm" ? "thunder" : kind === "rain" ? "rain|drizzle" : "snow").test(w.now.sky); if (yes) bodyFor(kind === "snow" ? "shiver" : "umbrella"); return aged(r, `${yes ? "Yes." : "No."} ${P.weatherNow(w)}`); }
     if (!d) return "I don't have that day's forecast.";
     const dayWord = day ? "tomorrow" : "today";
     if (/rain|snow|storm|umbrella|rain ?coat/.test(kind)) {
-      const yes = rainy(d);
+      const yes = rainy(d); if (yes) bodyFor(kind === "snow" ? "shiver" : "umbrella");
       return aged(r, `${yes ? (/umbrella|coat/.test(kind) ? "Yes, take it." : "Probably.") : (/umbrella|coat/.test(kind) ? "No need." : "It doesn't look like it.")} ${cap(dayWord)}${where(w)}: ${d.sky}${rainWords(d)}.`);
     }
     const cold = w.unit === "°F" ? 60 : 16, hot = w.unit === "°F" ? 78 : 26, lowT = day ? d.lo : Math.min(w.now.feels, d.lo + 8), hiT = d.hi;
     if (/shorts|sunscreen/.test(kind)) return aged(r, `${hiT >= hot && !rainy(d) ? "Yes." : hiT >= hot ? "Warm enough, but wet." : "A bit cool for that."} High of ${hiT} ${dayWord}, ${d.sky}.`);
+    if (lowT < cold && /coat|jacket|sweater|hoodie/.test(kind)) bodyFor("shiver");
     return aged(r, `${lowT < cold ? "Yes, take one." : "You'll be fine without."} ${cap(dayWord)}: high ${hiT}, low ${d.lo}, ${d.sky}.`);
   });
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);

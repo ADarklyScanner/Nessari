@@ -56,6 +56,12 @@ add `"geminiModel": "name"` to `data/config.json`.
 **Cost:** she uses prompt caching. Her personality, tools and older chat are stored by Claude for a few
 minutes, and re-reading them costs about a tenth of the normal price. The Status tab shows how much is being reused.
 
+## Updating her
+Run `robot-update` in Termux. It fetches the newest code from GitHub (`ADarklyScanner/Nessari`), runs the installer again,
+stops her (`robot-stop`, which also stops her natural voice) and starts her again, keeping her memory, body,
+personality and chats. Her page reloads itself a few seconds after the server restarts, so new things show up without
+closing her app (it waits while she's talking or on a ghost watch). After an update she reads `CHANGELOG.md` and tells you what's new.
+
 ## Working with no internet
 
 Everything she needs runs on the phone:
@@ -91,7 +97,7 @@ Everything she needs runs on the phone:
 - **A trained voice (optional):** `training/` has everything to train a small adapter that makes her four manners
   the model's own habit: open `training/nessari_voice.ipynb` in Google Colab, run it, put the file it downloads in
   Download and run `robot-voice`. See `training/README.md`. It only fits the model it was trained for.
-- **Hearing:** whisper.cpp, installed by `robot-hearing-setup` (run once, with internet). In Settings › Hearing, "Auto"
+- **Hearing:** whisper.cpp, installed by `robot-hearing-setup` (run once, with internet). In Settings › Voice and hearing, "Auto"
   uses Google's recognizer when online and the phone's own when offline.
 - **Voice:** Chrome's voice when it works offline, otherwise the phone's own text-to-speech (through Termux:API).
 - **Eyes and sound recognition:** MediaPipe, installed by `robot-vision-download`.
@@ -149,20 +155,34 @@ and editions are in `library/README.md`.
   `robot-doctor` shows how many books and notes she has.
 
 ## Her hobbies, and Azazel
-Six she picked herself (`public/hobbies.js`; what she makes is kept in `data/hobbies/` and shown under **Her stuff**, the button beside Chat): sigils she designs, draws on her screen and charges ("draw a sigil for …"); planetary hours for where you live, with a ring when one starts ("what's the planetary hour", "ring me at the hour of Venus"); composing her own pieces ("compose something", "play your latest piece"); Azazel, her pet rock, always on the floor beside her, and his diary in his voice ("read me Azazel's diary", "dust Azazel"); ghost hunts ("let's go ghost hunting"); and a nightly tarot card read like a weather report ("pull a card"). Each has its own animation.
+Six she picked herself (`public/hobbies.js`; what she makes is kept in `data/hobbies/` and shown under **Her stuff**, the button beside Chat): sigils she designs, draws on her screen and charges ("draw a sigil for …"); planetary hours for where you live, with a ring when one starts ("what's the planetary hour", "ring me at the hour of Venus"); composing her own pieces ("compose something", "play your latest piece"); Azazel, her pet rock, and his diary in his voice ("read me Azazel's diary", "dust Azazel"); ghost hunts ("let's go ghost hunting"); and a nightly tarot card read like a weather report ("pull a card"). Each has its own animation, on her face screen or on her figure, whichever is up. Settings › Her stuff has switches for Azazel on her face screen, the nightly card, and the hour it comes.
+
+**Azazel acts.** He is the rock beside her stick figure, and a hologram below her chin on her face screen. Ask, or tap a button under Azazel on Her stuff: dust him, glare at him, sing to him, pay him his pebbles, read him the cards, hold him up to the camera ("show me Azazel up close"), pet him ("pet Azazel"), present him ("hold Azazel up"), redraw his chalk, point the ghost meter at him, talk to him. Walking him on his leash, the tour and balancing him on her head need her whole figure; her face turns those down kindly. Her online brain has the same acts in `azazel_act`.
+
+**Her side business** (play money; Azazel keeps the books and takes ten percent in pebbles): custom sigils ($5) and Goetia-style seals ($15) designed from one sentence, charged in the right planetary hour, then saved to your gallery; an overnight ghost watch ($20) she logs quietly and reports in the morning with Azazel's comment; morning tarot by subscription (a card each morning, free, or $3 a month with Azazel's commentary). "Order a sigil for …", "ghost watch tonight", "ghost report", "subscribe me to your tarot", "what do I owe you", "I paid". Her stuff has it all under Her shop. Its timers (the monthly bill, the watch ending at seven, a sigil's hour) keep running when another personality is on; only the talking waits for her.
+
+**The others have their own.** Hobbies, the shop and ghost hunts are Nessari's; a ghost hunt ends by itself when someone else comes on. Each other personality has a pet and a diary for it, shown on its own page ("Gus's stuff", "Sparky's stuff", "Robot's stuff") and kept in `data/hobbies/`:
+
+| Who | Pet and diary | Hobbies | Say |
+|---|---|---|---|
+| Gus | Herbert, a cranky potted cactus in a dented tin can, on the floor beside him. His diary is Gus grumbling about him | crosswords, whittling, tuning an old radio; polishing his glasses, combing his moustache | "water Herbert", "talk to Herbert", "poke Herbert", "turn Herbert to the window", "read Herbert's diary" |
+| Sparky | his toy stash: a bone and a squeaky toy. The stash log is in excited puppy | digging and burying treasure, zoomies, howl-singing, the ball | "dig", "bury the bone", "squeak the toy", "read the stash log" |
+| Robot | Unit 2, a tiny hovering drone. Its maintenance log is flat and exact | chess alone, binary poetry, sorting screws; polishing his chrome, recalibrating his antenna | "chase Unit 2", "dock Unit 2", "repair Unit 2", "scan with Unit 2", "read Unit 2's log" |
+
+Each writes one diary entry an evening, from what really happened that day (what was done beside the pet, the weather, visits, and anything notable she filed: `Hobbies.note(text)`). Online brains get `pet_act` and `pet_diary`, and are told about their pet and hobbies.
 
 ## Darkly Agent
-Settings › Phone › Darkly Agent links her to your Darkly Agent (its address and passcode stay in `~/.robot-darkly` on the phone). Then:
+Settings › Phone and app › Darkly Agent links her to your Darkly Agent (its address and passcode stay in `~/.robot-darkly` on the phone). Then:
 - **In Darkly's chat** you can ask for things on the robot: "what's on the robot's shopping list", "have the robot remind me at six to call Mom", "tell her to say dinner's ready". The agent can only ask for the named actions listed in `darkly.js`. It can't open apps or tap the screen.
 - **She asks first** before anything that changes something (out loud, and Yes / No on screen), unless you've ticked "always allow" for that action. She always asks before sending notifications or location, and whenever the agent asked right after reading something off the web.
 - **Say "ask Darkly …"** to her and she puts it to the agent and reads back the answer.
 - **Or just say what you want from it.** With Claude or Gemini answering, she passes your request to Darkly herself (the `ask_darkly` tool), written out with what it needs to know from the conversation, and tells you the answer: "have it fix that", "see what Darkly thinks about the leads". What she sent and what came back are both in the chat. She only does it on a turn you started, never from her own chatter, never in a turn where she has just read a web page, a notification or the phone's screen, and never a yes or no to something Darkly asked: when its answer ends in a question, what you say next goes to it directly. Offline, the words "ask Darkly" still work as before (Darkly itself needs the internet).
 - **On a schedule.** Say it once: "every two hours ask Darkly what's going on", "every weekday at 9 ask Darkly for today's plan", "check on Darkly every hour". She reads it back and waits for a yes; from then on she asks Darkly those exact words at those times and says what it answers. "What did Darkly say" repeats the last report, "what's scheduled for Darkly" lists them, "stop asking Darkly" ends them. Never more often than every 15 minutes; an every-so-often check is skipped during quiet hours; reports are kept in `data/darkly-reports.json` and aren't put in what her brains re-read. Her brains still can't message Darkly on their own: only your words do, said then or scheduled by you.
-- **Her books.** She keeps a copy of the agent's numbers in `data/books/` on the phone (`books.js`): the account and positions, the auto-trader, Referral Market's checker, the leads, the driving week, the lead tabs, the measured performance, the comparison with SPY, the last backtests, AI use with an estimated cost, and the full run and trade history. She brings it up to date every 20 minutes to 6 hours depending on the page, only ever with plain reads. "What's going on", "what am I holding", "is the trader running", "what's waiting on me", "how are the leads", "how did the week go", "how is the trader performing", "am I beating the market", "what did the last backtest say", "what's the AI spend", "when should I drive" are answered from the copy with no brain and no key, live when the agent can be reached and from the last copy (with its age) when it can't. "Check on Darkly every hour" is answered from the books too: what changed since the last check-in. "Update your books" does it now; the switch is in Settings, Phone, Darkly Agent.
+- **Her books.** She keeps a copy of the agent's numbers in `data/books/` on the phone (`books.js`): the account and positions, the auto-trader, Referral Market's checker, the leads, the driving week, the lead tabs, the measured performance, the comparison with SPY, the last backtests, AI use with an estimated cost, and the full run and trade history. She brings it up to date every 20 minutes to 6 hours depending on the page, only ever with plain reads. "What's going on", "what am I holding", "is the trader running", "what's waiting on me", "how are the leads", "how did the week go", "how is the trader performing", "am I beating the market", "what did the last backtest say", "what's the AI spend", "when should I drive" are answered from the copy with no brain and no key, live when the agent can be reached and from the last copy (with its age) when it can't. "Check on Darkly every hour" is answered from the books too: what changed since the last check-in. "Update your books" does it now; the switch is in Settings, Phone and app, Darkly Agent.
 - Her app has to be open for any of it. `robot-doctor` shows whether she's linked.
 
 ## Her natural voice (Piper)
-`robot-piper` installs a natural-sounding offline voice (Piper voices, run by `piper_tts.py` with Termux's onnxruntime and espeak) and five women's voices into `~/models/piper`. Nessari speaks with it from then on; the other personalities keep the phone's voices. Settings > Voice and hearing chooses the voice, or puts everyone on it or back on the phone's voices.
+`robot-piper` installs a natural-sounding offline voice (Piper voices, run by `piper_tts.py` with Termux's onnxruntime and espeak) and five women's voices into `~/models/piper`. Nessari speaks with it from then on; the other personalities keep the phone's voices. Settings > Voice and hearing chooses the voice, or puts everyone on it or back on the phone's voices. Her server starts it the first time she speaks with it and stops it when the server stops; `robot-stop` stops one left behind by a crash. `robot-doctor` checks it speaks.
 
 ## Things she just does
 These need no brain and no internet, and she answers at once:
@@ -178,7 +198,7 @@ These need no brain and no internet, and she answers at once:
 
 Two more are done the same way but need internet, and no account or key:
 
-- **Weather:** tell her once "my town is Reno" (or Settings › Phone › Weather). Then "what's the weather", "weather tomorrow", "will it rain", "do I need a jacket", "weather in Denver". It comes from Open-Meteo. With no internet she tells you what it was when she last checked. The daily rundown includes it.
+- **Weather:** tell her once "my town is Reno" (or Settings › Phone and app › Weather). Then "what's the weather", "weather tomorrow", "will it rain", "do I need a jacket", "weather in Denver". It comes from Open-Meteo. With no internet she tells you what it was when she last checked. The daily rundown includes it.
 - **Look-ups:** "look up the Hoover Dam" reads the start of the Wikipedia article; "tell me more" carries on. Her brain can use both of these too.
 
 - **Where things are:** "the 10 mm socket is in the top drawer", later "where's the 10 mm socket".
@@ -186,13 +206,16 @@ Two more are done the same way but need internet, and no account or key:
 - **Step by step:** "walk me through the oil change list", then "next", "repeat", "back".
 - **Voice memos:** "take a memo", then talk; "read my last memo".
 - **The day's rundown:** "what's on today", or by herself at a set time (Settings > Behaviour).
-- **Music:** "play some music", "play <name>", "pause", "next", "louder" (files in the phone's Music folder).
+- **Music:** "play some music", "play <name>", "pause", "next", "louder" (files in the phone's Music folder). If nothing there matches the name, she says so; she doesn't swap in one of her synth songs unless you ask.
+- **Her library and study:** "study the Goetia" (or "study the Goetia for three passages"), "read me the next page", "what are you reading", "quiz yourself" (she reads out the notebook's questions that are due, with their answers), "what books do you have", "stop studying". She holds a book while she reads.
+- **Her performing, in plain words:** "sing" or "sing me a song about my cat" (her own words, not songs she doesn't know), "sing happy birthday" (her synth plays the tune), "play the alarm sound", "do the disco effect", "say SOS in morse" (add "with the flashlight"), "use your deep voice" / "go back to your normal voice", "echo me like a robot".
+- **Her body answers:** a nod when something is saved ("noted", a list, a memory), a hand to her chin while she looks something up, a book while she reads her library, an umbrella when you ask about rain and it's coming, a shiver when you ask about the cold.
 
 Everything else goes to her brain. The code is `public/quick.js` and `public/jobs.js`.
 
 ## Things she can do
 
-Just ask her, or use Settings > **Tricks** to trigger anything yourself for videos.
+Just ask her, or use Settings > **Tricks and fun** to trigger anything yourself for videos.
 
 - **Music:** a built-in synthesizer with instruments (chip, saw, flute, bell, organ, bass) and drums. She knows public-domain
   songs (Twinkle, Ode to Joy, Happy Birthday, The Entertainer, Für Elise, Jingle Bells, Saints...) and some of her own,
@@ -203,6 +226,7 @@ Just ask her, or use Settings > **Tricks** to trigger anything yourself for vide
 - **Face effects:** disco, rainbow, dance, dizzy, heart eyes, sunglasses ("deal with it"), laser eyes, glitch storm, sparkle.
 - **Morse code:** beeps, vibration and screen flashes, and the real flashlight if you ask.
 - **Timers**, **voice styles** (chipmunk, villain, whisper, dramatic...), screen **brightness**, speaker **volume**, **notifications**.
+- **Her desk, for her online brains:** `manage_timers` (list, cancel, snooze, alarm at a clock time, remind), `lists` (add, read, remove, clear: the same lists the plain words keep; `save_note` on a "… list" note keeps that format too), `music` (play, pause, next, shuffle his own files), `watch_room`, and `switch_personality`. They only change his things when he asks.
 - **Body buzzer:** put a piezo buzzer on D1, tell her "D1 is a buzzer", and she can play songs through her body too.
 
 Android only allows sound and vibration after the first tap on the page, so tap her face once after she starts.
@@ -219,8 +243,8 @@ Android only allows sound and vibration after the first tap on the page, so tap 
 - **Notes and memory:** "make a note…", "what's on my shopping list?", "forget that my cat is named Pixel".
 - **Diary and achievements:** she keeps a daily diary in `data/diary` and announces milestones.
 - **Changelog:** `CHANGELOG.md`. After an update she reads it and tells you what's new.
-- **Remote control:** Settings > Remote control. Open the address it shows on another phone on the same Wi-Fi and enter the PIN.
-  **Watch live** shows her camera with sound; tap any camera button (front, back, wide...) to switch while watching.
+- **Remote control:** Settings > Phone and app > Remote control. Open the address it shows on another phone on the same Wi-Fi and enter the PIN.
+  **Watch live** shows her camera with sound; tap any camera button (front, back, wide...) to switch while watching. The page also has her moods, face moves and effects, sounds and songs, her hands, body moves and vibration patterns, and voices.
 - **Mute:** the speaker button under Panel.
 
 ## She can use the phone
@@ -242,6 +266,8 @@ internet. "Stop", said while she's using the phone, stops her at once.
 
 - **Face** (`public/face.js`): canvas-drawn. Eyes, brows, a two-lipped mouth with teeth and tongue (shape varies while she
   talks), jawline with nodes, chin node, forehead sensor, nose, ear housings around the side meters, pointed ears on top.
+- **Her fans, straw and Azazel** (face screen only): two small cooling fans low on the sides of her face, which idle, spin up when she's warm, thinking, talking or charging, and blow little streams of air at speed. A charging straw of her own design that clips onto the cable: a flow valve lets power through only under fifty percent, a spill guard covers the clip (Azazel would dust it), a slurp when she's full. Her hands handle it: pull it out, fidget, kink it, hold it out to you ("take a sip", "bend your straw", "share your straw"), or offer it to Azazel. Azazel is a hologram on a pad below her chin, between her hands, in her colours (poke him and he flares; Settings › Her stuff can switch him off). Her brain is told about all of it, so she can talk about her own body.
+- **Her makeup:** lipstick in a hand mirror, mascara, blush, powder, eyeliner, checking the mirror, brushing her hair, perfume, nails, a ponytail, earrings. "Do your makeup", "put on lipstick".
 - **Hands** (`public/hands.js`): two floating hands, 29 gestures plus counting 0-10. `Hands.gesture("wave")`,
   `Hands.count(7)`, the `hands` tool, trick steps `{ hands: "wave" }` or `{ hands: 3 }`. She also gestures on her own
   from what she sees and says.
@@ -330,6 +356,8 @@ There are two looks: light mode (a stick figure) and the avatar. Each personalit
 
 The three bodies are drawn flat (2D) on the same skeleton as the stick figures, so they stand, walk, gesture and keep themselves busy the same way; the robots' faces are on their screens and change with their mood. Say **"avatar mode"** ("face mode" and "colour mode" mean the same) or **"light mode"**, or tick Settings › **Light mode**. Switching personality changes the look at once. When the phone is hot, whoever is on drops to the stick figure and gets their avatar back once it has cooled.
 
+**Which look shows what.** Nessari's own look is her face screen (fans, straw, Azazel as a hologram, her floating hands); in light mode, or when the phone is hot, she is her stick figure (Azazel on the floor beside her, her pastimes and makeup, the same hobbies). Gus, Sparky and Robot are always a figure (stick or avatar), with their pets beside them. Hobbies and pet acts play on whichever look is up. Charging, heat and sleep show on every look.
+
 ## Things she does because of what's going on
 Her figure behaves for the weather she last looked up (she keeps it fresh herself): an umbrella in the rain, a shiver in the cold, catching snowflakes, fanning herself when it's hot, sunglasses on a clear day, leaning into the wind, pointing at the stars on a clear night, jumping at thunder. Around noon and dinner she eats a sandwich; Friday and Saturday night she dances more. She wears a witch's hat the last week of October (and sets down a pumpkin), a Santa hat from mid-December, a party hat at New Year, with fireworks at night. A sound she's sure of gets a move (hands over her ears for a bang, a sway for music, a bow for applause); someone coming into view gets a wave; Darkly's day gets a cheer or a facepalm; a ringing alarm has her jumping and waving. None of it is spoken.
 
@@ -350,7 +378,7 @@ She has hands and feet, and when left standing she keeps herself busy with about
   running. A touch or "screen on" brings the face back. `public/dark.js`.
 - **Power button:** Chrome stops the camera when the screen is really off. She keeps listening with offline hearing
   (whisper) and answers to her name, or within 45 seconds of her last answer. The microphone has to be open before the
-  screen goes off (tap-to-talk mode, or Settings › Hearing › phone's own).
+  screen goes off (tap-to-talk mode, or Settings › Voice and hearing › phone's own).
 - **Lock screen:** a media card (Media Session API) with a snapshot of her face, her state, her last line and buttons:
   pause/play = mute/unmute, next = say something, previous = repeat. A silent audio loop keeps it alive.
 
@@ -396,7 +424,7 @@ her vibration motor and uses her gyro to stop at the right angle. How well it wo
 
 She keeps a list of what she's said lately and gets shown it (plus words she's overusing) before she speaks up
 on her own. Each spontaneous line gets a random angle, tone and length. A line too close to an old one gets one
-retry, then she stays quiet. Her own chatter uses the offline brain when it's running (Settings › "Her own chatter").
+retry, then she stays quiet. Her own chatter uses the offline brain when it's running (Settings › Brain › "Her own chatter").
 
 ## Touching her face
 

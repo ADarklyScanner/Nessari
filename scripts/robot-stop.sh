@@ -14,6 +14,7 @@ done
 pkill -f "llama-server .*--port 8080" && B=1
 [ "$B" = 1 ] && echo "Offline brain stopped."
 pkill -f "whisper-server .*--port 8081" && echo "Offline hearing stopped."
+pkill -f "piper_tts.py" && echo "Natural voice stopped."          # (the server stops it too; this is for one left behind by a crash)
 # (what her own app runs for her, her brain and her hearing, it stops itself once her server has been gone a minute)
 [ -n "$(find "$D/.brain-host" "$D/.hearing-host" -mmin -2 2>/dev/null)" ] && echo "Her brain and hearing inside her app stop by themselves within a minute."
 sleep 1

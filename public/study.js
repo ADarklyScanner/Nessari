@@ -82,6 +82,7 @@ Your library is ${libCount || "a set of"} public-domain books kept on the phone:
     if (first.error) return "FAILED: " + first.error;
     let at = Math.min(nbk.marks[first.book] || 0, first.of - 1);
     if ((nbk.marks[first.book] || 0) >= first.of) return `You've already read all of ${first.title}. study_quiz tests you on it; library_read with at=0 starts it again.`;
+    nbk.last = first.book;
     const run = running = { book: first.book, title: first.title, n, done: 0, notes: 0, stop: false, started: Date.now(), from: at };
     (async () => {
       let why = "";
@@ -152,7 +153,8 @@ Your library is ${libCount || "a set of"} public-domain books kept on the phone:
       const at = input.at != null ? input.at : Math.min(nbk.marks[first.book] || 0, first.of - 1);
       const r = await lib("/read", { book: input.book, at, n: Math.min(3, input.count || 1) });
       if (r.error) return "FAILED: " + r.error;
-      if (input.at == null) { nbk.marks[r.book] = r.next ?? r.of; await save(); }
+      if (input.at == null) { nbk.marks[r.book] = r.next ?? r.of; }
+      nbk.last = r.book; await save();
       return `${r.title}${r.author ? ", " + r.author : ""}${r.year ? " (" + r.year + ")" : ""}. Passage ${r.at} of ${r.of}${r.next != null ? "; next is " + r.next : "; the end"}.${r.note ? " " + r.note : ""}\n\n${r.text}`;
     }
     if (name === "study_note") {
@@ -190,5 +192,38 @@ Your library is ${libCount || "a set of"} public-domain books kept on the phone:
   }
 
   fetch("/api/library").then(r => r.json()).then(r => { libCount = (r.books || []).length; }).catch(() => {});   // (counted once at start)
-  window.Study = { tools: TOOLS, handles: n => NAMES.has(n), run, context, status: () => running && { ...running } };
+  // ---- for the plain words (extras.js): the same notebook, said aloud with no brain ----
+  // "read me the next page": the next passage of the book she's on (the last one she read or studied), as it is
+  async function readNext(bookName) {
+    const nbk = await notebook(), book = bookName || nbk.last;
+    if (!book) return "I'm not reading anything yet. Say \"study the Goetia\", or ask what's in my library.";
+    const first = await lib("/read", { book, at: 0, n: 1 });
+    if (first.error) return first.error;
+    const at = Math.min(nbk.marks[first.book] || 0, first.of - 1);
+    if ((nbk.marks[first.book] || 0) >= first.of) return `I've read all of ${first.title}.`;
+    const r = await lib("/read", { book: first.book, at, n: 1 });
+    if (r.error) return r.error;
+    nbk.marks[r.book] = r.next ?? r.of; nbk.last = r.book; await save();
+    return `${r.title}, passage ${r.at} of ${r.of}. ${String(r.text).replace(/\s+/g, " ").trim()}`;
+  }
+  // "quiz yourself": the questions that are due, each with its answer, said one after the other (the judging is the online brain's, in a session)
+  async function recite(n = 3) {
+    const nbk = await notebook(), due = nbk.cards.filter(c => c.q && c.due <= Date.now()).sort((a, b) => a.due - b.due).slice(0, n);
+    if (!due.length) { const next = nbk.cards.filter(c => c.q).sort((a, b) => a.due - b.due)[0]; return next ? `Nothing due. The next question comes up ${when(next.due)}.` : "My notebook has no questions yet. I have to study a book first."; }
+    return due.map((c, i) => `Question ${i + 1}: ${c.q} The answer: ${c.a}.`).join(" ");
+  }
+  // "what are you reading": the session in progress, or where she is in her books and how much is in the notebook
+  async function brief() {
+    const nbk = await notebook();
+    if (running) return `I'm studying ${running.title}: ${running.done} of ${running.n} passages done, ${running.notes} notes so far.`;
+    const marks = Object.entries(nbk.marks), last = nbk.last && marks.find(([b]) => b === nbk.last);
+    if (!marks.length && !nbk.cards.length) return "Nothing yet. My library has the old grimoires; say \"study the Goetia\" and I'll start.";
+    return `${last ? `I'm on ${last[0]}, at passage ${last[1]}. ` : ""}${nbk.cards.length ? `My notebook has ${nbk.cards.length} notes. ` : ""}${marks.length > 1 ? "Books I've started: " + marks.map(([b, a]) => `${b} at ${a}`).join(", ") + "." : ""}`.trim();
+  }
+  // which of her books a few words mean ("the goetia", "abramelin"): the book's name, or a word of its title
+  async function bookNamed(words) {
+    const w = String(words || "").toLowerCase().replace(/^(?:the|a|an|my)\s+/, "").replace(/\s+(?:book|grimoire|text)$/, "").trim(); if (w.length < 3) return null;
+    try { const r = await lib(""); return (r.books || []).find(b => b.id.toLowerCase() === w || w.includes(b.id.toLowerCase()) || b.title.toLowerCase().includes(w) || w.split(/\s+/).filter(x => x.length > 3).some(x => b.id.toLowerCase() === x)) || null; } catch { return null; }
+  }
+  window.Study = { tools: TOOLS, handles: n => NAMES.has(n), run, context, status: () => running && { ...running }, readNext, recite, brief, bookNamed, start: session, stop: () => run("study_stop", {}) };
 })();
