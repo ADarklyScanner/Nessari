@@ -169,6 +169,13 @@
   const rope = { la: 42, lf: 30, ra: 42, rf: 30 }, hoop = { la: 125, ra: 125, lf: 15, rf: 15 }, board = { hop: 0.22, la: 62, ra: 62 }, akimbo = { la: 48, lf: -92, ra: 48, rf: -92 };
   const AZR = { squat: 0.75, lean: 12, ra: 30, rf: -4, head: 14, headX: 0.8 };            // knelt to Azazel, her hand on him
   const leash = (from, to) => { const f = [], n = Math.max(1, Math.round(Math.abs(to - from) / 0.55)), d = Math.sign(to - from); for (let i = 1; i <= n; i++) f.push([0.36, { dx: from + (to - from) * i / n, headX: i % 3 === 0 ? -d : d, lean: d * 4, [i % 2 ? "lfl" : "rfl"]: 0.4, la: i % 2 ? 30 : 4, ra: 38, rf: 14 }]); return f; };
+  // the others' pastimes: the old man bending (not far) to Herbert, holding a can or a paper; the puppy down at his
+  // stash or digging, holding a toy to his chest, nose to the floor; the robot crouched to his screws
+  const GUS_CAN = { la: 35, lf: -25 }, GUS_BEND = { dx: -0.3, squat: 0.45, lean: -24, la: 28, lf: -4, head: 16, headX: -0.8 }, GUS_LOW = { ...GUS_BEND, squat: 0.62, la: 30 }, GUS_READ = { la: 40, lf: -70, head: 12 }, GUS_PAPER = { la: 50, lf: -60, ra: 50, rf: -60, head: 8 };
+  const PUP_STASH = { dx: -1.2, squat: 0.9, lean: -30, la: 55, lf: -10, ra: 0, head: 22, headX: -1 }, PUP_HOLD = { dx: -0.6, la: 40, lf: -70, ra: 40, rf: -70, head: 6, headX: -0.4 }, PUP_DIG = { squat: 0.65, lean: 16, la: 40, ra: 40, head: 16, headX: 1 }, PUP_SNIFF = { squat: 0.5, head: 22, la: 40, ra: 40 };
+  const BOT_SORT = { squat: 0.75, lean: 12, ra: 30, rf: -4, head: 14, headX: 0.8 };
+  const zoom = (from, to) => { const f = [], n = Math.max(1, Math.round(Math.abs(to - from) / 0.6)), d = Math.sign(to - from); for (let i = 1; i <= n; i++) f.push([0.1, { dx: from + (to - from) * i / n, headX: d, lean: d * 14, hop: i % 2 ? 0.25 : 0, [i % 2 ? "lfl" : "rfl"]: 0.5, la: i % 2 ? 80 : 20, ra: i % 2 ? 20 : 80, mouth: 0.7 }]); return f; };   // flat out
+  const trail = (from, to) => { const f = [], n = Math.max(1, Math.round(Math.abs(to - from) / 0.55)), d = Math.sign(to - from); for (let i = 1; i <= n; i++) f.push([0.32, { ...PUP_SNIFF, dx: from + (to - from) * i / n, lean: d * 18, headX: d, head: 22 + (i % 2) * 5, [i % 2 ? "lfl" : "rfl"]: 0.35 }]); return f; };   // nose down, following it
   const ACTS = {
     juggle: { prop: "juggle", ms: 90, frames: [[0.4, jug], ...rep(11, [0.27, { ...jug, rf: 30, lf: 48 }], [0.27, { ...jug, rf: 48, lf: 30 }]), [0.5, { la: 60, ra: 60, hop: 0.2 }], [0.3, {}]] },
     dribble: { prop: "dribble", ms: 90, frames: [[0.3, { ra: 38, rf: 55, head: 10, headX: 0.5 }], ...rep(11, [0.225, { ra: 38, rf: 72, head: 10, headX: 0.5 }], [0.225, { ra: 38, rf: 48, head: 10, headX: 0.5 }]), [0.3, {}]] },
@@ -302,6 +309,100 @@
     robot_dance: { only: "robot", ms: 90, frames: [...rep(3, [0.4, { la: 90, lf: -90, ra: 90, rf: 90, headX: -1, lean: 4 }], [0.4, { la: 90, lf: 90, ra: 90, rf: -90, headX: 1, lean: -4 }]), [0.4, { la: 90, lf: 0, ra: 90, rf: 0 }], [0.3, {}]] },
     scan: { only: "robot", prop: "scan", ms: 100, small: true, frames: [[0.3, { headX: -1 }], [1.3, { headX: 1 }], [1.3, { headX: -1 }], [0.3, {}]] },
     recharge: { only: "robot", prop: "battery", ms: 500, calm: true, frames: [[0.6, { ...sat, la: 20, ra: 20 }], [9, { ...sat, la: 22, ra: 22, head: 8, eyes: 1 }], [0.4, { squat: 0.35 }], [0.3, {}]] },
+    // ---- the old man's: Herbert (his cactus, on the floor to his right, where his free hand reaches), his pastimes ----
+    herbert_water: { only: "oldman", prop: "h_water", ms: 100, calm: true, frames: [[0.6, { ...GUS_CAN, head: 10, headX: -0.8 }], [0.5, { ...GUS_CAN, lf: -40, head: 12, headX: -0.8, lean: -3 }],
+      [3.2, { ...GUS_CAN, lf: -42, head: 14, headX: -0.8, lean: -4 }], [0.5, { ...GUS_CAN, head: 8, headX: -0.8 }], [1.2, { la: 16, head: 10, headX: -0.8, mouth: 0.2, bk: 0.4 }], [0.4, {}]] },   // waters him, then waits to be thanked. He isn't.
+    herbert_talk: { only: "oldman", prop: "h_talk", ms: 110, calm: true, frames: [[0.6, { lean: -6, head: 14, headX: -1, la: 20 }],
+      ...rep(4, [0.35, { lean: -6, head: 14, headX: -1, la: 68, lf: 62, mouth: 0.55, bk: 0.6 }], [0.35, { lean: -6, head: 16, headX: -1, la: 52, lf: 14, mouth: 0.1, bk: 0.6 }]),   // a finger wagged at him
+      [1.0, { lean: -4, head: 10, headX: -1, la: 48, lf: -92, bk: 1, bl: -0.3, br: -0.3 }], [0.4, {}]] },                                                        // they glare at each other
+    herbert_prick: { only: "oldman", prop: "h_prick", ms: 90, calm: true, frames: [[0.7, GUS_BEND], [0.6, { ...GUS_BEND, la: 30, lf: -18, head: 16 }],
+      [0.12, { dx: -0.3, squat: 0.3, lean: -4, la: 110, lf: 110, hop: 0.25, mouth: 0.9, eyes: 1 }],                                                               // ow
+      ...rep(4, [0.13, { dx: -0.3, squat: 0.15, la: 95, lf: 40, mouth: 0.6, head: -4 }], [0.13, { dx: -0.3, squat: 0.15, la: 105, lf: 95, mouth: 0.6, head: -4 }]),   // shakes it out
+      [0.7, { dx: -0.3, la: 120, lf: 120, head: -6 }], [1.2, { dx: -0.3, la: 48, lf: -92, head: 12, headX: -0.8, bk: 1, bl: -0.3, br: -0.3 }], [0.5, {}]] },          // sucks his finger; a look for Herbert
+    herbert_turn: { only: "oldman", prop: "h_turn", ms: 100, calm: true, frames: [[0.7, GUS_LOW], ...rep(4, [0.5, { ...GUS_LOW, la: 34, lf: -4 }], [0.5, { ...GUS_LOW, la: 26, lf: -20 }]),   // a quarter turn at a time, to the light
+      [0.6, { squat: 0.15, head: 6, headX: -0.8, la: 20 }], [0.9, { la: 34, lf: -150, lean: -5, head: -4, headX: -0.8 }], [0.4, {}]] },                          // stands back, a hand to his back
+    crossword: { only: "oldman", prop: "crossword", ms: 110, calm: true, frames: [[0.6, { ...GUS_READ, ra: 40, rf: -60 }], ...rep(3, [0.3, { ...GUS_READ, ra: 44, rf: -48 }], [0.3, { ...GUS_READ, ra: 38, rf: -72 }]),
+      [0.5, { ...GUS_READ, ra: 128, rf: 105, head: 6 }], ...rep(3, [0.2, { ...GUS_READ, ra: 131, rf: 112, head: 6, bk: 0.6 }], [0.2, { ...GUS_READ, ra: 125, rf: 98, head: 6, bk: 0.6 }]),   // stuck: the pencil to his head
+      [0.8, { ...GUS_READ, ra: 128, rf: 105, head: 2, headX: 0.5, eyes: 0.3 }], [0.3, { ...GUS_READ, ra: 40, rf: -60, bl: 0.6, br: 0.6 }],                        // ...got it
+      ...rep(3, [0.3, { ...GUS_READ, ra: 44, rf: -48 }], [0.3, { ...GUS_READ, ra: 38, rf: -72 }]), [0.6, { ...GUS_READ, ra: 40, rf: -60, head: 4, mouth: 0.3 }], [0.4, {}]] },
+    whittle: { only: "oldman", prop: "whittle", ms: 110, calm: true, frames: [[0.7, { ...sat, la: 38, lf: -95, ra: 40, rf: -90, head: 14 }],
+      ...rep(7, [0.35, { ...sat, la: 38, lf: -95, ra: 36, rf: -104, head: 14 }], [0.25, { ...sat, la: 38, lf: -95, ra: 58, rf: -50, head: 14 }]),             // knife strokes, away from him
+      [0.6, { ...sat, la: 72, lf: -40, ra: 40, rf: -90, head: 4, headX: -0.4 }], [0.8, { ...sat, la: 74, lf: -38, ra: 40, rf: -90, head: 2, headX: -0.4, mouth: 0.2 }],   // holds it up to look
+      [0.5, { squat: 0.35, la: 40, ra: 40 }], [0.4, {}]] },
+    radio: { only: "oldman", prop: "radio", ms: 110, calm: true, frames: [[0.6, { ...GUS_READ, ra: 42, rf: -58, head: 10 }],
+      ...rep(4, [0.3, { ...GUS_READ, ra: 46, rf: -50, head: 10, headX: -0.3 }], [0.3, { ...GUS_READ, ra: 40, rf: -64, head: 10, headX: -0.3, bk: 0.5 }]),   // the knob: static
+      [0.5, { ...GUS_READ, ra: 42, rf: -58, head: 4, bl: 0.6, br: 0.6 }],                                                                                    // there
+      ...rep(4, [0.5, { ...GUS_READ, ra: 30, rf: 10, head: 8, lean: 3 }], [0.5, { ...GUS_READ, ra: 30, rf: 10, head: 2, lean: -3 }]), [0.4, {}]] },           // and his old song
+    glasses_polish: { only: "oldman", prop: "specs", ms: 100, calm: true, frames: [[0.5, { ra: 40, rf: 30, head: -4, mouth: 0.7 }], [0.4, { ra: 150, rf: 105, head: -2 }],   // a huff on them
+      ...rep(5, [0.2, { ra: 153, rf: 100, head: -2, eyes: 1 }], [0.2, { ra: 146, rf: 112, head: -2, eyes: 1 }]),
+      [0.4, { ra: 152, rf: 98, head: 2 }], [0.6, { ra: 30, head: 4, headX: 0.4, br: 0.5 }], [0.4, {}]] },                                                    // pushed back up his nose
+    moustache_comb: { only: "oldman", prop: "comb", ms: 100, calm: true, frames: [[0.5, { ra: 150, rf: 130, head: -4 }], ...rep(3, [0.25, { ra: 146, rf: 122, head: -4 }], [0.25, { ra: 154, rf: 138, head: -4 }]),
+      [0.4, { la: 148, lf: 140, ra: 30, head: 4 }], ...rep(3, [0.25, { la: 144, lf: 134, ra: 30, head: 4 }], [0.25, { la: 152, lf: 146, ra: 30, head: 4 }]),
+      [0.5, { la: 150, lf: 128, ra: 150, rf: 128, head: 0 }], [0.7, { head: -6, headX: 0.5, bl: 0.5, br: 0.5 }], [0.4, {}]] },                                // the ends twirled; admired
+    knee_crack: { only: "oldman", prop: "crack", small: true, frames: [[0.5, { squat: 0.35, la: 40, lf: -40, ra: 30, head: 10 }], [0.15, { squat: 0.4, la: 40, lf: -40, head: 12, eyes: 1, mouth: 0.5 }],
+      [0.5, { squat: 0.2, la: 34, lf: -150, lean: -6, head: -10, mouth: 0.4 }], [0.8, { la: 34, lf: -150, lean: -4, head: -6, bk: 0.8 }], [0.4, {}]] },
+    newspaper_shake: { only: "oldman", prop: "paper", ms: 120, calm: true, frames: [[0.6, GUS_PAPER], [2.0, { ...GUS_PAPER, head: 10 }],
+      [0.12, { ...GUS_PAPER, la: 58, lf: -50, ra: 58, rf: -50, hop: 0.1 }], [0.12, { ...GUS_PAPER, la: 46, lf: -66, ra: 46, rf: -66 }], [0.12, { ...GUS_PAPER, la: 58, lf: -50, ra: 58, rf: -50 }],   // the shake
+      [0.2, { ...GUS_PAPER, head: 6, mouth: 0.3, bk: 0.6 }], [2.0, { ...GUS_PAPER, head: 10, bk: 0.3 }], [0.5, { la: 40, lf: -70, ra: 40, rf: -70, head: 6 }], [0.4, {}]] },   // harrumph
+    // ---- the puppy's: his toy stash (on the floor to his right: a bone, a squeaky duck), and his own things ----
+    stash_dig: { only: "puppy", prop: "s_dig", ms: 80, frames: [[0.4, PUP_STASH], ...rep(6, [0.14, { ...PUP_STASH, la: 40, lf: -20, ra: 10, rf: 10 }], [0.14, { ...PUP_STASH, la: 72, lf: 10, ra: -10, rf: -10 }]),
+      [0.3, { dx: -1.1, squat: 0.2, lean: -4, la: 120, ra: 120, hop: 0.5, head: -10, headX: -1, mouth: 0.9 }], [1.2, { dx: -0.6, la: 60, ra: 60, head: -8, headX: -1, mouth: 0.6 }],   // toys!
+      [0.5, { ...PUP_STASH, la: 50, ra: 0 }], [0.8, { ...PUP_STASH, lean: -32, la: 50, ra: 0, head: 26 }], [0.4, {}]] },                                     // nosed back into a pile
+    stash_bury: { only: "puppy", prop: "s_bury", ms: 90, frames: [[0.4, PUP_STASH], ...rep(5, [0.22, { ...PUP_STASH, la: 42, lf: -20, ra: 8, rf: 6 }], [0.22, { ...PUP_STASH, la: 68, lf: 10, ra: -8, rf: -10 }]),
+      ...rep(3, [0.2, { ...PUP_STASH, la: 78, lf: 30 }], [0.2, { ...PUP_STASH, la: 48, lf: 0 }]), [0.4, { dx: -0.6, squat: 0.2, head: -6, headX: -0.6, mouth: 0.6, hop: 0.2 }], [0.4, {}]] },   // patted flat
+    stash_squeak: { only: "puppy", prop: "s_squeak", ms: 90, frames: [[0.4, PUP_STASH], [0.4, { ...PUP_HOLD, head: 10 }],
+      [0.15, { ...PUP_HOLD, la: 32, lf: -86, ra: 32, rf: -86, mouth: 0.3 }], [0.5, { ...PUP_HOLD, head: -18, hop: 0.15 }], [0.15, { ...PUP_HOLD, la: 32, lf: -86, ra: 32, rf: -86, mouth: 0.3 }], [0.5, { ...PUP_HOLD, head: 18, hop: 0.15 }],
+      [0.15, { ...PUP_HOLD, la: 32, lf: -86, ra: 32, rf: -86, mouth: 0.3 }], [0.5, { ...PUP_HOLD, head: -20, hop: 0.2, mouth: 0.7 }], [0.5, PUP_STASH], [0.4, {}]] },   // squeak; a head tilt each time
+    dig: { only: "puppy", prop: "dig", ms: 80, frames: [[0.4, PUP_DIG], ...rep(8, [0.13, { ...PUP_DIG, la: 30, lf: -10, ra: 64, rf: 20 }], [0.13, { ...PUP_DIG, la: 64, lf: 20, ra: 30, rf: -10 }]),
+      [0.6, { ...PUP_DIG, head: 24, la: 40, ra: 40 }], [0.4, { la: 50, ra: 50, hop: 0.3, head: -6, headX: 1, mouth: 0.6 }], [0.4, {}]] },
+    zoomies: { only: "puppy", prop: "zoom", ms: 60, frames: [...zoom(0, 3.2), ...zoom(3.2, -3.2), ...zoom(-3.2, 3.2), ...zoom(3.2, 0), ...rep(3, [0.16, { la: 44, ra: 44, hop: 0.2, mouth: 0.6 }], [0.16, { la: 40, ra: 40, mouth: 0.5 }]), [0.3, {}]] },
+    howl: { only: "puppy", prop: "howl", ms: 110, frames: [[0.5, { ...sat, la: 25, ra: 25, head: -4 }], [0.5, { ...sat, la: 25, ra: 25, head: -22, mouth: 0.5 }], [2.4, { ...sat, la: 25, ra: 25, head: -26, mouth: 1 }],
+      [0.3, { ...sat, la: 25, ra: 25, head: -10, mouth: 0.2 }], [2.0, { ...sat, la: 25, ra: 25, head: -26, mouth: 1 }], [0.5, { ...sat, la: 25, ra: 25, head: 6 }], [0.4, { squat: 0.35 }], [0.3, {}]] },
+    sniff: { only: "puppy", prop: "sniff", ms: 100, frames: [[0.4, { ...PUP_SNIFF, lean: -18, headX: -1 }], ...trail(0, -2.2), [0.7, { ...PUP_SNIFF, dx: -2.2, lean: -18, head: 26, headX: -1 }],
+      ...trail(-2.2, 2.2), [0.7, { ...PUP_SNIFF, dx: 2.2, lean: 18, head: 26, headX: 1 }], ...trail(2.2, 0), [0.4, { head: -4, mouth: 0.4 }], [0.3, {}]] },   // nose along the floor, there and back
+    sneeze_snort: { only: "puppy", prop: "snort", small: true, frames: [[0.5, { head: -12, mouth: 0.3 }], [0.12, { head: 20, hop: 0.3, mouth: 1, lean: 6 }], [0.3, { head: 8 }], [0.12, { head: 20, hop: 0.3, mouth: 1 }], [0.35, { head: 6 }],
+      [0.12, { headX: -1 }], [0.12, { headX: 1 }], [0.12, { headX: -1 }], [0.12, { headX: 1 }], [0.3, { mouth: 0.5 }], [0.3, {}]] },
+    // ---- the robot's: Unit 2 (his little drone, hovering to his left), and his own things ----
+    unit2_chase: { only: "robot", prop: "u2_chase", ms: 60, frames: [[0.4, { headX: 1 }], [1.0, { headX: -1, head: -8 }], [0.9, { headX: 1, head: -12 }],
+      [0.15, { ra: 150, rf: 10, headX: 1, head: -12 }], [0.2, { ra: 70, rf: 20, headX: 1, lean: 6 }],                        // a swat (missed)
+      [0.8, { headX: -1, head: -6 }], [0.15, { la: 150, lf: 10, headX: -1 }], [0.2, { la: 70, lf: 20, headX: -1, lean: -6 }],   // and the other way (missed)
+      [0.9, { headX: 0.5, head: -14 }], [0.6, { ...akimbo, headX: 1, head: 4 }], [0.3, {}]] },
+    unit2_dock: { only: "robot", prop: "u2_dock", ms: 80, frames: [[0.4, { headX: 1 }], [1.2, { headX: 0.5, head: -8 }], [0.3, { head: 0, squat: 0.08 }],
+      [1.5, { head: 2, la: 14, ra: 14 }], [1.5, { head: -2, la: 14, ra: 14 }], [0.4, { headX: 0.5, head: -6 }], [1.0, { headX: 1 }], [0.3, {}]] },   // it lands on his head; he keeps very still
+    unit2_repair: { only: "robot", prop: "u2_repair", ms: 80, frames: [[0.5, { la: 40, lf: -70, ra: 30, headX: 0.6 }], [0.4, { la: 40, lf: -70, ra: 40, rf: -60, head: 12 }],
+      ...rep(6, [0.22, { la: 40, lf: -70, ra: 44, rf: -48, head: 12 }], [0.22, { la: 40, lf: -70, ra: 38, rf: -66, head: 12 }]),       // the screwdriver
+      [0.5, { la: 40, lf: -70, ra: 40, rf: -60, head: 6, headX: 0.4 }], [0.4, { la: 70, lf: 20, ra: 30, head: -4 }], [0.8, { headX: 1, head: -2 }], [0.3, {}]] },   // it blinks on; off it goes
+    unit2_scan: { only: "robot", prop: "u2_scan", ms: 80, frames: [[0.4, { headX: 1 }], [2.0, { headX: 1, head: -4 }], [2.0, { headX: 1, head: 2 }],
+      [0.4, { headX: 1, ra: 80, rf: 95, hop: 0.1 }], [0.8, { headX: 1, ra: 80, rf: 95 }], [0.3, {}]] },                                               // each scans the other: compatible
+    chess: { only: "robot", prop: "chess", ms: 100, calm: true, frames: [[0.6, { head: 14 }], [1.2, { head: 16, ra: 30, rf: 150, bk: 0.4 }],
+      [0.5, { head: 14, ra: 26, rf: -50 }], [0.6, { head: 14, ra: 30, rf: -58 }], [0.4, { head: 12 }],                                                 // his move
+      [0.4, { head: 6, headX: -1 }], [1.4, { head: 16, la: 30, lf: 150, headX: -0.6, bk: 0.6 }],
+      [0.5, { head: 14, la: 26, lf: -50, headX: -0.6 }], [0.6, { head: 14, la: 30, lf: -58, headX: -0.6 }], [0.4, { head: 12 }],                       // and his opponent's (also him)
+      [0.8, { head: 10, headX: 1, bl: 0.6, br: 0.6, mouth: 0.3 }], [0.3, {}]] },
+    binary_poem: { only: "robot", prop: "poem", ms: 100, calm: true, frames: [[0.5, { head: 14 }], [3.0, { head: 16 }], [0.5, { la: 50, lf: 40, head: 10 }], [0.5, { la: 100, lf: 40, head: -2 }],
+      ...rep(3, [0.35, { la: 102, lf: 38, head: -4, mouth: 0.45 }], [0.35, { la: 100, lf: 40, head: -4, mouth: 0.1 }]),                               // reads it out
+      [0.6, { la: 100, lf: 40, ra: 50, rf: -110, head: -8 }], [0.4, {}]] },                                                                             // moved by it
+    screw_sort: { only: "robot", prop: "screws", ms: 90, calm: true, frames: [[0.5, BOT_SORT], ...rep(6, [0.35, { ...BOT_SORT, ra: 24, rf: -12 }], [0.35, { ...BOT_SORT, ra: 36, rf: 6 }]),
+      [0.6, { squat: 0.4, head: 10, headX: 0.8 }], [0.3, {}]] },
+    chrome_polish: { only: "robot", prop: "chrome", ms: 90, calm: true, frames: [[0.4, { ra: 40, rf: -100, head: 12 }], ...rep(5, [0.2, { ra: 44, rf: -108, head: 12 }], [0.2, { ra: 36, rf: -92, head: 12 }]),
+      [0.4, { la: 34, lf: -118, ra: 44, rf: -112, head: 10, headX: -0.4 }], ...rep(4, [0.2, { la: 34, lf: -118, ra: 50, rf: -104, head: 10, headX: -0.4 }], [0.2, { la: 34, lf: -118, ra: 38, rf: -122, head: 10, headX: -0.4 }]),
+      [0.4, { ra: 150, rf: 70, head: 6 }], ...rep(3, [0.2, { ra: 152, rf: 76, head: 6 }], [0.2, { ra: 148, rf: 64, head: 6 }]), [0.8, { head: -4, mouth: 0.2 }], [0.3, {}]] },   // chest, arm, head: gleaming
+    antenna_tune: { only: "robot", prop: "antenna", ms: 90, frames: [[0.4, { ra: 160, rf: 40, head: 4 }], ...rep(4, [0.3, { ra: 162, rf: 46, head: 4 }], [0.3, { ra: 158, rf: 34, head: 4 }]),
+      [0.4, { ra: 160, rf: 40, head: -4, bk: 0.5 }], ...rep(3, [0.3, { ra: 163, rf: 46, head: -4 }], [0.3, { ra: 157, rf: 32, head: -4 }]), [0.5, { ra: 80, rf: 95, hop: 0.1, head: -4 }], [0.8, { ra: 80, rf: 95, head: -6 }], [0.3, {}]] },
+    defrag: { only: "robot", prop: "defrag", ms: 70, frames: [[0.3, { head: 4 }], ...[...Array(16)].flatMap((_, i) => [[0.12, { head: 6 - (i % 3) * 4, la: 22 + (i % 4) * 5, ra: 8, lean: 2, headX: (i % 5 - 2) * 0.2 }], [0.1, { head: -5, la: 8, ra: 24 + (i % 3) * 6, lean: -2 }]]),
+      [0.25, { hop: 0.2, la: 50, ra: 50 }], [0.6, { head: -4, mouth: 0.2 }], [0.3, {}]] },                                                              // twitching while his insides are put in order
+    // ---- charging (Stick.charging plays the figure's own one, over and over; each starts and ends at rest) ----
+    charge_woman: { only: "woman", hidden: true, prop: "c_straw", ms: 110, calm: true, frames: [[0.5, { la: 120, lf: 120, head: -4 }], [1.5, { la: 120, lf: 120, head: -6, eyes: 0.3 }],
+      [0.5, { la: 40, lf: 30, head: 2 }], [0.8, { la: 40, lf: 30, head: 6, mouth: 0.2, headX: -0.4 }], [0.5, { la: 120, lf: 120, head: -4 }], [1.8, { la: 120, lf: 120, head: -6, eyes: 0.3 }],
+      [0.5, { la: 40, lf: 30, lean: 2, head: 4, mouth: 0.15 }], [0.8, { la: 30, head: 2, headX: -0.5, br: 0.4 }], [0.3, {}]] },                        // sips through her straw, clipped to the cable
+    charge_oldman: { only: "oldman", hidden: true, prop: "c_tea", ms: 120, calm: true, frames: [[0.6, { la: 40, lf: -70, head: 6 }], [0.5, { la: 150, lf: 130, head: -6 }], [1.2, { la: 150, lf: 130, head: -8, eyes: 0.3 }],
+      [0.5, { la: 40, lf: -70, head: -4 }], [1.2, { la: 40, lf: -70, head: -10, eyes: 1, mouth: 0.35, lean: -2 }], [0.5, { la: 150, lf: 130, head: -6 }], [1.2, { la: 150, lf: 130, head: -8, eyes: 0.3 }],
+      [0.5, { la: 40, lf: -70, head: 4 }], [1.0, { la: 40, lf: -70, head: 8, mouth: 0.2 }], [0.4, {}]] },                                             // tea, off the mains: a sip, a sigh
+    charge_puppy: { only: "puppy", hidden: true, prop: "c_bone", ms: 110, frames: [[0.5, { ...sat, la: 44, lf: 148, ra: 44, rf: 148, head: 10 }],
+      ...rep(6, [0.4, { ...sat, la: 48, lf: 150, ra: 48, rf: 150, head: 12, mouth: 0.45 }], [0.4, { ...sat, la: 44, lf: 148, ra: 44, rf: 148, head: 10, mouth: 0.05 }]),
+      [0.4, { ...sat, la: 40, lf: 60, ra: 40, rf: 60, head: -4, headX: -0.6 }], [0.8, { ...sat, la: 44, lf: 148, ra: 44, rf: 148, head: 10, mouth: 0.3 }], [0.4, { squat: 0.35 }], [0.3, {}]] },   // a bone, and the cable for a leash
+    charge_robot: { only: "robot", hidden: true, prop: "c_plug", ms: 140, calm: true, frames: [[0.5, { head: 4 }], [0.15, { hop: 0.15, la: 30, ra: 30, mouth: 0.3 }],
+      ...rep(3, [1.0, { lean: 2, head: 6, la: 14, ra: 14, mouth: 0.12 }], [1.0, { lean: -2, head: 4, la: 14, ra: 14 }]), [0.6, { head: -2, mouth: 0.2 }], [0.3, {}]] },   // plugged in at the back: a satisfied hum
     // a jolt to the phone, and being tapped
     stumble: { hidden: true, frames: [[0.12, { la: 110, ra: 95, lean: 9, lfl: 0.5 }], [0.2, { la: 95, ra: 112, lean: -8, rfl: 0.5 }], [0.25, { la: 80, ra: 80, lean: 4 }], [0.3, {}]] },
     giggle: { hidden: true, frames: [...rep(3, [0.12, { hop: 0.2, la: 45, ra: 45, head: 6 }], [0.12, { la: 40, ra: 40, head: -6 }]), [0.3, {}]] }
@@ -370,6 +471,167 @@
       for (let i = 0; i < n; i++) J.dot(x + at[i][0] * u, J.ground - u * 0.08 + at[i][1] * u, u * 0.08);
       if (Math.floor(s / 0.6) % 2 === 0 && s > 0.5 && s < 7.6) J.dot(J.rh.x, J.rh.y + u * 0.1, u * 0.08); },
 
+    // ---- the old man's (Herbert himself is drawn on the floor by drawPets; these are what's in his hands) ----
+    h_water(c, J, s) { const u = J.u, tip = seg(s, 0.6, 1.1) - seg(s, 4.3, 4.8), h = J.lh, a = -tip * 0.85, cs = Math.cos(a), sn = Math.sin(a);
+      const P = (px, py) => ({ x: h.x + (px * cs - py * sn) * u, y: h.y + (px * sn + py * cs) * u });    // (the can's own frame: its handle in his hand, tipping about it)
+      gusCane(c, J); c.save(); tint(c, "#9aa6b2");
+      c.beginPath(); const b = [P(-0.42, 0.2), P(0.42, 0.2), P(0.36, 0.9), P(-0.36, 0.9)]; c.moveTo(b[0].x, b[0].y); for (const q of b) c.lineTo(q.x, q.y); c.closePath(); c.fillStyle = "#000"; c.fill(); c.stroke();
+      J.line(P(-0.3, 0.2), P(-0.2, -0.05), P(0.2, -0.05), P(0.3, 0.2));                                     // the handle
+      const sp = P(-1.05, 0.05); J.line(P(-0.38, 0.62), sp); J.line(P(-0.4, 0.42), P(-0.98, -0.02)); J.ring(sp.x, sp.y, u * 0.09); c.restore();
+      if (tip > 0.5) { const top = J.ground - u * 1.95; for (let i = 0; i < 6; i++) { const ph = (s * 1.8 + i / 6) % 1, y = sp.y + ph * (top - sp.y + u * 0.6); if (y > sp.y) { c.globalAlpha = 0.8; J.line({ x: sp.x - u * 0.1 + i % 2 * u * 0.12, y }, { x: sp.x - u * 0.1 + i % 2 * u * 0.12, y: y + u * 0.18 }); } } c.globalAlpha = 1; } },
+    h_talk(c, J, s) { gusCane(c, J); const u = J.u;
+      if (s > 0.6 && s < 3.4 && Math.floor((s - 0.6) / 0.35) % 2 === 0) { const x = J.head.x - J.hr * 1.3, y = J.head.y + J.hr * 0.35; c.globalAlpha = 0.8;   // grumbling: a scribble of it
+        J.line({ x, y }, { x: x - u * 0.15, y: y - u * 0.18 }, { x: x - u * 0.3, y }, { x: x - u * 0.45, y: y - u * 0.18 }, { x: x - u * 0.6, y }); c.globalAlpha = 1; } },
+    h_prick(c, J, s) { gusCane(c, J); const u = J.u, h = J.lh;
+      if (s > 1.3 && s < 1.9) { c.save(); c.font = `bold ${Math.round(u * 0.9)}px system-ui, sans-serif`; c.fillText("!", h.x - u * 0.5, h.y - u * 0.4); c.restore();
+        for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; J.line({ x: h.x + Math.cos(a) * u * 0.3, y: h.y + Math.sin(a) * u * 0.3 }, { x: h.x + Math.cos(a) * u * 0.5, y: h.y + Math.sin(a) * u * 0.5 }); } }
+      if (s > 1.42 && s < 2.46) { c.globalAlpha = 0.6; for (const sd of [-1, 1]) { c.beginPath(); c.arc(h.x, h.y, u * 0.55, sd < 0 ? Math.PI * 0.8 : -Math.PI * 0.2, sd < 0 ? Math.PI * 1.1 : Math.PI * 0.1); c.stroke(); } c.globalAlpha = 1; } },   // shaking it out
+    h_turn(c, J, s) { gusCane(c, J); const u = J.u, k = Math.min(seg(s, 0, 0.6), 1 - seg(s, 5.6, 6.4)), x = J.cx0 - u * 6.6, y = J.ground - u * 5.8;     // the light, from the window
+      c.save(); tint(c, "#ffe9a8"); c.globalAlpha = 0.35 * k; for (let i = 0; i < 4; i++) J.line({ x: x + i * u * 0.35, y }, { x: J.cx0 + PET_AT.oldman * u - u * 0.9 + i * u * 0.5, y: J.ground - u * 1.6 }); c.restore(); c.globalAlpha = 1; },
+    crossword(c, J, s) { const u = J.u, h = J.lh, x = h.x + u * 0.55, y = h.y - u * 0.45, n = Math.floor(seg(s, 0.6, 2.4) * 6) + Math.floor(seg(s, 5.2, 7.0) * 6);
+      gusCane(c, J, "lean");
+      c.beginPath(); c.rect(x - u * 0.7, y - u * 0.55, u * 1.4, u * 1.1); c.fillStyle = "#000"; c.fill(); c.stroke();          // the folded paper, and its grid
+      const g = u * 0.2, gx = x - g * 2, gy = y - g * 2.2;
+      c.save(); c.lineWidth *= 0.6; for (let i = 0; i <= 4; i++) { J.line({ x: gx + i * g, y: gy }, { x: gx + i * g, y: gy + 4 * g }); J.line({ x: gx, y: gy + i * g }, { x: gx + 4 * g, y: gy + i * g }); } c.restore();
+      for (const [i, j] of [[1, 0], [3, 2], [0, 3]]) c.fillRect(gx + i * g, gy + j * g, g, g);                                // (the black squares)
+      for (let q = 0; q < n; q++) J.dot(gx + ((q * 3) % 4 + 0.5) * g, gy + (Math.floor(q / 4) % 4 + 0.5) * g, u * 0.035);      // his letters
+      const r = J.rh; J.line({ x: r.x - u * 0.05, y: r.y + u * 0.1 }, { x: r.x + u * 0.25, y: r.y - u * 0.5 });                  // the pencil
+      if (s > 2.9 && s < 4.9) { c.save(); c.font = `${Math.round(u * 0.8)}px system-ui, sans-serif`; c.globalAlpha = 0.8; c.fillText("?", J.head.x + J.hr * 1.4, J.head.y - J.hr * 1.0); c.restore(); }
+      else if (s > 4.9 && s < 5.5) { c.save(); c.font = `bold ${Math.round(u * 0.8)}px system-ui, sans-serif`; c.fillText("!", J.head.x + J.hr * 1.4, J.head.y - J.hr * 1.0); c.restore(); } },
+    whittle(c, J, s) { const u = J.u, h = J.lh, r = J.rh, done = Math.min(7, Math.floor(Math.max(0, s - 0.7 + 0.15) / 0.6)), len = u * (1.5 - done * 0.06), up = s > 4.9 && s < 6.6;
+      gusCane(c, J, "floor");
+      const d = up ? { x: 0.35, y: -1 } : { x: 1, y: -0.35 }, n = Math.hypot(d.x, d.y), e = { x: h.x + d.x / n * len, y: h.y + d.y / n * len };   // the stick, getting a point
+      J.line({ x: h.x - d.x / n * u * 0.15, y: h.y - d.y / n * u * 0.15 }, e); J.line({ x: e.x - d.y / n * u * 0.06, y: e.y + d.x / n * u * 0.06 }, { x: e.x + d.x / n * u * 0.2, y: e.y + d.y / n * u * 0.2 });
+      if (!up && s < 6.6) { J.line({ x: r.x - r.dx * u * 0.1, y: r.y - r.dy * u * 0.1 }, { x: r.x + r.dx * u * 0.25, y: r.y + r.dy * u * 0.25 }); c.save(); c.lineWidth *= 0.7; J.line({ x: r.x + r.dx * u * 0.25, y: r.y + r.dy * u * 0.25 }, { x: r.x + r.dx * u * 0.85 - r.dy * u * 0.08, y: r.y + r.dy * u * 0.85 + r.dx * u * 0.08 }); c.restore(); }
+      const px = J.cx + u * 0.9, py = J.ground;                                                               // shavings: curling off, into a little heap
+      for (let i = 0; i < 7; i++) { const t0 = 0.7 + i * 0.6 + 0.5, k = (s - t0) / 0.8; if (k < 0) break; const fx = px + rnd(i + 2) * u * 0.6 - u * 0.3, sx = lerp(h.x + u * 0.6, fx, Math.min(1, k)), sy = k < 1 ? lerp(h.y, py - u * 0.08, k * k) + Math.sin(k * 9) * u * 0.05 : py - u * 0.08 - rnd(i + 7) * u * 0.08;
+        c.beginPath(); c.arc(sx, sy, u * 0.12, 0.3, Math.PI * 1.6); c.stroke(); } },
+    radio(c, J, s) { const u = J.u, x = J.lh.x + u * 0.7, y = J.lh.y - u * 0.5, w = u * 1.7, h = u * 1.05;           // an old valve radio: a grille, a dial, a knob
+      gusCane(c, J, "lean"); c.save(); tint(c, "#c9a46a");
+      c.beginPath(); c.moveTo(x - w / 2, y + h / 2); c.lineTo(x - w / 2, y - h * 0.2); c.quadraticCurveTo(x - w / 2, y - h / 2, x, y - h / 2); c.quadraticCurveTo(x + w / 2, y - h / 2, x + w / 2, y - h * 0.2); c.lineTo(x + w / 2, y + h / 2); c.closePath(); c.fillStyle = "#000"; c.fill(); c.stroke();
+      J.ring(x - w * 0.2, y + h * 0.05, h * 0.28); for (const k of [-0.15, 0, 0.15]) J.line({ x: x - w * 0.2 - h * 0.22, y: y + h * (0.05 + k) }, { x: x - w * 0.2 + h * 0.22, y: y + h * (0.05 + k) });
+      c.strokeRect(x + w * 0.05, y - h * 0.12, w * 0.32, h * 0.22); const nd = x + w * 0.07 + w * 0.28 * seg(s, 0.6, 3.0); J.line({ x: nd, y: y - h * 0.1 }, { x: nd, y: y + h * 0.08 });
+      J.ringFill(x + w * 0.3, y + h * 0.3, u * 0.12); c.restore();
+      const ox = x - w / 2 - u * 0.6, oy = y - h * 0.2;
+      if (s > 0.6 && s < 3.0) { c.globalAlpha = 0.7; for (let i = 0; i < 3; i++) { const yy = oy - i * u * 0.35 - (s * 2 % 1) * u * 0.2, f = Math.floor(s * 9 + i); J.line({ x: ox - u * 0.4, y: yy }, { x: ox - u * 0.2, y: yy - u * 0.15 * (f % 2 ? 1 : -1) }, { x: ox, y: yy }, { x: ox + u * 0.2, y: yy + u * 0.15 * (f % 2 ? 1 : -1) }, { x: ox + u * 0.4, y: yy }); } c.globalAlpha = 1; }   // static
+      else if (s > 3.4 && s < 7.6) { c.font = `${Math.round(u * 0.75)}px system-ui, sans-serif`; for (let i = 0; i < 3; i++) { const ph = ((s - 3.4) / 2.2 + i / 3) % 1; c.globalAlpha = 1 - ph; c.fillText(i % 2 ? "♪" : "♫", ox - u * 0.5 + Math.sin(ph * 6 + i) * u * 0.3, oy - ph * u * 2.2); } c.globalAlpha = 1; } },
+    specs(c, J, s) { const u = J.u, r = J.rh; gusCane(c, J, "lean");
+      if (s < 0.6) { c.globalAlpha = 0.6 * (1 - s / 0.6); for (let i = 0; i < 2; i++) J.ring(J.head.x - J.hr * 0.2 + i * J.hr * 0.4, J.head.y - J.hr * 0.1 - s * u * 0.6, u * (0.15 + s * 0.3)); c.globalAlpha = 1; }   // a huff on them
+      if (s > 0.4 && s < 3.0) { c.beginPath(); c.moveTo(r.x - u * 0.3, r.y - u * 0.15); c.lineTo(r.x + u * 0.2, r.y - u * 0.3); c.lineTo(r.x + u * 0.32, r.y + u * 0.2); c.lineTo(r.x - u * 0.1, r.y + u * 0.42); c.closePath(); c.fillStyle = "#000"; c.fill(); c.stroke(); c.fillStyle = J.ink; }   // the cloth
+      if (s > 3.0 && s < 3.9) for (const sd of [-1, 1]) { const x = J.head.x + sd * J.hr * 0.38 + J.hr * 0.12, y = J.head.y - J.hr * 0.3, k = u * 0.16 * Math.sin((s - 3.0) / 0.9 * Math.PI); J.line({ x: x - k, y }, { x: x + k, y }); J.line({ x, y: y - k }, { x, y: y + k }); } },   // a gleam
+    comb(c, J, s) { gusCane(c, J, "lean"); const u = J.u, h = s < 2.0 ? J.rh : s < 3.9 ? J.lh : null; if (!h) { if (s > 4.4 && s < 5.1) { const k = u * 0.18; J.line({ x: J.head.x - J.hr * 0.7 - k, y: J.head.y + J.hr * 0.4 }, { x: J.head.x - J.hr * 0.7 + k, y: J.head.y + J.hr * 0.4 }); J.line({ x: J.head.x - J.hr * 0.7, y: J.head.y + J.hr * 0.4 - k }, { x: J.head.x - J.hr * 0.7, y: J.head.y + J.hr * 0.4 + k }); } return; }
+      const sd = h === J.rh ? -1 : 1; J.line({ x: h.x, y: h.y - u * 0.05 }, { x: h.x + sd * u * 0.55, y: h.y - u * 0.05 }); for (let i = 0; i < 6; i++) J.line({ x: h.x + sd * u * (0.08 + i * 0.09), y: h.y - u * 0.05 }, { x: h.x + sd * u * (0.08 + i * 0.09), y: h.y + u * 0.1 }); },
+    crack(c, J, s) { if (s < 0.5 || s > 0.95) return; const u = J.u; c.save(); c.font = `bold ${Math.round(u * 0.5)}px system-ui, sans-serif`; tint(c, "#ffe14d");
+      for (const [i, a] of J.ank.entries()) { const kx = (J.hip.x + a.x) / 2 + (i ? 1 : -1) * u * 0.9, ky = (J.hip.y + a.y) / 2; J.line({ x: kx - u * 0.2, y: ky - u * 0.2 }, { x: kx, y: ky - u * 0.05 }, { x: kx - u * 0.1, y: ky + u * 0.05 }, { x: kx + u * 0.15, y: ky + u * 0.25 }); }
+      c.fillText("crk", J.cx + u * 2.0, J.hip.y + u * 0.6); c.restore(); },
+    paper(c, J, s) { if (s < 0.3 || s > 5.3) return; const u = J.u, l = J.lh, r = J.rh, top = Math.min(l.y, r.y) - u * 1.9, bot = Math.max(l.y, r.y) + u * 0.4, x0 = Math.min(l.x, r.x) - u * 0.4, x1 = Math.max(l.x, r.x) + u * 0.4;
+      gusCane(c, J, "lean");
+      c.beginPath(); c.rect(x0, top, x1 - x0, bot - top); c.fillStyle = "#000"; c.fill(); c.stroke(); J.line({ x: (x0 + x1) / 2, y: top }, { x: (x0 + x1) / 2, y: bot });   // a broadsheet, with a fold down the middle
+      c.save(); c.lineWidth *= 2; J.line({ x: x0 + u * 0.25, y: top + u * 0.35 }, { x: (x0 + x1) / 2 - u * 0.25, y: top + u * 0.35 }); c.restore();
+      c.save(); c.lineWidth *= 0.6; c.globalAlpha = 0.7; for (const [a, b] of [[x0 + u * 0.25, (x0 + x1) / 2 - u * 0.2], [(x0 + x1) / 2 + u * 0.2, x1 - u * 0.25]]) for (let i = 0; i < 5; i++) { const y = top + u * (0.7 + i * 0.32); if (y < bot - u * 0.15) J.line({ x: a, y }, { x: b - (i % 3) * u * 0.15, y }); } c.restore();
+      if (s > 2.6 && s < 3.0) { c.globalAlpha = 0.7; for (const [x, sd] of [[x0, -1], [x1, 1]]) for (let i = 0; i < 2; i++) J.line({ x: x + sd * u * (0.15 + i * 0.15), y: top + u * 0.2 }, { x: x + sd * u * (0.3 + i * 0.15), y: top + u * 0.45 }); c.globalAlpha = 1; }   // the rattle
+      if (s > 2.96 && s < 3.5) { c.save(); c.globalAlpha = 1 - seg(s, 2.96, 3.5); c.font = `italic ${Math.round(u * 0.5)}px system-ui, sans-serif`; c.fillText("hmph", (x0 + x1) / 2, top - u * 0.4); c.restore(); } },
+    c_tea(c, J, s) { const u = J.u, h = J.lh, x = h.x, up = h.y < J.head.y + J.hr * 2.2, y = h.y + (up ? u * 0.3 : -u * 0.15), sip = (s > 1.1 && s < 2.3) || (s > 4.5 && s < 5.7);   // a teacup on the end of a cable
+      gusCane(c, J); const b = { x: J.cx0 - u * 3.6, y: J.ground };
+      charger(c, J, b, { x: x - u * 0.05, y: y + u * 0.35 }, sip);
+      c.beginPath(); c.moveTo(x - u * 0.38, y - u * 0.3); c.lineTo(x - u * 0.28, y + u * 0.3); c.lineTo(x + u * 0.28, y + u * 0.3); c.lineTo(x + u * 0.38, y - u * 0.3); c.closePath(); c.fillStyle = "#000"; c.fill(); c.stroke();
+      c.beginPath(); c.arc(x + u * 0.42, y - u * 0.02, u * 0.14, -1.2, 1.2); c.stroke();
+      if (!up) for (const o of [-0.1, 0.12]) { c.globalAlpha = 0.6; c.beginPath(); c.moveTo(x + o * u, y - u * 0.4); c.quadraticCurveTo(x + o * u + Math.sin(s * 3 + o * 20) * u * 0.16, y - u * 0.7, x + o * u, y - u * 0.95); c.stroke(); c.globalAlpha = 1; }
+      if (s > 2.8 && s < 4.0) { const k = seg(s, 2.8, 4.0); c.globalAlpha = 0.6 * (1 - k); J.ring(J.head.x - J.hr * 0.6 - k * u * 0.8, J.head.y + J.hr * 0.5 - k * u * 0.4, u * (0.12 + k * 0.3)); c.globalAlpha = 1; } },   // ahh
+
+    // ---- the puppy's ----
+    s_squeak(c, J, s) { const u = J.u, home = { x: J.cx0 + PET_AT.puppy * u - u * 1.2, y: J.ground - u * 0.3 }, held = { x: (J.lh.x + J.rh.x) / 2, y: (J.lh.y + J.rh.y) / 2 - u * 0.1 };
+      const k = ease3(seg(s, 0.4, 0.8)) * (1 - ease3(seg(s, 2.75, 3.2))); if (s < 0.4 || s > 3.2) return;
+      const squeeze = [0.8, 1.45, 2.1].some(t0 => s > t0 && s < t0 + 0.15);
+      drawDuck(c, lerp(home.x, held.x, k), lerp(home.y, held.y, k) + u * 0.3, u * (squeeze ? 0.7 : 0.8), 0, squeeze);
+      for (const t0 of [0.8, 1.45, 2.1]) if (s > t0 && s < t0 + 0.45) { const a = seg(s, t0, t0 + 0.45); c.save(); c.globalAlpha = 1 - a; c.font = `italic ${Math.round(u * 0.55)}px system-ui, sans-serif`; c.fillText("squeak", held.x + u * (2.0 + a * 0.5), held.y - u * (1.2 + a * 0.7)); c.restore(); } },
+    dig(c, J, s) { const u = J.u, x = J.cx + u * 1.9, g = J.ground, k = seg(s, 0.4, 2.5);
+      c.beginPath(); c.ellipse(x, g - u * 0.02, u * (0.3 + 0.5 * k), u * (0.06 + 0.1 * k), 0, 0, TAU); c.fillStyle = "#000"; c.fill(); c.stroke();          // the hole
+      c.save(); tint(c, "#8a5a30"); c.beginPath(); c.moveTo(x - u * 1.0, g); c.quadraticCurveTo(x - u * 1.6, g - u * (0.15 + 0.5 * k), x - u * 2.2, g); c.closePath(); c.fillStyle = "#000"; c.fill(); c.stroke(); c.restore();   // and the heap
+      dirt(c, J, x, g, -1, s, s > 0.4 && s < 2.5); },
+    zoom(c, J, s) { const u = J.u, st = PROPS.zoom; if (s < (st.s || 0) || st.x == null) st.x = J.cx; const v = J.cx - st.x; st.x = J.cx; st.s = s; if (Math.abs(v) < u * 0.01) return;   // speed lines, behind him
+      c.globalAlpha = 0.6; for (let i = 0; i < 3; i++) { const y = J.hip.y - u * (1.5 + i * 1.2), x = J.cx - Math.sign(v) * u * (1.6 + i * 0.3); J.line({ x, y }, { x: x - Math.sign(v) * u * (1.4 - i * 0.3), y }); } c.globalAlpha = 1; },
+    howl(c, J, s) { const on = (s > 1.0 && s < 3.4) || (s > 3.7 && s < 5.7); if (!on) return; const u = J.u, x = J.head.x + J.hr * 0.7, y = J.head.y - J.hr * 1.1;
+      c.save(); c.globalAlpha = 0.55; for (let i = 1; i <= 3; i++) { c.beginPath(); c.arc(x - J.hr * 0.6, y + J.hr * 0.5, u * (0.4 + i * 0.4 + (s * 0.6 % 0.4)), -1.3, -0.3); c.stroke(); } c.restore();
+      c.font = `${Math.round(u * 0.8)}px system-ui, sans-serif`; for (let i = 0; i < 2; i++) { const ph = (s / 1.6 + i / 2) % 1; c.globalAlpha = 1 - ph; c.fillText(i ? "♪" : "♫", x + ph * u * 1.2, y - ph * u * 2.2); } c.globalAlpha = 1; },
+    sniff(c, J, s) { if (s < 0.4 || s > 9.4) return; const u = J.u, ph = (s * 3.2) % 1, sd = J.head.x < J.cx ? -1 : 1, x = J.head.x + sd * J.hr * 0.6, y = J.head.y + J.hr * 1.0; if (ph > 0.6) return;
+      c.globalAlpha = 0.7 * (1 - ph / 0.6); for (const o of [-1, 1]) { c.beginPath(); c.arc(x + sd * u * (0.2 + ph * 0.5), y + o * u * 0.12, u * (0.08 + ph * 0.18), 0, TAU); c.stroke(); } c.globalAlpha = 1; },
+    snort(c, J, s) { const u = J.u, x = J.head.x, y = J.head.y + J.hr * 0.4;
+      for (const t0 of [0.5, 0.92]) { const k = (s - t0) / 0.35; if (k > 0 && k < 1) for (const a of [-0.6, -0.2, 0.2, 0.6]) J.line({ x: x + Math.sin(a) * u * (0.9 + k), y: y + Math.cos(a) * u * (0.9 + k) }, { x: x + Math.sin(a) * u * (1.3 + k * 1.2), y: y + Math.cos(a) * u * (1.3 + k * 1.2) }); }
+      if (s > 1.39 && s < 1.9) { c.globalAlpha = 0.6; for (const sd of [-1, 1]) J.ring(x + sd * u * (0.9 + (s - 1.39) * 1.5), y + u * 0.2, u * 0.15); c.globalAlpha = 1; } },
+    c_bone(c, J, s) { const u = J.u, m = { x: (J.lh.x + J.rh.x) / 2, y: (J.lh.y + J.rh.y) / 2 - u * 0.3 }, chew = s > 0.5 && s < 5.3 && Math.floor((s - 0.5) / 0.4) % 2 === 0;   // a bone to chew, the cable his leash
+      charger(c, J, { x: J.cx0 - u * 1.7, y: J.ground }, { x: J.neck.x - u * 0.2, y: J.neck.y + u * 0.35 }, true);
+      if (s > 0.2 && s < 6.6) drawBone(c, m.x, m.y, u * 1.2, chew ? -0.18 : -0.08); },
+
+    // ---- the robot's (Unit 2 at home is drawn by drawPets; here he's carried off, or worked on) ----
+    u2_chase(c, J, s) { const u = J.u, p = u2Path(J, s, [[0, 0, 0], [0.4, 0, 0], [1.2, -6.1, 2.8], [2.1, -0.3, 5.2], [2.35, -0.5, 5.2], [2.6, -2.3, 6.6], [3.3, -5.3, 4.8], [3.5, -5.4, 4.6], [3.7, -4.1, 1.2], [4.6, -1.1, 5.6], [5.3, 0, 0]]);
+      drawUnit2(c, p.x, p.y, u * 0.95, { lx: p.vx, t: s * 1000, light: s > 2.3 && s < 3.8 ? "red" : "" }); },
+    u2_dock(c, J, s) { const u = J.u, top = { x: J.head.x + J.hr * 0.5, y: J.head.y - J.hr * 0.92 - u * 0.42 }, home = u2Home(J), lift = { x: top.x, y: top.y - u * 1.4 };
+      const p = s < 0.4 ? home : s < 1.4 ? lerpP(home, lift, ease3(seg(s, 0.4, 1.4))) : s < 1.7 ? lerpP(lift, top, ease3(seg(s, 1.4, 1.7))) : s < 4.9 ? top : s < 5.3 ? lerpP(top, lift, ease3(seg(s, 4.9, 5.3))) : lerpP(lift, home, ease3(seg(s, 5.3, 6.2)));
+      const parked = s > 1.7 && s < 4.9; drawUnit2(c, p.x, p.y, u * 0.95, { t: s * 1000, still: parked, light: parked ? "green" : "", lx: parked ? 0 : -0.5 });
+      if (parked && s < 2.4) { c.globalAlpha = 1 - seg(s, 1.7, 2.4); c.font = `${Math.round(u * 0.45)}px system-ui, sans-serif`; c.fillText("click", top.x + u * 0.9, top.y - u * 0.2); c.globalAlpha = 1; } },
+    u2_repair(c, J, s) { const u = J.u, held = { x: J.lh.x + u * 0.45, y: J.lh.y - u * 0.45 }, home = u2Home(J), r = J.rh;
+      const p = s < 0.5 ? lerpP(home, held, ease3(seg(s, 0, 0.5))) : s < 4.04 ? held : s < 4.44 ? lerpP(held, { x: held.x, y: held.y - u * 1.0 }, ease3(seg(s, 4.04, 4.44))) : lerpP({ x: held.x, y: held.y - u * 1.0 }, home, ease3(seg(s, 4.44, 5.2)));
+      const dead = s > 0.6 && s < 3.54; drawUnit2(c, p.x, p.y, u * 0.95, { t: s * 1000, still: dead, light: dead ? "off" : s < 4.0 ? "green" : "", lx: 0.5 });
+      if (s > 0.9 && s < 3.6) { const d = { x: p.x - r.x, y: p.y - r.y }, n = Math.hypot(d.x, d.y) || 1, e = { x: r.x + d.x / n * u * 0.7, y: r.y + d.y / n * u * 0.7 };   // the screwdriver, pointed at its insides
+        c.save(); c.lineWidth *= 2.2; J.line({ x: r.x - d.x / n * u * 0.15, y: r.y - d.y / n * u * 0.15 }, { x: r.x + d.x / n * u * 0.25, y: r.y + d.y / n * u * 0.25 }); c.restore(); J.line({ x: r.x + d.x / n * u * 0.25, y: r.y + d.y / n * u * 0.25 }, e);
+        if (Math.floor(s / 0.22) % 2) { c.save(); tint(c, "#ffe14d"); for (let i = 0; i < 4; i++) { const a = i * 1.6 + s * 7; J.line(e, { x: e.x + Math.cos(a) * u * 0.25, y: e.y + Math.sin(a) * u * 0.25 }); } c.restore(); } } },
+    u2_scan(c, J, s) { const u = J.u, p = u2Home(J); c.save(); tint(c, "#4fb4ff");
+      if (s > 0.4 && s < 2.4) { const k = Math.sin((s - 0.4) * 3) * u * 0.6; c.globalAlpha = 0.5; for (const d of [-0.25, 0, 0.25]) J.line({ x: J.head.x + J.hr * 0.6, y: J.head.y }, { x: p.x - u * 0.2, y: p.y + k + d * u }); }     // his look at it
+      if (s > 2.4 && s < 4.4) { const y = lerp(J.head.y - J.hr, J.ground, (1 - Math.cos((s - 2.4) * Math.PI)) / 2); c.globalAlpha = 0.45; c.beginPath(); c.moveTo(p.x - u * 0.2, p.y - u * 0.05); c.lineTo(J.cx - u * 1.3, y); c.lineTo(J.cx + u * 1.3, y); c.closePath(); c.stroke(); c.globalAlpha = 0.9; J.line({ x: J.cx - u * 1.3, y }, { x: J.cx + u * 1.3, y }); }   // its look at him
+      c.restore(); c.globalAlpha = 1;
+      if (s > 4.4 && s < 5.6) { c.save(); tint(c, "#4dff88"); c.lineWidth *= 1.6; for (const [x, y] of [[J.head.x + J.hr * 1.4, J.head.y - J.hr * 1.2], [p.x, p.y - u * 1.0]]) J.line({ x: x - u * 0.2, y }, { x: x - u * 0.05, y: y + u * 0.15 }, { x: x + u * 0.25, y: y - u * 0.25 }); c.restore(); } },
+    chess(c, J, s) { const u = J.u, x = J.cx, top = J.ground - u * 3.5, w = u * 1.6, sk = u * 0.5;                // a little chess table in front of him, and the board on it
+      c.beginPath(); c.moveTo(x - w, top + sk / 2); c.lineTo(x - w + sk, top - sk / 2); c.lineTo(x + w + sk, top - sk / 2); c.lineTo(x + w, top + sk / 2); c.closePath(); c.fillStyle = "#000"; c.fill(); c.stroke();
+      J.line({ x: x - w, y: top + sk / 2 }, { x: x - w, y: top + sk / 2 + u * 0.2 }, { x: x + w, y: top + sk / 2 + u * 0.2 }, { x: x + w, y: top + sk / 2 });
+      c.save(); c.lineWidth *= 1.6; J.line({ x, y: top + sk / 2 + u * 0.2 }, { x, y: J.ground }); J.line({ x: x - u * 0.6, y: J.ground }, { x: x + u * 0.6, y: J.ground }); c.restore();
+      const sq = (i, j) => ({ x: x - w + sk * (j + 0.5) / 2 + (i + 0.5) * w * 2 / 6, y: top + sk / 2 - sk * (j + 0.5) / 2 });     // (6 across, 2 deep: the near half, as he sees it)
+      c.save(); c.globalAlpha = 0.35; for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2) { const q = sq(i, j); c.fillRect(q.x - w / 6 + u * 0.03, q.y - sk / 4 + u * 0.03, w / 3 - u * 0.06, sk / 2 - u * 0.06); } c.restore();
+      const piece = (p, mine, king) => { if (mine) J.ringFill(p.x, p.y - u * 0.35, u * 0.11); else J.dot(p.x, p.y - u * 0.35, u * 0.11); J.line({ x: p.x - u * 0.1, y: p.y }, { x: p.x, y: p.y - u * 0.25 }, { x: p.x + u * 0.1, y: p.y }, { x: p.x - u * 0.1, y: p.y });
+        if (king) J.line({ x: p.x, y: p.y - u * 0.47 }, { x: p.x, y: p.y - u * 0.7 }); };
+      const mv = (from, to, hand, t0, t1) => s < t0 ? from : s > t1 ? to : { x: hand.x, y: Math.min(hand.y + u * 0.45, lerp(from.y, to.y, seg(s, t0, t1))) };
+      piece(sq(1, 0), true, true); piece(sq(4, 1), false, true); piece(sq(0, 1), false);
+      piece(mv(sq(2, 0), sq(3, 1), J.rh, 2.0, 2.85), true); piece(mv(sq(5, 1), sq(4, 0), J.lh, 5.3, 6.15), false);
+      if ((s > 0.6 && s < 1.8) || (s > 3.7 && s < 5.1)) { c.save(); c.font = `${Math.round(u * 0.8)}px system-ui, sans-serif`; c.globalAlpha = 0.8; c.fillText(s < 2 ? "?" : "?!", J.head.x + (s < 2 ? 1 : -1) * J.hr * 1.5, J.head.y - J.hr * 1.1); c.restore(); } },
+    poem(c, J, s) { const u = J.u, bits = "01101111011001000110010100100001", slot = { x: J.cx + u * 0.0, y: lerp(J.hip.y, J.neck.y, 0.55) }, g = J.ground, f = Math.round(u * 0.32);
+      c.save(); c.font = `${f}px ui-monospace, monospace`; c.textAlign = "center"; c.lineWidth *= 0.8;
+      if (s < 3.75) { const L = u * 7.5 * seg(s, 0.5, 3.5), dv = Math.min(L, g - slot.y - u * 0.15), along = Math.max(0, L - dv);   // printing: down his front, then along the floor
+        J.line({ x: slot.x - u * 0.35, y: slot.y }, { x: slot.x + u * 0.35, y: slot.y });
+        if (L > 0) { c.beginPath(); c.rect(slot.x - u * 0.2, slot.y, u * 0.4, dv); c.fillStyle = "#000"; c.fill(); c.stroke(); if (along > 0) { c.beginPath(); c.rect(slot.x + u * 0.2, g - u * 0.4, along, u * 0.38); c.fill(); c.stroke(); } c.fillStyle = J.ink;
+          for (let i = 0; i * u * 0.36 < dv - u * 0.2; i++) c.fillText(bits[i % bits.length], slot.x, slot.y + u * (0.32 + i * 0.36));
+          for (let i = 0; i * u * 0.3 < along - u * 0.2; i++) c.fillText(bits[(i + 7) % bits.length], slot.x + u * (0.38 + i * 0.3), g - u * 0.11); } }
+      else { const h = J.lh, n = 10; c.beginPath(); c.rect(h.x - u * 0.2, h.y, u * 0.4, n * u * 0.36 + u * 0.1); c.fillStyle = "#000"; c.fill(); c.stroke(); c.fillStyle = J.ink;    // torn off, and held up to be read
+        for (let i = 0; i < n; i++) c.fillText(bits[i], h.x, h.y + u * (0.32 + i * 0.36)); J.line({ x: slot.x - u * 0.35, y: slot.y }, { x: slot.x + u * 0.35, y: slot.y }); }
+      c.restore(); },
+    screws(c, J, s) { const u = J.u, x0 = J.cx0 + u * 2.1, g = J.ground, n = Math.min(6, Math.floor(Math.max(0, s - 0.5) / 0.7)), carry = s > 0.5 && s < 4.7 && ((s - 0.5) % 0.7) > 0.35;
+      const screw = (x, y, a = 0) => { J.line({ x, y }, { x: x + Math.sin(a) * u * 0.22, y: y - Math.cos(a) * u * 0.22 }); J.line({ x: x + Math.sin(a) * u * 0.22 - u * 0.07, y: y - Math.cos(a) * u * 0.22 }, { x: x + Math.sin(a) * u * 0.22 + u * 0.07, y: y - Math.cos(a) * u * 0.22 }); };
+      for (let i = 0; i < 9 - n - (carry ? 1 : 0); i++) screw(x0 + (rnd(i) - 0.5) * u * 0.6, g - rnd(i + 3) * u * 0.15, (rnd(i + 5) - 0.5) * 2.4);        // the muddle
+      for (let i = 0; i < n; i++) { const pile = i % 3, k = Math.floor(i / 3); screw(x0 + u * (0.9 + pile * 0.55) + k * u * 0.1, g - k * u * 0.06); }       // sorted, by kind
+      if (carry) screw(J.rh.x, J.rh.y + u * 0.25); },
+    chrome(c, J, s) { const u = J.u, r = J.rh, star = (x, y, k) => { J.line({ x: x - k, y }, { x: x + k, y }); J.line({ x, y: y - k }, { x, y: y + k }); };
+      if (s < 6.0) { c.beginPath(); c.moveTo(r.x - u * 0.3, r.y - u * 0.1); c.lineTo(r.x + u * 0.25, r.y - u * 0.25); c.lineTo(r.x + u * 0.3, r.y + u * 0.25); c.lineTo(r.x - u * 0.2, r.y + u * 0.35); c.closePath(); c.fillStyle = "#000"; c.fill(); c.stroke(); c.fillStyle = J.ink; }
+      c.save(); tint(c, "#ffffff"); const tw = k => u * 0.18 * (0.6 + 0.4 * Math.sin(s * 8 + k));
+      if (s > 2.4) star(J.cx + u * 0.5, lerp(J.hip.y, J.neck.y, 0.55), tw(0)); if (s > 4.4) star(J.lh.x - u * 0.3, J.lh.y - u * 0.5, tw(2)); if (s > 6.0) star(J.head.x + J.hr * 0.7, J.head.y - J.hr * 0.7, u * 0.3 * Math.sin(Math.min(1, (s - 6.0) / 0.8) * Math.PI) + tw(4) * 0.5); c.restore(); },
+    antenna(c, J, s) { const u = J.u, x = J.head.x, y = J.head.y - J.hr * 1.55, clear = s > 5.0, k = clear ? 0 : s > 3.2 ? 0.4 : 1;   // the signal: crackly, then clean
+      c.save(); tint(c, "#4fb4ff"); for (let i = 1; i <= 3; i++) { const r = u * (0.35 + i * 0.35 + (s * 0.8 % 0.35)), j = k * (rnd(Math.floor(s * 10) + i) - 0.5) * 0.9; c.globalAlpha = (clear ? 0.9 : 0.6) * (1 - i * 0.2);
+        for (const a of [Math.PI + 0.45, -1.15]) { c.beginPath(); c.arc(x, y, r, a + j * 0.3, a + 0.7 + j * 0.3); c.stroke(); } }
+      c.restore(); c.globalAlpha = 1; },
+    defrag(c, J, s) { const u = J.u, x = J.head.x - u * 1.4, y = J.head.y - J.hr * 2.0, k = seg(s, 0.3, 3.8), n = 16;    // his insides, put in order
+      c.save(); c.lineWidth *= 0.7; for (let i = 0; i < n; i++) { const used = rnd(i + 11) < 0.55, sorted = i < Math.round(n * 0.55 * k) || (used && rnd(i * 7 + Math.floor(s * 6)) > k); const bx = x + (i % 8) * u * 0.35, by = y + Math.floor(i / 8) * u * 0.35;
+        c.strokeRect(bx, by, u * 0.28, u * 0.28); if (k >= 1 ? i < Math.round(n * 0.55) : sorted) c.fillRect(bx + u * 0.05, by + u * 0.05, u * 0.18, u * 0.18); } c.restore();
+      if (s > 0.3 && s < 3.8 && Math.floor(s * 9) % 3 === 0) { c.save(); tint(c, "#ffe14d"); for (const sd of [-1, 1]) { const ex = J.head.x + sd * J.hr * 1.05, ey = J.head.y - J.hr * 0.2; J.line({ x: ex, y: ey }, { x: ex + sd * u * 0.25, y: ey - u * 0.2 }, { x: ex + sd * u * 0.2, y: ey - u * 0.05 }, { x: ex + sd * u * 0.45, y: ey - u * 0.25 }); } c.restore(); }
+      if (s > 3.8 && s < 4.7) { c.save(); c.font = `${Math.round(u * 0.42)}px system-ui, sans-serif`; c.fillText("100%", x + u * 1.35, y - u * 0.25); c.restore(); } },
+    c_plug(c, J, s) { const u = J.u, back = { x: J.cx - u * 1.0, y: lerp(J.hip.y, J.neck.y, 0.35) }, lvl = typeof S.chargeLevel === "number" ? clamp(S.chargeLevel, 0, 1) : 0.2 + 0.8 * seg(s, 0.65, 6.65);   // a cable into his back, the meter on his chest
+      charger(c, J, { x: J.cx0 - u * 3.6, y: J.ground }, back, s > 0.5);
+      const m = { x: J.cx + u * 0.15, y: lerp(J.hip.y, J.neck.y, 0.3) }, w = u * 1.1, h = u * 0.4, cells = 5;
+      c.beginPath(); c.rect(m.x - w / 2, m.y - h / 2, w, h); c.fillStyle = "#000"; c.fill(); c.stroke(); c.fillStyle = J.ink; c.strokeRect(m.x + w / 2, m.y - h * 0.2, u * 0.08, h * 0.4);
+      c.save(); tint(c, "#4dff88"); const lit = Math.ceil(lvl * cells), blink = Math.floor(s * 3) % 2; for (let i = 0; i < lit; i++) { if (i === lit - 1 && blink && lvl < 1) continue; c.fillRect(m.x - w / 2 + u * 0.06 + i * (w - u * 0.12) / cells, m.y - h / 2 + u * 0.07, (w - u * 0.12) / cells - u * 0.05, h - u * 0.14); } c.restore();
+      if (s > 0.7 && s < 7.2) { c.globalAlpha = 0.5; for (let i = 0; i < 2; i++) { const yy = J.head.y + J.hr * 0.45, xx = J.head.x + J.hr * (1.2 + i * 0.45); c.beginPath(); c.moveTo(xx, yy - u * 0.25); c.quadraticCurveTo(xx + u * 0.15, yy - u * 0.12 + Math.sin(s * 4 + i) * u * 0.08, xx, yy); c.quadraticCurveTo(xx - u * 0.15, yy + u * 0.12, xx, yy + u * 0.25); c.stroke(); } c.globalAlpha = 1; } },   // mmm
+    c_straw(c, J, s) { const u = J.u, clip = { x: J.cx0 - u * 2.3, y: J.ground - u * 4.2 }, sip = (s > 0.5 && s < 2.0) || (s > 3.8 && s < 5.6), mouth = { x: J.head.x, y: J.head.y + J.hr * 0.42 };   // her straw, clipped to the charging cable
+      charger(c, J, { x: J.cx0 - u * 3.4, y: J.ground }, clip, sip);
+      const r = J.lh, atMouth = Math.hypot(r.x - mouth.x, r.y - mouth.y) < u * 1.6, end = atMouth ? mouth : { x: r.x + u * 0.1, y: r.y - u * 0.6 };
+      c.beginPath(); c.moveTo(clip.x, clip.y); c.quadraticCurveTo((clip.x + r.x) / 2, Math.max(clip.y, r.y) + u * 0.6, r.x, r.y); c.lineTo(end.x, end.y); c.stroke();
+      if (sip && atMouth) { c.save(); tint(c, "#4dff88"); for (let i = 0; i < 3; i++) { const k = (s * 1.5 + i / 3) % 1, q = k < 0.6 ? { x: lerp(clip.x, r.x, k / 0.6), y: lerp(clip.y, r.y, k / 0.6) + Math.sin(k / 0.6 * Math.PI) * u * 0.45 } : { x: lerp(r.x, end.x, (k - 0.6) / 0.4), y: lerp(r.y, end.y, (k - 0.6) / 0.4) }; J.dot(q.x, q.y, u * 0.06); } c.restore(); } },
     // ---- her makeup ----
     mirror(c, J) { const u = J.u, x = J.lh.x, y = J.lh.y - u * 0.15; J.ringFill(x, y - u * 0.35, u * 0.42); J.line({ x, y: y + u * 0.07 }, { x, y: y + u * 0.45 });
       c.globalAlpha = 0.5; J.line({ x: x - u * 0.18, y: y - u * 0.5 }, { x: x - u * 0.05, y: y - u * 0.62 }); c.globalAlpha = 1; },
@@ -1191,6 +1453,7 @@
       ctx.lineWidth = THICK; ctx.strokeStyle = INK; const az = drawAzazel(ctx, LW / 2 + u * 2.6, ground, u * 0.75, line);
       mark("Azazel", { x: az.x, y: az.y }, az.r);
     }
+    drawPets(ctx, { who, cx0: LW / 2, ground, u, t, line, mark, g: gest && { prop: gest.prop, s: (t - gest.t0) / 1000 / (gest.slow || 1) }, ok: fl.from === fl.to });   // the others' pets: Herbert, the toy stash, Unit 2
     // whatever she has with her: a ball, a balloon, a book, a cat
     if (gest && gest.prop && PROPS[gest.prop]) {
       const J = { lh, rh, head, hr, neck, hip, ank, cx, cx0: LW / 2, ground, u, LW, LH, line, ink: INK,
@@ -1245,9 +1508,11 @@
   const LIVELY = /juggle|dribble|jump_rope|hula|kickball|handstand|skate|jacks|cartwheel|twirl|dance|pace|wander/;
   // The old man won't do cartwheels and naps at any hour; the puppy can't sit still; the robot doesn't sneeze, yawn or drink coffee.
   const TASTE = {
-    oldman: (n, lively) => /cartwheel|handstand|skate|jump_rope|hula|jacks|twirl|juggle|dribble|kickball|flamingo|dance|bubblegum|balloon/.test(n) ? 0 : /nap|grumble/.test(n) ? 3 : /yawn|read|sit|watch|coffee|neck|scratch|look_around|back_ache|tap_foot|hips/.test(n) ? 2.2 : lively ? 0.2 : 1,
-    puppy: (n, lively) => /^ball_/.test(n) ? 4 : /read|coffee|watch|neck|umbrella|hips|tap_foot/.test(n) ? 0.15 : lively || /butterfly|chase_tail|cat|plane|balloon|pant|beg/.test(n) ? 2.5 : 1,
-    robot: (n, lively) => /sneeze|yawn|coffee|bubblegum|nap|scratch|stretch|hum/.test(n) ? 0 : /robot_dance|scan|recharge/.test(n) ? 3.5 : /look_around|watch/.test(n) ? 2 : 1
+    oldman: (n, lively) => /cartwheel|handstand|skate|jump_rope|hula|jacks|twirl|juggle|dribble|kickball|flamingo|dance|bubblegum|balloon/.test(n) ? 0 : /^herbert_/.test(n) ? 2.2 * 1.3
+      : /nap|grumble|crossword|whittle|radio/.test(n) ? 3 : /yawn|read|sit|watch|coffee|neck|scratch|look_around|back_ache|tap_foot|hips|glasses_polish|moustache_comb|newspaper_shake|knee_crack/.test(n) ? 2.2 : lively ? 0.2 : 1,
+    puppy: (n, lively) => /^ball_/.test(n) ? 4 : /^stash_/.test(n) ? 2.5 * 1.3 : /read|coffee|watch|neck|umbrella|hips|tap_foot/.test(n) ? 0.15 : lively || /butterfly|chase_tail|cat|plane|balloon|pant|beg|dig|zoomies|howl|sniff|sneeze_snort/.test(n) ? 2.5 : 1,
+    robot: (n, lively) => /sneeze|yawn|coffee|bubblegum|nap|scratch|stretch|hum/.test(n) ? 0 : /^unit2_/.test(n) ? 2.5 * 1.3 : /robot_dance|scan|recharge/.test(n) ? 3.5
+      : /chess|binary_poem|screw_sort|chrome_polish|antenna_tune|defrag/.test(n) ? 2.5 : /look_around|watch/.test(n) ? 2 : 1
   };
   function weightOf(name, smallOnly) {                   // smallOnly: true = the small things only; "calm" = small or calm (reading, a nap) ones
     const a = ACTS[name]; if (!a || a.hidden || lately.includes(name) || (smallOnly === true && !a.small)) return 0;
@@ -1386,6 +1651,171 @@
     if (S.azazel.cloth) { c.save(); c.strokeStyle = "#c33"; line({ x: x + w * 0.1, y: top + h * 0.05 }, { x: x + w * 0.52, y: top + h * 0.55 }, { x: x + w * 0.3, y: top + h * 0.75 }, { x: x + w * 0.1, y: top + h * 0.05 }); c.restore(); }
     return { x, y: top + h / 2, r: Math.max(w, h) * 0.6 };
   }
+  // ---------- the others' pets ----------
+  // Each of them has one, always on the floor beside them, the way she has Azazel:
+  //   Gus     Herbert, a cranky potted cactus in a dented tin can: a few spines, one arm, heavy eyebrows, and a
+  //           flower that opens on Sundays (and nods a little the rest of the week, as a bud). To his right.
+  //   Sparky  his toy stash: a heap of dirt with his bone on it and a squeaky duck beside it (the duck tips over
+  //           now and then). The bone, once buried, stays buried a while. To his right.
+  //   Robot   Unit 2, a tiny drone the size of his fist: a dome, a lens, two rotors and a blinking beacon. It hovers
+  //           to his left, bobbing. Some of his things take it off its spot (u2_*: drawn by those props instead).
+  // Poked, each reacts (a "!", a squeak, a startled zip) and so does its owner: PET_ZONE.
+  const PETS = { herbert: { poked: 0 }, stash: { poked: 0, buried: 0 }, unit2: { poked: 0 } };
+  const PET_AT = { oldman: -3.0, puppy: -2.8, robot: 3.4 };                                    // where each sits (×u across from the middle)
+  const PET_ZONE = { "Herbert": ["herbert", "grumble"], "toy stash": ["stash", "pant"], "Unit 2": ["unit2", "look_right"] };
+  const U2_OFF = new Set(["u2_chase", "u2_dock", "u2_repair"]);
+  S.pets = PETS;
+  const seg = (s, a, b) => clamp((s - a) / (b - a), 0, 1), ease3 = k => k * k * (3 - 2 * k), lerpP = (a, b, k) => ({ x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k) });
+  function petPoke(zone) { const z = PET_ZONE[zone]; if (!z) return ""; PETS[z[0]].poked = performance.now(); wake(1600); return z[1]; }
+  function drawPets(c, o) {
+    const p = PET_AT[o.who]; if (!o.ok || p == null) return;
+    const { u, t, ground, line } = o, x = o.cx0 + p * u, g = o.g || {}, s = g.s || 0, pr = g.prop || "", now = performance.now();
+    c.save(); c.lineCap = c.lineJoin = "round";
+    if (o.who === "oldman") {
+      const turn = pr === "h_turn" && s > 0.7 && s < 4.7 ? (Math.floor((s - 0.7) / 1.0) + ease3(seg((s - 0.7) % 1.0, 0, 0.5))) * Math.PI / 2 : 0;
+      const r = drawHerbert(c, x, ground, u * 1.15, line, { t, turn, scowl: /h_water|h_talk/.test(pr) && s > 1.0 ? 1 : 0, smug: pr === "h_prick" && s > 1.3 && s < 4.4,
+        wet: pr === "h_water" && s > 1.2 && s < 6.0, hmph: pr === "h_talk" && s > 3.4 && s < 4.4, poked: now - PETS.herbert.poked < 1500 });
+      o.mark("Herbert", r, r.r);
+    } else if (o.who === "puppy") {
+      const st = PETS.stash; if (pr === "s_bury" && s > 2.6) st.buried = now; if (pr === "s_dig" && s > 2.1) st.buried = 0;
+      const r = drawStash(c, x, ground, u * 1.05, line, { t, s, pr, buried: st.buried && now - st.buried < 15 * 60000, poked: now - st.poked < 1200 });
+      o.mark("toy stash", r, r.r);
+    } else if (o.who === "robot" && !U2_OFF.has(pr)) {
+      const pk = now - PETS.unit2.poked, h = u2Home({ cx0: o.cx0, ground, u }), jx = pk < 700 ? Math.sin(pk / 40) * u * 0.25 * (1 - pk / 700) : 0;
+      const r = drawUnit2(c, h.x + jx, h.y - (pk < 700 ? Math.sin(pk / 700 * Math.PI) * u * 0.5 : 0), u * 0.95, { t, lx: pr === "u2_scan" ? -1 : Math.sin(t / 2300) * 0.6, light: pk < 1200 ? "red" : "" });
+      o.mark("Unit 2", r, r.r);
+    }
+    c.restore();
+  }
+  function drawHerbert(c, x, ground, sc, line, o = {}) {
+    const AV = S.skin === "avatar", w = sc, h = sc * 0.95, top = ground - h, turn = o.turn || 0, cw = sc * 0.46, H = sc * 1.35, base = top + sc * 0.2, tip = base - H;
+    const face = Math.cos(turn), fx = x + Math.sin(turn) * cw * 0.3, spine = o.poked ? 1.8 : 1, ink = c.strokeStyle, lw = c.lineWidth;
+    const fill = () => { c.fillStyle = "#000"; c.fill(); c.stroke(); };
+    if (AV) c.strokeStyle = "#62b86c";
+    // his one arm (it goes round when the can is turned: behind him for half of it)
+    const k = Math.cos(turn), armBack = Math.sin(turn) < 0, arm = () => { if (Math.abs(k) < 0.2) return; const y1 = base - H * 0.38, ox = x + k * cw * 0.4, ex = x + k * (cw / 2 + sc * 0.34), aw = sc * 0.2, L = sc * 0.42;
+      c.beginPath(); c.moveTo(ox, y1); c.lineTo(ex, y1); c.lineTo(ex, y1 - L); c.lineTo(ex - k * aw * 0.15, y1 - L - aw * 0.35); c.lineTo(ex - k * aw * 0.5, y1 - L - aw * 0.45); c.lineTo(ex - k * aw * 0.85, y1 - L - aw * 0.35); c.lineTo(ex - k * aw, y1 - L); c.lineTo(ex - k * aw, y1 - aw); c.lineTo(ox, y1 - aw); fill();
+      line({ x: ex, y: y1 - L * 0.6 }, { x: ex + k * sc * 0.1 * spine, y: y1 - L * 0.7 }); };
+    if (armBack) arm();
+    c.beginPath(); c.moveTo(x - cw / 2, base + sc * 0.1); c.lineTo(x - cw / 2, tip + cw / 2); c.arc(x, tip + cw / 2, cw / 2, Math.PI, TAU); c.lineTo(x + cw / 2, base + sc * 0.1); fill();
+    if (!armBack) arm();
+    c.save(); c.globalAlpha = 0.45; for (const a of [-0.9, 0.9]) { const q = Math.sin(turn + a); if (Math.cos(turn + a) > 0) line({ x: x + q * cw * 0.42, y: tip + cw * 0.5 }, { x: x + q * cw * 0.42, y: base }); } c.restore();   // his ribs
+    for (const sd of [-1, 1]) for (const f of [0.3, 0.55, 0.8]) { const y = tip + H * f; line({ x: x + sd * cw / 2, y }, { x: x + sd * (cw / 2 + sc * 0.11 * spine), y: y - sc * 0.07 }); }   // spines
+    if (face > 0.2) {                                       // a face: dots for eyes, heavy brows, a frown that never quite goes
+      const ey = tip + H * 0.36, ex = cw * 0.18 * face, sq = o.scowl ? 1 : 0.4;
+      for (const sd of [-1, 1]) { c.beginPath(); c.arc(fx + sd * ex, ey, sc * 0.045, 0, TAU); c.fillStyle = c.strokeStyle; c.fill(); }
+      c.lineWidth = lw * 2.2;
+      if (o.smug) { line({ x: fx - ex - sc * 0.08, y: ey - sc * 0.13 }, { x: fx - ex + sc * 0.07, y: ey - sc * 0.1 }); line({ x: fx + ex - sc * 0.07, y: ey - sc * 0.2 }, { x: fx + ex + sc * 0.08, y: ey - sc * 0.15 }); }
+      else for (const sd of [-1, 1]) line({ x: fx + sd * (ex + sc * 0.08), y: ey - sc * (0.15 + 0.03 * sq) }, { x: fx + sd * (ex - sc * 0.07), y: ey - sc * (0.08 - 0.04 * sq) });
+      c.lineWidth = lw; c.beginPath();
+      if (o.smug) { c.moveTo(fx - sc * 0.07, ey + sc * 0.17); c.quadraticCurveTo(fx, ey + sc * 0.2, fx + sc * 0.09, ey + sc * 0.12); } else c.arc(fx, ey + sc * (0.25 + 0.02 * sq), sc * 0.08, Math.PI * 1.15, Math.PI * 1.85);
+      c.stroke();
+    }
+    { const sway = Math.sin(t2(o) / 900) * sc * 0.05, fx2 = x + sway, fy = tip - sc * 0.04, open = S.herbertBloom ?? new Date().getDay() === 0;   // the flower: open on Sundays
+      c.save(); c.strokeStyle = c.fillStyle = "#ff6fb5";
+      if (open) { for (let i = 0; i < 5; i++) { const a = i / 5 * TAU - Math.PI / 2; c.beginPath(); c.ellipse(fx2 + Math.cos(a) * sc * 0.1, fy - sc * 0.08 + Math.sin(a) * sc * 0.1, sc * 0.08, sc * 0.045, a, 0, TAU); c.fillStyle = "#000"; c.fill(); c.stroke(); }
+        c.beginPath(); c.arc(fx2, fy - sc * 0.08, sc * 0.04, 0, TAU); c.fillStyle = "#ffe14d"; c.fill(); }
+      else { c.beginPath(); c.ellipse(fx2, fy - sc * 0.06, sc * 0.05, sc * 0.09, sway / sc, 0, TAU); c.fillStyle = "#000"; c.fill(); c.stroke(); }
+      c.restore(); }
+    if (o.wet) { c.save(); c.globalAlpha = 0.6; for (const [dx, f] of [[-0.3, 0.5], [0.25, 0.7], [0.05, 0.3]]) line({ x: x + dx * cw * 2, y: tip + H * f }, { x: x + dx * cw * 2, y: tip + H * f + sc * 0.08 }); c.restore(); }
+    // his can: dented tin, two ridges, the rim (it's in front of him: drawn last)
+    c.strokeStyle = AV ? "#a9b2bc" : ink;
+    c.beginPath(); c.rect(x - w / 2, top, w, h); fill();
+    c.beginPath(); c.ellipse(x, top, w / 2, sc * 0.08, 0, 0, TAU); c.stroke();
+    for (const f of [0.4, 0.74]) line({ x: x - w / 2, y: top + h * f }, { x: x + w / 2, y: top + h * f });
+    if (Math.cos(turn + 0.7) > -0.1) { const dx = x + Math.sin(turn + 0.7) * w * 0.34; line({ x: dx - sc * 0.13, y: top + h * 0.47 }, { x: dx, y: top + h * 0.62 }, { x: dx + sc * 0.11, y: top + h * 0.5 }); }   // the dent
+    c.strokeStyle = ink;
+    if (o.poked || o.hmph) { c.save(); c.font = `bold ${Math.round(sc * 0.55)}px system-ui, sans-serif`; c.textAlign = "center"; c.fillStyle = ink; c.fillText(o.poked ? "!" : "hmph", x + sc * 0.2, tip - sc * 0.35); c.restore(); }
+    return { x, y: top - H * 0.35, r: sc * 1.15 };
+  }
+  const t2 = o => o.t || performance.now();
+  function drawBone(c, x, y, len, ang) {
+    const AV = S.skin === "avatar", r = len * 0.1; c.save(); c.translate(x, y); c.rotate(ang); if (AV) c.strokeStyle = "#e6dcc4";
+    for (const ex of [-1, 1]) for (const ey of [-1, 1]) { c.beginPath(); c.arc(ex * len / 2, ey * r * 0.9, r, 0, TAU); c.fillStyle = "#000"; c.fill(); c.stroke(); }
+    c.fillStyle = "#000"; c.fillRect(-len / 2, -r * 0.7, len, r * 1.4);
+    c.beginPath(); c.moveTo(-len / 2 + r * 0.6, -r * 0.7); c.lineTo(len / 2 - r * 0.6, -r * 0.7); c.moveTo(-len / 2 + r * 0.6, r * 0.7); c.lineTo(len / 2 - r * 0.6, r * 0.7); c.stroke(); c.restore();
+  }
+  function drawDuck(c, x, y, sz, ang = 0, squash = false) {      // (y: where it sits)
+    const AV = S.skin === "avatar"; c.save(); c.translate(x, y); c.rotate(ang); if (squash) c.scale(1.12, 0.85); if (AV) c.strokeStyle = "#ffd23f";
+    c.beginPath(); c.ellipse(0, -sz * 0.2, sz * 0.32, sz * 0.2, 0, 0, TAU); c.fillStyle = "#000"; c.fill(); c.stroke();
+    c.beginPath(); c.arc(sz * 0.2, -sz * 0.48, sz * 0.15, 0, TAU); c.fill(); c.stroke();
+    c.beginPath(); c.arc(-sz * 0.02, -sz * 0.2, sz * 0.13, 0.2, Math.PI * 0.9); c.stroke();                                   // a wing
+    if (AV) c.strokeStyle = "#ff9a3c"; c.beginPath(); c.moveTo(sz * 0.33, -sz * 0.52); c.lineTo(sz * 0.5, -sz * 0.46); c.lineTo(sz * 0.33, -sz * 0.41); c.stroke();
+    c.beginPath(); c.arc(sz * 0.22, -sz * 0.52, sz * 0.025, 0, TAU); c.fillStyle = c.strokeStyle; c.fill(); c.restore();
+  }
+  function drawStash(c, x, ground, sc, line, o) {
+    const AV = S.skin === "avatar", ink = c.strokeStyle, { s, pr } = o, bone0 = { x: x - sc * 0.08, y: ground - sc * 0.72, a: -0.3 }, duck0 = { x: x - sc * 1.15, y: ground, a: 0 };
+    let bone = o.buried ? null : { ...bone0 }, duck = { ...duck0 }, mound = 0.8;
+    // what's become of the pile, partway through one of his acts
+    if (pr === "s_dig") {
+      if (o.buried && s < 2.1) bone = null;
+      const fly = (from, to, k, hgt) => ({ x: lerp(from.x, to.x, k), y: lerp(from.y, to.y, k) - Math.sin(k * Math.PI) * hgt, a: (from.a || 0) + k * 6 });
+      const bTo = { x: x + sc * 2.3, y: ground - sc * 0.12, a: 0.1 }, dTo = { x: x - sc * 2.0, y: ground, a: 0 };
+      if (s > 2.1) { const k1 = ease3(seg(s, 3.9, 4.8)); bone = s < 2.8 ? fly(bone0, bTo, seg(s, 2.1, 2.8), sc * 2.2) : { ...lerpP(bTo, bone0, k1), a: lerp(bTo.a + 6, bone0.a, k1) };
+        duck = s < 2.75 ? fly(duck0, dTo, seg(s, 2.1, 2.75), sc * 1.6) : { ...lerpP(dTo, duck0, k1), a: 0 }; }
+      mound = 0.8 - 0.25 * seg(s, 0.4, 2.1) + 0.25 * seg(s, 3.9, 4.8);
+      if (s > 0.4 && s < 2.1) dirt(c, { u: sc }, x, ground - sc * 0.3, 1, s, true);
+    } else if (pr === "s_bury") { const k = seg(s, 0.4, 2.6); if (bone && k > 0) bone = { ...bone0, y: bone0.y + k * sc * 0.45 }; mound = 0.8 + 0.15 * k; if (s > 0.4 && s < 2.6) dirt(c, { u: sc }, x + sc * 0.8, ground - sc * 0.1, -1, s, true); }
+    else if (pr === "s_squeak" && s > 0.4 && s < 3.2) duck = null;
+    else if (o.poked) duck.a = -0.3;
+    else { const ph = (t2(o) / 1000) % 11; if (ph < 1.4) duck.a = -Math.sin(ph / 1.4 * Math.PI) * 0.9; }     // now and then the duck tips over (and rights itself)
+    if (AV) c.strokeStyle = "#8a5a30";
+    if (bone && pr === "s_bury") drawBone(c, bone.x, bone.y, sc * 1.0, bone.a);         // (going under: drawn first, so the dirt covers it)
+    c.beginPath(); c.moveTo(x - sc * 0.85, ground); c.quadraticCurveTo(x - sc * 0.1, ground - sc * mound * 1.7, x + sc * 0.7, ground); c.closePath(); c.fillStyle = "#000"; c.fill(); c.stroke();
+    c.fillStyle = c.strokeStyle; for (const [dx, dy] of [[-0.4, 0.12], [0.2, 0.18], [-0.05, 0.32]]) { c.beginPath(); c.arc(x + dx * sc, ground - dy * sc, sc * 0.03, 0, TAU); c.fill(); }
+    if (o.buried && !(pr === "s_dig" && s > 1.2)) { for (const [dx, dy, r] of [[-0.12, 0.4, 0.06], [-0.24, 0.5, 0.03], [-0.12, 0.54, 0.03], [0, 0.5, 0.03]]) { c.beginPath(); c.arc(x + dx * sc, ground - dy * sc, sc * r, 0, TAU); c.fill(); } }   // a paw print where it went
+    c.strokeStyle = ink;
+    if (bone && pr !== "s_bury") drawBone(c, bone.x, bone.y, sc * 1.0, bone.a);
+    if (duck) drawDuck(c, duck.x, duck.y, sc * 0.8, duck.a);
+    if (o.poked) { c.save(); c.globalAlpha = 0.8; c.font = `italic ${Math.round(sc * 0.45)}px system-ui, sans-serif`; c.textAlign = "center"; c.fillStyle = ink; c.fillText("squeak", duck0.x + sc * 0.3, ground - sc * 1.0); c.restore(); }
+    return { x: x + sc * 0.2, y: ground - sc * 0.4, r: sc * 1.2 };
+  }
+  // dirt thrown up by paws: specks in arcs, going `dir` (-1: to the left of the screen)
+  function dirt(c, J, x, g, dir, s, on) { if (!on) return; const u = J.u; c.save(); c.globalAlpha = 0.8; tint(c, "#8a5a30");
+    for (let i = 0; i < 7; i++) { const ph = (s * 2.6 + i / 7) % 1; c.beginPath(); c.arc(x + dir * ph * u * (1.6 + rnd(i) * 1.2), g - Math.sin(ph * Math.PI) * u * (0.9 + rnd(i + 4) * 0.9), u * 0.06, 0, TAU); c.fill(); } c.restore(); }
+  const u2Home = J => ({ x: J.cx0 + J.u * PET_AT.robot, y: J.ground - J.u * 5.4 + Math.sin(performance.now() / 650) * J.u * 0.16 });
+  function u2Path(J, s, keys) {                            // Unit 2 along a path of [second, dx, dy (×u, up)] from its spot, smoothed between
+    let i = 0; while (i < keys.length - 1 && s >= keys[i + 1][0]) i++;
+    const a = keys[i], b = keys[Math.min(i + 1, keys.length - 1)], k = b[0] > a[0] ? ease3(seg(s, a[0], b[0])) : 1, h = u2Home(J), u = J.u;
+    return { x: h.x + lerp(a[1], b[1], k) * u, y: h.y - lerp(a[2], b[2], k) * u, vx: clamp((b[1] - a[1]) / 3, -1, 1) };
+  }
+  function drawUnit2(c, x, y, sc, o = {}) {
+    const AV = S.skin === "avatar", ink = c.strokeStyle, t = t2(o), fill = () => { c.fillStyle = "#000"; c.fill(); c.stroke(); };
+    c.save(); if (AV) c.strokeStyle = "#8f98a6";
+    c.beginPath(); c.moveTo(x - sc * 0.22, y + sc * 0.16); c.lineTo(x - sc * 0.3, y + sc * 0.32); c.moveTo(x + sc * 0.22, y + sc * 0.16); c.lineTo(x + sc * 0.3, y + sc * 0.32); c.moveTo(x - sc * 0.4, y + sc * 0.32); c.lineTo(x + sc * 0.4, y + sc * 0.32); c.stroke();   // skids
+    for (const sd of [-1, 1]) { const rx = x + sd * sc * 0.74, ry = y - sc * 0.26;
+      c.beginPath(); c.moveTo(x + sd * sc * 0.36, y - sc * 0.06); c.lineTo(rx, ry + sc * 0.04); c.lineTo(rx, ry); c.stroke();
+      c.save(); if (!o.still) c.globalAlpha = 0.75; const half = o.still ? sc * 0.26 : sc * 0.3 * (0.35 + 0.65 * Math.abs(Math.sin(t / 37 + sd))); c.beginPath(); c.moveTo(rx - half, ry); c.lineTo(rx + half, ry); c.stroke(); c.restore(); }   // rotors (a blur while it flies)
+    c.beginPath(); c.arc(x, y, sc * 0.42, Math.PI, TAU); c.lineTo(x + sc * 0.42, y + sc * 0.16); c.lineTo(x - sc * 0.42, y + sc * 0.16); c.closePath(); fill();
+    c.beginPath(); c.moveTo(x - sc * 0.42, y); c.lineTo(x + sc * 0.42, y); c.stroke();
+    c.beginPath(); c.moveTo(x, y - sc * 0.42); c.lineTo(x, y - sc * 0.56); c.stroke();
+    const lx = x + clamp(o.lx || 0, -1, 1) * sc * 0.2, on = o.light !== "off";
+    c.beginPath(); c.arc(lx, y - sc * 0.15, sc * 0.12, 0, TAU); c.fillStyle = on ? (AV ? "#4fb4ff" : ink) : "#000"; c.fill(); c.stroke();     // its lens
+    const blink = o.light === "red" || o.light === "green" || (on && Math.floor(t / 700) % 2 === 0);
+    c.beginPath(); c.arc(x, y - sc * 0.62, sc * 0.07, 0, TAU); c.fillStyle = blink ? (o.light === "green" ? "#4dff88" : "#ff4d4d") : "#000"; c.fill(); c.stroke();   // its beacon
+    c.restore();
+    return { x, y, r: sc * 0.95 };
+  }
+  // A charging cable: up out of a socket on the floor to `to`, with a clip there and its valve dot (green while it's
+  // flowing, and a few sparks going up it).
+  function charger(c, J, from, to, flowing) {
+    const u = J.u, ctl = { x: to.x, y: from.y - u * 0.2 }, B = k => ({ x: (1 - k) ** 2 * from.x + 2 * (1 - k) * k * ctl.x + k * k * to.x, y: (1 - k) ** 2 * from.y + 2 * (1 - k) * k * ctl.y + k * k * to.y });
+    c.save(); c.strokeRect(from.x - u * 0.3, from.y - u * 0.4, u * 0.6, u * 0.4); J.dot(from.x - u * 0.1, from.y - u * 0.2, u * 0.04); J.dot(from.x + u * 0.1, from.y - u * 0.2, u * 0.04);   // the socket
+    c.beginPath(); c.moveTo(from.x, from.y - u * 0.4); c.quadraticCurveTo(ctl.x, ctl.y - u * 0.4, to.x, to.y); c.stroke();
+    c.beginPath(); c.rect(to.x - u * 0.13, to.y - u * 0.13, u * 0.26, u * 0.26); c.fillStyle = "#000"; c.fill(); c.stroke();
+    c.beginPath(); c.arc(to.x, to.y, u * 0.07, 0, TAU); c.fillStyle = flowing ? "#4dff88" : "#2a5a3a"; c.fill();
+    if (flowing) { c.fillStyle = S.skin === "avatar" ? "#4dff88" : J.ink; const n = performance.now() / 1000; for (let i = 0; i < 3; i++) { const q = B((n * 0.7 + i / 3) % 1); c.beginPath(); c.arc(q.x, q.y - u * 0.4 * (1 - ((n * 0.7 + i / 3) % 1)), u * 0.05, 0, TAU); c.fill(); } }
+    c.restore();
+  }
+  // the old man's cane while his hands are busy: still in his free hand, leaning on him, or down on the floor
+  function gusCane(c, J, how = "hand") {
+    const u = J.u; c.save(); if (S.skin === "avatar") { c.strokeStyle = PAL.oldman.shine; c.lineWidth = u * 0.17; }
+    const crook = (x, y, sd = 1) => { c.beginPath(); c.arc(x - sd * u * 0.2, y, u * 0.2, Math.PI, TAU); c.stroke(); };
+    if (how === "hand") { const L = u * 4.35, h = J.ground - J.rh.y; if (h > u * 0.3 && h <= L * 1.2) { J.line(J.rh, { x: J.rh.x + Math.sqrt(Math.max(0, L * L - h * h)), y: J.ground }); crook(J.rh.x, J.rh.y); } }
+    else if (how === "lean") { const b = { x: J.cx + u * 2.3, y: J.ground }, tp = { x: J.cx + u * 1.1, y: J.hip.y - u * 0.2 }; J.line(b, tp); crook(tp.x, tp.y); }
+    else { J.line({ x: J.cx + u * 1.4, y: J.ground - u * 0.08 }, { x: J.cx + u * 5.4, y: J.ground - u * 0.08 }); c.beginPath(); c.arc(J.cx + u * 5.4, J.ground - u * 0.28, u * 0.2, Math.PI / 2, Math.PI * 1.5, true); c.stroke(); }
+    c.restore();
+  }
   // ---------- held and pulled ----------
   // A finger held on her: she does something with that part for as long as it stays (her hand holds the finger, a
   // held foot leaves her hopping on the other, a held head pushes her down a little, held hair tilts her head). Move
@@ -1442,6 +1872,7 @@
     else if (part === "aerial") g = "boing";
     else if (part === "hand") g = "high_" + scr;
     else if (zone === "Azazel") g = k === "woman" ? "look_right" : "startle";      // (a hand off her rock)
+    else if (PET_ZONE[zone]) g = petPoke(zone);                       // (Herbert, the stash, Unit 2: each answers for itself, and so does its owner)
     else if (part === "knee") g = "knee_" + scr;                       // the knee-jerk
     else if (part === "elbow") g = scr === "l" ? "look_left" : "look_right";
     else if (part === "hair") g = GEST.tuck && k === "woman" ? "tuck" : "nod";
@@ -1862,6 +2293,11 @@
     [/brush (your )?hair|hair ?brush/, "hairbrush"], [/perfume/, "perfume"], [/nails|nail polish/, "nails"], [/pony ?tail|tie (up )?your hair|hair up/, "ponytail"], [/earrings?/, "earrings"],
     [/stand on one (leg|foot)|flamingo/, "flamingo"], [/juggl/, "juggle"], [/dribble|bounce (a|the) ball/, "dribble"], [/balloon/, "balloon"], [/hula/, "hula"], [/read/, "read"], [/kick/, "kickball"], [/bubble/, "bubblegum"], [/heart/, "draw_heart"],
     [/yo-?yo/, "yoyo"], [/handstand/, "handstand"], [/skate/, "skate"], [/umbrella/, "umbrella"], [/coffee/, "coffee"], [/cat|kitty/, "cat"], [/plane/, "plane"], [/hum|whistle|sing to yourself/, "hum"]];
+  // (the others' own: their pets and pastimes; after hers, so hers win a tie; S.moveName only offers each to its own kind)
+  ASKED.push([/water (?:herbert|the cactus|your cactus)/, "herbert_water"], [/talk to herbert|tell herbert/, "herbert_talk"], [/turn herbert|herbert to the light/, "herbert_turn"], [/crossword/, "crossword"], [/whittl/, "whittle"], [/radio/, "radio"],
+    [/(?:polish|clean) (?:your )?glasses/, "glasses_polish"], [/comb (?:your )?moustache|moustache/, "moustache_comb"], [/newspaper|the paper/, "newspaper_shake"], [/crack (?:your )?knees?/, "knee_crack"],
+    [/bury (?:the |your )?bone/, "stash_bury"], [/squeak|duck/, "stash_squeak"], [/stash|toys/, "stash_dig"], [/\bdig\b/, "dig"], [/zoomies|run around/, "zoomies"], [/howl/, "howl"], [/sniff/, "sniff"],
+    [/unit ?2|drone/, "unit2_chase"], [/chess/, "chess"], [/poem|poetry/, "binary_poem"], [/screws/, "screw_sort"], [/polish (?:your )?chrome|shine/, "chrome_polish"], [/antenna|aerial/, "antenna_tune"], [/defrag/, "defrag"]);
   const trick = g => () => { S.gesture(g); return ""; };
   const TRICKS = [
     [/^(?:sit|sit down|sit up|park it)$/, trick("dog_sit")], [/^(?:stay|sit and stay|sit stay|stay there|don'?t move)$/, trick("dog_stay")],
