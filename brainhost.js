@@ -63,19 +63,12 @@ function models() {
   return out;
 }
 // Less memory for the same brain. Android has been ending Termux (her server) for memory, most often just as her
-// camera comes on, while her brain held about 2 GB of the phone. Two parts of that are working space, not the model:
-//  - what it has read is kept at 8 bits instead of 16 (needs flash attention): about 450 MB becomes about 225 MB,
-//    with barely any difference in what she says;
-//  - it reads 256 tokens at a step instead of 512, which halves the scratch space a step needs (about 250 MB to 125).
-// scripts/brain-loop.sh does the same when Termux runs the brain. Older brain programs that lack an option skip it.
+// camera comes on, while her brain held about 2 GB of the phone. It reads 256 tokens at a step instead of 512,
+// which halves the scratch space a step needs (about 250 MB to 125). (v1.10 also kept what it had read at 8 bits,
+// with flash attention: on her phone that halved how fast she writes, 11 to 6 tokens a second, so it was taken out.)
+// scripts/brain-loop.sh does the same when Termux runs the brain. Older brain programs that lack the option skip it.
 export function leanOpts(h) {
-  const o = [];
-  if (h.includes("--ubatch-size")) o.push("-ub", "256");
-  let fa = false;
-  if (/--flash-attn[^\n]*auto/.test(h)) { o.push("-fa", "on"); fa = true; }
-  else if (h.includes("--flash-attn")) { o.push("-fa"); fa = true; }
-  if (fa && h.includes("--cache-type-k") && h.includes("--cache-type-v")) o.push("-ctk", "q8_0", "-ctv", "q8_0");
-  return o;
+  return h.includes("--ubatch-size") ? ["-ub", "256"] : [];
 }
 function plan() {
   const prog = program(), h = prog ? help(prog) : "", has = flag => h.includes(flag);

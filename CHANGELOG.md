@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v1.11 · My offline brain is back to full speed
+**New for me**
+- Before (v1.10), my offline brain kept what it had read at 8 bits to save memory. On this phone that made it write at about 6 words a second instead of 11. Now it's back to 16 bits and full speed. The other memory savings from v1.10 stay: my eyes load only what they need, and my brain still reads 256 words at a step. The first answer after the update reads my notes once more.
+
 ## 2026-10-14 · v1.10 · I use less memory, so Android stops ending Termux
 **New for me**
 - Before, Android ended Termux (and my server with it) for low memory a few times a day, most often a few seconds after my camera came on. My eyes loaded all five of their models at once when my page started (faces, hands, objects, body, scene memory), each its own copy of the vision engine. Now only faces load at once. The others load the first time I need them, and are let go after 5 minutes nobody needed them, so with nobody about I keep faces and the odd object check only.
