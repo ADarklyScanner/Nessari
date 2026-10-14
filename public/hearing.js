@@ -51,7 +51,8 @@
   // thousandths of full scale, far quieter than a bang. So "someone is talking" is judged against the room's own
   // background level, with a very low absolute minimum. (It used to need a fixed 0.008, which raw speech often
   // never reached: she reacted to thuds and was deaf to words.)
-  const trigger = () => Math.max(0.002, floor * 3);
+  // He tapped the circle, so he is about to talk: a voice only has to be twice the room, not three times.
+  const trigger = () => Math.max(0.002, floor * (H.oneShot ? 2 : 3));
   let pre = [], rec = null, speechBlocks = 0, silentBlocks = 0, startedAt = 0, quietSince = 0, rate = 48000, idleSince = 0, sending = 0, recent = [];
   const PRE_MS = 900;                     // sound kept from before she noticed speech: the first word is in here
   let END_MS = 1400;                      // this long with nothing said = you've finished (a breath or a "um" is shorter)
@@ -61,6 +62,9 @@
   let patient = false;
   let preBlocks = 11;
   let recLevels = [], nodAt = 0, nodGap = 4000;
+  // Everything heard since he tapped, kept until a sentence starts (at most 12 seconds of it), for when he spoke too
+  // softly to cross the line: that goes to her hearing anyway, and whisper says whether there were words in it.
+  let tapBuf = [];
   function reset() { rec = null; speechBlocks = 0; silentBlocks = 0; recLevels = []; }
 
   H.onAudio = (block, sampleRate) => {
@@ -79,19 +83,27 @@
     if (!rec) {
       // her own music is playing: the music is the room now, and a voice has to rise above it to count
       if (window.Jobs?.musicOn?.()) floor = floor * 0.9 + rms * 0.1;
+      // After a tap the room's level is only learned downwards. It used to learn his soft voice as "the room" in a few
+      // seconds, so the line rose out of his reach and he was never heard (loudest 0.0186, line 0.0269, room 0.0090).
+      else if (H.oneShot) { if (rms < floor) floor = floor * 0.95 + rms * 0.05; }
       else if (!loud) floor = floor * 0.95 + rms * 0.05;           // only learn the background from quiet moments
       else if (rms < floor * 6) floor = floor * 0.995 + rms * 0.005;  // and creep up slowly if the room really has got noisier
       pre.push(new Float32Array(block)); if (pre.length > preBlocks) pre.shift();
+      if (H.oneShot && !sending) { tapBuf.push(pre[pre.length - 1]); if (tapBuf.length * blockMs > 12000) tapBuf.shift(); }
       // someone started talking: two loud blocks out of the last three (a soft first syllable wobbles around the line)
       recent.push(loud ? 1 : 0); if (recent.length > 3) recent.shift();
       speechBlocks = recent.reduce((a, b) => a + b, 0);
       if (speechBlocks >= 2) {
-        recent = [];
+        recent = []; tapBuf = [];
         rec = [...pre]; pre = []; silentBlocks = 0; startedAt = now(); H.state = "hearing";
         try { window.onSpeechStart?.(); } catch {}
         try { listening = true; setFaceState("listening", true); $("#heard").textContent = "…"; } catch {}   // "listening" also stops her talking over you
         window.Mind?.onUserSpeaking?.(""); nodAt = now(); nodGap = 3000 + Math.random() * 2000;
-      } else if (H.oneShot && !sending && now() - idleSince > 12000) { tapMissed("no sentence noticed in 12 seconds"); H.stop(); }   // tapped the circle, said nothing (not while what he said is still being worked out)
+      } else if (H.oneShot && !sending && now() - idleSince > 12000) {   // tapped the circle, and 12 seconds with no sentence noticed (not while what he said is still being worked out)
+        const heardSome = tapBuf.length && loudest > floor * 1.5, bl = tapBuf; tapBuf = [];
+        if (heardSome) { H.lastLevel = { level: loudest, floor, quiet: true, noisy: floor > 0.02 }; H.state = "working"; send(bl, sampleRate); }   // something louder than the room: let her hearing judge it (no words back counts as a miss, in work())
+        else { tapMissed("no sentence noticed in 12 seconds"); H.stop(); }
+      }
       return;
     }
     rec.push(new Float32Array(block)); if (loud) recLevels.push(rms);
@@ -221,7 +233,7 @@
 
   // ---- start / stop ----
   H.start = async ({ oneShot = false } = {}) => {
-    H.oneShot = oneShot; H.active = true; H.state = "listening"; idleSince = now(); reset(); pre = []; loudest = 0; H.lastError = "";
+    H.oneShot = oneShot; H.active = true; H.state = "listening"; idleSince = now(); reset(); pre = []; tapBuf = []; loudest = 0; H.lastError = "";
     const ok = await window.Tricks?.earsStart?.(true);              // opens the microphone (shared with her ears)
     if (!ok) {
       H.active = false; H.state = "idle"; H.lastError = "couldn't open the microphone";

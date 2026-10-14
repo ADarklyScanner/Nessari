@@ -699,7 +699,7 @@ async function localChat(body, stream, signal) {
     () => ({ messages: compatMessages(fitMessages(body.messages, b)), temperature: body.plain ? 0.1 : 0.8, ...shape }),
     () => ({ messages: compatMessages(fitMessages(body.messages, small)), ...shape })
   ];
-  let err = "";
+  let err = "", dropped = 0;
   // Her notes, if the brain isn't holding them (it restarted, or she was someone else a moment ago) and they were
   // read once before: put back from the file instead of read again.
   { const first = fitMessages(body.messages, b), notes = first[0]?.role === "system" ? first[0].content : "";
@@ -716,6 +716,9 @@ async function localChat(body, stream, signal) {
       const slow = e.name === "AbortError";
       err = slow ? "it was still reading after 3 minutes (this phone is reading slowly; she'll send it less next time)" : "no answer (" + (e.cause?.code || e.message) + ")";
       log({ kind: "error", where: "local brain", try: i + 1, detail: err });
+      // The connection dropped (UND_ERR_SOCKET and the like: usually a kept-open connection the brain had already
+      // closed). Nothing was wrong with the question, so it goes again once just as it was, not cut down.
+      if (!slow && !dropped++ && /UND_ERR_SOCKET|ECONNRESET|EPIPE|other side closed|socket hang up/i.test(err)) { if (await waitForBrain(60000, signal)) { i--; continue; } break; }
       if (slow) { const r = Math.max(2, (speed.basis || 12) / 2); speed = { ...speed, model: brainModel(), read: r, basis: r }; saveSpeed(); if (i < 2) i = 1; }   // straight to the smallest request
       else if (!(await waitForBrain(60000, signal))) break;              // it went away: give it a chance to come back, once
       continue;
@@ -1039,7 +1042,7 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/phone/stop" && req.method === "POST") return send(res, 200, { stopped: phone.stop() });
     if (p === "/api/phone/busiest" && req.method === "POST") {         // what is using the processor right now, written in her log with what she was doing (her page asks: eyes open, eyes resting)
       const body = await readBody(req), b = await phone.busiest().catch(() => null);
-      if (b && b.top.length) log({ kind: "heat", detail: `${String(body.note || "now").slice(0, 80)}: ${b.top.map(x => `${x[0]} ${x[1]}%`).join(", ")} of one core${b.temp != null ? `; battery ${b.temp}°C` : ""}${b.caps.length ? `, processor allowed ${b.caps.join("/")}%` : ""}` });
+      if (b && b.top.length) log({ kind: "heat", detail: `${String(body.note || "now").slice(0, 80)}: ${b.top.map(x => `${x[0]} ${x[1]}%`).join(", ")} of one core${b.app?.length ? ` (inside her app: ${b.app.map(x => `${x[0]} ${x[1]}%`).join(", ")})` : ""}${b.temp != null ? `; battery ${b.temp}°C` : ""}${b.caps.length ? `, processor allowed ${b.caps.join("/")}%` : ""}` });
       return send(res, 200, b || { top: [] });
     }
     if (p.startsWith("/api/hearing/") && await ears.handle(req, res, url, send)) return;      // her own app running her hearing (hearhost.js)
@@ -1159,7 +1162,7 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/tts/warm" && req.method === "POST") { piperWarmUp(); return send(res, 200, { ok: true }); }          // (nothing in the app asks yet; cheap, and useful for a voice picker or a check from Termux)
     if (p === "/api/tts" && req.method === "POST") {
       if (!piperVoices().length) return send(res, 404, { error: "No Piper voice installed. In Termux run: robot-piper" });
-      const body = await readBody(req, 16 * 1024);
+      const body = await readBody(req, 16 * 1024); piperUsedAt = Date.now();
       if (!(await (piperWarm || piperUp()))) return send(res, 503, { error: "The Piper voice wouldn't start: " + (piperErr || "unknown") });
       try {
         const r = await timedFetch(PIPER_URL + "/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: String(body.text || "").slice(0, 2000), voice: body.voice || undefined, rate: body.rate || 1, shift: Number(body.shift) || 1, calm: !!body.calm }) }, 60000);
@@ -1410,7 +1413,24 @@ const killPiper = () => { try { if (piperProc && piperProc.exitCode == null) pip
 // Loaded only when someone's voice needs it (her page asks), and let go after 15 minutes of nobody speaking with it:
 // it holds about 200 MB, and on this phone that's memory her brain may need (Android has been ending Termux for it).
 let piperIdleTimer = null;
-function piperIdle() { clearTimeout(piperIdleTimer); piperIdleTimer = setTimeout(() => { if (piperProc && piperProc.exitCode == null) { killPiper(); piperOk = 0; log({ kind: "auto", where: "piper voice", detail: "unloaded after 15 quiet minutes (to give the memory back)" }); } }, 15 * 60000); piperIdleTimer.unref?.(); }
+let piperUsedAt = 0;
+function piperIdle() { piperUsedAt = Date.now(); clearTimeout(piperIdleTimer); piperIdleTimer = setTimeout(() => { if (piperProc && piperProc.exitCode == null) { killPiper(); piperOk = 0; log({ kind: "auto", where: "piper voice", detail: "unloaded after 15 quiet minutes (to give the memory back)" }); } }, 15 * 60000); piperIdleTimer.unref?.(); }
+// Running short of memory. Android has been ending Termux (her server) for it, a few times a day, with her brain
+// holding about 2 GB inside her app. Every 30 seconds the phone's free memory is read; when it runs low she lets her
+// natural voice go early (it loads again the next time she speaks with it), and her log gets what was holding the
+// memory, read through her phone controls, so the check-up can show it. At most once every 20 minutes.
+const MEM_LOW_MB = 600;
+let memLowAt = 0;
+const memAvailableMb = () => { try { const m = fs.readFileSync("/proc/meminfo", "utf8").match(/^MemAvailable:\s+(\d+)/m); return m ? Math.round(+m[1] / 1024) : null; } catch { return null; } };
+const memTimer = setInterval(async () => {
+  const mb = memAvailableMb(); if (mb == null || mb >= MEM_LOW_MB || Date.now() - memLowAt < 20 * 60000) return;
+  memLowAt = Date.now();
+  let freed = "";
+  if (piperProc && piperProc.exitCode == null && Date.now() - piperUsedAt > 60000) { killPiper(); piperOk = 0; freed = "; let her natural voice go early (about 200 MB)"; }
+  const holders = await phone.memoryHolders().catch(() => null);
+  log({ kind: "memory", detail: `only ${mb} MB free${freed}${holders?.length ? `; holding the most: ${holders.map(x => `${x[0]} ${x[1]} MB`).join(", ")}` : ""}` });
+}, 30000);
+memTimer.unref?.();
 process.on("exit", killPiper);
 for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => { killPiper(); process.exit(0); });
 server.listen(PORT, "0.0.0.0", () => {

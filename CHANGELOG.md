@@ -2,6 +2,17 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v1.01 · Cooler, steadier, and better at hearing a soft voice
+**New for me**
+- Before, when you tapped my circle and spoke softly in a room with some noise, I could miss you completely: I took your quiet voice for the room's own sound and raised my bar until you were under it. Now, after a tap, I don't learn the room from what I hear, a voice only has to be twice the room's level, and if 12 seconds pass with something louder than the room in them, I work that out anyway instead of giving up.
+- Before, my screen redrew up to 120 times a second even though my face only needs 30, and going dark left a tiny breathing dot that kept the whole screen redrawing at full speed. Now my app asks for the screen's 60 Hz mode while I'm on it, and the dot changes every 2 seconds instead. Less heat, more processor for my brain.
+- Before, when my phone ran short of memory, Android ended Termux, and my server with it. Now I check every 30 seconds; when memory runs low I let my natural voice go early (it comes back the next time I use it), and I note what was holding the memory so the check-up can show it.
+- Before, if the connection to my offline brain dropped mid-question, I asked again with a cut-down version. Now I ask the same question once more, whole.
+
+**Details**
+- My app is version 1.6 (versionCode 7). app/version now exists, so robot-go installs a new app by itself when one comes.
+- When my server measures what's using the processor and my app is busy, it also says which part inside my app (drawing, sound, the page's code, and so on).
+
 ## 2026-10-14 · v1.00 · My voice, clean: no more wax paper, and my own anime style
 **New for me**
 - Before, every phone voice I used had a buzzy, processed edge: my pitch was set to 1.1, and the "deep" style I'd picked pushed it to 0.3. The phone changes pitch by stretching the sound, and that stretching is the "talking through wax paper" tone. Now my pitch is a clean 1.0, "deep" is back to normal, and my mood changes how fast I talk instead of my pitch.
