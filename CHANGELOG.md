@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v1.06 · robot-go doesn't stop to ask for a pairing code
+**New for me**
+- Before, when my phone controls had dropped, robot-go stopped at "Giving the phone to her" to ask for a Wireless debugging pairing code. Getting it meant leaving Termux for Settings, and Android closed Termux while you were there, so robot-go never finished. Now robot-go skips that step when my controls aren't connected and carries on. The apps it turned off before stay off. To pair again, run robot-dedicate on its own.
+
 ## 2026-10-14 · v1.05 · My brain doesn't drop a question when it changes places
 **New for me**
 - Before, when you went to Termux my brain could fall back to running in Termux, and the moment my app came back it was moved home in the middle of an answer. That answer broke off, which is why the check-up kept saying my offline brain "won't answer". Now it waits until the answer is finished, then moves.

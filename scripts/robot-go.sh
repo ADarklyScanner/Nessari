@@ -39,7 +39,11 @@ else
 fi
 
 say "3/5 Giving the phone to her (robot-dedicate)"
-if [ -f "$DIR/data/.disabled-packages" ] || [ "$1" = "dedicate" ]; then step bash "$DIR/robot-dedicate.sh"
+# Never stops to ask for a pairing code here: typing it means going to Settings, and with Termux in the background
+# that long Android closes it, robot-go and all. Not connected? This step is skipped; the apps turned off before
+# stay off. (robot-dedicate on its own still pairs.)
+if [ -f "$DIR/data/.disabled-packages" ] || [ "$1" = "dedicate" ]; then
+  step bash "$DIR/robot-dedicate.sh" </dev/null || echo "  (skipped: her phone controls aren't connected right now. What was turned off before stays off. To pair again, run robot-dedicate on its own.)" | tee -a "$LOG"
 else echo "  (skipped: the phone isn't dedicated to her yet. Run robot-dedicate yourself once if you want that.)" | tee -a "$LOG"; fi
 
 say "4/5 Restarting her"
