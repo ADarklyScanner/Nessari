@@ -39,6 +39,14 @@ for i in $(seq 1 60); do                                   # up to three minutes
   [ "$i" = 60 ] && printf ' still loading after three minutes; checking her anyway\n' | tee -a "$LOG"
   printf '.'; sleep 3
 done
+# Right after a restart the brain that says "up" can be the old one, about to stop (her app lets it go within a
+# minute), so the check-up's test question was cut off every time. Wait until a real question gets a real answer.
+for i in 1 2 3 4 5 6; do
+  A=$(curl -s -m 60 -X POST -H "content-type: application/json" -d '{"test":true,"messages":[{"role":"user","content":"Say ok."}],"max_tokens":4}' http://127.0.0.1:3000/api/local 2>/dev/null)
+  if echo "$A" | grep -q '"text"'; then printf '  her brain answers\n' | tee -a "$LOG"; break; fi
+  [ "$i" = 6 ] && printf '  her brain still not answering; checking her anyway\n' | tee -a "$LOG"
+  sleep 10
+done
 sleep 5                                                    # (a moment for her hearing and voice to settle)
 
 say "5/5 Check-up (robot-doctor)"

@@ -1419,7 +1419,9 @@ let eyesSteady = 0, eyesSteadyAs = "", eyesMeasured = {};
 function eyesMeasure() {
   const as = document.hidden || Eyes.peeking || camOpening ? "" : Eyes.resting ? "her eyes resting, camera off" : camStream && !camWide ? `her eyes open, camera ${camSaid}` : "";
   if (as !== eyesSteadyAs) { eyesSteadyAs = as; eyesSteady = 0; return; }
-  if (!as || ++eyesSteady !== 40 || Date.now() - (eyesMeasured[as] || 0) < 30 * 60000) return;
+  // (resting, she opens her eyes for a look every 25 to 60 seconds, which starts the count again: 20 seconds is
+  // enough to measure, and the resting measurement was otherwise almost never taken)
+  if (!as || ++eyesSteady !== (Eyes.resting ? 20 : 40) || Date.now() - (eyesMeasured[as] || 0) < 30 * 60000) return;
   eyesMeasured[as] = Date.now();
   fetch("/api/phone/busiest", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ note: as }) }).catch(() => {});
 }
