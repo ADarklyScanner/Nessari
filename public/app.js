@@ -102,11 +102,49 @@ function setFaceState(cls, on) { window.Face?.setState(cls, on); }
 let voices = [];
 function loadVoices() {
   voices = speechSynthesis.getVoices();
-  const sel = $("#setVoice"); sel.innerHTML = "";
-  sel.append(new Option("Phone default", ""));
-  for (const v of voices) sel.append(new Option(`${v.name} (${v.lang})`, v.voiceURI));
-  sel.value = settings.voice;
+  try { piperListed = ""; fillPiper(); } catch {}         // (runs once at the very start too, before her personality and status exist: then it's filled at the first status)
   try { if (!$("#tab-persona").hidden) renderPersonaVoice(); } catch {}   // (the personality builder lists them too)
+}
+// Every voice gets a name a person can remember, instead of "en-us-x-tpd-network". Google's voices are known by
+// their codes (who they sound like is fixed per code); anything else keeps its own name. Natural voices are
+// "piper:NAME" in the same list, so one picker chooses between all of them.
+const VOICE_NAMES = { iob: ["Iris", "f"], iog: ["Grace", "f"], iol: ["Leo", "m"], iom: ["Miles", "m"], sfg: ["Sophie", "f"], tpc: ["Claire", "f"], tpd: ["Dorian", "m"], tpf: ["Faye", "f"],
+  gba: ["Abigail", "f"], gbb: ["Benedict", "m"], gbc: ["Charlotte", "f"], gbd: ["Dominic", "m"], gbg: ["Georgia", "f"], rjs: ["Rupert", "m"], fis: ["Fiona", "f"],
+  aua: ["Ava", "f"], aub: ["Bruce", "m"], auc: ["Chloe", "f"], aud: ["Darcy", "m"], ena: ["Anika", "f"], enc: ["Chitra", "f"], end: ["Dev", "m"], ene: ["Eshan", "m"], ahp: ["Priya", "f"], cxx: ["Meera", "f"] };
+const ACCENT = { us: "American", gb: "British", au: "Australian", in: "Indian", ca: "Canadian", ie: "Irish", za: "South African", ng: "Nigerian", nz: "New Zealand" };
+const PIPER_NAMES = { lessac: ["Lessac", "American woman, clear"], hfc_female: ["Hollis", "American woman, warm"], kristin: ["Kristin", "American woman, bright"], jenny_dioco: ["Jenny", "British woman, soft"],
+  cori: ["Cori", "British woman, crisp"], amy: ["Amy", "American woman"], alba: ["Alba", "Scottish woman"], ljspeech: ["Linda", "American woman, a reader"], ryan: ["Ryan", "American man"], joe: ["Joe", "American man"],
+  alan: ["Alan", "Scottish man"], northern_english_male: ["Harry", "Northern English man"], hfc_male: ["Hal", "American man, warm"], lessac_male: ["Lee", "American man"] };
+// How quickly a voice starts talking, ~01 (slowest) to ~99 (instant), to weigh against how it sounds. Rough, by
+// kind: the phone's own offline voices are instant (96-99); its online ones go out to Google and back (45-62);
+// natural voices are made on the phone a sentence at a time, smaller ones sooner (low ~40, medium ~25-32, high ~12).
+const vhash = s => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+function voiceSpeed(v) { return v.localService === false ? 45 + vhash(v.voiceURI) % 18 : 96 + vhash(v.voiceURI) % 4; }
+function piperSpeed(name) { const q = (String(name).match(/-(x_low|low|medium|high)$/) || [])[1] || "medium"; return { x_low: 48, low: 40, medium: 25 + vhash(name) % 8, high: 12 }[q]; }
+const sp = n => "~" + String(Math.max(1, Math.min(99, n))).padStart(2, "0");
+function voiceLabel(v) {
+  const code = (String(v.voiceURI || v.name).match(/[a-z]{2}-[a-z]{2}-x-([a-z]{3})/i) || [])[1]?.toLowerCase(), known = code && VOICE_NAMES[code];
+  const region = String(v.lang || "").split(/[-_]/)[1]?.toLowerCase(), accent = ACCENT[region] || v.lang || "";
+  const g = known ? (known[1] === "m" ? "man" : "woman") : { male: "man", female: "woman" }[voiceGender(v)] || "voice";
+  const where = v.localService === false ? "online, clearer" : "works offline";
+  return known ? `${known[0]} ${sp(voiceSpeed(v))} · ${accent} ${g} · ${where}` : `${v.name.replace(/\s*\(.*\)\s*$/, "")} ${sp(voiceSpeed(v))} · ${accent} ${g === "voice" ? "" : g} · ${where}`.replace(/\s+·/g, " ·").replace(/·\s+·/, "·");
+}
+function piperLabel(name) {
+  const key = String(name).replace(/^[a-z]{2}_[A-Z]{2}-/, "").replace(/-(x_low|low|medium|high)$/, ""), k = PIPER_NAMES[key];
+  return `${k ? k[0] : key.replace(/_/g, " ")} ${sp(piperSpeed(name))} · ${k ? k[1] + " · " : ""}natural, offline`;
+}
+// the one list of voices: automatic, the natural ones, then the phone's (offline first, then online)
+function fillVoicePicker(sel, value = voiceOf().uri) {
+  if (!sel) return; sel.innerHTML = "";
+  sel.append(new Option(`Automatic (${figureOf() === "woman" && piperVoices().length && settings.engine !== "phone" ? "her natural voice" : "suits the figure"})  ·  ~NN: how fast it starts, 99 quickest`, ""));
+  const group = (label, items) => { if (!items.length) return; const g = document.createElement("optgroup"); g.label = label; for (const [t, v] of items) g.append(new Option(t, v)); sel.append(g); };
+  const fastFirst = (a, b) => (+(b[0].match(/~(\d\d)/) || [0, 0])[1]) - (+(a[0].match(/~(\d\d)/) || [0, 0])[1]) || a[0].localeCompare(b[0]);
+  group("Natural voices (sound best; made on the phone, no internet)", piperVoices().map(n => [piperLabel(n), "piper:" + n]).sort(fastFirst));
+  const en = voices.filter(v => /^en/i.test(v.lang || "") || v.voiceURI === value);
+  const lab = vs => vs.map(v => [voiceLabel(v), v.voiceURI]).sort(fastFirst);
+  group("Phone voices that work offline", lab(en.filter(v => v.localService !== false)));
+  group("Phone voices that need the internet", lab(en.filter(v => v.localService === false)));
+  sel.value = value; if (sel.value !== value) sel.value = "";
 }
 if ("speechSynthesis" in window) { speechSynthesis.onvoiceschanged = loadVoices; loadVoices(); }
 
@@ -188,9 +226,21 @@ async function phoneSay(text, my, vs) {
 // sentence is made while the one before is playing, and her mouth follows how loud the speech really is.
 let piperBrokenUntil = 0, piperAudio = null;
 const piperVoices = () => (status.piper || []);
-const usePiper = () => piperVoices().length > 0 && Date.now() > piperBrokenUntil && !settings.muted
-  && (settings.engine === "piper" || ((settings.engine || "auto") === "auto" && figureOf() === "woman"));
-const piperVoice = () => piperVoices().includes(settings.piperVoice) ? settings.piperVoice : (piperVoices().find(v => /lessac/.test(v)) || piperVoices()[0]);
+// The personality's own voice decides: "piper:NAME" is a natural voice, any other choice is one of the phone's, and
+// Automatic is her natural voice for Nessari (when one is installed) and the phone's for the others.
+const wantsPiper = () => { const u = voiceOf().uri || ""; return u.startsWith("piper:") || (!u && settings.engine !== "phone" && (settings.engine === "piper" || figureOf() === "woman")); };
+const usePiper = () => piperVoices().length > 0 && Date.now() > piperBrokenUntil && !settings.muted && wantsPiper();
+const piperVoice = () => { const u = voiceOf().uri || "", n = u.startsWith("piper:") ? u.slice(6) : settings.piperVoice;
+  return piperVoices().includes(n) ? n : (piperVoices().find(v => /lessac/.test(v)) || piperVoices()[0]); };
+// Is the natural voice loaded right now? (The first load takes up to a minute on a warm phone: she doesn't make him
+// wait for it. She speaks with the phone's voice meanwhile, and the natural one is ready by the next thing she says.)
+let piperReadyAt = 0, piperWarming = 0;
+async function piperReady() {
+  if (Date.now() - piperReadyAt < 20000) return true;
+  try { const r = await (await fetch("/api/tts/ready")).json(); if (r.ready) { piperReadyAt = Date.now(); return true; } } catch {}
+  if (Date.now() - piperWarming > 30000) { piperWarming = Date.now(); fetch("/api/tts/warm", { method: "POST" }).catch(() => {}); }
+  return false;
+}
 function stopPiper() { const a = piperAudio; piperAudio = null; if (a) { try { a.pause(); a.src = ""; } catch {} } }
 { const cancel = speechSynthesis.cancel.bind(speechSynthesis); speechSynthesis.cancel = () => { stopPiper(); cancel(); }; }   // (everything that stops her talking stops this too)
 async function piperFetch(text, rate) {
@@ -223,6 +273,7 @@ async function piperSpeak(parts, my, vs, pv) {
       // One sentence in the phone's voice, then the natural voice again: only a voice that isn't there at all keeps her off it longer.
       const gone = /No Piper voice|404/.test(e.message); piperBrokenUntil = Date.now() + (gone ? 5 * 60000 : 30000);
       logEvent("error", { where: "piper voice", detail: e.message + (gone ? "; the phone's voice for 5 minutes" : "; the phone's voice for this sentence") }); return parts.slice(i).join(" "); }
+    piperReadyAt = Date.now();
     if (i + 1 < parts.length) next = piperFetch(parts[i + 1].trim(), rate); next?.catch?.(() => {});
     if (my !== speakToken) { URL.revokeObjectURL(got.url); return true; }
     window.speakIndex = i; window.speakChar = 0; try { window.Behaviors?.onSentence(parts[i].trim(), i, parts.length); } catch {}
@@ -245,7 +296,7 @@ function speak(text) {
     const pv = personaVoice(), v = pv.v;
     const vs = VOICE_STYLES[styleOnce || settings.voiceStyle] || VOICE_STYLES.normal;
     stopListening(true);
-    if (usePiper()) {
+    if (usePiper() && await piperReady()) {
       talking = true; window.Face?.setTalking(true);
       const r = await piperSpeak(String(text).match(/[^.!?…]+[.!?…]*["')\]]*\s*/g)?.filter(x => x.trim()) || [text], my, vs, pv);   // (a sentence at a time: she starts sooner)
       if (r === true) { if (my === speakToken) { talking = false; window.Face?.setTalking(false); speakingNow = []; resumeListening(); } return resolve(); }
@@ -1957,7 +2008,7 @@ function speakAppend(text) {
     if (settings.muted || !("speechSynthesis" in window)) return setTimeout(res, 200 + text.length * 40);
     const vs = VOICE_STYLES[styleOnce || settings.voiceStyle] || VOICE_STYLES.normal;
     talking = true; Face.setTalking(true); stopListening(true);
-    if (usePiper()) return piperSpeak([text], tok, vs, personaVoice()).then(r => r === true ? res() : phoneVoice(r, vs).then(res));
+    if (usePiper() && Date.now() - piperReadyAt < 20000) return piperSpeak([text], tok, vs, personaVoice()).then(r => r === true ? res() : phoneVoice(r, vs).then(res));
     if (Date.now() < ttsBrokenUntil) return phoneVoice(text, vs).then(res);      // Chrome's voice isn't working: the phone's own
     const u = new SpeechSynthesisUtterance(text);
     const pv = personaVoice(), v = pv.v;
@@ -2584,15 +2635,13 @@ function renderPersonaForm() {
 function renderPersonaVoice() {
   const fig = figureOf(), vo = voiceOf(), sel = $("#pVoice");
   $("#pFigure").value = fig;
-  sel.innerHTML = ""; sel.append(new Option("Pick one to suit the figure", ""));
-  for (const v of voices) if (/^en/i.test(v.lang || "") || v.voiceURI === vo.uri) sel.append(new Option(`${v.name} (${v.lang})`, v.voiceURI));
-  sel.value = vo.uri; if (sel.value !== vo.uri) sel.value = "";
+  fillVoicePicker(sel, vo.uri);
   $("#pPitch").value = vo.pitch; $("#pSpeed").value = vo.rate;
   notePersonaVoice();
 }
 function notePersonaVoice() {
   const pv = personaVoice(), g = pv.v ? voiceGender(pv.v) : "";
-  $("#pVoiceNote").textContent = pv.chosen ? "" : pv.v ? `Picked: ${pv.v.name}${g ? " (a " + (g === "male" ? "man's" : "woman's") + " voice)" : ""}.` : "The phone's usual voice.";
+  $("#pVoiceNote").textContent = usePiper() ? `Natural voice: ${piperLabel(piperVoice()).split(" · ")[0]}.` : pv.chosen ? "" : pv.v ? `Picked: ${voiceLabel(pv.v)}.` : "The phone's usual voice.";
 }
 function readPersonaForm() {
   for (const [id, k] of Object.entries(P_FIELDS)) personality[k] = $("#" + id).value.trim();
@@ -3235,6 +3284,7 @@ let statusAt = 0;
 async function refreshStatus() {
   try {
     status = await api("/api/status" + (document.hidden ? "" : "?onscreen=1")); statusAt = Date.now(); fillPiper();
+    if (!window.piperAsked && piperVoices().length && wantsPiper()) { window.piperAsked = true; piperReady(); }   // (once: load her natural voice early, not on every check, so it can still be let go when quiet)
     // Her server restarted (robot-update does that): the page she's running is the old code, so load the new one,
     // once she isn't in the middle of saying something. Her app otherwise keeps the old page until it's reopened.
     if (status.boot) { if (!window.serverBoot) window.serverBoot = status.boot;
@@ -3422,11 +3472,12 @@ $("#logsRefresh").onclick = loadLogs;
 // the natural voices installed (robot-piper), in Settings > Voice and hearing
 let piperListed = "";
 function fillPiper() {
-  const vs = piperVoices(), key = vs.join(",") + "|" + settings.piperVoice; if (key === piperListed) return; piperListed = key;
-  const sel = $("#setPiperVoice"); if (!sel) return;
-  sel.innerHTML = ""; for (const v of vs) sel.append(new Option(v.replace(/^(\w\w)_(\w\w)-/, "$1-$2 ").replace(/-(low|medium|high|x_low)$/, " ($1)").replace(/_/g, " "), v));
-  sel.value = piperVoice() || ""; sel.disabled = !vs.length;
-  $("#piperNote").textContent = vs.length ? `${vs.length} natural voice${vs.length === 1 ? "" : "s"} installed.` : "No natural voice installed yet. In Termux run: robot-piper";
+  const vs = piperVoices(), key = vs.join(",") + "|" + (voiceOf().uri || "") + "|" + personality?.name + "|" + voices.length; if (key === piperListed) return; piperListed = key;
+  fillVoicePicker($("#setVoice"));
+  const who = personality?.name || "her", pv = personaVoice();
+  $("#voiceFor").textContent = `${who}'s voice`;
+  $("#piperNote").textContent = (usePiper() ? `Now: ${piperLabel(piperVoice()).split(" · ")[0]}, a natural voice.` : `Now: ${pv.v ? voiceLabel(pv.v).split(" · ")[0] : "the phone's usual voice"}.`) +
+    (vs.length ? " Natural voices load the first time she speaks (up to a minute); she uses the phone's voice until they're ready." : " For natural voices, in Termux run: robot-piper");
 }
 function bindSetting(id, key, cast = v => v) {
   const el = $(id);
@@ -3436,7 +3487,7 @@ function bindSetting(id, key, cast = v => v) {
 function onSettingChange(key) {
   if (key === "light") window.Stick?.show(Stick.wanted(), "set in Settings");
   if (key === "listen") { stopListening(); if (settings.listen === "always") startListening(); }
-  if (key === "engine") { piperBrokenUntil = 0; speak(usePiper() ? "Natural voice." : "The phone's voice."); }
+
   if (key === "nfc" && settings.nfc) window.Extras?.startNfc();
   if (key === "hands") window.Hands?.show(settings.hands);
   if (key === "lockCard") settings.lockCard ? window.Dark?.startCard() : window.Dark?.stopCard();
@@ -3451,9 +3502,14 @@ bindSetting("#setFaces", "faces"); bindSetting("#setTags", "tags"); bindSetting(
 for (const c of ["white", "gray", "dim", "purple", "pink", "red", "orange", "yellow", "green", "cyan", "blue"]) $("#setLightColor").append(new Option(c === "dim" ? "dim grey (darkest)" : c, c));
 bindSetting("#setLightColor", "lightColor"); bindSetting("#setLightIdle", "lightIdle"); bindSetting("#setLightBusy", "lightBusy"); bindSetting("#setLightTurn", "lightTurn");
 // sliders show their number
-for (const id of ["#setRate", "#setPitch"]) { const el = $(id), b = el.closest("label").querySelector("b"), base = b.textContent, show = () => { b.textContent = `${base}: ${(+el.value).toFixed(2)}`; }; el.addEventListener("input", show); show(); } bindSetting("#setLockCard", "lockCard"); bindSetting("#setAutoPhoto", "autoPhoto"); bindSetting("#setListen", "listen"); bindSetting("#setEngine", "engine");
-$("#setPiperVoice").onchange = () => { settings.piperVoice = $("#setPiperVoice").value; saveSettings(); piperListed = ""; fillPiper(); piperBrokenUntil = 0; speak("How's this?"); }; bindSetting("#setWake", "wake");
-bindSetting("#setVoice", "voice"); bindSetting("#setRate", "rate", Number); bindSetting("#setPitch", "pitch", Number);
+for (const id of ["#setRate", "#setPitch"]) { const el = $(id), b = el.closest("label").querySelector("b"), base = b.textContent, show = () => { b.textContent = `${base}: ${(+el.value).toFixed(2)}`; }; el.addEventListener("input", show); show(); } bindSetting("#setLockCard", "lockCard"); bindSetting("#setAutoPhoto", "autoPhoto"); bindSetting("#setListen", "listen");
+bindSetting("#setWake", "wake");
+// Settings' one voice picker: it chooses the voice of whoever she is right now (the personality builder shows the same)
+$("#setVoice").onchange = async () => {
+  personality.voice = { ...(personality.voice || {}), uri: $("#setVoice").value };
+  piperBrokenUntil = 0; piperListed = ""; fillPiper(); await savePersonality();
+  speak(SAMPLE_LINE[figureOf()] || "This is how I sound.");
+}; bindSetting("#setRate", "rate", Number); bindSetting("#setPitch", "pitch", Number);
 bindSetting("#setFacing", "facing"); bindSetting("#setTipStop", "tipStop");
 bindSetting("#setTrack", "track"); bindSetting("#setRestEyes", "restEyes"); bindSetting("#setVision", "vision"); bindSetting("#setEars", "ears"); bindSetting("#setQr", "qr");
 bindSetting("#setAuto", "auto"); bindSetting("#setReact", "react"); bindSetting("#setNight", "night"); bindSetting("#setAutoMove", "autoMove");
@@ -3461,7 +3517,7 @@ $("#btnTestHearing").onclick = async () => { $("#btnTestHearing").disabled = tru
 $("#btnFull").onclick = () => document.documentElement.requestFullscreen?.().catch(() => {});
 const VOICE_TESTS = ["Hi. Is this better?", "How do I sound?", "Hello, you.", "Can you hear me all right?", "This is me.", "Mm. Like this?"];
 let voiceTestN = Math.floor(Math.random() * VOICE_TESTS.length);
-$("#btnTestVoice").onclick = () => speak(VOICE_TESTS[voiceTestN++ % VOICE_TESTS.length]);
+$("#btnTestVoice").onclick = () => { if (usePiper()) piperReady(); speak(VOICE_TESTS[voiceTestN++ % VOICE_TESTS.length]); };
 $("#btnForget").onclick = () => {
   if (!confirm("Clear the conversation?")) return;
   history = []; saveConversation(); $("#transcript").innerHTML = "";

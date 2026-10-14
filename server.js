@@ -340,6 +340,7 @@ async function piperUp() {
 // a hot phone it took longer than the page would wait, so she fell back to the phone's voice).
 let piperWarm = null;
 const piperWarmUp = () => { if (!piperVoices().length) return; piperWarm = piperWarm || piperUp().then(ok => { log({ kind: "auto", where: "piper voice", detail: ok ? "loaded and ready" : "wouldn't start: " + (piperErr || "unknown") }); piperWarm = null;
+  if (ok) piperIdle();
   if (ok) timedFetch(PIPER_URL + "/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: "Ready." }) }, 60000).catch(() => {}); return ok; }); };   // (and says one word to itself, so the voice model is really in memory)
 const findBin = name => { for (const d of WHISPER_DIRS) { const f = path.join(d, name); if (fs.existsSync(f)) return f; } return null; };
 function whisperModel() {
@@ -1152,7 +1153,10 @@ const server = http.createServer(async (req, res) => {
     }
     // ---- offline voice: the phone's own text-to-speech, for when Chrome's voice needs the internet ----
     // ---- her Piper voice (piper_tts.py): natural speech made on the phone, a sentence at a time ----
-    if (p === "/api/tts/voices") return send(res, 200, { voices: piperVoices() });          // (nothing in the app asks yet; cheap, and useful for a voice picker or a check from Termux)
+    if (p === "/api/tts/voices") return send(res, 200, { voices: piperVoices() });
+    // is the natural voice loaded right now (her page doesn't make him wait for it), and load it on request
+    if (p === "/api/tts/ready") { const up = Date.now() - piperOk < 30000 || (await timedFetch(PIPER_URL + "/voices", {}, 800).then(r => r.ok).catch(() => false)); if (up) piperOk = Date.now(); return send(res, 200, { ready: !!up, voices: piperVoices().length }); }
+    if (p === "/api/tts/warm" && req.method === "POST") { piperWarmUp(); return send(res, 200, { ok: true }); }          // (nothing in the app asks yet; cheap, and useful for a voice picker or a check from Termux)
     if (p === "/api/tts" && req.method === "POST") {
       if (!piperVoices().length) return send(res, 404, { error: "No Piper voice installed. In Termux run: robot-piper" });
       const body = await readBody(req, 16 * 1024);
@@ -1161,6 +1165,7 @@ const server = http.createServer(async (req, res) => {
         const r = await timedFetch(PIPER_URL + "/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: String(body.text || "").slice(0, 2000), voice: body.voice || undefined, rate: body.rate || 1 }) }, 60000);
         const buf = Buffer.from(await r.arrayBuffer());
         if (!r.ok) return send(res, r.status, buf.toString("utf8"));
+        piperIdle();
         res.writeHead(200, { "Content-Type": "audio/wav", "Content-Length": buf.length }); return res.end(buf);
       } catch (e) { piperOk = 0; return send(res, 502, { error: "Piper voice: " + e.message }); }
     }
@@ -1402,10 +1407,13 @@ setTimeout(powerLook, 90 * 1000).unref?.(); setInterval(powerLook, 10 * 60 * 100
 // Her Piper voice is a child of this server: when the server goes (a stop, a restart, ctrl-c), it goes too, so a
 // restart doesn't leave the old one holding its port (and a stale voice) behind.
 const killPiper = () => { try { if (piperProc && piperProc.exitCode == null) piperProc.kill(); } catch {} };
+// Loaded only when someone's voice needs it (her page asks), and let go after 15 minutes of nobody speaking with it:
+// it holds about 200 MB, and on this phone that's memory her brain may need (Android has been ending Termux for it).
+let piperIdleTimer = null;
+function piperIdle() { clearTimeout(piperIdleTimer); piperIdleTimer = setTimeout(() => { if (piperProc && piperProc.exitCode == null) { killPiper(); piperOk = 0; log({ kind: "auto", where: "piper voice", detail: "unloaded after 15 quiet minutes (to give the memory back)" }); } }, 15 * 60000); piperIdleTimer.unref?.(); }
 process.on("exit", killPiper);
 for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => { killPiper(); process.exit(0); });
 server.listen(PORT, "0.0.0.0", () => {
-  setTimeout(piperWarmUp, 4000);
   console.log(`Darkly robot brain on http://127.0.0.1:${PORT}  (files: ${DATA})`);
   log({ kind: "boot", port: PORT });
 });

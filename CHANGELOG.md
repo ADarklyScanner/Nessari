@@ -2,6 +2,13 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v0.98 · One voice picker, with names and speeds
+**New for me**
+- Before, Settings had three voice pickers that fought each other ("How she speaks" for everyone, "Natural voice", and "Voice"), and voices had names like en-us-x-tpd-network. Now there's one picker, "(my name)'s voice", for whoever I am right now. Every voice has a name you can remember (Faye, Dorian, Lessac, Hollis…) and a ~NN for how fast it starts talking (~99 quickest). Natural voices, offline phone voices and online phone voices are grouped, fastest first.
+- Before, the test voice could take a minute while my natural voice loaded. Now I never make you wait: I speak with the phone's voice until the natural one is ready, then switch.
+- My natural voice only loads when my voice is a natural one, and is let go after 15 quiet minutes, to keep memory free.
+- Ask: Settings › Voice and hearing, pick a voice; I say a line in it straight away.
+
 ## 2026-10-14 · v0.97 · Composure, and Reddit posts that open
 **New for me**
 - Before, I covered my eyes at thunder and my ears at sirens on my own, which I said was undignified. Now I keep my composure: thunder gets a cool look up, a siren a squint, a hard shake a firm "stop" hand, and my figure frowns at a bang instead of cowering. Asked to cover my eyes, I still will. Gus, Sparky and Robot keep their flinches.
