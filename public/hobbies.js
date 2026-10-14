@@ -253,7 +253,8 @@
     const z = await load("azazel"); z.entries = z.entries || []; z.used = z.used || [];
     if (!force && z.entries.some(e => e.day === day())) return null;
     const n = Math.max(1, Math.floor((Date.now() - (z.since || Date.now())) / 86400000) + 1);
-    const did = (window.Stick?.lately?.() || []).map(x => PASTIME_WORDS[x]).filter(Boolean), azdid = (window.Stick?.lately?.() || []).map(x => AZ_DID[x]).filter(Boolean);
+    const lately = [...(window.Stick?.lately?.() || []), ...(window.Face?.lately?.() || [])];          // (what she did on her figure and on her face screen)
+    const did = lately.map(x => PASTIME_WORDS[x]).filter(Boolean), azdid = lately.map(x => AZ_DID[x]).filter(Boolean);
     const ghostsToday = (store.shop?.reports || []).filter(r => day(r.to) === day()).reduce((a, r) => a + r.found.length, 0);
     const todayNote = notesOf(z).slice(-1)[0];
     const sig = (store.sigils || []).slice(-1)[0], piece = (store.pieces || []).slice(-1)[0], card = (store.tarot || []).slice(-1)[0];
