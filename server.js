@@ -1162,7 +1162,7 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req, 16 * 1024);
       if (!(await (piperWarm || piperUp()))) return send(res, 503, { error: "The Piper voice wouldn't start: " + (piperErr || "unknown") });
       try {
-        const r = await timedFetch(PIPER_URL + "/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: String(body.text || "").slice(0, 2000), voice: body.voice || undefined, rate: body.rate || 1 }) }, 60000);
+        const r = await timedFetch(PIPER_URL + "/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: String(body.text || "").slice(0, 2000), voice: body.voice || undefined, rate: body.rate || 1, shift: Number(body.shift) || 1, calm: !!body.calm }) }, 60000);
         const buf = Buffer.from(await r.arrayBuffer());
         if (!r.ok) return send(res, r.status, buf.toString("utf8"));
         piperIdle();

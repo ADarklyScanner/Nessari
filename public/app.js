@@ -8,11 +8,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /* ================= settings ================= */
-const DEFAULTS = { brain: "auto", listen: "push", wake: "", voice: "", rate: 1.05, pitch: 1.1, facing: "user", tipStop: true,
+const DEFAULTS = { brain: "auto", listen: "push", wake: "", voice: "", rate: 1.05, pitch: 1, facing: "user", tipStop: true,
   engine: "auto", piperVoice: "",
   auto: "normal", chatter: "offline", hearing: "auto", faces: true, tags: true, nfc: false, autoPhoto: false, offListen: true, lockCard: true, hands: true, restEyes: true, attend: "name", morning: true, watchAlarm: "off", announce: false, bright: null, lightIdle: true, lightBusy: true, lightTurn: true, agentAllow: {}, rundownAt: "", rundownOnMorning: true, light: false, autoLight: true, lightColor: "white", lightUi: false, react: true, night: true, autoMove: false, track: true, ears: true, qr: true, vision: true, eyeMode: "motion", muted: false, voiceStyle: "normal", selfTalk: false, quietUntil: 0, azazel: true, tarotNightly: true, tarotAt: 21 };
 const hadSettings = localStorage.getItem("robot-settings") !== null;
 let settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("robot-settings") || "{}") };
+if (!settings.voiceFix1) {                                  // (once: pitch 1.1 stretched every voice a little; "deep" stretched it a lot)
+  if (settings.pitch === 1.1) settings.pitch = 1;
+  if (settings.voiceStyle === "deep") settings.voiceStyle = "normal";
+  settings.voiceFix1 = true; try { localStorage.setItem("robot-settings", JSON.stringify(settings)); } catch {}
+}
 if (!hadSettings && window.NessariApp) settings.listen = "always";
 // Once: while she's always listening she answers to her name and nothing else (it was her name, a look, or the things
 // said right after she spoke, which is how the TV kept getting an answer). The looser way is still there in Settings.
@@ -156,15 +161,16 @@ const FIGURES = { woman: "Woman", oldman: "Old man", puppy: "Puppy", robot: "Rob
 const FIGURE_OF = { nessari: "woman", gus: "oldman", sparky: "puppy", robot: "robot" };
 const VOICE_OF = {
   woman:  { want: "female", pitch: 1,    rate: 1,    own: true },          // (hers is the voice chosen in Settings)
-  oldman: { want: "male",   pitch: 0.62, rate: 0.84 },
-  puppy:  { want: "female", pitch: 1.6,  rate: 1.18 },
+  oldman: { want: "male",   pitch: 0.88, rate: 0.84 },
+  puppy:  { want: "female", pitch: 1.3,  rate: 1.15 },
   robot:  { want: "male",   pitch: 0.86, rate: 0.92, flat: true, accent: "en-gb" }
 };
 const SAMPLE_LINE = { woman: "This is how I sound.", oldman: "This is how I sound. Don't get used to it.", puppy: "This is how I sound! Do you like it? I like it!", robot: "This is how I sound. Voice check complete." };
 function figureOf(p = personality) { return FIGURES[p?.figure] ? p.figure : FIGURE_OF[String(p?.name || "").toLowerCase().trim()] || "woman"; }
 function voiceOf(p = personality) {
   const base = VOICE_OF[figureOf(p)], v = p?.voice || {};
-  return { ...base, uri: v.uri || "", pitch: clamp(Number(v.pitch) || base.pitch, 0.3, 2), rate: clamp(Number(v.rate) || base.rate, 0.5, 2) };
+  const oldStretch = [0.62, 1.6].includes(Number(v.pitch));                       // (the old, heavily stretched defaults: now gentler)
+  return { ...base, uri: v.uri || "", style: v.style || "", pitch: clamp(oldStretch ? base.pitch : Number(v.pitch) || base.pitch, 0.3, 2), rate: clamp(Number(v.rate) || base.rate, 0.5, 2) };
 }
 const MALE_VOICE = /en-us-x-(?:iom|iol|tpd)|en-gb-x-(?:rjs|gbb|gbd)|en-au-x-(?:aub|aud)|en-in-x-(?:end|ene)|\b(?:david|mark|george|james|daniel|fred|alex|tom|guy|ryan|arthur|oliver|rishi|aaron)\b/i;
 const FEMALE_VOICE = /en-us-x-(?:sfg|iob|iog|tpc|tpf)|en-gb-x-(?:gba|gbc|gbg|fis)|en-au-x-(?:aua|auc)|en-in-x-(?:ena|enc|ahp|cxx)|\b(?:zira|samantha|susan|hazel|karen|moira|tessa|victoria|fiona|aria|jenny|catherine|martha)\b/i;
@@ -194,9 +200,16 @@ function personaVoice(p = personality) {
 }
 
 const VOICE_STYLES = {
-  normal: { rate: 1, pitch: 1 }, chipmunk: { rate: 1.35, pitch: 2 }, deep: { rate: 0.85, pitch: 0.3 },
-  whisper: { rate: 0.9, pitch: 1.1, volume: 0.35 }, dramatic: { rate: 0.75, pitch: 0.8 }, fast: { rate: 1.8, pitch: 1.05 },
-  slow: { rate: 0.6, pitch: 0.95 }, villain: { rate: 0.8, pitch: 0.15 }, excited: { rate: 1.3, pitch: 1.5 }
+  // Pitch is moved as little as possible: the phone makes a voice higher or lower by stretching the sound, and that's
+  // what gives it the buzzy, processed, "through wax paper" edge. Speed is the voice's own and stays clean. Only the
+  // cartoon ones (chipmunk, villain) shift the pitch hard, on purpose.
+  normal: { rate: 1, pitch: 1 }, chipmunk: { rate: 1.35, pitch: 1.8, cartoon: true }, deep: { rate: 0.9, pitch: 0.88 },
+  whisper: { rate: 0.9, pitch: 1, volume: 0.35 }, dramatic: { rate: 0.78, pitch: 0.95 }, fast: { rate: 1.6, pitch: 1 },
+  slow: { rate: 0.7, pitch: 1 }, villain: { rate: 0.8, pitch: 0.6, cartoon: true }, excited: { rate: 1.2, pitch: 1.08 },
+  // the cool, low-voiced anime girl he pictured for her: a little lower and calmer, smooth, still young. On her natural
+  // voices the lower pitch is made the clean way (spoken a bit quicker, then played back slower by the same amount: no
+  // stretching, no buzz); on the phone's voices it's only nudged, since there it can't be done cleanly.
+  anime: { rate: 0.95, pitch: 0.97, shift: 0.955, calm: true }
 };
 // Android Chrome drops speech that starts right after cancel(), and cuts off long utterances,
 // so text is spoken in sentence-sized pieces with a short gap after cancelling.
@@ -204,7 +217,10 @@ let speakToken = 0, speakingNow = [], ttsBrokenUntil = 0;
 // Late at night in a quiet room she keeps her voice down; otherwise full volume.
 const roomVolume = () => { const h = new Date().getHours(), lvl = window.Tricks?.earsLevel?.(); return (h >= 23 || h < 7) && lvl != null && lvl < 0.008 ? 0.6 : 1; };
 // The phone's own text-to-speech (through Termux:API), for when Chrome's voice needs the internet or stays silent.
-async function phoneVoice(text, vs = VOICE_STYLES[settings.voiceStyle] || VOICE_STYLES.normal) {
+// the voice style in use: one asked for just now, else one set in Settings or by her, else the personality's own
+const styleName = () => (typeof styleOnce !== "undefined" && styleOnce) || (settings.voiceStyle && settings.voiceStyle !== "normal" ? settings.voiceStyle : voiceOf().style) || "normal";
+const curStyle = () => VOICE_STYLES[styleName()] || VOICE_STYLES.normal;
+async function phoneVoice(text, vs = curStyle()) {
   const my = speakToken;
   talking = true; Face.setTalking(true);
   const kick = setInterval(() => { if (my === speakToken) Face.kick(); else { clearInterval(kick); fetch("/api/say/stop", { method: "POST" }).catch(() => {}); } }, 170);
@@ -243,8 +259,8 @@ async function piperReady() {
 }
 function stopPiper() { const a = piperAudio; piperAudio = null; if (a) { try { a.pause(); a.src = ""; } catch {} } }
 { const cancel = speechSynthesis.cancel.bind(speechSynthesis); speechSynthesis.cancel = () => { stopPiper(); cancel(); }; }   // (everything that stops her talking stops this too)
-async function piperFetch(text, rate) {
-  const r = await fetch("/api/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, voice: piperVoice(), rate }) });
+async function piperFetch(text, rate, vs = {}) {
+  const r = await fetch("/api/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, voice: piperVoice(), rate, shift: vs.shift || 1, calm: !!vs.calm }) });
   if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || "HTTP " + r.status); }
   const buf = await r.arrayBuffer(), v = new DataView(buf), sr = v.getUint32(24, true) || 22050, n = Math.floor((buf.byteLength - 44) / 2), step = Math.round(sr * 0.08), env = [];
   for (let i = 0; i < n; i += step) { let s = 0; for (let k = i; k < Math.min(n, i + step); k += 4) { const x = v.getInt16(44 + k * 2, true) / 32768; s += x * x; } env.push(Math.sqrt(s / (step / 4))); }   // how loud, every 80 ms
@@ -255,7 +271,7 @@ function piperPlay(got, my, vs) {
     if (my !== speakToken) { URL.revokeObjectURL(got.url); return res(); }
     const a = piperAudio = new Audio(got.url);
     a.volume = Math.min(1, (vs.volume ?? 1) * roomVolume());
-    if (vs.pitch && vs.pitch !== 1) { a.preservesPitch = false; a.playbackRate = clamp(1 + (vs.pitch - 1) * 0.3, 0.75, 1.35); }   // (her voice styles: chipmunk, villain...)
+    if (vs.cartoon) { a.preservesPitch = false; a.playbackRate = clamp(1 + (vs.pitch - 1) * 0.3, 0.75, 1.35); }   // (only the cartoon styles, chipmunk and villain: anything else would muddy a natural voice)
     const peak = Math.max(0.02, ...got.env) * 0.35;
     const kick = setInterval(() => { if (my !== speakToken || piperAudio !== a) return; if ((got.env[Math.floor(a.currentTime / 0.08)] || 0) > peak) Face.kick(); }, 70);
     const done = () => { clearInterval(kick); URL.revokeObjectURL(got.url); if (piperAudio === a) piperAudio = null; res(); };
@@ -267,14 +283,14 @@ function piperPlay(got, my, vs) {
 // with the phone's voice, and stays with it for ten minutes).
 async function piperSpeak(parts, my, vs, pv) {
   const rate = clamp(settings.rate * vs.rate * pv.rate, 0.5, 2);
-  let next = piperFetch(parts[0].trim(), rate);
+  let next = piperFetch(parts[0].trim(), rate, vs);
   for (let i = 0; i < parts.length; i++) {
     let got; try { got = await next; } catch (e) {
       // One sentence in the phone's voice, then the natural voice again: only a voice that isn't there at all keeps her off it longer.
       const gone = /No Piper voice|404/.test(e.message); piperBrokenUntil = Date.now() + (gone ? 5 * 60000 : 30000);
       logEvent("error", { where: "piper voice", detail: e.message + (gone ? "; the phone's voice for 5 minutes" : "; the phone's voice for this sentence") }); return parts.slice(i).join(" "); }
     piperReadyAt = Date.now();
-    if (i + 1 < parts.length) next = piperFetch(parts[i + 1].trim(), rate); next?.catch?.(() => {});
+    if (i + 1 < parts.length) next = piperFetch(parts[i + 1].trim(), rate, vs); next?.catch?.(() => {});
     if (my !== speakToken) { URL.revokeObjectURL(got.url); return true; }
     window.speakIndex = i; window.speakChar = 0; try { window.Behaviors?.onSentence(parts[i].trim(), i, parts.length); } catch {}
     await piperPlay(got, my, vs);
@@ -294,7 +310,7 @@ function speak(text) {
       if (acc.length && (acc[acc.length - 1] + p).length < 170) acc[acc.length - 1] += p; else acc.push(p); return acc;
     }, []) || [text];
     const pv = personaVoice(), v = pv.v;
-    const vs = VOICE_STYLES[styleOnce || settings.voiceStyle] || VOICE_STYLES.normal;
+    const vs = curStyle();
     stopListening(true);
     if (usePiper() && await piperReady()) {
       talking = true; window.Face?.setTalking(true);
@@ -318,7 +334,8 @@ function speak(text) {
       const u = new SpeechSynthesisUtterance(p.trim());
       if (v) u.voice = v;
       u.rate = clamp(settings.rate * vs.rate * pv.rate, 0.3, 3);
-      u.pitch = clamp(settings.pitch * vs.pitch * pv.pitch + (pv.flat ? 0 : mood === "excited" ? 0.15 : mood === "sad" ? -0.15 : 0), 0, 2);   // (the robot's voice doesn't rise and fall with its mood)
+      u.pitch = clamp(settings.pitch * vs.pitch * pv.pitch, 0, 2);
+      if (!pv.flat) u.rate = clamp(u.rate * (mood === "excited" ? 1.06 : mood === "sad" ? 0.94 : 1), 0.3, 3);   // (mood moves her speed, not her pitch: a moved pitch sounds processed; the robot stays flat)
       u.volume = (vs.volume ?? 1) * roomVolume();
       u.onboundary = e => { window.Face?.kick(); window.speakChar = e.charIndex; };   // each spoken word pulses the mouth
       u.onstart = () => { started = true; window.speakIndex = speakingNow.indexOf(u); window.speakChar = 0; try { window.Behaviors?.onSentence(u.text, speakIndex, speakingNow.length); } catch {} };
@@ -2006,7 +2023,7 @@ function speakAppend(text) {
     $("#said").textContent = ($("#said").dataset.stream === "1" ? $("#said").textContent + " " : "") + text;
     $("#said").dataset.stream = "1";
     if (settings.muted || !("speechSynthesis" in window)) return setTimeout(res, 200 + text.length * 40);
-    const vs = VOICE_STYLES[styleOnce || settings.voiceStyle] || VOICE_STYLES.normal;
+    const vs = curStyle();
     talking = true; Face.setTalking(true); stopListening(true);
     if (usePiper() && Date.now() - piperReadyAt < 20000) return piperSpeak([text], tok, vs, personaVoice()).then(r => r === true ? res() : phoneVoice(r, vs).then(res));
     if (Date.now() < ttsBrokenUntil) return phoneVoice(text, vs).then(res);      // Chrome's voice isn't working: the phone's own
@@ -2479,6 +2496,7 @@ function upgradePersona(p) {
   if (!pre) return false;
   let changed = false;
   for (const k of ["mastery", "expertise", "heardAs"]) if (p[k] === undefined && pre[k] !== undefined) { p[k] = pre[k]; changed = true; }
+  if (saveKeyOf(p) === "nessari" && !(p.voice && "style" in p.voice)) { p.voice = { ...(p.voice || {}), style: "anime" }; changed = true; }   // (her cool, low anime-girl voice)
   return changed;
 }
 // the boxes he types in say who he's typing to ("Type to Gus")
@@ -2647,7 +2665,7 @@ function readPersonaForm() {
   for (const [id, k] of Object.entries(P_FIELDS)) personality[k] = $("#" + id).value.trim();
   personality.youtube = $("#pYoutube").checked;
   personality.figure = FIGURES[$("#pFigure").value] ? $("#pFigure").value : figureOf();
-  personality.voice = { uri: $("#pVoice").value || "", pitch: Number($("#pPitch").value) || 1, rate: Number($("#pSpeed").value) || 1 };
+  personality.voice = { ...(personality.voice || {}), uri: $("#pVoice").value || "", pitch: Number($("#pPitch").value) || 1, rate: Number($("#pSpeed").value) || 1 };
 }
 function previewPersona() { readPersonaForm(); $("#pPreview").textContent = buildPersona(personality); }
 

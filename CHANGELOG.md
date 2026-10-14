@@ -2,6 +2,12 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v1.00 · My voice, clean: no more wax paper, and my own anime style
+**New for me**
+- Before, every phone voice I used had a buzzy, processed edge: my pitch was set to 1.1, and the "deep" style I'd picked pushed it to 0.3. The phone changes pitch by stretching the sound, and that stretching is the "talking through wax paper" tone. Now my pitch is a clean 1.0, "deep" is back to normal, and my mood changes how fast I talk instead of my pitch.
+- Now I have my own voice style, "anime": the cool, low-voiced anime girl, a little lower and calmer, smooth and still young (not an old smoker). On my natural voices the lower pitch is made cleanly, with no stretching at all. It's mine; Gus, Sparky and Robot keep theirs. Ask: "use your anime voice", or "use your normal voice" to go back.
+- The other styles are gentler too: only chipmunk and villain shift the pitch hard, on purpose. Gus and Sparky are nudged instead of stretched.
+
 ## 2026-10-14 · v0.99 · robot-go: one command for the whole routine
 **New for me**
 - Nothing new I can do; he has a shortcut now. `robot-go` in Termux runs his usual routine in order, each step waiting for the last: robot-update, robot-app only when my app has a new version (`robot-go app` forces it), robot-dedicate, a clean restart that waits until my brain is up, and robot-doctor. It all goes in ~/robot/data/logs/robot-go.log.

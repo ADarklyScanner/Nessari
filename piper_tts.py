@@ -69,10 +69,13 @@ def sentences_ids(text, cfg):
     return [ids_of(ph, cfg["phoneme_id_map"]) for ph in (phonemes(s, lang) for s in SENTENCE.findall(text)) if ph.strip()]
 
 
-def speak(text, name, rate=1.0):
+def speak(text, name, rate=1.0, shift=1.0, calm=False):
+    # shift moves the pitch the clean way: spoken shift times as long, then played back at 1/shift speed, so the length
+    # comes out the same and nothing is stretched. calm: a steadier, smoother delivery (less wobble in tone and timing).
     sess, cfg = load(name)
     inf = cfg.get("inference", {})
-    scales = np.array([inf.get("noise_scale", 0.667), inf.get("length_scale", 1.0) / max(0.5, min(2.0, rate)), inf.get("noise_w", 0.8)], dtype=np.float32)
+    shift = max(0.8, min(1.25, float(shift or 1.0)))
+    scales = np.array([inf.get("noise_scale", 0.667) * (0.8 if calm else 1), inf.get("length_scale", 1.0) / max(0.5, min(2.0, rate)) * shift, inf.get("noise_w", 0.8) * (0.75 if calm else 1)], dtype=np.float32)
     gap = np.zeros(int(cfg["audio"]["sample_rate"] * 0.18), dtype=np.float32)
     parts = []
     for ids in sentences_ids(text, cfg):
@@ -80,6 +83,9 @@ def speak(text, name, rate=1.0):
         if "sid" in [i.name for i in sess.get_inputs()]: feed["sid"] = np.array([0], dtype=np.int64)
         parts += [sess.run(None, feed)[0].squeeze().astype(np.float32), gap]
     audio = np.concatenate(parts[:-1]) if parts else np.zeros(1, dtype=np.float32)
+    if abs(shift - 1.0) > 0.005 and len(audio) > 2:            # play it back at 1/shift speed: pitch times shift, length back to normal
+        n = int(len(audio) / shift)
+        audio = np.interp(np.linspace(0, len(audio) - 1, n), np.arange(len(audio)), audio).astype(np.float32)
     audio = audio / max(0.01, float(np.abs(audio).max())) * 0.9                       # a steady, full loudness
     pcm = (audio * 32767).astype(np.int16)
     buf = io.BytesIO()
@@ -102,7 +108,7 @@ class Handler(BaseHTTPRequestHandler):
             name = req.get("voice") or (voices() or [None])[0]
             if not text: return self._send(400, b'{"error":"nothing to say"}')
             if not name or name not in voices(): return self._send(404, json.dumps({"error": "no Piper voice: run robot-voice-setup"}).encode())
-            self._send(200, speak(text, name, float(req.get("rate", 1.0) or 1.0)), "audio/wav")
+            self._send(200, speak(text, name, float(req.get("rate", 1.0) or 1.0), float(req.get("shift", 1.0) or 1.0), bool(req.get("calm"))), "audio/wav")
         except Exception as e:
             self._send(500, json.dumps({"error": str(e)[:300]}).encode())
 
