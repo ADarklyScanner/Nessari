@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v0.97 · Composure, and Reddit posts that open
+**New for me**
+- Before, I covered my eyes at thunder and my ears at sirens on my own, which I said was undignified. Now I keep my composure: thunder gets a cool look up, a siren a squint, a hard shake a firm "stop" hand, and my figure frowns at a bang instead of cowering. Asked to cover my eyes, I still will. Gus, Sparky and Robot keep their flinches.
+- Before, opening a single Reddit post could fail with a 404. Now I open a post from any kind of link (a normal one, redd.it, or a share link from the Reddit app), trying Reddit's short form, then the long form, then its feed. If it's truly gone I say it was probably removed or is in a private community.
+
 ## 2026-10-14 · v0.96 · My app, 1.5
 **New for me**
 - Nothing new I can do: this tidies my own Android app. After robot-update, he runs robot-app once to install it (robot-doctor will say so).

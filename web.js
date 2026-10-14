@@ -85,7 +85,7 @@ function pageText(html, base) {
   return { title, desc, text, links };
 }
 export async function read(url, page = 1) {
-  if (/(^|\/\/)(www\.|old\.|new\.)?reddit\.com\/|^r\//i.test(url)) return reddit({ url });
+  if (/(^|\/\/)(www\.|old\.|new\.|np\.)?reddit\.com\/|redd\.it\/|^r\//i.test(url)) return reddit({ url });
   const r = await get(url);
   const p = /html|xml/.test(r.type) || /^\s*</.test(r.body) ? pageText(r.body, r.url) : { title: "", desc: "", text: r.body.trim(), links: [] };
   const pages = Math.max(1, Math.ceil(p.text.length / PAGE)), i = Math.max(1, Math.min(pages, Math.floor(Number(page) || 1)));
@@ -112,17 +112,27 @@ async function feed(path) {
 const ago = s => { const m = Math.round((Date.now() / 1000 - s) / 60); return m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
 const postOf = d => ({ title: decode(d.title), by: d.author, when: ago(d.created_utc), score: d.score, comments: d.num_comments, url: "https://www.reddit.com" + d.permalink, id: d.id, flair: d.link_flair_text || "", text: decode(d.selftext || "").slice(0, 600), link: d.is_self ? "" : d.url });
 export async function reddit({ sub = "", url = "", sort = "hot", q = "", n = 12 } = {}) {
-  const post = String(url).match(/reddit\.com(\/r\/[^/]+\/comments\/[a-z0-9]+[^?#]*)/i);
-  if (post) {                                                // one post and its top comments
-    let j; try { j = await rj(post[1].replace(/\/$/, "") + ".json?limit=30&depth=2&raw_json=1"); }
-    catch (e) {
-      const es = await feed(post[1].replace(/\/$/, "") + "/.rss").catch(() => { throw e; }), top = es.find(x => x.kind === "t3") || es[0];
+  // one post: its id from any kind of link (a normal one, redd.it, or the app's share links, which redirect), then
+  // Reddit's short form, the long form, and the feed, in that order
+  let link = String(url);
+  if (/reddit\.com\/r\/[^/]+\/s\/\w+/i.test(link)) { try { link = (await get(link)).url; } catch {} }
+  const pm = link.match(/(?:reddit\.com\/(?:r\/[^/]+\/)?comments\/|redd\.it\/)([a-z0-9]{4,10})/i);
+  if (pm) {
+    const id = pm[1].toLowerCase(), subPart = (link.match(/reddit\.com\/(r\/[^/]+)\//i) || [])[1];
+    let j = null, lastErr = null;
+    for (const path of [`/comments/${id}.json?limit=30&depth=2&raw_json=1`, subPart ? `/${subPart}/comments/${id}.json?limit=30&depth=2&raw_json=1` : ""].filter(Boolean)) {
+      try { j = await rj(path); if (Array.isArray(j) && j[0]?.data?.children?.length) break; j = null; } catch (e) { lastErr = e; }
+    }
+    if (!j) {
+      let es = null; try { es = await feed(`/comments/${id}/.rss`); } catch (e) { lastErr = e; }
+      if (!es?.length) throw new Error(/404/.test(lastErr?.message || "") ? "Reddit says that post isn't there: it may have been removed or deleted, or it's in a private community." : (lastErr?.message || "Reddit wouldn't give me that post."));
+      const top = es.find(x => x.kind === "t3") || es[0];
       return { kind: "post", post: { title: top.title, by: top.by, when: ago(top.created_utc), score: "?", comments: es.length - 1, url: top.url, id: top.id, flair: "", text: top.text.slice(0, 4000), link: "" },
         comments: es.filter(x => x.kind === "t1").slice(0, 15).map(c => ({ by: c.by, score: "?", when: ago(c.created_utc), text: c.text.slice(0, 700) })) };
     }
-    const p = postOf(j[0].data.children[0].data);
+    const d = j[0].data.children[0].data, p = postOf(d);
     const comments = (j[1]?.data?.children || []).filter(c => c.kind === "t1").slice(0, 15).map(c => ({ by: c.data.author, score: c.data.score, when: ago(c.data.created_utc), text: decode(c.data.body || "").slice(0, 700) }));
-    return { kind: "post", post: { ...p, text: decode(j[0].data.children[0].data.selftext || "").slice(0, 4000) }, comments };
+    return { kind: "post", post: { ...p, text: decode(d.selftext || "").slice(0, 4000) }, comments };
   }
   const s = subOf(sub) || subOf(url); if (!s) throw new Error("Which community? (r/ and its name)");
   sort = ["hot", "new", "top", "rising"].includes(sort) ? sort : "hot";

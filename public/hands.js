@@ -70,8 +70,19 @@
   let shown = true, play = null, held = null, nextFidget = now() + 9000, thinkSince = 0, lastAuto = -1e9, lastMood = "", talkPh = 0, smoothAmp = 0;
   let env = null;
 
+  // Composure: some personalities don't flinch. Nessari said covering her eyes at thunder was "a bit undignified",
+  // so for her the flinches she'd make on her own become a cool look instead (asked for, she still does them).
+  // A gesture name maps to its stand-in ("" = no hands at all, just the look).
+  const COMPOSED = { cover_eyes: "", cover_ears: "", flail: "stop", peekaboo: "" };
+  const composed = () => { try { return typeof figureOf === "function" && figureOf() === "woman"; } catch { return false; } };
+  const LOOK = { cover_eyes: "look_up", cover_ears: "squint", flail: "", peekaboo: "" };
   const H = window.Hands = {
     lead: null,
+    // a gesture she makes on her own (not asked for): passes through her composure first
+    auto(name) {
+      if (composed() && name in COMPOSED) { if (LOOK[name]) try { window.Face?.gesture?.(LOOK[name]); } catch {} return COMPOSED[name] ? H.gesture(COMPOSED[name]) : 0; }
+      return H.gesture(name);
+    },
     list: Object.keys(G),
     F,
     // Where a point on a hand is on the screen right now, in pixels: lx, ly in the hand's own units (the palm is about
@@ -153,7 +164,7 @@
       ];
       const num = t.match(/\b(?:that'?s|there (?:are|is)|i count(?:ed)?|you'?re holding up|holding up) (zero|one|two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\b/);
       if (num) { const w = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"].indexOf(num[1]); const n = w >= 0 ? w : +num[1]; if (n <= 10) { lastAuto = now(); H.count(n); return "count_" + n; } }
-      for (const [re, g] of rules) if (re.test(t)) { lastAuto = now(); H.gesture(g); return g; }
+      for (const [re, g] of rules) if (re.test(t)) { lastAuto = now(); H.auto(g); return g; }
       return "";
     }
   };
@@ -165,7 +176,7 @@
       if (!shown || play || window.Stick?.on || now() - lastAuto < 9000 || (e.score ?? 1) < 0.5) return;
       const w = String(e.what || "").toLowerCase();
       const g = /applause|clapping/.test(w) ? "clap" : /thunder/.test(w) ? "cover_eyes" : /siren|alarm/.test(w) ? "cover_ears" : /cheer/.test(w) ? "fist_pump" : "";
-      if (g && Math.random() < 0.6) { lastAuto = now(); H.gesture(g); }
+      if (g && Math.random() < 0.6) { lastAuto = now(); H.auto(g); }
     });
   })();
 
@@ -182,7 +193,7 @@
       const was = lastMood; lastMood = e.mood;
       if (was && shown && !play && now() - lastAuto > 15000) {
         const g = { excited: "jazz_hands", confused: "shrug", angry: "fist_shake", bored: "drum", flirty: "blow_kiss" }[e.mood];
-        if (g && Math.random() < 0.6) { lastAuto = now(); H.gesture(g); }
+        if (g && Math.random() < 0.6) { lastAuto = now(); H.auto(g); }
       }
     }
     // where each hand wants to be right now

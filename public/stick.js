@@ -2713,7 +2713,7 @@
     const k = kindName(), once = /knock|doorbell|glass|sneez|bang|slam|thunder|applause|clap|laugh/.test(what);
     if (once ? run !== 1 : run < 3) return;                // (a sound that goes on: only once she's heard it a few times running)
     if (!once) { const last = heardAt[what] || 0; if (performance.now() - last < 60000) return; heardAt[what] = performance.now(); }   // (once a minute, not only at exactly the third hearing)
-    return does(/bang|slam|glass|thunder|alarm|siren/.test(what) ? "cover" : /music/.test(what) ? "sway" : /dog|bark/.test(what) ? (k === "puppy" ? "beg" : "look_around") : /knock|doorbell/.test(what) ? "look_left"
+    return does(/bang|slam|glass|thunder|alarm|siren/.test(what) ? (k === "woman" ? (/thunder/.test(what) ? "look_up" : "frown") : "cover") : /music/.test(what) ? "sway" : /dog|bark/.test(what) ? (k === "puppy" ? "beg" : "look_around") : /knock|doorbell/.test(what) ? "look_left"
       : /applause|clap/.test(what) ? "bow" : /laugh/.test(what) ? "giggle" : /sneez/.test(what) ? "startle" : /ringing|crying|cat|meow/.test(what) ? "look_around" : "");
   };
   S.news = text => does(/: up \$|\bup \$/.test(text) ? "cheer" : /: down \$|\bdown \$/.test(text) ? "facepalm" : /bought|sold/.test(text) ? "thumbs_up" : "", 3000);

@@ -202,7 +202,7 @@
     after(60, () => P().blink({ ms: 60 }));                                  // hard blink
     after(200, () => look(x, y, 1500 + 1500 * k, { snap: true, overshoot: true }));   // eyes snap toward it
     if (k > 0.5) P().tremble(k, 350);
-    if (noise && k > 0.55 && !window.Stick?.on && ready("cover-ears", 8000)) after(250, () => { window.Hands?.gesture?.("cover_ears"); P().squint(0.3, 0.3, 1600); P().ears(-1, -1, 2000); });   // a loud bang: hands over her ears
+    if (noise && k > 0.55 && !window.Stick?.on && ready("cover-ears", 8000)) after(250, () => { (window.Hands?.auto || window.Hands?.gesture)?.("cover_ears"); P().squint(0.3, 0.3, 1600); P().ears(-1, -1, 2000); });   // a loud bang: hands over her ears
     after(700, () => P().blink({ ms: 90 }));                                 // faster blinking for a bit
     after(1600, () => P().blink({ ms: 100 }));
     if (k > 0.6) after(1900, () => { look(-x * 0.6, y, 700); after(800, () => look(x, y, 1200)); });   // check around, then back to the source
@@ -217,7 +217,7 @@
   function shaken() {
     if (window.Stick?.on) return;
     shakes = shakes.filter(t => now() - t < 60000); shakes.push(now());
-    P().shakeFace?.(500); if (!window.Hands?.busy) window.Hands?.gesture?.("flail");
+    P().shakeFace?.(500); if (!window.Hands?.busy) (window.Hands?.auto || window.Hands?.gesture)?.("flail");
     [0, 160, 320, 480].forEach(ms => after(ms, () => P().blink({ ms: 55 })));   // rapid blinks
     P().tremble(0.8, 500);
     const n = shakes.length;
