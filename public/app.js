@@ -661,6 +661,7 @@ function meantForMe(text, how = {}) {
 // (for her hearing: when only her name could make a sentence hers, a long one needn't be worked out to the end)
 window.onlyMyNameCounts = () => !window.Quick?.wantsAll() && settings.listen === "always" && settings.attend !== "all" && !settings.wake.trim() && !micGreen() && (settings.attend !== "addressed" || (!(!document.hidden && lookedAtMe()) && !followingUp()));
 function onHeard(text, conf = 1, how = {}) {
+  try { text = window.HearFix ? HearFix.fix(text) : text; } catch {}                       // words her hearing gets wrong (hearfix.js)
   if (window.Dark?.teaching?.(text)) { micOnce = micKeep = 0; paintMic(); return; }       // a sample of how he says her name
   if (micGreen()) { micOnce = micKeep = 0; how = { ...how, direct: true }; paintMic(); }      // green: this one is hers, whatever it is
   // Watching the room (watch.js): what's said is written down, not answered. "I'm back" (or her name) gets through.
