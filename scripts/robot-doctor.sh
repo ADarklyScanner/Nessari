@@ -187,7 +187,7 @@ command -v tesseract >/dev/null && ok "Offline text reader installed (she can re
   || warn "Memory-by-meaning model not downloaded (she still finds memories by their words)" "With internet on: robot-vision-download"
 NPIPER=$(ls "$HOME/models/piper/"*.onnx 2>/dev/null | wc -l)
 if [ "$NPIPER" -gt 0 ]; then
-  if curl -s -m 30 -o /dev/null -w "%{http_code}" -X POST -H "content-type: application/json" -d '{"text":"Testing."}' "http://127.0.0.1:${PORT:-3000}/api/tts" | grep -q 200; then ok "Her natural voice (Piper): $NPIPER voices, and it speaks"
+  if curl -s -m 90 -o /dev/null -w "%{http_code}" -X POST -H "content-type: application/json" -d '{"text":"Testing."}' "http://127.0.0.1:${PORT:-3000}/api/tts" | grep -q 200; then ok "Her natural voice (Piper): $NPIPER voices, and it speaks"
   else warn "Her natural voice (Piper): $NPIPER voices, but it didn't answer" "Run robot-piper again (it reinstalls what's missing and tests it)"; fi
 else echo "  (Her natural voice isn't installed: robot-piper. Optional; she uses the phone's voices meanwhile.)"; fi
 [ "$NPIPER" -gt 0 ] && tail -n 6000 "$DIR/data/logs/robot-log.jsonl" 2>/dev/null | grep '"piper voice"' | tail -3 | cut -c1-200 | sed 's/^/     /'
