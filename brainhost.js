@@ -164,8 +164,13 @@ function answer(r) {
     return lines.join("\n") + "\n";
   }
 
-  // Everything is in place: her app runs it. The one in Termux (if any) lets go of the port first.
-  if (termuxBrainPids().length) { stopTermuxBrain(); say("her brain is moving from Termux into her own app", false); }
+  // Everything is in place: her app runs it. The one in Termux (if any) lets go of the port first, but not in the
+  // middle of an answer: stopped then, the question being answered just broke off (UND_ERR_SOCKET). It moves
+  // as soon as that answer is done.
+  if (termuxBrainPids().length) {
+    if (deps.busy()) { say("her app is back and ready for her brain; it moves there from Termux once the answer it is giving is done"); lines.push("run 0"); return lines.join("\n") + "\n"; }
+    stopTermuxBrain(); say("her brain is moving from Termux into her own app", false);
+  }
   { const mark = JSON.stringify({ key: p.key, model: p.model.name, lora: p.lora?.name || "", threads: p.threads, args: p.args, state: r.state, pid: r.pid, cores: r.cores || "", group: r.groupBrain || "", appGroup: r.groupApp || "", appVersion: r.v || "", exits: r.exits || 0 });
     if (mark !== lastMark || !fs.existsSync(MARK())) { lastMark = mark; try { fs.writeFileSync(MARK(), mark + "\n"); } catch {} } }      // (rewritten only when it changes; its time is touched on every report)
   try { fs.writeFileSync(path.join(DATA, ".brain-model"), p.model.path + "\n"); } catch {}

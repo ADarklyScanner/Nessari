@@ -106,6 +106,8 @@ if [ "$BH" = 200 ]; then
     OFFLINE_OK=0; bad "Offline brain is running but won't answer: $(printf '%s' "$RES" | cut -f2)" "Send me that line and the lines below."
     grep '"local brain"' "$DIR/data/logs/"*.jsonl 2>/dev/null | tail -3 | cut -c1-260 | sed 's/^/     /'
     [ -f "$DIR/data/logs/llama.log" ] && tail -6 "$DIR/data/logs/llama.log" | sed 's/^/     /' | cut -c1-200
+    echo "   where her brain has been running lately (her app or Termux):"
+    grep -h '"kind":"brain"' "$DIR/data/logs/robot-log.jsonl" 2>/dev/null | grep -E 'Termux|her own app|stopped answering|starting it' | tail -6 | sed 's/.*"t":"\([^"]*\)".*"detail":"\([^"]*\)".*/     \1 \2/' | cut -c1-220
   fi
 elif [ "$BH" = 503 ]; then
   OFFLINE_OK=0; warn "Offline brain is still loading the model" "Give it a minute and run robot-doctor again. If it never gets ready: robot-stop; robot"
