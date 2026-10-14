@@ -112,6 +112,12 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--panel);border:1p
 .line{padding:8px 12px;border-radius:12px;max-width:88%;background:var(--panel);border:1px solid var(--line)}
 .line.me{align-self:flex-end;background:#2a1740}
 .line.act{align-self:center;font-size:.8rem;color:var(--muted);background:transparent;border-style:dashed}
+details.line.act{max-width:88%;min-width:0;padding:3px 12px;line-height:1.35}
+details.line.act summary{list-style:none;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+details.line.act summary::-webkit-details-marker{display:none}
+details.line.act summary::before{content:"▸ ";color:var(--muted)}
+details.line.act[open] summary{white-space:normal;overflow-wrap:anywhere}
+details.line.act[open] summary::before{content:"▾ "}
 #typeForm{display:flex;gap:8px;padding:8px 0 calc(16px + env(safe-area-inset-bottom)) 0;background:var(--bg);border-top:1px solid var(--line)}
 /* With the panel open, STOP moves up into the top bar, away from Send and the keyboard */
 body.panel-open #stopBtn{top:calc(8px + env(safe-area-inset-top));bottom:auto;right:8px;width:70px;height:42px;border-radius:12px;font-size:.9rem;border-width:2px}

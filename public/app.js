@@ -2913,6 +2913,8 @@ const TOUCH_VERB = {
 // The same, when it's her whole figure that's touched (light mode, or a colour body) and not just a face.
 function bodyTouch(kind, zone, extra) {
   if (zone === "Azazel") return kind === "hold" ? "he's got his finger on Azazel, your pet rock" : kind === "swipe" ? "he just shoved Azazel, your pet rock" : "he poked Azazel, your pet rock";
+  { const PET = { Herbert: "Herbert, your cranky cactus", "toy stash": "your toy stash", "Unit 2": "Unit 2, your little drone" }[zone];   // (the others' pets)
+    if (PET) return kind === "hold" ? `he's got his finger on ${PET}` : kind === "swipe" ? `he just shoved ${PET}` : `he poked ${PET}`; }
   const z = figureOf() === "puppy" ? zone.replace(/hand/, "paw") : zone, on = /shoulder|head|nose|belly|chest/.test(z) ? "on the" : "your";
   const where = on === "on the" ? `on the ${z.replace(/^top of your head$/, "top of the head")}` : `your ${z}`;
   if (kind === "swipe") return extra === "left" || extra === "right" ? `he shoved you to the ${extra}, and you staggered and caught your balance` : extra === "down" ? "he pushed you down by the " + z.replace(/^top of your /, "") : "he flicked you upward";
@@ -3109,7 +3111,10 @@ function showTab(name) {
 function scrollChat() { const t = $("#transcript"); requestAnimationFrame(() => { t.scrollTop = t.scrollHeight; }); }
 
 function transcriptLine(who, text) {
-  const d = document.createElement("div"); d.className = "line " + who; d.textContent = text;
+  // what she does (tool calls, messages to Darkly, notes) folds to one line; a tap opens it
+  let d;
+  if (who === "act") { d = document.createElement("details"); d.className = "line act"; const sm = document.createElement("summary"); sm.textContent = text; d.append(sm); }
+  else { d = document.createElement("div"); d.className = "line " + who; d.textContent = text; }
   const t = $("#transcript");
   const nearBottom = t.scrollHeight - t.scrollTop - t.clientHeight < 120;     // don't yank you down if you scrolled up to read
   t.append(d); while (t.children.length > 200) t.firstChild.remove();

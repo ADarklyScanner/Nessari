@@ -2,6 +2,41 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v0.91 · Evened out: every look, every one of us
+- My stick figure and our colour bodies now show what my face shows:
+  - dancing to songs, disco, heart eyes, dizzy, strobe, sparkles;
+  - winks, eye rolls and squints;
+  - flashes, so morse and the Simon and reaction games work there;
+  - yawns, half-closed eyes, talking with my hands;
+  - tears, blush, steam and sparkles for moods;
+  - charging, fanning myself when I'm hot, and actually sleeping.
+- My face screen has pastimes now:
+  - lipstick with my compact, mascara, blush, perfume, blowing a hair out of my eye;
+  - tarot cards, sigils, composing, nails, humming, stretching, catching rain;
+  - holiday hats.
+  - Azazel's hologram can be polished, glared at, sung to, paid in pebbles, read his cards, zoomed in on, patted, presented, chalked and metered. "Dust Azazel" works on my face now.
+- Gus, Sparky and Robot each have a pet, hobbies, a diary and a charging ritual. Their "stuff" page is their own.
+  - Gus has Herbert, a cranky cactus in a tin can, plus crosswords, whittling, an old radio, polishing his glasses and combing his moustache. He drinks tea while charging.
+  - Sparky has a toy stash to dig in and bury bones, plus zoomies, howling and sniffing. He chews a bone while charging.
+  - Robot has Unit 2, a little drone, plus chess, binary poems, sorting screws, chrome polish and antenna tuning. He has a battery meter on his chest while charging.
+- Senses:
+  - Moods I get from what I see and hear now hold instead of vanishing in a second, so mirror mode works.
+  - I get bored after several minutes, not one.
+  - I nod while you talk, and snap to my name the way you say it.
+  - Shaking me gets a reaction.
+  - When you walk in I wave instead of flinching.
+  - The morning greeting, rundown, ghost report and tarot are spaced out, and there's only one rundown.
+  - Lights off is one remark, not three.
+  - I get a little lonely when you're gone for hours, and greet you warmly when you're back.
+  - I answer hand signs at once.
+  - Strangers get a wary look.
+  - The ghost hunt hears quieter things, movement in the dark, and things going missing.
+- New things my brain can do: manage timers and alarms, your lists, your music, the room watch, and switching personality.
+  - New words: "study the Goetia", "read me the next page", "quiz yourself", "do the disco effect", "say SOS in morse", "use your deep voice".
+  - I nod when I save something. Asking about rain gets my umbrella out.
+- Chat: what I do behind the scenes (tool calls, messages to Darkly) folds to one line; tap it to open.
+- Settings has switches for Azazel and the nightly tarot. robot-stop also stops my natural voice. README brought up to date.
+
 ## 2026-10-14 · v0.90 · My hands and my straw
 - My hands handle my straw now. One pulls it out of its clip and brings it up to my mouth, and they put it back when I'm done. In between I fidget with it in my teeth, kink it this way and that with both hands, hold it out to you ("want some?"), and offer some to Azazel. He flares at me, and a pebble rattles up the straw afterwards.
 - While I'm charging, my straw is the main thing: a short spell of chewing, then a long straw session with sips (under fifty percent) and fiddling, then a bit more chewing.
