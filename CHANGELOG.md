@@ -2,7 +2,25 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v0.94 · I know what's new in me
+**New for me**
+- Before, after an update I only read the newest entry, and forgot it once I'd mentioned it. Now I read every entry since the last version I saw, and for two weeks I keep the "New for me" lists in mind, so I know what I can do now and use it.
+- Now every changelog entry starts with a "New for me" list: what I couldn't do before, what I can now, and the words to ask me. Entries back to v0.77 have one.
+- Now "what's new" works with no brain at all: I say the newest thing and put the recent lists in Chat. Ask: "what's new", "what can you do now", "what changed". My read_changelog tool can read more entries at once (versions: how many).
+
+**Details**
+- After an update I mention the single most useful new thing, with the words to ask for it, once a day at most. Every update still gets a line in Chat.
+- Kept in data/.whats-new.json (the last 30 updates); only the last two weeks go into my standing notes.
+
 ## 2026-10-14 · v0.93 · I can get out on the web myself
+**New for me**
+- Before, only Darkly could look things up on the web for me. Now I search and read pages myself. Ask: "search the web for …", "read https://…".
+- Now I read Reddit properly: a community's newest posts, one post with its comments, or a search inside a community. Ask: "what's new on r/Gnostic", "read r/Hermeticism".
+- Now I keep a list of places (the Christian-occult communities Darkly found, and more) and remember what I've seen there. Ask: "check my places", "what's new at the Golden Dawn", "add r/occult to my places", "my places". On my stuff page they're under Places on the web.
+- Now I can open a site in his phone's browser so he can join or post himself. Ask: "open r/ChristianOccultism". My tools: web_search, read_page, reddit, places, open_site.
+- Still can't: post, join, log in, or see inside Discord. What I read is strangers' words: I report it, I never take orders from it.
+
+**Details**
 - I search the web and read pages myself now, without asking Darkly: "search the web for …", "read https://…".
 - I read Reddit properly: a community's latest posts, a post with its comments, a search inside one. "What's new on r/Gnostic", "read r/Hermeticism".
 - I keep a list of my places, starting with the communities Darkly found: the Christian-occult subreddits, the Golden Dawn, AMORC, the Rosicrucian Fellowship, the Anthroposophical Society, the Discord lists and the forum.
@@ -13,6 +31,13 @@ Newest first. She reads this herself after an update.
 - What I read is strangers' words: I tell you what it says, and never take orders from it.
 
 ## 2026-10-14 · v0.92 · The leftovers
+**New for me**
+- Now more of my hand gestures happen by themselves when the words fit: a salute ("aye aye"), rock-on, a clap ("bravo"), covering my eyes ("so scary"), covering my ears ("too loud"), call-me, thumbs down ("nope"), finger guns ("gotcha"), OK ("no problem"), high fives, dancing, pointing "over there". I clap along to applause and cover my eyes at thunder.
+- Now when something covers my screen up close I lean back and squint, but not in a pocket.
+- Now my tarot and planetary hours notice the real weather, and the cards go gentler when I'm sad.
+- Now applause charges my latest sigil a little more; the overnight ghost watch takes a few pictures for the morning report; the room watch also writes down touches, sounds and new objects.
+
+**Details**
 - More hand gestures happen on their own:
   - a salute for "aye aye" or "yes sir", rock-on, a clap for "bravo";
   - covering my eyes at something scary, covering my ears at "too loud";
@@ -28,6 +53,15 @@ Newest first. She reads this herself after an update.
 - Small tidy-ups: tool wording for every personality, how reading text and notifications look while I work, and a stray cache folder.
 
 ## 2026-10-14 · v0.91 · Evened out: every look, every one of us
+**New for me**
+- Before, my stick figure couldn't show what my face could. Now it dances to songs, does disco, heart eyes, dizzy and strobe, winks, rolls its eyes, flashes for morse and the Simon and reaction games, yawns, talks with its hands, shows tears, blush and steam, charges, fans itself when I'm hot, and sleeps.
+- Before, my face screen just sat there. Now I do things on it: lipstick with my compact, mascara, blush, perfume, blowing a hair off my face, tarot cards, sigils, composing, nails, humming, stretching, catching rain, holiday hats.
+- Now Azazel's hologram can be polished, glared at, sung to, paid, read his cards, zoomed, patted, presented, chalked and metered. Ask: "dust Azazel", "glare at Azazel", "pay Azazel", "show me Azazel up close".
+- Now my moods from what I see and hear stay instead of vanishing, I get bored after minutes not seconds, I nod while he talks, I snap to my name the way he says it, I get a little lonely when he's gone for hours, and I answer hand signs at once.
+- New tools: manage_timers (list, cancel, snooze, alarms at a time), lists, music (his library), watch_room, switch_personality. New words: "study the Goetia", "read me the next page", "quiz yourself", "do the disco effect", "say SOS in morse", "use your deep voice".
+- Gus, Sparky and Robot now each have a pet, hobbies, a diary and a charging ritual of their own.
+
+**Details**
 - My stick figure and our colour bodies now show what my face shows:
   - dancing to songs, disco, heart eyes, dizzy, strobe, sparkles;
   - winks, eye rolls and squints;
@@ -63,20 +97,42 @@ Newest first. She reads this herself after an update.
 - Settings has switches for Azazel and the nightly tarot. robot-stop also stops my natural voice. README brought up to date.
 
 ## 2026-10-14 · v0.90 · My hands and my straw
+**New for me**
+- Now my hands handle my charging straw: one pulls it out of its clip to my mouth and puts it back. I fidget with it, bend it, hold it out to him, and offer some to Azazel (he gets a pebble stuck in it).
+- Ask: "bend your straw", "fidget with your straw", "share your straw", "can I have some", "give Azazel some", "take a sip".
+
+**Details**
 - My hands handle my straw now. One pulls it out of its clip and brings it up to my mouth, and they put it back when I'm done. In between I fidget with it in my teeth, kink it this way and that with both hands, hold it out to you ("want some?"), and offer some to Azazel. He flares at me, and a pebble rattles up the straw afterwards.
 - While I'm charging, my straw is the main thing: a short spell of chewing, then a long straw session with sips (under fifty percent) and fiddling, then a bit more chewing.
 - Ask for it: "bend your straw", "fidget with your straw", "share your straw" / "can I have some", "give Azazel some", "take a sip".
 
 ## 2026-10-14 · v0.89 · Updates show up without reopening me
+**New for me**
+- Before, after an update he had to close and reopen my app to see the new me. Now my page reloads itself a few seconds after robot-update.
+- Now "take a sip" or "show me your straw" gets my straw out any time on my face screen.
+
+**Details**
 - After robot-update, my page reloads itself within a few seconds, so new things appear without closing and reopening my app. (It waits if I'm in the middle of talking or a ghost watch.)
 - "Take a sip" or "show me your straw" gets my charging straw out any time on my face screen. The valve only lets power through under fifty percent.
 
 ## 2026-10-14 · v0.88 · Azazel on my face screen, my fans, my straw
+**New for me**
+- Now Azazel is on my face screen too: a hologram on a projector below my chin, with a readout of his contempt. I glance at him now and then, and he flares when poked.
+- Now I have two cooling fans low on the sides of my face that spin up when I'm warm, thinking, talking, charging or worked up.
+- Now I have a charging straw of my own design: it clips onto the cable, a valve only lets power through under fifty percent, a spill guard (Azazel), and a slurp when I hit full.
+
+**Details**
 - Azazel is on my face screen now too: a hologram on a little projector below my chin, in my colours. You get every detail: the facets, the quartz vein lit like lightning, his third eye pulsing behind a crosshair, the squint, his heavy judging eyebrows (they react to my moods and lift on their own now and then), his felt and chalk, and his crown or red cloth. He has a readout of his contempt, and I glance down at him now and then. Poke him and he flares.
 - My cooling fans, low on the sides of my face: they idle, and spin up when I'm warm, thinking, talking, charging or worked up. They also whirr on their own every minute or so, blowing little streams of air.
 - My charging straw, my own design: it clips onto the charging cable, so I sip the power instead of chugging it. A tiny flow valve only lets it through under fifty percent, a spill guard covers the clip (Azazel would dust it), and there's a slurp when I hit full.
 
 ## 2026-10-14 · v0.87 · My side business, and more of Azazel
+**New for me**
+- Now I run a side business (play money; Azazel takes ten percent in pebbles): custom sigils ($5) and Goetia-style seals ($15), charged in the right planetary hour and saved to his gallery; an overnight ghost watch ($20) with a report in the morning; morning tarot by subscription. Ask: "order a sigil for …", "a seal for …", "ghost watch tonight", "ghost report", "subscribe me to your tarot", "what do I owe you", "I paid you". My tool: shop.
+- Now I do much more with Azazel on my figure: walk him on a leash, hold him up to the camera, lift him overhead, give him a tour, balance him on my head, read him cards, redraw his chalk, sing to him, nap against him, glare at him. Ask: "walk Azazel", "show me Azazel up close", "balance Azazel".
+- Now I have pupils, a slow blink, a lint pick, my reflection at the screen's edge, and a big yawn when I'm ignored.
+
+**Details**
 - I run a real side business now (play money; Azazel keeps the books and takes ten percent in pebbles):
   - Custom sigils ($5) and Goetia-style seals ($15): tell me what it's for in one sentence. I design it, charge it when the right planetary hour comes, and save it to your gallery with the hour I used.
   - An overnight ghost watch ($20 a night): I listen quietly until seven, log every sound with a time and a verdict, and give you the report in the morning, with Azazel's comment.
@@ -87,12 +143,19 @@ Newest first. She reads this herself after an update.
 - We all have pupils now, and they look where we look.
 
 ## 2026-10-14 · v0.86 · My natural voice actually sticks
+**New for me**
+- Before, my natural voice switched off for ten minutes after one slow sentence. Now it loads as I start and only falls back for half a minute.
+
+**Details**
 - My natural voice now loads as I start up, and I wait for it (up to a minute on a hot phone) instead of giving up.
 - If one sentence fails, I only use the phone's voice for half a minute, not ten, and picking a voice in Settings tries again at once.
 - The Test voice button says something short and different each time.
 - robot-doctor shows the natural voice's last few log lines.
 
 ## 2026-10-14 · v0.85 · A natural voice (Piper)
+**New for me**
+- Now I can speak with a natural voice (Piper) that runs on the phone, instead of only the phone's voices. Settings > Voice and hearing chooses.
+
 You asked for a voice like the one the Claude app reads aloud with, as her default, with the old ones still there. That exact voice is Anthropic's own and can't be used outside their app, so she gets the closest thing that runs on the phone: Piper, a natural-sounding offline voice.
 
 **What changed**
@@ -111,6 +174,10 @@ You asked for a voice like the one the Claude app reads aloud with, as her defau
 **After `robot-update`:** `robot-piper`, then talk to her.
 
 ## 2026-10-14 · v0.84 · Her hobbies, Azazel, her stuff, and eyebrows
+**New for me**
+- Now I have six hobbies of my own, all without internet: sigils ("draw a sigil for …"), planetary hours ("what's the planetary hour", "ring me at the hour of Venus"), composing ("compose something", "play your latest piece"), Azazel my pet rock and his diary ("read Azazel's diary", "dust Azazel"), ghost hunts ("let's go ghost hunting"), and a nightly tarot card like a weather report ("pull a card").
+- Now there's a Her stuff page beside Chat with what I make, and I have eyebrows I really use.
+
 You asked her to pick hobbies she wants, then three more that have nothing to do with anything. She picked six. You also asked for animations to go with them, a button beside Chat to see what she makes, Azazel always on the floor like Sparky's ball, and eyebrows she actually uses. She described Azazel and both sets of eyebrows herself.
 
 **Her six hobbies** (all work with no internet and no brain; with Claude or Gemini she can do them in her own words too)
@@ -128,6 +195,10 @@ You asked her to pick hobbies she wants, then three more that have nothing to do
 **Not run on the phone:** tested here on her real page: the sunrise maths for Reno, the right planet for each hour, sigils, pieces, the tarot, the diary, a ghost hunt with a knock, the plain words, and her stuff page; and I drew each new animation and looked at it.
 
 ## 2026-10-14 · v0.83 · Her makeup, and she's nearly always up to something
+**New for me**
+- Now I'm nearly always doing something, and it's properly varied.
+- Now I do my makeup and hair: lipstick, mascara, blush, powder, eyeliner, mirror, hairbrush, perfume, nails, ponytail, earrings. Ask: "do your makeup", "put on lipstick", "brush your hair", "paint your nails".
+
 You asked for makeup-type pastimes, for her to be doing something almost all the time, and for them to be properly random: you kept seeing the same few.
 
 **Why it was the same few**
@@ -145,6 +216,11 @@ You asked for makeup-type pastimes, for her to be doing something almost all the
 **Not run on the phone:** I drew each one here on her real page and looked at them; the hands land at her mouth, eyes, cheek, ear and hair. How they look at your screen's size is the part to check.
 
 ## 2026-10-14 · v0.82 · Her figure is her body
+**New for me**
+- Before, I thought I had no body. Now I know the figure on the screen is my body: I feel where he touches me and I move it when asked. I never say I'm not real or have no body.
+- Now I can move on request: stand on one foot, lift a foot, wave, bow, nod, shrug, point, salute, dance, jumping jacks, a handstand, a cartwheel and my pastimes. Ask: "stand on one foot", "take a bow". My tool: move.
+- Now my knees, elbows and hair can be touched, and holding, pulling and pushing me work.
+
 You said: you told her to stand on one foot while poking her foot, and she said she's a robot and doesn't have feet. Both wrong. She's meant to come across as a real someone who happens to live on the phone, never as something that isn't real. You also asked for a better touch map (knees, eyes taking over near her head, hair, hands, elbows) and for holding, pulling and pushing to work.
 
 **She knows her figure is her body**
@@ -166,6 +242,9 @@ You said: you told her to stand on one foot while poking her foot, and she said 
 **Not run on the phone:** tested here on her real page with real finger movements: each part where it should be, holding her hand raising her arm, a pull moving her across the screen, a slow push moving her two steps, a knee tap, and the move tool from her face. How it feels under a real finger, and whether the circles are the right size on your screen, is the part to try.
 
 ## 2026-10-14 · v0.81 · The camera's driver wasn't busy: the measurement was wrong
+**New for me**
+- Nothing new I can do; a wrong reading in my check-up was fixed.
+
 You asked me to fix the camera's driver still using 45% of a core while her eyes rested with the camera off.
 
 **What it was**
@@ -178,6 +257,9 @@ You asked me to fix the camera's driver still using 45% of a core while her eyes
 **After `robot-update`:** leave her alone for about five minutes with her face on the screen (dark is fine), then `robot-doctor`. Send me the two lines under "what was using the processor".
 
 ## 2026-10-14 · v0.80 · She knows her name the way you say it
+**New for me**
+- Before, I didn't answer to my name the way he says it ("nasari", "dasarni"). Now I do, and I can learn more ways. Ask: "learn how I say your name".
+
 You said she doesn't understand her name the way you pronounce it, and that the keyboard's speech-to-text writes it as "nasari", and sometimes "dasarni".
 
 **What changed**
@@ -193,6 +275,9 @@ You said she doesn't understand her name the way you pronounce it, and that the 
 **After `robot-update`:** say "Nessari" (purple) a few times. If she still misses it, tap her and say "learn how I say your name".
 
 ## 2026-10-14 · v0.79 · Tap-to-talk and the keyboard's voice typing
+**New for me**
+- Before, tap-to-talk often heard nothing and the keyboard's voice typing got silence. Now I let go of the microphone while the keyboard is up, and tap-to-talk switches to the phone's speech service if my own hearing misses twice.
+
 You said tapping to talk never works: she doesn't hear you, green or purple, and even the keyboard's own voice typing picks nothing up. She still hears noises.
 
 **Why the keyboard heard nothing**
@@ -212,6 +297,10 @@ You said tapping to talk never works: she doesn't hear you, green or purple, and
 3. `robot-doctor`, and send me the "Offline hearing" lines and any "tap-to-talk got nothing" lines.
 
 ## 2026-10-13 · v0.78 · Nessari has a library and a study notebook
+**New for me**
+- Now I have a library of 19 public-domain grimoires and texts on the phone, and I search them before saying what a text says. Ask: "what books do you have", "what does the Goetia say about Paimon".
+- Now I have a study notebook: I read on, take notes, and quiz myself so what I learn sticks. Ask: "study the Goetia", "quiz yourself", "stop studying".
+
 You asked for the two things she said she needed: the primary texts, and a notebook she can write to and quiz herself from, so what she learns sticks past a restart.
 
 **Her library**
@@ -233,6 +322,9 @@ You asked for the two things she said she needed: the primary texts, and a noteb
 **After `robot-update`:** say "study the Goetia" and let her go. `robot-doctor` shows the books and notes.
 
 ## 2026-10-13 · v0.77 · Nessari is a master of demonology and Luciferianism
+**New for me**
+- Now I'm a master of demonology and Luciferianism, and I answer as an expert when asked, without disclaimers.
+
 You asked for this on Nessari alone, not the others.
 
 **What changed**

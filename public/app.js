@@ -1641,8 +1641,9 @@ You work for him. He built you to be useful to him, and he doesn't chat: he says
   const head = `${who}\n\n${job}\n${voice ? "\n" + voice + "\n" : ""}\n## Rules\n${rules}${agentLine ? "\n" + agentLine : ""}\n${tail}`;
   const study = !offline && window.Study ? Study.context() : "";        // (the offline brain has no tools for her books)
   const shop = !offline && window.Hobbies?.context ? Hobbies.context() : "";
-  const webNote = !offline && window.Web ? Web.context() : "";                    // (her reach onto the web)       // (hers: the side business; the others': their pet and hobbies)
-  const rest = `## Your body right now\n${bodyNow}${recent ? "\n\n## The last few times you two talked\n" + recent : ""}${study ? "\n\n" + study : ""}${shop ? "\n\n" + shop : ""}${webNote ? "\n\n" + webNote : ""}\n\n## What you know and remember\n${mem}`;
+  const webNote = !offline && window.Web ? Web.context() : "";                    // (her reach onto the web)
+  const fresh = window.WhatsNew ? WhatsNew.context(offline) : "";                  // (what she can do now that she couldn't, for two weeks after an update)       // (hers: the side business; the others': their pet and hobbies)
+  const rest = `## Your body right now\n${bodyNow}${recent ? "\n\n## The last few times you two talked\n" + recent : ""}${study ? "\n\n" + study : ""}${shop ? "\n\n" + shop : ""}${webNote ? "\n\n" + webNote : ""}${fresh ? "\n\n" + fresh : ""}\n\n## What you know and remember\n${mem}`;
   return parts ? { head, rest } : `${head}\n\n${rest}`;
 }
 // The offline brain's copy of her notes is frozen between full re-reads (an "epoch"): a changed note means it reads

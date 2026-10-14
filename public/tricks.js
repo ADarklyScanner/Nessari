@@ -707,30 +707,69 @@
   sayWho();
 
   // ================= changelog =================
+  // Every entry carries a "New for me" list: what she couldn't do before, what she can now, and the words to ask her.
+  // After an update she reads every entry since the version she last saw (not only the newest: he often updates
+  // several times between looks), mentions the most useful thing, and keeps those lists in her standing notes for
+  // two weeks, so she knows what she can do now.
+  //   data/.whats-new.json   [{ version, title, at, items: [lines] }]   (newest first, 30 at most)
+  const sectionsOf = text => text.split(/\n(?=## )/).filter(x => x.startsWith("## ")).map(x => {
+    const head = x.match(/^## (.+)$/m)[1].trim(), parts = head.split(" · ");
+    const items = ((x.match(/\*\*New for me\*\*\n((?:- [^\n]*\n?)+)/) || [])[1] || "").split("\n").map(l => l.replace(/^- /, "").trim()).filter(Boolean);
+    return { head, version: parts[1] || head, title: parts.slice(2).join(" · ") || head, body: x, items };
+  });
+  let whatsNew = [];
+  (async () => { try { whatsNew = JSON.parse(await readFile(".whats-new.json")) || []; } catch {} })();
+  const freshNew = () => whatsNew.filter(w => Date.now() - w.at < 14 * 86400000);
+  window.WhatsNew = {
+    get list() { return whatsNew; },
+    // what goes in her standing notes: the lists in full for the online brain; just the titles for the offline one
+    context(offline = false) {
+      const f = freshNew(); if (!f.length) return "";
+      if (offline) return "New in you lately: " + f.slice(0, 4).map(w => w.title).join("; ") + ".";
+      let out = "## New in you (recent updates)\nThese are things you can do now that you couldn't before. Use them, and tell him about them when they fit.\n";
+      for (const w of f) { const add = `${w.version}, ${w.title}:\n` + w.items.map(l => "- " + l).join("\n") + "\n"; if (out.length + add.length > 3500) break; out += add; }
+      return out.trim();
+    },
+    // "what's new" with no brain: the newest list, short enough to say, the rest in Chat
+    async say() {
+      let secs = []; try { secs = sectionsOf((await api("/api/changelog")).text); } catch {}
+      const top = secs.find(x => x.items.length); if (!top) return "I couldn't read my changelog just now.";
+      try { transcriptLine("act", secs.slice(0, 3).filter(x => x.items.length).map(x => `${x.version} · ${x.title}\n` + x.items.map(l => "• " + l).join("\n")).join("\n\n")); } catch {}
+      const first = top.items[0].replace(/\s*Ask:.*$/, "").replace(/^Before,[^.]*\.\s*/, "");
+      return `Newest: ${top.title}. ${first}${top.items.length > 1 ? ` And ${top.items.length - 1} more things; it's all in Chat.` : ""}`;
+    }
+  };
+  addEventListener("load", () => window.Quick?.before.push(async (text, low) =>
+    /^(?:so,? )?(?:what'?s new(?: with you| in you| about you)?|what changed(?: in you)?|what can you do now(?: that you couldn'?t(?: before)?)?|what did (?:you|they) (?:add|change|get)(?: you)?|what'?s in (?:your|the) (?:latest )?update)\??$/.test(low.trim()) ? WhatsNew.say() : null));
   async function checkChangelog() {
     let r; try { r = await api("/api/changelog"); } catch { return; }
-    const m = r.text.match(/^## (.+)$/m); if (!m) return;
-    const version = m[1].trim();
+    const secs = sectionsOf(r.text); if (!secs.length) return;
+    const version = secs[0].head;
     let seen = ""; try { seen = (await readFile(".seen-version")).trim(); } catch {}
     if (seen === version) return;
     await writeFile(".seen-version", version).catch(() => {});
     if (!seen) return;                                         // fresh install: don't announce
-    const section = r.text.slice(m.index).split(/\n## /)[0].slice(0, 2500);
-    diary(`got updated to ${version}`);
-    // The offline brain reads slowly: it gets the first lines of the entry (600 characters), the online brain the lot.
+    // every entry since the one she last saw (at most ten), newest first
+    const k = secs.findIndex(x => x.head === seen), since = secs.slice(0, k < 0 ? 1 : Math.min(k, 10));
+    const known = new Set(whatsNew.map(w => w.version));
+    whatsNew = [...since.filter(x => !known.has(x.version)).map(x => ({ version: x.version, title: x.title, at: Date.now(), items: x.items })), ...whatsNew].slice(0, 30);
+    writeFile(".whats-new.json", JSON.stringify(whatsNew)).catch(() => {});
+    diary(`got updated to ${secs[0].version}${since.length > 1 ? ` (${since.length} updates at once)` : ""}`);
+    // The offline brain reads slowly: it gets the "New for me" lines only (900 characters), the online brain whole entries.
     // Right after a restart the phone may be hot; the announcement then waits (a minute at a time, up to half an hour).
+    const newLines = since.map(x => `${x.version} · ${x.title}\n` + (x.items.length ? x.items.map(l => "- " + l).join("\n") : x.body.slice(0, 600))).join("\n\n");
     let tries = 0;
     const tell = () => {
       if (window.Power && Power.base >= 4 && tries++ < 30) return setTimeout(tell, 60000);
       const small = (settings.chatter !== "brain" && status.local) || !(status.online && (status.hasKey || status.geminiKeyCount > 0));
-      const entry = small ? section.slice(0, 600).replace(/\n[^\n]*$/, "") : section;
-      speakUp(`(system: you were just updated. Here's the changelog entry:\n${entry}\nIn one short plain sentence, tell him the one new thing that's most useful to him. Start with the thing itself. No excitement, nothing about yourself.)`, "updated", "updated", "idle")
+      const entry = small ? newLines.slice(0, 900).replace(/\n[^\n]*$/, "") : newLines.slice(0, 5000);
+      speakUp(`(system: you were just updated${since.length > 1 ? `, ${since.length} times since you last looked` : ""}. What's new for you:\n${entry}\nIn one or two short plain sentences, tell him the most useful new thing you can do now, with the words he can use to ask for it. Start with the thing itself. No excitement, nothing about being updated.)`, "updated", "updated", "idle")
         .then(ok => { if (ok) writeFile(".told-update-day", new Date().toDateString()).catch(() => {}); }).catch(() => {});   // (counted once she was free to say it: not when she'd been told to be quiet, or at night)
     };
     // He updates her many times a day while she's being worked on. She mentions an update once a day at most; the
     // rest go in the chat as a line he can read, and "what's new" always answers.
     const day = new Date().toDateString(); let toldDay = ""; try { toldDay = (await readFile(".told-update-day")).trim(); } catch {}
-    try { transcriptLine("bot", "Updated: " + version.replace(/^[\d-]+ · /, "")); } catch {}
+    try { transcriptLine("bot", "Updated: " + since.map(x => x.version).join(", ") + " · " + since[0].title); } catch {}
     if (toldDay === day) return;
     setTimeout(tell, 9000);
   }
@@ -763,7 +802,7 @@
     { name: "mirror_mode", description: "Turn on/off copying his facial expression with your own face.", input_schema: { type: "object", properties: { on: { type: "boolean" } }, required: ["on"] } },
     { name: "vibro_spin", description: "Spin your phone body in place using only your vibration motor (works best standing or lying on a smooth hard table). degrees: how far; or face: true to turn until his face is in front of you.",
       input_schema: { type: "object", properties: { degrees: { type: "number" }, face: { type: "boolean" } } } },
-    { name: "read_changelog", description: "Read your own changelog: what was added or fixed in your software, newest first.", input_schema: { type: "object", properties: {} } }
+    { name: "read_changelog", description: "Read your own changelog, newest first: what you can do now that you couldn't before (each entry's \"New for me\" list, with the words he can use), and the details. versions: how many entries (default 3).", input_schema: { type: "object", properties: { versions: { type: "number" } } } }
   ];
   const NAMES = new Set(TOOLS.map(t => t.name));
 
@@ -809,7 +848,7 @@
     if (name === "write_diary") { diary(String(input.text).slice(0, 300)); return "Written."; }
     if (name === "see_people" || name === "mirror_mode" || name === "see_objects") return window.Vision?.run ? await Vision.run(name, input) : "FAILED: vision isn't loaded.";
     if (name === "vibro_spin") return await vibroSpin(input.degrees, input.face);
-    if (name === "read_changelog") { try { return (await api("/api/changelog")).text.slice(0, 6000); } catch (e) { return "FAILED: " + e.message; } }
+    if (name === "read_changelog") { try { const secs = sectionsOf((await api("/api/changelog")).text), n = Math.max(1, Math.min(10, Number(input.versions) || 3)); return secs.slice(0, n).map(x => x.body).join("\n").slice(0, 9000); } catch (e) { return "FAILED: " + e.message; } }
     return "Unknown tool " + name;
   }
 
