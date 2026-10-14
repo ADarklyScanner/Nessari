@@ -1253,7 +1253,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ---- her library (library.js): public-domain books on the phone, searched and read with no network and no brain ----
-    if (p === "/api/library") return send(res, 200, { books: library.list() });
+    if (p === "/api/library") return send(res, 200, { books: library.list(), problems: library.problems() });
     // ---- her reach onto the web (web.js): search, read a page, read Reddit; and open a site on his phone ----
     if (p === "/api/web/search" || p === "/api/web/read" || p === "/api/web/reddit") {
       try {

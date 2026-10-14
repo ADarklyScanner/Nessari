@@ -191,7 +191,11 @@ if [ "$NPIPER" -gt 0 ]; then
   else warn "Her natural voice (Piper): $NPIPER voices, but it didn't answer" "Run robot-piper again (it reinstalls what's missing and tests it)"; fi
 else echo "  (Her natural voice isn't installed: robot-piper. Optional; she uses the phone's voices meanwhile.)"; fi
 [ "$NPIPER" -gt 0 ] && tail -n 6000 "$DIR/data/logs/robot-log.jsonl" 2>/dev/null | grep '"piper voice"' | tail -3 | cut -c1-200 | sed 's/^/     /'
-NBOOKS=$(ls "$DIR/library/"*.txt "$DIR/data/library/"*.txt "$DIR/data/library/"*.md "$HOME/storage/shared/Download/Nessari library/"*.txt "$HOME/storage/shared/Download/Nessari library/"*.md 2>/dev/null | wc -l)
+MINE="$HOME/storage/shared/Download/Nessari library"
+NBOOKS=$(ls "$DIR/library/"*.txt "$DIR/data/library/"*.txt "$DIR/data/library/"*.md "$DIR/data/library/"*.epub "$DIR/data/library/"*.pdf "$MINE/"*.txt "$MINE/"*.md "$MINE/"*.epub "$MINE/"*.pdf 2>/dev/null | wc -l)
+NOWN=$(ls "$MINE/"*.txt "$MINE/"*.md "$MINE/"*.epub "$MINE/"*.pdf "$DIR/data/library/"*.epub "$DIR/data/library/"*.pdf 2>/dev/null | wc -l)
+[ "$NOWN" -gt 0 ] && echo "  (your own books in it: $NOWN)"
+ls "$MINE/"*.pdf "$DIR/data/library/"*.pdf >/dev/null 2>&1 && ! command -v pdftotext >/dev/null && warn "She can't read your PDF books yet" "In Termux: pkg install poppler"
 NNOTES=$(cat "$DIR/data/study/"*.json 2>/dev/null | grep -o '"note":' | wc -l)
 [ "$NBOOKS" -gt 0 ] && ok "Her library: $NBOOKS books; her study notebooks: $NNOTES notes" \
   || warn "Her library is empty" "Run robot-update: the books come with her code"

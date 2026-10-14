@@ -39,7 +39,7 @@
     if (!libCount) lib("").then(r => { libCount = (r.books || []).length; }).catch(() => {});
     if (!libCount && !(nb && nb.cards.length)) return "";
     return `## Your library and study notebook
-Your library is ${libCount || "a set of"} public-domain books kept on the phone: the grimoires and the old texts behind them (library_list names them). When he asks what a text actually says, or for a name, rank, seal, hour or ritual detail, search it (library_search) before you answer and say which book it's from. Your notebook is what you've learned from them: ${summary || "loading"} Write to it whenever you learn something worth keeping (study_note). When he tells you to study a book, use study_book; to test yourself, study_quiz.`;
+Your library is ${libCount || "a set of"} books kept on the phone: public-domain grimoires and the old texts behind them, plus any of his own books he's put in it (library_list names them). His own books are his copies: read and quote them to him freely, word for word when he asks, but never paste whole chapters anywhere else. When he asks what a text actually says, or for a name, rank, seal, hour or ritual detail, search it (library_search) before you answer and say which book it's from. Your notebook is what you've learned from them: ${summary || "loading"} Write to it whenever you learn something worth keeping (study_note). When he tells you to study a book, use study_book; to test yourself, study_quiz.`;
   }
 
   // ---- what she learns from a passage, written by whichever online brain is on (Gemini or Claude, in her order) ----
@@ -138,8 +138,9 @@ Your library is ${libCount || "a set of"} public-domain books kept on the phone:
     const nbk = await notebook();
     if (name === "library_list") {
       const r = await lib("");
-      if (!r.books?.length) return "Your library is empty.";
-      return r.books.map(b => `${b.id}: ${b.title}${b.author ? ", " + b.author : ""}${b.year ? " (" + b.year + ")" : ""}${b.lang && !/^English$/.test(b.lang) ? " [" + b.lang + "]" : ""}; ${b.passages} passages${nbk.marks[b.id] ? ", read to " + Math.min(nbk.marks[b.id], b.passages) : ""}`).join("\n");
+      if (!r.books?.length) return "Your library is empty." + (r.problems?.length ? " Couldn't read: " + r.problems.join("; ") : "");
+      const trouble = r.problems?.length ? "\nCouldn't read: " + r.problems.join("; ") : "";
+      return r.books.map(b => `${b.id}: ${b.title}${b.author ? ", " + b.author : ""}${b.year ? " (" + b.year + ")" : ""}${b.lang && !/^English$/.test(b.lang) ? " [" + b.lang + "]" : ""}; ${b.passages} passages${nbk.marks[b.id] ? ", read to " + Math.min(nbk.marks[b.id], b.passages) : ""}`).join("\n") + trouble;
     }
     if (name === "library_search") {
       const r = await lib("/search", { q: input.query, book: input.book, n: 5 });

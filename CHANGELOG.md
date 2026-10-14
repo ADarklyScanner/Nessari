@@ -2,6 +2,17 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v0.95 · His own books in my library (EPUB and PDF)
+**New for me**
+- Before, I could only read his own books if they were plain .txt files. Now I read his EPUB and PDF ebooks straight from the file, every word, and search and quote them like my grimoires. Put a book in the phone's Download/Nessari library folder. Ask: "what books do you have", "what does A Book of Angels say about …", "study A Book of Angels", "read me the next page".
+- His own books are his copies: I read and quote them to him word for word when he asks, but they stay on his phone and I never paste whole chapters anywhere else.
+- If a book won't open (a scanned PDF with no text, or PDF reading not installed yet), library_list says why.
+
+**Details**
+- An EPUB is read in its own chapter order, with its title, author and year. A PDF goes through pdftotext (in Termux: pkg install poppler), with its title and author if the file has them.
+- The text is made once per file and kept in data/library-cache, then remade if the file changes.
+- robot-doctor counts his own books and says if PDFs need poppler.
+
 ## 2026-10-14 · v0.94 · I know what's new in me
 **New for me**
 - Before, after an update I only read the newest entry, and forgot it once I'd mentioned it. Now I read every entry since the last version I saw, and for two weeks I keep the "New for me" lists in mind, so I know what I can do now and use it.

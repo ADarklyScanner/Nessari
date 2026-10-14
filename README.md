@@ -154,6 +154,13 @@ and editions are in `library/README.md`.
 - Needs an online brain (Claude or Gemini); a study session costs about a cent a passage with Claude.
   `robot-doctor` shows how many books and notes she has.
 
+### Your own books
+
+Books you own can go in her library too: put the file in your phone's **Download/Nessari library** folder (run
+`termux-setup-storage` once if Termux can't see Download). She reads .txt, .md, **.epub** and **.pdf**, every word,
+searches and quotes them like the grimoires, and can study them into her notebook. PDFs need `pkg install poppler`
+once. Your books stay on your phone; nothing is uploaded or copied into her code.
+
 ## Her hobbies, and Azazel
 Six she picked herself (`public/hobbies.js`; what she makes is kept in `data/hobbies/` and shown under **Her stuff**, the button beside Chat): sigils she designs, draws on her screen and charges ("draw a sigil for …"); planetary hours for where you live, with a ring when one starts ("what's the planetary hour", "ring me at the hour of Venus"); composing her own pieces ("compose something", "play your latest piece"); Azazel, her pet rock, and his diary in his voice ("read me Azazel's diary", "dust Azazel"); ghost hunts ("let's go ghost hunting"); and a nightly tarot card read like a weather report ("pull a card"). Each has its own animation, on her face screen or on her figure, whichever is up. Settings › Her stuff has switches for Azazel on her face screen, the nightly card, and the hour it comes.
 
