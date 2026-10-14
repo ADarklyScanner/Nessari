@@ -56,8 +56,14 @@
     please:      { dur: 2.2, frames: [{ at: 0, L: up({ x: 0.09, y: 1.02, rot: -0.1, f: F.flat, spread: 0, wob: { y: 0.03, hz: 2 } }), R: up({ x: 0.09, y: 1.02, rot: -0.1, f: F.flat, spread: 0, wob: { y: 0.03, hz: 2 } }) }] },
     high_five:   { dur: 5.0, frames: [{ at: 0, R: up({ x: 0.58, y: 0.72, s: 1.6, spread: 0.5, wob: { y: 0.02, hz: 1.5 } }) }] },
     blow_kiss:   { dur: 1.8, frames: [{ at: 0, R: up({ x: 0.1, y: 0.47, rot: -1.25, s: 1.4, f: F.flat, spread: 0.1 }) }, { at: 0.6, R: up({ x: 0.86, y: 0.42, rot: 0.7, s: 1.25, spread: 0.8 }) }] },
-    dance:       { dur: 3.0, frames: [{ at: 0, L: up({ x: 0.78, y: 0.7, f: F.fist, wob: { y: 0.12, hz: 2 } }), R: up({ x: 0.78, y: 0.7, f: F.fist, wob: { y: -0.12, hz: 2 } }) }] }
+    dance:       { dur: 3.0, frames: [{ at: 0, L: up({ x: 0.78, y: 0.7, f: F.fist, wob: { y: 0.12, hz: 2 } }), R: up({ x: 0.78, y: 0.7, f: F.fist, wob: { y: -0.12, hz: 2 } }) }] },
+    // shaken: both hands up and out, flapping, until it stops
+    flail:       { dur: 1.6, frames: [{ at: 0, L: up({ x: 0.86, y: 0.55, rot: 0.6, spread: 1, wob: { rot: 0.5, hz: 7 } }), R: up({ x: 0.8, y: 0.62, rot: 0.5, spread: 1, wob: { rot: -0.5, hz: 6 } }) },
+                                      { at: 0.8, L: up({ x: 0.8, y: 0.66, rot: 0.4, spread: 1, wob: { y: 0.06, hz: 5 } }), R: up({ x: 0.86, y: 0.52, rot: 0.6, spread: 1, wob: { y: -0.06, hz: 5 } }) }] }
   };
+  // what she answers his hand signs with (the names vision.js and the stock recognizer use)
+  const SIGNS = { wave: "wave", thumb_up: "thumbs_up", thumbs_up: "thumbs_up", thumb_down: "thumbs_down", thumbs_down: "thumbs_down", ok: "ok",
+    call_me: "call_me", victory: "peace", peace: "peace", rock_on: "rock_on", iloveyou: "blow_kiss", ily: "blow_kiss", pointing_up: "point_up", finger_gun: "finger_gun", open_palm: "high_five" };
 
   const mk = side => ({ side, cur: { ...AWAY, f: [...AWAY.f] }, tgt: { ...AWAY }, wob: null, bounce: 0 });
   const hands = { L: mk(-1), R: mk(1) };        // L = on the screen's left (her right hand), R = on the screen's right
@@ -67,6 +73,18 @@
   const H = window.Hands = {
     lead: null,
     list: Object.keys(G),
+    F,
+    // Where a point on a hand is on the screen right now, in pixels: lx, ly in the hand's own units (the palm is about
+    // -0.47..0.47 across, the fingertips about -1.2 up), so face.js can put a thing in her hand and have it stay there.
+    pt(side, lx, ly) {
+      const h = side < 0 ? hands.L : hands.R, d = h.drawn; if (!d || h.cur.a < 0.05) return null;
+      const x = lx * d.s, y = ly * d.s, c = Math.cos(d.rot), s = Math.sin(d.rot);
+      return [d.x + side * (x * c - y * s), d.y + x * s + y * c];
+    },
+    // A hand's transform as last drawn (pixels and radians; s = its size), or null when it's put away.
+    drawnAt(side) { const h = side < 0 ? hands.L : hands.R; return h.drawn && h.cur.a > 0.05 ? h.drawn : null; },
+    // Answer one of his hand signs with the matching one (0 if there isn't one).
+    fromSign(name) { const g = SIGNS[String(name || "").toLowerCase().replace(/[\s-]+/g, "_")]; return g ? H.gesture(g) : 0; },
     get shown() { return shown; },
     show(on) { shown = !!on; },
     get busy() { return !!play; },
@@ -189,7 +207,7 @@
   // Drawn as the screen-right hand (thumb toward the middle of her face); the other one is the same thing mirrored.
   const FING = [{ x: -0.33, len: 0.72 }, { x: -0.11, len: 0.8 }, { x: 0.11, len: 0.74 }, { x: 0.33, len: 0.58 }];
   function draw(h, e, t) {
-    const c = h.cur; if (c.a < 0.02) return;
+    const c = h.cur; if (c.a < 0.02) { h.drawn = null; return; }
     const { ctx, U, CX, CY, col, glow } = e, w = h.wob || {};
     const ph = t * TAU, side = h.side;
     const bob = Math.sin(t * 0.8 + side) * 0.012 + Math.sin(t * 0.9) * 0.008;        // floats a little; follows her breathing
@@ -198,7 +216,9 @@
     const s = 0.2 * U * c.s * (1 + h.bounce * 0.12);
     ctx.save();
     ctx.translate(x, y); ctx.scale(side > 0 ? 1 : -1, 1);
-    ctx.rotate(c.rot + Math.sin(t * 0.6 + side * 1.3) * 0.04 + (w.rot ? w.rot * Math.sin(ph * w.hz) : 0));
+    const rot = c.rot + Math.sin(t * 0.6 + side * 1.3) * 0.04 + (w.rot ? w.rot * Math.sin(ph * w.hz) : 0);
+    h.drawn = { x, y, rot, s };
+    ctx.rotate(rot);
     ctx.globalAlpha = clamp(c.a, 0, 1);
     ctx.lineJoin = "round"; ctx.lineCap = "round";
     const fill = col(-25, 0.42), line = col(10, 0.9), fine = col(28, 0.55), lw = Math.max(1.2, U * 0.011);
