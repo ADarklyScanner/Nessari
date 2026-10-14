@@ -2,6 +2,15 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v0.99 · robot-go: one command for the whole routine
+**New for me**
+- Nothing new I can do; he has a shortcut now. `robot-go` in Termux runs his usual routine in order, each step waiting for the last: robot-update, robot-app only when my app has a new version (`robot-go app` forces it), robot-dedicate, a clean restart that waits until my brain is up, and robot-doctor. It all goes in ~/robot/data/logs/robot-go.log.
+
+**Details**
+- robot-app now remembers which app version it installed, so robot-go knows when a reinstall is needed. The first robot-go installs it once to find out.
+- If robot-update fails (no internet), robot-go stops there and changes nothing else.
+- This first time, run robot-update once more yourself to get robot-go; from then on, robot-go.
+
 ## 2026-10-14 · v0.98 · One voice picker, with names and speeds
 **New for me**
 - Before, Settings had three voice pickers that fought each other ("How she speaks" for everyone, "Natural voice", and "Voice"), and voices had names like en-us-x-tpd-network. Now there's one picker, "(my name)'s voice", for whoever I am right now. Every voice has a name you can remember (Faye, Dorian, Lessac, Hollis…) and a ~NN for how fast it starts talking (~99 quickest). Natural voices, offline phone voices and online phone voices are grouped, fastest first.

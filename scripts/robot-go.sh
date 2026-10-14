@@ -1,0 +1,50 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# robot-go: everything after a change, in order, each step waiting for the one before.
+#   1. robot-update     her newest code from GitHub (it restarts her too)
+#   2. robot-app        only when the update brought a new version of her app (or: robot-go app, to do it anyway)
+#   3. robot-dedicate   the phone given over to her again (it's quick when nothing's changed)
+#   4. a clean restart  (robot-stop, robot), then a wait until her server answers and her offline brain is up
+#   5. robot-doctor     the check-up
+# Everything it prints is also kept in ~/robot/data/logs/robot-go.log, to send in one piece.
+# The whole script is read before it runs (the braces), because step 1 replaces this very file.
+{
+DIR="$HOME/robot"; LOG="$DIR/data/logs/robot-go.log"
+mkdir -p "$DIR/data/logs"; : > "$LOG"
+say() { printf '\n\033[1m== %s ==\033[0m\n' "$*" | tee -a "$LOG"; }
+step() { "$@" 2>&1 | tee -a "$LOG"; return "${PIPESTATUS[0]}"; }
+START=$(date +%s)
+
+say "1/5 Getting her newest version (robot-update)"
+step bash "$DIR/robot-update.sh" || { echo "robot-update didn't finish (internet?). Stopping here; nothing else was changed." | tee -a "$LOG"; exit 1; }
+
+# her app: the version this copy of her comes with, against the one robot-app last installed
+WANT=$(cat "$DIR/app/version" 2>/dev/null); HAS=$(cat "$DIR/data/.app-version" 2>/dev/null)
+if [ "$1" = "app" ] || { [ -f "$DIR/data/.app" ] && [ -n "$WANT" ] && [ "$WANT" != "$HAS" ]; }; then
+  say "2/5 Installing her app ${WANT:+$WANT }(robot-app${HAS:+; she had $HAS})"
+  step bash "$DIR/robot-app.sh" || echo "(robot-app didn't finish; carrying on, robot-doctor will say more)" | tee -a "$LOG"
+else
+  say "2/5 Her app is already $WANT: no robot-app needed"
+fi
+
+say "3/5 Giving the phone to her (robot-dedicate)"
+if [ -f "$DIR/data/.disabled-packages" ] || [ "$1" = "dedicate" ]; then step bash "$DIR/robot-dedicate.sh"
+else echo "  (skipped: the phone isn't dedicated to her yet. Run robot-dedicate yourself once if you want that.)" | tee -a "$LOG"; fi
+
+say "4/5 Restarting her"
+step bash "$DIR/robot-stop.sh"; sleep 2; step bash "$DIR/robot.sh"
+printf '  waiting for her' | tee -a "$LOG"
+for i in $(seq 1 60); do                                   # up to three minutes: her brain can take a while to load
+  S=$(curl -s -m 4 http://127.0.0.1:3000/api/status 2>/dev/null)
+  if echo "$S" | grep -q '"local":true'; then printf ' ready (her brain is up)\n' | tee -a "$LOG"; break; fi
+  [ "$i" = 60 ] && printf ' still loading after three minutes; checking her anyway\n' | tee -a "$LOG"
+  printf '.'; sleep 3
+done
+sleep 5                                                    # (a moment for her hearing and voice to settle)
+
+say "5/5 Check-up (robot-doctor)"
+step bash "$DIR/robot-doctor.sh"
+
+echo | tee -a "$LOG"
+echo "robot-go finished in $(( ($(date +%s) - START) / 60 )) min $(( ($(date +%s) - START) % 60 )) s. All of it is in $LOG" | tee -a "$LOG"
+exit 0
+}

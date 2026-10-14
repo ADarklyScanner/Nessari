@@ -59,6 +59,7 @@ if [ -n "$CTL" ]; then
     done
     $ADB shell dumpsys deviceidle whitelist +$PKG >/dev/null 2>&1      # allowed to keep running with the screen off
     echo "   Installed, with microphone and camera switched on."
+    cp -f "$DIR/app/version" "$DIR/data/.app-version" 2>/dev/null   # (robot-go reinstalls only when this copy of her brings a newer app)
     am start -n $PKG/.MainActivity >/dev/null 2>&1
     echo; echo "Done. She's in your apps as \"Nessari\". From now on \"robot\" opens her there instead of Chrome."
     [ -n "$PACKED" ] && echo "Her app now takes its own copy of her brain model if it doesn't have it yet (about a minute for a 2 GB one), then runs her brain and her hearing itself. robot-doctor says when it has."
@@ -71,6 +72,7 @@ if [ -n "$CTL" ]; then
   fi
 fi
 
+cp -f "$DIR/app/version" "$DIR/data/.app-version" 2>/dev/null   # (handed to Android's installer: counted as done, so robot-go doesn't ask every time)
 cp "$OUT" /sdcard/Download/Nessari.apk 2>/dev/null && SAVED=1
 termux-open "$OUT" 2>/dev/null || termux-open --content-type application/vnd.android.package-archive "$OUT" 2>/dev/null
 cat <<MSG

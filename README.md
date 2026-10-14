@@ -57,7 +57,12 @@ add `"geminiModel": "name"` to `data/config.json`.
 minutes, and re-reading them costs about a tenth of the normal price. The Status tab shows how much is being reused.
 
 ## Updating her
-Run `robot-update` in Termux. It fetches the newest code from GitHub (`ADarklyScanner/Nessari`), runs the installer again,
+**`robot-go`** does it all in one go, each step waiting for the last: `robot-update`, `robot-app` (only when the update
+brings a new version of her app; `robot-go app` does it anyway), `robot-dedicate` (if the phone is dedicated to her), a
+clean restart that waits until her brain is up, then `robot-doctor`. Everything it prints is kept in
+`~/robot/data/logs/robot-go.log`, to send in one piece.
+
+Or step by step: run `robot-update` in Termux. It fetches the newest code from GitHub (`ADarklyScanner/Nessari`), runs the installer again,
 stops her (`robot-stop`, which also stops her natural voice) and starts her again, keeping her memory, body,
 personality and chats. Her page reloads itself a few seconds after the server restarts, so new things show up without
 closing her app (it waits while she's talking or on a ghost watch). After an update she reads `CHANGELOG.md` and tells you what's new.
