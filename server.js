@@ -723,7 +723,7 @@ async function localChat(body, stream, signal) {
       log({ kind: "error", where: "local brain", try: i + 1, detail: err });
       // The connection dropped (UND_ERR_SOCKET and the like: usually a kept-open connection the brain had already
       // closed). Nothing was wrong with the question, so it goes again once just as it was, not cut down.
-      if (!slow && !dropped++ && /UND_ERR_SOCKET|ECONNRESET|EPIPE|other side closed|socket hang up/i.test(err)) { if (await waitForBrain(60000, signal)) { i--; continue; } break; }
+      if (!slow && !dropped++ && /UND_ERR_SOCKET|ECONNRESET|EPIPE|other side closed|socket hang up/i.test(err)) { if (await waitForBrain(120000, signal)) { i--; continue; } break; }
       if (slow) { const r = Math.max(2, (speed.basis || 12) / 2); speed = { ...speed, model: brainModel(), read: r, basis: r }; saveSpeed(); if (i < 2) i = 1; }   // straight to the smallest request
       else if (!(await waitForBrain(60000, signal))) break;              // it went away: give it a chance to come back, once
       continue;

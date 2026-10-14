@@ -2,6 +2,12 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v1.04 · robot-go waits for my brain properly
+**New for me**
+- Before, robot-go's check-up said my offline brain "won't answer" every time. Right after a restart the brain that said "up" was the old one, about to stop, so the test question was cut off, and my new brain took longer than the minute I waited for it. Now robot-go waits until a real question gets a real answer, and a cut-off question waits up to two minutes for my brain to come back.
+- Before, robot-go stopped moving whenever it opened me, until you went back to Termux by hand. Now, while robot-go runs, it brings Termux back to the front by itself every 10 seconds, and opens me again when it's finished. (The first robot-go after this update still runs the old way, because it reads itself before updating; from the next one on, it's hands-free.)
+- Before, what was using the processor with my eyes resting was almost never measured, because every look I take resets the count. Now 20 quiet seconds are enough.
+
 ## 2026-10-14 · v1.03 · "Anime", not "amine", and my first automatic tests
 **New for me**
 - Before, "use your anime voice" could reach me as "use your amine voice", and I had to guess. Now a short list of words my hearing gets wrong is put right before I read what you said, and my own hearing is told up front how to spell the unusual words I hear a lot (my name, Azazel, anime, Darkly).
