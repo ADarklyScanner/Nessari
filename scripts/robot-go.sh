@@ -46,7 +46,9 @@ step bash "$DIR/robot-doctor.sh"
 
 echo | tee -a "$LOG"
 echo "robot-go finished in $(( ($(date +%s) - START) / 60 )) min $(( ($(date +%s) - START) % 60 )) s." | tee -a "$LOG"
-# a copy where other apps can see it, to attach in a chat (Files > Download > Nessari)
+# sent to her repo (branch phone-logs), so he can just say it's done; and a copy where other apps can see it
+bash "$DIR/robot-send.sh" "$LOG" || true
+# (Files > Download > Nessari, to attach by hand if sending didn't work)
 SHARED="$HOME/storage/shared/Download/Nessari"
 if mkdir -p "$SHARED" 2>/dev/null && cp -f "$LOG" "$SHARED/robot-go.log" 2>/dev/null; then
   echo "The whole log is in your phone's Download/Nessari folder as robot-go.log, ready to attach. (Or: termux-share -a send $LOG)"

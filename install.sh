@@ -50,6 +50,7 @@ ln -sf "$DEST/robot-voice.sh" "$BIN/robot-voice"
 ln -sf "$DEST/robot-speed.sh" "$BIN/robot-speed"
 ln -sf "$DEST/robot-piper.sh" "$BIN/robot-piper"
 ln -sf "$DEST/robot-go.sh" "$BIN/robot-go"
+ln -sf "$DEST/robot-send.sh" "$BIN/robot-send"
 
 # Vision engine for face tracking and hand gestures (kept between updates; downloads only what's missing)
 mkdir -p "$DEST/public/vendor"
