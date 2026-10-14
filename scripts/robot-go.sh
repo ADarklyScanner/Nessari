@@ -14,6 +14,18 @@ say() { printf '\n\033[1m== %s ==\033[0m\n' "$*" | tee -a "$LOG"; }
 step() { "$@" 2>&1 | tee -a "$LOG"; return "${PIPESTATUS[0]}"; }
 START=$(date +%s)
 
+# Each step opens her app at some point, and Android then slows Termux (in the background) almost to a stop, so
+# robot-go only finished if Termux was brought back by hand. So while it runs, Termux is brought back to the front
+# every 10 seconds (through her phone controls when they're connected, otherwise Termux asks for itself), and her
+# app is opened again at the end.
+CTL=$(timeout 20 node "$DIR/adb-find.js" 2>/dev/null)
+front() {
+  if [ -n "$CTL" ] && timeout 8 adb -s "$CTL" shell am start -n com.termux/com.termux.app.TermuxActivity >/dev/null 2>&1; then return 0; fi
+  am start -n com.termux/com.termux.app.TermuxActivity >/dev/null 2>&1
+}
+( while sleep 10; do front; done ) & KEEPER=$!
+trap 'kill $KEEPER 2>/dev/null' EXIT
+
 say "1/5 Getting her newest version (robot-update)"
 step bash "$DIR/robot-update.sh" || { echo "robot-update didn't finish (internet?). Stopping here; nothing else was changed." | tee -a "$LOG"; exit 1; }
 
@@ -52,6 +64,8 @@ sleep 5                                                    # (a moment for her h
 say "5/5 Check-up (robot-doctor)"
 step bash "$DIR/robot-doctor.sh"
 
+kill $KEEPER 2>/dev/null
+am start -n com.darkly.nessari/.MainActivity >/dev/null 2>&1 &              # (her face back on the screen; this line still prints below it)
 echo | tee -a "$LOG"
 echo "robot-go finished in $(( ($(date +%s) - START) / 60 )) min $(( ($(date +%s) - START) % 60 )) s." | tee -a "$LOG"
 # sent to her repo (branch phone-logs), so he can just say it's done; and a copy where other apps can see it
