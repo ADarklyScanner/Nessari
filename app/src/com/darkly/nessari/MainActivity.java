@@ -68,7 +68,7 @@ import java.util.Set;
  */
 public class MainActivity extends Activity {
     static final String HOME = "http://127.0.0.1:3000/";
-    static final String VERSION = "1.6";
+    static final String VERSION = "1.7";
     static final String TERMUX_RUN = "com.termux.permission.RUN_COMMAND";
     static final int REQ_PERMS = 1, REQ_FILE = 2, REQ_TERMUX = 3;
 
@@ -121,7 +121,7 @@ public class MainActivity extends Activity {
         startVoice();
         firstAsk();
         keepAlive();
-        if (prefs.getBoolean("fullscreen", false)) fullscreen(true);
+        if (prefs.getBoolean("fullscreen", true)) fullscreen(true);
     }
 
     /** The S22 redraws its screen up to 120 times a second. Her face draws at 30 at most, so the extra refreshes only
@@ -612,14 +612,16 @@ public class MainActivity extends Activity {
         try {
             WindowInsetsController c = getWindow().getInsetsController();
             if (c == null) return;
-            if (on) { c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); c.hide(WindowInsets.Type.systemBars()); }
-            else c.show(WindowInsets.Type.systemBars());
+            // the notification bar only (on by default): it comes down for a moment when he pulls it, and goes again.
+            // The buttons along the bottom stay.
+            if (on) { c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); c.hide(WindowInsets.Type.statusBars()); }
+            else c.show(WindowInsets.Type.statusBars());
         } catch (Throwable e) { }
     }
 
     @Override public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);
-        if (focus && prefs.getBoolean("fullscreen", false)) fullscreen(true);
+        if (focus && prefs.getBoolean("fullscreen", true)) fullscreen(true);
     }
 
     @Override public void onBackPressed() {
@@ -671,7 +673,7 @@ public class MainActivity extends Activity {
                 "voice", ttsReady ? "ready" : ttsFailed ? "failed" : "starting",
                 "recognizers", new JSONArray(recognizers()), "recognizer", srName,
                 "unrestricted", pm != null && pm.isIgnoringBatteryOptimizations(getPackageName()),
-                "fullscreen", prefs.getBoolean("fullscreen", false)).toString();
+                "fullscreen", prefs.getBoolean("fullscreen", true)).toString();
         }
         @JavascriptInterface public String perm(String what) {
             return state("cam".equals(what) ? Manifest.permission.CAMERA : Manifest.permission.RECORD_AUDIO);

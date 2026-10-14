@@ -1061,6 +1061,7 @@ const server = http.createServer(async (req, res) => {
     }
     // (/api/phone/status used to answer here with the phone task's progress; nothing asked it any more, so it's gone.
     //  phone.status() is still in phone.js if a page ever wants it again.)
+    if (p === "/api/phone/controls") return send(res, 200, await phone.controls(url.searchParams.has("fresh")));
     if (p === "/api/phone/routines" && req.method === "GET") return send(res, 200, { routines: phone.listRoutines() });
     if (p === "/api/phone/routines" && req.method === "DELETE") return send(res, 200, { forgotten: phone.forgetRoutine(url.searchParams.get("goal") || "") });
     if (p === "/api/phone/quick" && req.method === "POST") {

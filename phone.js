@@ -31,6 +31,20 @@ export async function ensureAdb() {
     ? "Wireless debugging is on, but I'm not paired with it. Run robot-dedicate once (it pairs, and lets me reconnect by myself from then on)."
     : "I can't reach my own phone controls. I need Wi-Fi or the hotspot for a moment after a restart to get them back; if that's on, run robot-dedicate once.");
 }
+// Are her phone controls up right now? For the chip on her face and "are your phone controls on": a connection
+// already held is checked with one quick command; without one, she tries to get them back at most every 5 minutes.
+let controlsSeen = { at: 0, up: false, how: "", why: "" }, controlsTry = 0;
+export async function controls(fresh = false) {
+  if (!fresh && Date.now() - controlsSeen.at < 60000) return controlsSeen;
+  let up = false, how = "", why = "";
+  if (serial && (await sh("adb", ["-s", serial, "shell", "echo", "ok"], 5000)).out.trim() === "ok") { up = true; how = serial; }
+  else if (fresh || Date.now() - controlsTry > 5 * 60000) {
+    controlsTry = Date.now();
+    try { how = await ensureAdb(); up = true; } catch (e) { why = e.message; }
+  } else why = controlsSeen.why || "I can't reach my own phone controls right now.";
+  controlsSeen = { at: Date.now(), up, how: up ? (how === "127.0.0.1:5555" ? "her fixed port" : "Wireless debugging") : "", why: up ? "" : why };
+  return controlsSeen;
+}
 const adb = (args, ms, binary) => sh("adb", ["-s", serial, ...args], ms, binary);
 const shell = (cmd, ms = 15000) => adb(["shell", cmd], ms);
 const sleep = ms => new Promise(r => setTimeout(r, ms));

@@ -3286,6 +3286,25 @@ Beat.every(400, () => {                                   // (on the page heartb
   if (el.textContent !== t) el.textContent = t;
 });
 
+// Her phone controls (phone.js controls()): up or down, on her face, so it shows before a phone task finds out.
+// Tapping the chip checks again now. "Are your phone controls on?" asks the same thing out loud.
+let phoneControls = null;
+async function checkControls(fresh = false) {
+  try { phoneControls = await (await fetch("/api/phone/controls" + (fresh ? "?fresh" : ""))).json(); } catch { return phoneControls; }
+  const el = $("#chipPhone"); if (!el) return phoneControls;
+  el.textContent = phoneControls.up ? "controls: on" : "controls: off";
+  el.className = "chip " + (phoneControls.up ? "ok" : "bad");
+  el.title = phoneControls.up ? `Her phone controls are up (${phoneControls.how}).` : phoneControls.why;
+  return phoneControls;
+}
+setTimeout(() => { checkControls(); setInterval(() => { if (!document.hidden) checkControls(); }, 60000); }, 5000);
+$("#chipPhone")?.addEventListener("click", () => checkControls(true));
+addEventListener("DOMContentLoaded", () => window.Quick?.before.push(async (text, low) => {
+  if (!/^(?:are|is) (?:your |my |the )?phone controls? (?:on|up|working|connected|live|there)\b|^(?:check |test )?(?:your |the )?phone controls?(?: status)?\??$|^(?:can|could) you (?:use|control|tap) (?:the|my|your) phone\??$/.test(low)) return null;
+  const c = await checkControls(true);
+  return !c ? "I couldn't ask my server about them." : c.up ? `Yes, my phone controls are on, through ${c.how}.` : `No, they're off. ${c.why}`;
+}));
+
 function refreshChips() {
   document.body.classList.toggle("has-body", !!(link.connected || body.tracks?.installed || body.parts?.some(p => p.installed)));   // STOP only shows on her face when there are motors to stop
   const on = status.online, g = on && status.geminiKeyCount > 0, c = on && status.hasKey;

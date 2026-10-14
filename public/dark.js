@@ -34,6 +34,19 @@
       for (const ev of ["pointerdown", "touchstart", "mousedown", "click"]) veil.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); D.wake("touched"); }, { passive: false });
       document.body.appendChild(veil);
     }
+    // She stays on the dark screen as her stick figure in a dark silver (darker than any text), with nothing else
+    // showing: the veil goes see-through over a page where only the figure is left visible.
+    D.stick = !!window.Stick?.show;
+    if (D.stick) {
+      if (!document.getElementById("darkStickCss")) {
+        const css = document.createElement("style"); css.id = "darkStickCss";
+        css.textContent = "body.dark-stick #faceView>:not(#stick),body.dark-stick>:not(#faceView):not(#veil):not(script):not(style){visibility:hidden!important}";
+        document.head.appendChild(css);
+      }
+      D.lookBefore = Stick.look();
+      Stick.show("stick", "went dark"); Stick.ink("#555555"); document.body.classList.add("dark-stick");
+    }
+    veil.style.background = D.stick ? "transparent" : "#000";
     veil.style.display = "flex"; veil.style.opacity = "1"; veil.style.pointerEvents = "auto";
     const hint = veil.querySelector("#veilHint"); hint.style.opacity = "1"; setTimeout(() => { hint.style.opacity = "0"; }, 5000);
     D.on = true; D.since = Date.now();
@@ -41,8 +54,10 @@
     // the phone redrawing the whole screen at full speed, 120 times a second, all the while she is dark.)
     const dot = veil.querySelector("#veilDot"); clearInterval(D.dotTimer);
     D.dotTimer = setInterval(() => { dot.style.opacity = dot.style.opacity === "0.4" ? "0.12" : "0.4"; }, 2000);
-    window.NessariNative?.brightness(0.01);                    // in her own app: the backlight right down as well
-    window.Face?.pause?.(true);                               // no point drawing a face nobody can see
+    if (!D.stick) {
+      window.NessariNative?.brightness(0.01);                  // in her own app: the backlight right down as well
+      window.Face?.pause?.(true);                             // no point drawing a face nobody can see
+    }                                                         // (with her figure showing, the backlight stays, or it couldn't be seen)
     try { logEvent("auto", { detail: "went dark (" + why + "); still seeing, hearing and talking" }); } catch {}
     return "Your screen is dark now. A touch, picking you up, or \"screen on\" brings your face back.";   // (short: with no brain in between, this is what she says, as \"My screen is dark now…\")
   };
@@ -50,6 +65,11 @@
     if (!D.on) return "Your face is already showing.";
     D.on = false; wokeAt = Date.now(); clearInterval(D.dotTimer);
     window.NessariNative?.brightness(-1);
+    if (D.stick) {
+      document.body.classList.remove("dark-stick"); Stick.ink(null);
+      if (D.lookBefore !== "stick") Stick.show(Stick.wanted(), "face back on"); else Stick.refresh?.();
+      D.stick = false;
+    }
     // stay in the way (invisible) for a moment, so the touch that woke her doesn't also press whatever is underneath
     veil.style.opacity = "0";
     setTimeout(() => { if (!D.on) veil.style.display = "none"; }, 450);

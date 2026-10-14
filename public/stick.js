@@ -19,7 +19,8 @@
   // her colour (Settings, or "make the stick figure purple"). Dimmer colours light fewer of the screen's pixels as brightly.
   const COLORS = { white: "#ffffff", gray: "#8a8a8a", dim: "#4a4a4a", purple: "#b06cff", pink: "#ff6fb5", red: "#ff4d4d", orange: "#ff9a3c", yellow: "#ffe14d", green: "#4dff88", cyan: "#4de1ff", blue: "#5a8cff" };
   S.colors = Object.keys(COLORS);
-  const ink = () => COLORS[(typeof settings !== "undefined" && settings.lightColor) || "white"] || COLORS.white;
+  S.ink = c => { S.inkOver = c || null; wake(300); };         // a colour for a while, over the one he chose (dark.js: dark silver while she's dark)
+  const ink = () => S.inkOver || COLORS[(typeof settings !== "undefined" && settings.lightColor) || "white"] || COLORS.white;
   S.color = name => {
     name = String(name || "").toLowerCase().replace("grey", "gray");
     if (!COLORS[name]) return `FAILED: no colour called "${name}". Choices: ${S.colors.join(", ")}.`;
