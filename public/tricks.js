@@ -376,6 +376,10 @@
         // shouting: loud for over a second
         if (quietSelf && rms > Math.max(0.15, ears.base * 5)) { if (!ears.loudSince) ears.loudSince = Date.now(); else if (Date.now() - ears.loudSince > 1200) { ears.loudSince = 0; onShout(); } }
         else ears.loudSince = 0;
+        // On a ghost hunt every little sound counts: a much lower line, just a step up from the room (a creak, a tick)
+        if (quietSelf && window.Hobbies?.ghost?.on && rms > Math.max(0.004, ears.base * 2.5) && ears.prev < rms * 0.6 && Date.now() - ghostOnsetAt > 3000) {
+          ghostOnsetAt = Date.now(); try { window.Hobbies.ghostSound?.(rms > 0.05 ? "a knock" : "a faint creak"); } catch {}
+        }
         ears.base = ears.base * baseKeep + rms * (1 - baseKeep);
         ears.prev = rms;
       };
@@ -398,7 +402,7 @@
     ears.stream?.getTracks().forEach(t => t.stop()); ears.stream = null;
     ears.ctx?.close().catch(() => {}); ears.ctx = null;
   }
-  let lastClap = 0, clapTimer = null;
+  let lastClap = 0, clapTimer = null, ghostOnsetAt = 0;
   function onClap(peak) {
     try { window.Hobbies?.bump(); } catch {}
     const now = Date.now();
@@ -597,11 +601,19 @@
     Face.setNightDim(lux < 2 ? 0.45 : lux < 10 ? 0.25 : 0);
   }
 
-  // ignored for a long time in the daytime: visibly bored
+  // Ignored for a long time in the daytime, with him right there: visibly bored. Her mind's boredom gets her to
+  // "bored" by itself after several minutes of nothing (mind.js); this is the eye roll that goes with it, when
+  // someone is actually there to do the ignoring, once in a while. (Without her mind: the old 8-minute rule.)
+  let ignoredAt = 0;
   setInterval(() => {
     if (typeof lastTalk === "undefined" || typeof mood === "undefined") return;
     const h = new Date().getHours();
-    if (mood === "calm" && Date.now() - lastTalk > 8 * 60000 && h >= 8 && h < 23 && !busy) { setMood("bored"); Face.gesture(Math.random() < 0.5 ? "eye_roll" : "scan_room"); }
+    if (Date.now() - lastTalk < 8 * 60000 || h < 8 || h >= 23 || busy || Date.now() - ignoredAt < 10 * 60000) return;
+    const M = window.Mind;
+    if (M ? !M.isSleeping() && M.presenceScore() >= 1 && M.S.boredom > 0.5 : mood === "calm") {
+      ignoredAt = Date.now(); if (!M) setMood("bored");
+      Face.gesture(Math.random() < 0.5 ? "eye_roll" : "side_eye_" + (Math.random() < 0.5 ? "left" : "right"));
+    }
   }, 30000);
 
   // ================= vibration spinning (the Cycloramic trick) =================

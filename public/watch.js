@@ -23,7 +23,7 @@
   // what each thing she notices is called in the record: [which react keys, kind, how to say it (or null: use her own words for it)]
   const KINDS = [
     [/^motion$/, "motion", "something moved"],
-    [/^person-/, "person", null], [/^face-arrive$|^face-count$/, "person", "someone came into view"], [/^face-left$/, "left", "they went out of view"],
+    [/^person-/, "person", null], [/^face-arrive$|^face-count$/, "person", "someone came into view"], [/^stranger$/, "person", "someone I don't know came into view"], [/^face-left$/, "left", "they went out of view"],
     [/^face-close$|^near$|^loom$|^covered$|^peekaboo$/, "close", "something came right up to my camera"],
     [/^shake$|^impact$|^caught$|^tip$|^untip$|^upside$|^putdown$|^scene-new$|^tilt$/, "moved", "I was picked up or moved"],
     [/^bang$/, "sound", "a loud bang"], [/^shout$/, "sound", "shouting"], [/^applause$/, "sound", "clapping"], [/^sound-/, "sound", null],

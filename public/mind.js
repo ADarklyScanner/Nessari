@@ -38,8 +38,11 @@
   const S = { ...BASELINE };
   function nudge(changes) { for (const [k, d] of Object.entries(changes)) S[k] = clamp(S[k] + d * P().intensity, 0, 1); }
   let moodHoldUntil = 0;                                            // a mood the brain chose is held a while (emotional inertia)
+  // A mood something else set (a thumbs up made her happy, a staring contest made her smug, mirror mode) is held too:
+  // the 1 Hz tick below used to put her straight back to the mood her inner state gave, within a second.
+  const holdMood = (ms = 20000) => { moodHoldUntil = Math.max(moodHoldUntil, nowMs() + ms); };
   function moodImpulse(m) {
-    moodHoldUntil = nowMs() + 15000;
+    holdMood(15000);
     const map = { angry: { irritation: 0.4, arousal: 0.3 }, annoyed: { irritation: 0.2 }, happy: { amusement: 0.3, boredom: -0.3 },
       excited: { arousal: 0.4, amusement: 0.2, boredom: -0.5 }, sad: { arousal: -0.15, amusement: -0.2 }, bored: { boredom: 0.3 },
       confused: { curiosity: 0.2 }, suspicious: { curiosity: 0.2, alertness: 0.2 }, smug: { amusement: 0.2 }, flirty: { amusement: 0.25 } };
@@ -59,23 +62,58 @@
 
   setInterval(() => {                                              // 1 Hz: decay, boredom, mood, face blend
     const presence = presenceScore();
-    for (const k of Object.keys(S)) S[k] += (BASELINE[k] - S[k]) * (1 - Math.exp(-1 / DECAY_S[k]));
     const quietFor = (nowMs() - lastEngaged) / 1000;
-    if (quietFor > 60) S.boredom = clamp(S.boredom + P().boredomRate * 60 * (presence > 0 ? 1.4 : 0.6), 0, 1);
+    // Boredom builds while nothing happens and only wears off when something does: decaying it toward the baseline
+    // every second as well cancelled it out, so it was given a minute's worth a second instead, and she was bored
+    // stiff 70 seconds into any silence. Now it's the rate per second it says: bored after five to fifteen minutes.
+    for (const k of Object.keys(S)) if (!(k === "boredom" && quietFor > 60)) S[k] += (BASELINE[k] - S[k]) * (1 - Math.exp(-1 / DECAY_S[k]));
+    if (quietFor > 60) S.boredom = clamp(S.boredom + P().boredomRate * (presence > 0 ? 1.4 : 0.6), 0, 1);
+    lonelyTick();
     if (typeof mood === "undefined") return;
     const strong = S.irritation > 0.6 || S.arousal > 0.85;           // strong feelings break through a held mood
-    if ((nowMs() > moodHoldUntil || strong) && !busy) { const m = derivedMood(); if (m !== mood) setMoodQuiet(m); }
-    // subtle, continuous expression on top of whatever mood is showing
+    const mirroring = !!window.Vision?.mirror;                        // (mirror mode: his face sets hers, nothing else does)
+    if ((nowMs() > moodHoldUntil || strong) && !mirroring && !busy) { const m = derivedMood(); if (m !== mood) setMoodQuiet(m); }
+    // subtle, continuous expression on top of whatever mood is showing (lonely: a little heavier-lidded, a little down)
     Face.setBlend?.({
-      open: (S.alertness - 0.45) * 0.3 - S.boredom * 0.25,
+      open: (S.alertness - 0.45) * 0.3 - S.boredom * 0.25 - lonely * 0.12,
       browA: S.irritation * 0.5,
-      browY: (S.curiosity - 0.3) * -0.4,
-      mouth: S.amusement * 0.35 - S.irritation * 0.3,
-      low: S.boredom * 0.2 + S.amusement * 0.15
+      browY: (S.curiosity - 0.3) * -0.4 + lonely * 0.1,
+      mouth: S.amusement * 0.35 - S.irritation * 0.3 - lonely * 0.12,
+      low: S.boredom * 0.2 + S.amusement * 0.15 + lonely * 0.15
     });
     Face.setBlinkRate?.(listening ? 1.6 : S.boredom > 0.5 ? 0.7 : S.alertness > 0.7 ? 1.3 : 1);
   }, 1000);
   function setMoodQuiet(m) { mood = m; Face.setMood(m); }
+
+  // ---------------- loneliness: hours with nobody about ----------------
+  // A slow state, not a mood: nothing for the first hour alone, then it creeps up over the next five. It shows as
+  // less energy and a glance at the way he went now and then, and comes out as a warmer hello when he's back.
+  // (When he was last about is kept in the browser, so a reload doesn't make her forget she's been alone.)
+  let lonely = 0, missed = { v: 0, t: 0 }, wistfulAt = 0, doorX = -0.85;
+  let aloneSince = (() => { try { return +localStorage.getItem("nessari.lastSeenAt") || nowMs(); } catch { return nowMs(); } })();
+  let seenSavedAt = 0, lastHim = 0;                                 // lastHim: he talked to her or touched her
+  function lonelyTick() {
+    const him = (window.Vision?.faces || 0) > 0 || nowMs() - lastHim < 5 * 60000;   // (a bang or the lights aren't company)
+    if (him || sleepMode) {                                           // someone's about (or she's asleep: that's not lonely)
+      aloneSince = nowMs();
+      if (him && nowMs() - seenSavedAt > 60000) { seenSavedAt = nowMs(); try { localStorage.setItem("nessari.lastSeenAt", String(aloneSince)); } catch {} }
+      lonely = Math.max(0, lonely - 0.02);
+      return;
+    }
+    const hrs = (nowMs() - aloneSince) / 3600000;
+    lonely = clamp((hrs - 1) / 5, 0, 1);
+    if (lonely < 0.2) return;
+    S.arousal = Math.max(0, S.arousal - lonely * 0.003);             // lower energy (the decay pulls back; this sits under it)
+    if (nowMs() > wistfulAt && !talking && !busy) {                   // now and then: a look at the door
+      wistfulAt = nowMs() + (90 + Math.random() * 150) * 1000 / (0.5 + lonely);
+      if (wistfulAt - nowMs() > 600000) wistfulAt = nowMs() + 600000;
+      glance(doorX, 0.05, 2600, "the way he went");
+      setTimeout(() => { try { Face.prim?.hold?.({ low: 0.3, mouth: -0.15, browY: 0.15 }, 2200); } catch {} }, 900);
+    }
+  }
+  // how much she missed him: read by the greeting when he's back (for a few seconds after, too: then it's cleared)
+  const lonelyNow = () => nowMs() - missed.t < 15000 ? Math.max(missed.v, lonely) : lonely;
+  function welcomeBack() { if (lonely > 0) missed = { v: lonely, t: nowMs() }; lonely = 0; aloneSince = nowMs(); }
 
   // ---------------- events / working memory ----------------
   // { t, type, text, source, conf, salience, key }
@@ -84,6 +122,7 @@
   function event(type, text, { source = "SAW", conf = 0.9, salience = 0.3, key = type } = {}) {
     const e = { t: nowMs(), type, text: String(text).slice(0, 200), source, conf, salience, key };
     events.push(e); if (events.length > 400) events.splice(0, events.length - 400);
+    if (type === "object_gone") ghost("something vanished: " + String(text).split(" left your view")[0]);
     if (salience >= 0.5) writeFile(`events/${new Date().toISOString().slice(0, 10)}.jsonl`, JSON.stringify(e) + "\n", true).catch(() => {});
     return e;
   }
@@ -113,7 +152,13 @@
     if (window.Attention) Attention.offer("glance" + (glanceN++ % 3), { x, y, salience: 0.9, ttl: ms, label }); else Face.lookAt(x, y, ms);
   }
   // where an event "is" when we don't know: a guess (sound: off to a side)
-  const guessDir = key => /bang|shout|impact|sound|clap|knock/.test(key) ? [Math.random() < 0.5 ? -0.9 : 0.9, -0.2] : null;
+  // (with two microphones she knows which end of the phone a sound came from: audiosmarts.js. Fresh, that's used.)
+  const guessDir = key => {
+    if (!/bang|shout|impact|sound|clap|knock/.test(key)) return null;
+    const st = window.AudioSmarts?.stereo?.last;
+    if (st && nowMs() - st.t < 1500) return [(Math.random() - 0.5) * 0.4, -st.top * 0.9];
+    return [Math.random() < 0.5 ? -0.9 : 0.9, -0.2];
+  };
 
   // ---------------- interruption: cut off mid-sentence, react, then "Anyway…" ----------------
   let resumeText = null;
@@ -139,7 +184,27 @@
     bright: { arousal: 0.1 }, offline: { irritation: 0.1 }, wave: { amusement: 0.15, boredom: -0.4 }, smile: { amusement: 0.2 },
     thumbup: { amusement: 0.2 }, thumbdown: { irritation: 0.1 }, ily: { amusement: 0.3 }
   };
+  // One thing in the world often arrives as several events: the lights going off is the light sensor ("dark"), the
+  // camera going black ("covered") and, if they come back on, a "peekaboo" and "bright"; applause is her own clap
+  // counter and the sound model both. Only the first of a group that gets to speech may be remarked on; the rest,
+  // for a minute, are felt and shown only.
+  // (the light sensor is read only every minute or two, so its half of the lights going off can come late: 3 minutes)
+  const GROUPS = [[/^(?:dark|bright|covered|peekaboo)$/, "lights", 180000], [/^(?:applause|sound-applause|clap)$/, "clap", 60000], [/^(?:bang|sound-a very loud bang)$/, "bang", 60000]];
+  const groupSaid = {};
+  // Ghost hunting (hobbies.js) wants every creak and flicker; these feed it from here (it throttles itself).
+  const ghost = what => { try { if (window.Hobbies?.ghost?.on) Hobbies.ghostSound?.(what); } catch {} };
+  const GHOSTLY = { dark: "the lights went out", bright: "the lights came back on", peekaboo: "the lights flickered", covered: "everything went black", stranger: "a face I don't know" };
+  // Her diary (hobbies.js) gets the day's notable things, once each in a while.
+  const DIARY = [[/^(?:impact|tip)$/, "I was dropped"], [/^(?:shake|caught)$/, "I was shaken about"], [/^sound-thunder$/, "there was thunder"], [/^charge$/, null], [/^stranger$/, "a stranger came by"], [/^sound-.*glass/, "something broke"]];
+  const diaryAt = {};
+  function diary(key, what) {
+    const d = DIARY.find(([re]) => re.test(key)); if (!d) return;
+    const k = d[1] || what; if (nowMs() - (diaryAt[k] || 0) < 15 * 60000) return; diaryAt[k] = nowMs();
+    try { window.Hobbies?.note?.(d[1] || String(what).replace(/^you were /, "I was ").replace(/\s*\(.*$/, "")); } catch {}
+  }
   function perceive(key, what, { base = 0.6, recoverMin = 10, important = false, source = "SAW", minutes = 0, silent = false } = {}) {
+    if (GHOSTLY[key]) ghost(GHOSTLY[key]);
+    diary(key, what);
     // A loud noise in the seconds after she says something is him reacting to it (a laugh at her joke got "That was
     // loud."), and a noise while she's talking is mostly herself. Neither is an event to remark on.
     if (/^(?:shout$|sound-)/.test(key) && ((typeof talking !== "undefined" && talking) || Date.now() - (window.lastSpokeAt || 0) < 8000)) {
@@ -161,6 +226,8 @@
     const talkedRecently = nowMs() - lastSpontaneous < 45000;      // a speech budget: restraint
     const allowed = settings.react && (!(settings.night && nightish()) || important);
     if (!allowed || sal < p.speakThreshold || (talkedRecently && sal < 0.9)) return { sal, acted: "face" };
+    const grp = GROUPS.find(([re]) => re.test(key));
+    if (grp) { if (nowMs() - (groupSaid[grp[1]] || 0) < grp[2]) return { sal, acted: "face" }; groupSaid[grp[1]] = nowMs(); }
 
     // big enough to interrupt herself? (Not while the phone is hot: then only a reflex line or her face answers an
     // event, in speakUp, and stopping mid-sentence for a line that may not come isn't worth it.)
@@ -183,7 +250,7 @@
 
   // touches feed state differently: pokes accumulate irritation that decays; pets reduce it
   function touch(kind, zone) {
-    lastEngaged = nowMs();
+    lastEngaged = lastHim = nowMs();
     const sal = salienceOf(`touch-${kind}`, 1, { recoverMin: 2 });
     const rep = 1 - sal;                                            // how repetitive this has become
     const fx = {
@@ -344,27 +411,53 @@
   let sleepMode = false;
   function enterSleep(reason) {
     if (sleepMode) return; sleepMode = true; setMoodQuiet("sleepy"); Face.gesture("reboot"); moodHoldUntil = nowMs() + 3600000;
+    try { window.Stick?.sleep?.(true); } catch {}
     event("routine", "bedtime: " + reason, { source: "INFERRED", salience: 0.4 });
   }
   function wake(reason) {
-    if (!sleepMode) return; sleepMode = false; moodHoldUntil = 0; Face.gesture("startle"); nudge({ arousal: 0.3, boredom: -0.5 });
+    if (!sleepMode) return; sleepMode = false; moodHoldUntil = 0; nudge({ arousal: 0.3, boredom: -0.5 });
+    try { window.Stick?.sleep?.(false); } catch {}
+    Face.gesture(/arrived|talked/.test(reason) ? "double_blink" : "startle");   // woken by him: eyes open; by a jolt: a start
     event("routine", "woke up: " + reason, { source: "FELT", salience: 0.5 });
   }
 
   // ---------------- conversation hooks ----------------
   let backchannelAt = 0;
   function onUserSpeaking(partial) {                               // while he's still talking: tiny acknowledgements
-    lastEngaged = nowMs(); if (sleepMode) wake("he talked");
+    lastEngaged = lastHim = nowMs(); if (sleepMode) wake("he talked");
     try { window.Behaviors?.onUserSpeaking(partial); } catch {}
-    if (performance.now() - backchannelAt < 2600 + Math.random() * 1800 || partial.length < 12) return;
+    if (partial && says(partial)) nameSnap();
+    if (performance.now() - backchannelAt < 2600 + Math.random() * 1800 || !partial || partial.length < 12) return;
     backchannelAt = performance.now();
     const r = Math.random();
     if (r < 0.45) Face.gesture("nod"); else if (r < 0.7) Face.react?.("listen"); else if (r < 0.85) Face.gesture("double_blink");
   }
-  function onUserSaid(text, conf) {
-    lastEngaged = heardHimAt = nowMs(); if (sleepMode) wake("he talked");
+  // The offline ears (hearing.js) don't have words until he's finished, only that he's talking and for how long:
+  // every few seconds of it she gives him a nod (her face's own back-channel when it has one; the figure nods too).
+  function backchannel() {
+    lastEngaged = lastHim = nowMs(); if (sleepMode) wake("he talked");
+    if (performance.now() - backchannelAt < 2600) return;
+    backchannelAt = performance.now();
+    try {
+      if (window.Behaviors?.backchannel) { Behaviors.backchannel(); if (window.Stick?.on) Stick.gesture?.("nod"); }
+      else if (Math.random() < 0.8) Face.gesture("nod"); else Face.gesture("double_blink");
+    } catch {}
+  }
+  // her name, however his phone writes it ("Nasari", "Dasarni": the heardAs list, matched the way dark.js does)
+  const says = text => {
+    if (window.Dark?.saysName) { try { return !!Dark.saysName(text); } catch {} }
     const name = (typeof personality !== "undefined" && personality?.name || "Nessari").toLowerCase();
-    if (text.toLowerCase().includes(name)) { nudge({ alertness: 0.4, arousal: 0.15 }); Face.gesture("wide"); distractUntil = 0; }
+    return String(text).toLowerCase().includes(name);
+  };
+  let snapAt = 0;
+  function nameSnap() {                                            // her name: attention snaps to him
+    nudge({ alertness: 0.4, arousal: 0.15 }); distractUntil = 0;
+    if (nowMs() - snapAt < 6000) return; snapAt = nowMs();
+    try { if (window.Behaviors?.heardName) Behaviors.heardName(); else if (!window.Stick?.on) Face.gesture("wide"); Face.lookAt?.(0, 0, 1500); } catch {}
+  }
+  function onUserSaid(text, conf) {
+    lastEngaged = lastHim = heardHimAt = nowMs(); if (sleepMode) wake("he talked");
+    if (says(text)) nameSnap();
     // what he says right after one of her own lines teaches her what he likes
     if (/\b(ha(ha)+|lol|funny|hilarious|good one|nice one|love (it|that)|that'?s great|you'?re great)\b/i.test(text)) window.Variety?.feedback(1, "he said: " + text.slice(0, 40));
     else if (/\b(shut up|stop (it|that|talking)|not funny|annoying|enough|be quiet|quiet down|boring|knock it off)\b/i.test(text)) window.Variety?.feedback(-1, "he said stop/quiet: " + text.slice(0, 40));
@@ -394,6 +487,7 @@
       for (const e of recent.reverse()) parts.push(`${ago(e.t)}: ${String(e.text).slice(0, 90)}`);
       if (lastAction && nowMs() - lastAction.t < 10 * 60000) parts.push(`Your last action: ${lastAction.name}${/^FAILED/.test(lastAction.result) ? " (failed)" : ""}`);
       const st = Object.entries(S).filter(([k, v]) => Math.abs(v - BASELINE[k]) > 0.2).map(([k, v]) => `${k} ${v > BASELINE[k] ? "high" : "low"}`);
+      if (lonely > 0.3) st.push("lonely");
       if (st.length || sleepMode) parts.push(`Mood inside: ${st.join(", ")}${sleepMode ? " (sleep mode)" : ""}`);
       if (window.Vision?.room) parts.push(`You're in the ${Vision.room}.`);
       const out = []; let n = 0;
@@ -402,6 +496,7 @@
     }
     const lines = [];
     const st = Object.entries(S).filter(([k, v]) => Math.abs(v - BASELINE[k]) > 0.12).map(([k, v]) => `${k} ${v.toFixed(2)}`);
+    if (lonely > 0.2) st.push(`lonely ${lonely.toFixed(2)} (nobody about for ${((nowMs() - aloneSince) / 3600000).toFixed(1)} h)`);
     lines.push(`Inner state (let it color your tone, don't announce it): ${st.join(", ") || "neutral"}${sleepMode ? ", in sleep mode" : ""}.`);
     if (window.Vision?.available) lines.push(`Eyes: ${Vision.faces ? Vision.describe() : "nobody in view right now"}`);
     const who = window.People?.context?.(); if (who) lines.push(who + ".");
@@ -485,31 +580,45 @@ How you think and talk:
   // ---------------- wiring that doesn't need app.js changes ----------------
   window.addEventListener("online", () => setTimeout(() => triggerLoops("internet_back"), 6000));
   window.addEventListener("offline", () => { if (busy) addLoop("your internet dropped while you were answering him; give him the rest of that answer, if it still matters", "internet_back", 2, "auto"); });
-  setTimeout(() => {
-    if (typeof battery === "undefined" || !battery) return;
-    battery.addEventListener("chargingchange", () => {
-      if (!battery.charging) { wake("taken off the charger"); return; }
-      const r = routineSeen("charger");
-      setTimeout(() => triggerLoops("charger"), 3000);
-      const h = new Date().getHours(), lateish = h >= 21 || h < 5;
-      // learned: charger at this time of night usually means bedtime
-      if (lateish && (routineUsual("charger", h) || (typeof light !== "undefined" && light != null && light < 5))) enterSleep("charger at night");
-    });
-  }, 3500);
-  window.Vision?.on?.("arrive", () => { wake("someone arrived"); setTimeout(() => triggerLoops("next_seen"), 2500); });
-  setTimeout(() => {                                                // Vision loads as a module, a little later
-    window.Vision?.on?.("arrive", () => { wake("someone arrived"); setTimeout(() => triggerLoops("next_seen"), 2500); });
-    window.Vision?.on?.("left", () => {
-      Face.gesture("scan_room");                                    // search before giving up
+  // Put on the charger or taken off it (app.js tells her, from the browser's battery or her app's own reading, once
+  // it knows: it used to be a listener attached three and a half seconds in, which never connected when the battery
+  // answered later than that). Anyone can listen: Mind.on("charge", ({ on, level }) => ...).
+  const subs = {};
+  const on = (name, fn) => { (subs[name] ||= []).push(fn); return () => { subs[name] = subs[name].filter(f => f !== fn); }; };
+  const emit = (name, data) => { for (const fn of subs[name] || []) try { fn(data); } catch (e) { console.error(e); } };
+  function charging(isOn, level) {
+    emit("charge", { on: isOn, level });
+    if (!isOn) { wake("taken off the charger"); return; }
+    routineSeen("charger");
+    setTimeout(() => triggerLoops("charger"), 3000);
+    const h = new Date().getHours(), lateish = h >= 21 || h < 5;
+    // learned: charger at this time of night usually means bedtime (or the room is dark: the phone's own light
+    // sensor counts, not only the browser's)
+    const lux = window.luxNow?.();
+    if (lateish && (routineUsual("charger", h) || (lux != null && lux < 5))) enterSleep("charger at night");
+  }
+  (function hookVision() {                                          // Vision loads as a module, a little later
+    const V = window.Vision; if (!V?.on) return setTimeout(hookVision, 1500);
+    if (V._mind) return; V._mind = true;
+    V.on("arrive", () => { wake("someone arrived"); welcomeBack(); setTimeout(() => triggerLoops("next_seen"), 2500); });
+    V.on("left", () => {
+      const x = V.main?.x ?? window.People?.here?.[0]?.x; if (typeof x === "number" && Math.abs(x) > 0.2) doorX = Math.sign(x) * 0.85;   // the way he went: where she'll look for him
       if (lastQuestion && nowMs() - lastQuestion.t < 60000 && window.Talk?.asking?.()) addLoop(`you asked "${lastQuestion.text}" and he walked off before answering`, "next_seen", 6, "auto");
     });
-  }, 6000);
+  })();
+  // moving about in the dark while she's ghost hunting: that's something (checked once a second, cheaply)
+  setInterval(() => {
+    if (!window.Hobbies?.ghost?.on) return;
+    const m = window.lastMotion, lux = window.luxNow?.();
+    const dark = (lux != null && lux < 5) || window.CameraCheck?.covered;
+    if (m && performance.now() - m.t < 1200 && m.frac > 0.01 && m.frac < 0.5 && dark) ghost("something moved in the dark");
+  }, 1000);
   setTimeout(() => consolidate().catch(() => {}), 20000);
   let lastDay = dayStamp();                                           // once a minute: a new date means yesterday is finished and gets its page
   setInterval(() => { const d = dayStamp(); if (d !== lastDay) { lastDay = d; consolidate().catch(() => {}); } }, 60000);
 
   window.Mind = { dropLoops,
-    whereIs, noteWhere,
+    whereIs, noteWhere, holdMood, backchannel, nameSnap, saysName: says, charging, on, emit, lonely: lonelyNow,
     S, perceive, touch, event, moodImpulse, onUserSpeaking, onUserSaid, onSheSaid, onAction, context, RULES,
     distracted, glance, presenceScore, loadWorld, activeLoops, triggerLoops, addLoop, isSleeping: () => sleepMode, wake,
     tools: TOOLS, handles: n => NAMES.has(n), run, events, world: () => world

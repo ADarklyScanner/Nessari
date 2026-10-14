@@ -10,7 +10,7 @@
   // slow: how much less often her senses run (1 = full speed). Hot phone or low battery raises it; so does her
   // offline brain being at work (thinking > 0), because eyes and brain share one processor and the brain should win.
   // coolSince: when she last came back down out of saver/critical (0 = never been hot). Warm-ups wait 5 minutes after it.
-  const P = window.Power = { level: "normal", base: 1, thinking: 0, get slow() { return Math.max(this.base, this.thinking > 0 ? 4 : 1); }, runtime: "", why: "", coolSince: 0 };
+  const P = window.Power = { level: "normal", base: 1, heat: null, thinking: 0, get slow() { return Math.max(this.base, this.thinking > 0 ? 4 : 1); }, runtime: "", why: "", coolSince: 0 };
   // warm: she quietly eases off before the phone gets hot, instead of running flat out until it is.
   const SLOW = { normal: 1, warm: 2, saver: 4, critical: 8 };
 
@@ -46,6 +46,12 @@
       // only thing she ever said.)
       if (typeof logEvent === "function") logEvent("auto", { detail: `power level: ${level}${why ? " (" + why + ")" : ""}` });
     }
+    // her figure shows the heat (fanning herself, sweating past halfway): 0 at 36°C or less, 1 at 45°C or Android's
+    // "severe". Told only when it has moved, so the figure isn't nudged every ten seconds with the same number.
+    let heat = temp != null ? Math.max(0, Math.min(1, (temp - 36) / 9)) : 0;
+    if (thermal >= 3) heat = Math.max(heat, 0.9); else if (thermal >= 2) heat = Math.max(heat, 0.6);
+    heat = Math.round(heat * 20) / 20;
+    if (heat !== P.heat) { P.heat = heat; try { window.Stick?.heat?.(heat); } catch {} }
     // hours left, from the drain over the last half hour or so
     if (b) {
       if (b.charging) { drain.length = 0; P.runtime = ""; }

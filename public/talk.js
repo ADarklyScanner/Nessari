@@ -535,9 +535,23 @@ OPEN: one thing worth asking him about next time, or none.)`;
     sneeze:  { gruff: ["Bless you."], soft: ["Bless you!"], flat: ["Bless you."] },
     clap:    { gruff: ["Thank you. I know."], soft: ["Yay! Thank you!"], flat: ["Thank you."] },
     thunder: { gruff: ["Thunder."], soft: ["Ooh, thunder!"], flat: ["That was thunder."] },
-    crying:  { gruff: ["Is someone crying?"], soft: ["Oh no, is someone crying?"], flat: ["I hear crying."] }
+    crying:  { gruff: ["Is someone crying?"], soft: ["Oh no, is someone crying?"], flat: ["I hear crying."] },
+    // his signs at her: a reply has to come while his hand is still up
+    wave:    { gruff: ["Yeah, hi.", "Hey."], soft: ["Hi! Hi!", "Hello there!"], flat: ["Hello. I see you waving."] },
+    wink:    { gruff: ["Smooth.", "Don't wink at me."], soft: ["Ooh, a wink!", "Hee! Right back at you!"], flat: ["Wink received."] },
+    kiss:    { gruff: ["Keep it to yourself.", "Fine. Mwah."], soft: ["Mwah! Back at you!", "Aww!"], flat: ["Kiss received."] },
+    ily:     { gruff: ["Yeah, yeah. Me too.", "Don't get sappy."], soft: ["Love you too!", "Aww, me too!"], flat: ["Affection noted. Likewise."] },
+    thumbup: { gruff: ["Obviously.", "Glad you approve."], soft: ["Yay!", "Thumbs up to you too!"], flat: ["Approval noted."] },
+    thumbdown:{ gruff: ["Everyone's a critic.", "Harsh."], soft: ["Aw, no good?", "Oh no!"], flat: ["Disapproval noted."] },
+    shot:    { gruff: ["Ugh. Got me.", "Very mature."], soft: ["Ack! You got me!", "I'm hit!"], flat: ["I have been shot. Recovering."] },
+    pointed: { gruff: ["What. Me?", "Yes, I'm right here."], soft: ["Who, me?", "Me? Hi!"], flat: ["You are pointing at me."] },
+    yawn:    { gruff: ["Am I boring you?", "Don't. It's catching."], soft: ["Sleepy? Me too.", "Aww, sleepy!"], flat: ["Yawning is contagious."] },
+    stranger:{ gruff: ["Who are you.", "I don't know you."], soft: ["Oh! Hello, stranger.", "Um, hi? Who are you?"], flat: ["I don't recognize you."] }
   };
-  const WHICH = [[/poked your (?:left |right )?eye|in the eye/, "eye"],
+  const WHICH = [[/^wave\b|waved at you/, "wave"], [/^wink\b|winked at you/, "wink"], [/^kiss\b|blew you a kiss/, "kiss"], [/^ily\b|'I love you' hand sign/, "ily"],
+    [/^thumbup\b|gave you a thumbs up/, "thumbup"], [/^thumbdown\b|gave you a thumbs down/, "thumbdown"], [/^finger-gun\b|finger gun/, "shot"], [/^point-me\b|pointing right at you/, "pointed"],
+    [/^yawn\b|he yawned/, "yawn"], [/^stranger\b|someone you don't know/, "stranger"],
+    [/poked your (?:left |right )?eye|in the eye/, "eye"],
     [/shoved you|pushed you down|flicked you upward/, "push"], [/tickling/, "tickle"], [/booped/, "nose"], [/your tail\b/, "tail"], [/your aerial\b/, "aerial"],
     [/petting you|gently stroking|scratching your|rubbing your/, "pet"], [/(?:hand|paw)\b.*high five|tapped (?:you )?on your (?:left |right )?(?:hand|paw)/, "hand"],
     [/on your (?:left |right )?(?:foot|leg)\b/, "foot"], [/on (?:the|your) (?:left |right )?(?:shoulder|arm|ear)\b/, "shoulder"], [/on the (?:top of the )?head\b/, "head"], [/on the (?:belly|chest)\b/, "belly"], [/on the nose\b/, "nose"], [/sudden loud bang|^bang\b|^shout\b/, "loud"], [/impact|hard hit|dropped|free fall|slap|flick/, "hurt"], [/stood you back up/, "upright"], [/fell (?:over|flat)|\btip\b/, "fell"], [/upside/, "upside"],

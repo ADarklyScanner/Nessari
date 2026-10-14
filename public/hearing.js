@@ -60,7 +60,7 @@
   H.patience = (endMs, maxMs) => { END_MS = endMs; MAX_MS = maxMs; patient = true; };
   let patient = false;
   let preBlocks = 11;
-  let recLevels = [];
+  let recLevels = [], nodAt = 0, nodGap = 4000;
   function reset() { rec = null; speechBlocks = 0; silentBlocks = 0; recLevels = []; }
 
   H.onAudio = (block, sampleRate) => {
@@ -90,12 +90,14 @@
         rec = [...pre]; pre = []; silentBlocks = 0; startedAt = now(); H.state = "hearing";
         try { window.onSpeechStart?.(); } catch {}
         try { listening = true; setFaceState("listening", true); $("#heard").textContent = "…"; } catch {}   // "listening" also stops her talking over you
-        window.Mind?.onUserSpeaking?.("");
+        window.Mind?.onUserSpeaking?.(""); nodAt = now(); nodGap = 3000 + Math.random() * 2000;
       } else if (H.oneShot && !sending && now() - idleSince > 12000) { tapMissed("no sentence noticed in 12 seconds"); H.stop(); }   // tapped the circle, said nothing (not while what he said is still being worked out)
       return;
     }
     rec.push(new Float32Array(block)); if (loud) recLevels.push(rms);
     silentBlocks = loud ? 0 : silentBlocks + 1;
+    // No words until he's done, but she knows he's still talking: every 3 to 5 seconds of it, a nod (mind.js)
+    if (loud && now() - startedAt > 2500 && now() - nodAt > nodGap) { nodAt = now(); nodGap = 3000 + Math.random() * 2000; try { window.Mind?.backchannel?.(); } catch {} }
     const long = now() - startedAt > MAX_MS;
     if (silentBlocks * blockMs >= END_MS || long) {
       // (the quiet at the end is trimmed to a short tail: nothing in it, and less for the recognizer to chew through)
@@ -194,6 +196,7 @@
     if (!text) { try { window.onSpeechNothing?.(); } catch {} if (H.oneShot) { tapMissed(H.lastError ? "error: " + H.lastError : `a ${secs}s sentence came back with no words`); H.stop(); } return; }
     tapHeard();
     H.heardCount++; H.lastError = ""; try { hearState.lastHeardAt = Date.now(); } catch {}
+    try { if (window.Mind?.saysName?.(text)) Mind.nameSnap?.(); } catch {}   // her name in it: she snaps to him (the words came too late for it to be mid-sentence)
     const wasOneShot = !!H.oneShot;
     if (H.oneShot) H.stop();
     try { onHeard(text, 0.9, { ...lv, direct: wasOneShot }); } catch (e) { console.error(e); }

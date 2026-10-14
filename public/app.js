@@ -93,7 +93,9 @@ const saveBody = () => bodyLoaded ? writeFile("body.json", JSON.stringify(body, 
 const MOOD_NAMES = ["calm", "happy", "excited", "smug", "annoyed", "angry", "sad", "sleepy", "confused", "flirty", "bored", "suspicious"];
 let talking = false;
 function drawFace() {}                      // face.js redraws itself every frame
-function setMood(x) { if (MOOD_NAMES.includes(x)) { mood = x; window.Face?.setMood(x); } }
+// (a mood set from outside her inner state is held a while, 20 s unless told otherwise: mind.js would otherwise put
+// her back to the mood her inner state gives on its next tick, a second later. hold 0: not held.)
+function setMood(x, hold = 20000) { if (MOOD_NAMES.includes(x)) { mood = x; window.Face?.setMood(x); if (hold) window.Mind?.holdMood?.(hold); } }
 function setFaceState(cls, on) { window.Face?.setState(cls, on); }
 
 /* ================= voice out ================= */
@@ -1109,8 +1111,17 @@ window.Motion = (() => {
   });
   return M;
 })();
-navigator.getBattery?.().then(b => { battery = b; const u = () => refreshChips(); b.onlevelchange = u; b.onchargingchange = u; u(); });
+// (everything that listens to the battery is attached here, when it answers: listeners attached a few seconds in
+// never connected on a phone that took longer than that to answer)
+navigator.getBattery?.().then(b => { battery = b; const u = () => refreshChips(); b.addEventListener("levelchange", u); b.addEventListener("chargingchange", u); u(); try { batteryHooks(b); } catch (e) { console.error(e); } });
 try { if ("AmbientLightSensor" in window) { const s = new AmbientLightSensor(); s.onreading = () => { light = s.illuminance; }; s.start(); } } catch {}
+// How light the room is, in lux: the phone's own light sensor (Termux:API, or her app) when there is one, else the
+// browser's. null when neither has said.
+window.luxNow = () => {
+  const name = hw?.sensors && Object.keys(hw.sensors).find(n => /light/i.test(n) && !/proximity/i.test(n));
+  const v = name ? hw.sensors[name]?.[0] : light;
+  return typeof v === "number" && isFinite(v) ? v : null;
+};
 
 // Whole-phone hardware from Termux:API (all sensors, RAM, storage, CPU heat)
 // Every read starts two small programs in Termux, which is real processor time (and heat) when done every few
@@ -2659,7 +2670,9 @@ const Manners = window.Manners = (() => {
     if (kind === "his") return true;
     if (quietLeft()) return false;
     if (settings.night && nightNow()) return false;
-    if (kind === "report") return true;
+    // Reports (the ghost hunt's findings, the morning tarot) and the morning rundown wait their turn: never within
+    // 45 s of the last thing she volunteered, so "hello", the rundown, the ghosts and the cards don't pile up.
+    if (kind === "report") return Date.now() - (said[said.length - 1] || 0) >= 45000;
     if (kind === "idle" && settings.auto === "off") return false;
     if (recent() >= (CAP[settings.auto] ?? 6)) return false;
     const now = Date.now(), last = said[said.length - 1] || 0;
@@ -2674,7 +2687,8 @@ const Manners = window.Manners = (() => {
     try { if (window.Variety) Variety.quietUntil = settings.quietUntil; } catch {}          // (her remarks' own short hush follows: longer, shorter, or lifted)
     try { logEvent("auto", { detail: minutes > 0 ? `asked to be quiet: nothing unprompted for ${Math.round(minutes)} minutes${why ? " (" + why + ")" : ""}` : "free to speak up again" }); } catch {}
   }
-  return { ok, note, quiet, quietLeft, get count() { return recent(); }, get cap() { return CAP[settings.auto] ?? 6; }, forget() { said.length = 0; } };   // (forget: for testing)
+  const since = () => Date.now() - (said[said.length - 1] || 0);   // ms since the last thing she volunteered
+  return { ok, note, quiet, quietLeft, since, get count() { return recent(); }, get cap() { return CAP[settings.auto] ?? 6; }, forget() { said.length = 0; } };   // (forget: for testing)
 })();
 window.setSelfTalk = on => { settings.selfTalk = !!on; saveSettings(); logEvent("auto", { detail: "talking about herself: " + (on ? "on" : "off") }); };
 let hotQuietAt = 0;                                      // last "kept quiet (hot)" line in the log: one every 10 minutes at most
@@ -2754,7 +2768,7 @@ const BODY_DEALS = /^(?:shake|tip|untip|caught)$/;
 // And these she doesn't say a word about at all, whatever she looks like: being held upside down, tilted, put down,
 // knocked, carried somewhere new, something coming at her, the internet going or coming back. Her face and her
 // figure still show every one of them. (settings.selfTalk turns the remarks back on.)
-const SHOWN_NOT_SAID = /^(?:upside|tilt|putdown|impact|scene-new|loom|offline|online|tip|untip)$/;
+const SHOWN_NOT_SAID = /^(?:upside|tilt|putdown|impact|scene-new|loom|offline|online|tip|untip|charge)$/;
 // Things that are simply how it is when the phone is in his hand (his face right up at her camera) or that come
 // round all day (someone being loud) are remarked on seldom, however often they happen. Her body still reacts.
 const SELDOM = { "face-close": 30, shout: 10 };          // minutes between remarks
@@ -2766,7 +2780,13 @@ function react(key, what, minutes = 2, important = false) {
   }
   if (SELDOM[key]) { if (cooldown[key] && Date.now() - cooldown[key] < SELDOM[key] * 60000) return; cooldown[key] = Date.now(); }
   if (BODY_DEALS.test(key)) {
-    if (key === "shake" || key === "caught") { window.Stick?.shaken?.(); return; }
+    // (her body deals with it, and her mind still feels it: the face's shaken reaction comes through Mind.perceive)
+    if (key === "shake" || key === "caught") {
+      window.Stick?.shaken?.();
+      if (window.Mind) { try { Mind.perceive(key, what, { minutes, important, silent: true }); } catch {} if (key === "caught") window.Behaviors?.shaken?.(); }
+      else window.Behaviors?.shaken?.();
+      return;
+    }
     if (window.Stick?.on) return;
     minutes = Math.max(minutes, 20); important = false;
   }
@@ -2789,11 +2809,12 @@ Motion.on((e, g) => {                                     // (one shared motion 
 
 // charger and battery
 let lastLevel = null;
-setTimeout(() => {
-  if (!battery) return;
+function batteryHooks(battery) {
   // Plugging her in or unplugging her gets no remark, and neither does the battery going down. One exception: at
   // 5% she says once that the phone is about to switch off, because then she's about to stop working.
+  battery.addEventListener("chargingchange", chargeCheck);
   battery.addEventListener("levelchange", () => {
+    if (battery.charging) try { window.Stick?.charging?.(true, battery.level); } catch {}
     const pct = Math.round(battery.level * 100);
     if (lastLevel !== null && !battery.charging && lastLevel > 5 && pct <= 5) {
       if (settings.selfTalk) react("battery" + pct, "the phone's battery is at 5% and it will switch itself off soon. Tell him that once, plainly, in one short sentence", 120, true);
@@ -2809,7 +2830,24 @@ setTimeout(() => {
     lastLevel = pct;
   });
   lastLevel = Math.round(battery.level * 100);
-}, 3000);
+  chargeCheck();
+}
+// On the charger or off it, from whichever reading she has: the browser's battery, or her app's own (hw.battery).
+// A change is felt (react "charge": shown, not said; the room-watch log writes it down), her mind is told (bedtime
+// on the charger at night), and her figure shows it. The first reading only sets how things are.
+let chargingWas = null;
+function chargeCheck() {
+  const st = hw?.battery?.status;
+  const on = battery ? !!battery.charging : st ? st === "CHARGING" || st === "FULL" : null;
+  if (on === null) return;
+  const level = battery ? battery.level : (hw?.battery?.percentage ?? 50) / 100, pct = Math.round(level * 100);
+  if (on === chargingWas) return;
+  const first = chargingWas === null; chargingWas = on;
+  try { window.Stick?.charging?.(on, level); } catch {}
+  if (first) return;
+  react("charge", on ? `you were put on the charger (${pct}%)` : `you were taken off the charger (${pct}%)`, 1);
+  try { window.Mind?.charging?.(on, level); } catch (e) { console.error(e); }
+}
 
 // tipped over, lights, a hand near her face (Termux:API sensors)
 let wasTipped = false, lastLux = null, wasNear = false;
@@ -2819,8 +2857,8 @@ function sensorEvents() {
   if (!tipped && wasTipped && pose === "upright") react("untip", "someone stood you back up after you fell over", 1);
   wasTipped = tipped;
 
-  const lightName = hw?.sensors && Object.keys(hw.sensors).find(n => /light/i.test(n) && !/proximity/i.test(n));
-  const lux = lightName ? hw.sensors[lightName][0] : light;
+  try { chargeCheck(); } catch {}                                      // (her app's battery reading arrives with these)
+  const lux = window.luxNow();
   if (lux != null && lastLux != null) {
     if (lastLux > 25 && lux < 3) react("dark", "the lights just went off around you", 3);
     if (lastLux < 3 && lux > 25) react("bright", "the lights just came on", 3);

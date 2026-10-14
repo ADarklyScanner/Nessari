@@ -369,18 +369,31 @@ const MIRROR = { smiling: "happy", surprised: "excited", frowning: "sad", "mouth
 const askedRecently = () => { const h = history[history.length - 1]; return h?.role === "assistant" && /\?\s*$/.test(h.content) && Date.now() - lastTalk < 20000; };
 const answer = text => { if (!busy) { lastTalk = Date.now(); ask(text); } };
 
-V.on("arrive", ({ count }) => { Tricks.bump("visitors"); window.Hands?.gesture("wave"); Tricks.diary(`saw ${count > 1 ? count + " people" : "someone"} arrive`);
-  if (mood === "bored" || mood === "sleepy") setMood("calm"); Face.gesture("wide");
-  const generic = () => react("face-arrive", count > 1 ? `${count} faces just appeared in front of your camera` : "a face just appeared in front of your camera (someone came to you)", 3);
+// Arriving: one wave. (Her figure waves by itself when someone arrives, stick.js, so the hands only wave for the
+// face; and no "wide" on top: on the figure that's a flinch.) After hours alone she's gladder to see him.
+let leftSeq = 0;
+V.on("arrive", ({ count }) => { leftSeq++; Tricks.bump("visitors"); if (!window.Stick?.on) window.Hands?.gesture("wave"); Tricks.diary(`saw ${count > 1 ? count + " people" : "someone"} arrive`);
+  const missed = window.Mind?.lonely?.() || 0;
+  if (missed > 0.25) { setMood(missed > 0.6 ? "excited" : "happy", 30000); window.Mind?.moodImpulse?.("happy"); if (missed > 0.6) setTimeout(() => Face.effect?.("heart_eyes", 1.5 + missed), 700); }
+  else if (mood === "bored" || mood === "sleepy") setMood("calm");
+  const warm = missed > 0.25 ? ` You've been alone for hours and missed him${missed > 0.6 ? " a lot" : ""}: greet him warmly, glad he's back.` : "";
+  const generic = () => react("face-arrive", (count > 1 ? `${count} faces just appeared in front of your camera` : "a face just appeared in front of your camera (someone came to you)") + warm, 3);
   // if she knows people by face, give her a few seconds to work out WHO it is before reacting
   if (window.People?.people?.length) setTimeout(() => { if (!People.here.some(h => h.name && h.sure)) generic(); }, 8000); else generic(); });
-V.on("left", () => { Face.gesture("look_down"); if (Date.now() - lastTalk < 60000) react("face-left", "the person you were talking to just walked away from your camera", 3); });
+// Leaving: one look after him, in order. Her eyes follow where he went (behaviors.js), then search the room, then
+// she gives up and looks down. (These used to all start at once and fight.) Him coming back cancels the rest.
+V.on("left", () => {
+  const seq = ++leftSeq, still = () => seq === leftSeq && !V.faces;
+  setTimeout(() => { if (still() && !window.Stick?.on) Face.gesture("scan_room"); }, 2600);            // (on the figure that's a head shake: it just looks)
+  setTimeout(() => { if (!still()) return; if (window.Stick?.on) Face.lookAt?.(0, 0.8, 1800); else Face.gesture("look_down"); }, 7000);
+  if (Date.now() - lastTalk < 60000) react("face-left", "the person you were talking to just walked away from your camera", 3);
+});
 V.on("count", ({ count, before }) => { if (count > before) react("face-count", `you now see ${count} faces in front of you`, 3); });
 V.on("very_close", () => { Face.gesture("startle"); react("face-close", "someone put their face REALLY close to your camera", 2); });
-V.on("approach", () => Face.gesture("wide"));
+V.on("approach", () => { if (!window.Stick?.on) Face.gesture("wide"); });
 V.on("eyes_closed", () => react("eyes-closed", "the person in front of you has had their eyes closed for a few seconds (asleep? praying? ignoring you?)", 5));
 V.on("expression", e => {
-  if (V.mirror) { setMood(MIRROR[e] || "calm"); return; }
+  if (V.mirror) { setMood(MIRROR[e] || "calm", 60000); return; }      // (mind.js leaves her mood alone while mirroring)
   if (e === "smiling" && Math.random() < 0.25) react("smile", "he's smiling at you", 4);
   if (e === "surprised") react("surprised", "he looks surprised", 3);
   if (e === "frowning" && Math.random() < 0.4) react("frown", "he's frowning", 4);
@@ -390,7 +403,8 @@ V.on("sound", s => { if (/laughed/.test(s.what) && s.run === 1) window.Variety?.
 V.on("nod", () => { Face.gesture("nod"); if (askedRecently()) answer("(he nods yes)"); });
 V.on("shake", () => { Face.gesture("shake_head"); if (askedRecently()) answer("(he shakes his head no)"); });
 V.on("wave", () => {
-  Face.gesture("wide"); Abilities.sfx("chirp");
+  if (window.Stick?.on) window.Hands?.gesture("wave"); else Face.gesture("wide");   // (the figure waves back; "wide" there is a flinch)
+  Abilities.sfx("chirp");
   if (settings.listen === "push" && !listening && !busy && Date.now() - lastTalk < 120000) { startListening(); return; }   // wave to talk
   react("wave", "he waved at you", 1);
 });
@@ -398,7 +412,7 @@ V.on("gesture", g => {
   if (rpsWaiting) return;
   const quick = {
     Thumb_Up: () => { window.Variety?.feedback(1, "thumbs up"); setMood("happy"); window.Hands?.gesture("thumbs_up"); if (askedRecently()) answer("(he gives you a thumbs up)"); else if (Math.random() < 0.4) react("thumbup", "he gave you a thumbs up", 2); },
-    Thumb_Down: () => { window.Variety?.feedback(-1, "thumbs down"); setMood("sad"); if (askedRecently()) answer("(he gives you a thumbs down)"); else react("thumbdown", "he gave you a thumbs down", 2); },
+    Thumb_Down: () => { window.Variety?.feedback(-1, "thumbs down"); setMood("sad"); window.Behaviors?.handSign?.("thumbs_down"); if (askedRecently()) answer("(he gives you a thumbs down)"); else react("thumbdown", "he gave you a thumbs down", 2); },
     Victory: () => { Face.effect("sparkle", 2); window.Hands?.gesture("peace"); if (Math.random() < 0.3) react("peace", "he's flashing a peace sign at you", 3); },
     ILoveYou: () => { Face.effect("heart_eyes", 4); window.Hands?.gesture("blow_kiss"); react("ily", "he's making the 'I love you' hand sign at you", 3); },
     Pointing_Up: () => { Face.gesture("look_up"); window.Hands?.gesture("point_up"); },
@@ -406,6 +420,14 @@ V.on("gesture", g => {
     Closed_Fist: () => { if (Math.random() < 0.3) react("fist", "he's holding up a fist at you (fist bump? threat?)", 3); }
   };
   quick[g]?.();
+});
+
+// Fingers held up: now and then she holds up the same number (not in a game: there the fingers are answers).
+let fingersAt = 0;
+V.on("fingers", n => {
+  if (!n || n > 10 || V.gameBusy || rpsWaiting || Date.now() - fingersAt < 20000 || Math.random() > 0.35) return;
+  fingersAt = Date.now();
+  setTimeout(() => { if (V.fingers === n) window.Hands?.count?.(n); }, 500);
 });
 
 // faces doing small things
@@ -438,9 +460,9 @@ V.on("sign", ({ sign, custom }) => {
     return;
   }
   const what = {
-    ok: () => { Face.gesture("nod"); if (askedRecently()) answer("(he makes an OK sign: yes, fine)"); },
+    ok: () => { Face.gesture("nod"); window.Behaviors?.handSign?.("ok"); if (askedRecently()) answer("(he makes an OK sign: yes, fine)"); },
     rock_on: () => { Face.effect("disco", 3); Abilities.sfx("powerup"); react("rock-on", "he threw up the rock-on horns at you", 4); },
-    call_me: () => react("call-me", "he made the 'call me' hand sign at you", 4),
+    call_me: () => { window.Behaviors?.handSign?.("call_me"); react("call-me", "he made the 'call me' hand sign at you", 4); },
     middle_finger: () => { Face.gesture("startle"); setTimeout(() => setMood("annoyed"), 500); if (window.Mind) Mind.S.irritation = Math.min(1, Mind.S.irritation + 0.25); react("flipped-off", "he just flipped you off (middle finger)", 2); },
     finger_gun: () => { window.Behaviors?.playDead?.(); react("finger-gun", "he shot you with a finger gun (you played dead for a second)", 3); },
     pinch: () => window.Mind?.event("gesture", "he pinched his fingers together (tiny? a little bit?)", { source: "SAW", salience: 0.2 })

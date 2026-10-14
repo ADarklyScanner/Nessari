@@ -3,7 +3,7 @@
      read it to me           "read this" (whatever is held up to her camera), then "save that"
      step by step            "walk me through the oil change list"  ...  "next", "repeat", "back", "stop"
      voice memos             "take a memo", then talk: the words are kept, and the recording
-     the day's rundown       "what's on today", or by herself at a set time once she sees someone
+     the day's rundown       (in day.js now)
      music                   "play some music", "play <name>", "pause", "next", "louder", "what's playing"
    Each registers with Quick: recognized here, done on the spot, and the sentence she says back is returned. */
 (() => {
@@ -121,42 +121,8 @@
   });
 
   /* ============================== the day's rundown ============================== */
-  J.rundown = async (greet = "") => {
-    const t = now(), endToday = new Date(t).setHours(23, 59, 59, 999);
-    const parts = [`${greet ? greet + " " : ""}It's ${Q.clock(t)} on ${Q.dateWords(t)}.`];
-    const today = Q.reminders.filter(r => r.at <= endToday && r.kind !== "timer"), later = Q.reminders.filter(r => r.at > endToday);
-    if (today.length) parts.push(`Today: ${today.map(r => `${r.kind === "alarm" ? "an alarm" : Q.yours(r.label) || "a reminder"} at ${Q.clock(r.at)}`).join("; ")}.`);
-    else parts.push("Nothing is set for today.");
-    if (later.length) parts.push(`Coming up: ${later.slice(0, 3).map(r => `${r.kind === "alarm" ? "an alarm" : Q.yours(r.label) || "a reminder"} ${Q.whenWords(r.at)}`).join("; ")}${later.length > 3 ? `, and ${later.length - 3} more` : ""}.`);
-    try {
-      const lists = [];
-      for (const it of (await api("/api/files?path=notes")).items || []) if (/-list\.md$/.test(it.name)) { const n = (await Q.lists.read(it.name.replace(/-list\.md$/, "").replace(/-/g, " "))).length; if (n) lists.push(`${n} on the ${it.name.replace(/-list\.md$/, "").replace(/-/g, " ")} list`); }
-      if (lists.length) parts.push(cap(lists.join(", ")) + ".");
-    } catch {}
-    try {                                                  // a watch he hasn't heard about (she was restarted, or he never said "I'm back")
-      if (window.Watch?.on) parts.push(`I'm still watching the room, since ${Q.clock(Watch.started)}: ${Watch.events.length} ${Watch.events.length === 1 ? "thing" : "things"} so far.`);
-    } catch {}
-    return parts.join(" ");
-  };
-  Q.after.push(async (text, low) => {
-    const m = low.match(/^(good morning|morning)?[,.! ]*(?:what'?s (?:on|happening|up|the plan)(?: for)? today|what(?:'s| is) today(?: look(?:ing)?)? like|what do i have (?:on |going on )?today|(?:give me |what'?s )?(?:the|my) (?:daily |morning )?(?:rundown|briefing|brief|summary|agenda|schedule)|brief me|what'?s my day(?: look(?:ing)?)? like|what'?s on (?:my|the) (?:agenda|schedule|plate)(?: today)?|anything (?:on )?today)?$/);
-    if (!m || (!m[1] && !m[0].trim())) return null;
-    if (m[1] && m[0].replace(m[1], "").replace(/[,.! ]/g, "") === "" && !settings.rundownOnMorning) return null;   // a bare "good morning" is a greeting, for her brain (unless he's switched this on)
-    return J.rundown(m[1] ? "Good morning." : "");
-  });
-  // by herself, once a day at the time he set, as soon as there's someone to say it to
-  setInterval(async () => {
-    try {
-      const at = settings.rundownAt; if (!at || settings.rundownDay === dayStamp()) return;
-      if (window.Manners?.quietLeft()) return;                             // (told to be quiet: it keeps; the time is one he set, so night doesn't stop it)
-      const [h, mi] = at.split(":").map(Number), due = new Date().setHours(h, mi, 0, 0);
-      if (now() < due || now() - due > 8 * 3600000) return;                 // not yet, or the day has moved on
-      const someone = (window.Vision?.faces || 0) > 0 || now() - (typeof lastTalk !== "undefined" ? lastTalk : 0) < 120000;
-      if (!someone || (typeof talking !== "undefined" && talking) || (typeof busy !== "undefined" && busy) || window.Watch?.on || Q.ringing) return;
-      settings.rundownDay = dayStamp(); saveSettings();
-      const text = await J.rundown("Good morning."); transcriptLine("bot", text); await speak(text); window.lastSpokeAt = now(); window.Manners?.note();
-    } catch {}
-  }, 20000);
+  // (day.js has the one rundown now, for asking, for "good morning", and for the set time: two of them both played)
+  J.rundown = async greet => window.Day?.rundown ? window.Day.rundown({ asked: true }) : "";
 
   /* ============================== music ============================== */
   const M = J.music = { audio: null, queue: [], i: 0, lib: null, libAt: 0 };

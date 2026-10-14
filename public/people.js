@@ -87,7 +87,7 @@
         if (f.name && f.sure) {
           names.add(f.name); streak[f.name] = (streak[f.name] || 0) + 1;
           if (streak[f.name] === 2) onRecognized(f);                // twice in a row: it's really them
-        } else if (!f.name) noteStranger(f);
+        } else if (!f.name) { noteStranger(f); wary(f); }
       }
       for (const n of Object.keys(streak)) if (!names.has(n)) streak[n] = 0;
       P.here = faces.map(f => ({ name: f.name, sure: f.sure, x: f.x, y: f.y, size: f.size, stranger: f.stranger }));
@@ -109,6 +109,16 @@
       const fam = p.seen > 20 ? "someone you see all the time" : p.seen > 5 ? "a familiar face" : "someone you've only met a few times";
       if (typeof react === "function") react("person-" + p.name, `${p.name} just came into view: ${fam}. You last saw them ${since}.${p.notes ? " What you know about them: " + p.notes : ""} Greet them by name if it's been a while; don't make a fuss if it hasn't.`, 30);
     }
+  }
+  // A face she doesn't know, on two looks running: a wary sideways look (toward them) and a short line. Once per
+  // stranger every ten minutes. It goes in her diary, and on a ghost hunt it counts as a sighting.
+  function wary(f) {
+    const s = P.strangers.find(x => dist(x.print, f.print) < MATCH); if (!s) return;
+    s.run = now() - (s.lookAt || 0) < 9000 * (window.Power?.slow || 1) ? (s.run || 0) + 1 : 1; s.lookAt = now();
+    if (s.run < 2 || now() - (s.waryAt || 0) < 10 * 60000) return;
+    s.waryAt = now();
+    try { window.Face?.gesture(f.x < 0 ? "side_eye_left" : "side_eye_right"); } catch {}
+    if (typeof react === "function") react("stranger", `someone you don't know just came into view${s.count > 1 ? " (you've noticed this stranger before today)" : ""}. Be a little wary; one short line at most`, 10);
   }
   function noteStranger(f) {                                         // only while she's running; nothing is saved
     let s = P.strangers.find(x => dist(x.print, f.print) < MATCH);
