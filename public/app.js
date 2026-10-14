@@ -1371,6 +1371,7 @@ const TOOLS = [
   ...(window.Mind?.tools || []),
   ...(window.Extras?.tools || []),
   ...(window.Study?.tools || []),
+  ...(window.Web?.tools || []),
   ...(window.Hobbies?.tools || []),
   { name: "use_phone", description: "Operate the phone you live on to do a multi-step task he asks for: open apps, read the screen, tap, scroll, type (e.g. 'open YouTube and search for cat videos', 'check if I have new emails'). It runs on its own and comes back to your face when done, with a summary. Closing everything in the background ('close all background apps'), switching the bloat apps back off ('turn the bloat back off') and wifi, bluetooth, mobile data, airplane mode, location, dark mode, do not disturb, battery saver and auto rotate ('turn off bluetooth') are done at once with no tapping: put them in the goal in those plain words, and don't add steps like 'open settings'. Tell him what the result says and nothing else: never guess at a cause it doesn't state. Only when he asks. Anything that spends money, sends messages, posts or deletes needs to be in his request.",
     input_schema: { type: "object", properties: { goal: { type: "string" } }, required: ["goal"] } },
@@ -1451,6 +1452,7 @@ async function runToolInner(name, input) {
     if (window.Mind?.handles(name)) return await Mind.run(name, input);
     if (window.Extras?.handles(name)) return await Extras.run(name, input);
     if (window.Study?.handles(name)) return await Study.run(name, input);
+    if (window.Web?.handles(name)) return await Web.run(name, input);
     if (window.Hobbies?.handles(name)) return await Hobbies.run(name, input);
     if (name === "ask_darkly") return window.Agent?.tool ? await Agent.tool(input.message, { auto: autoTurn, used: turnTools.slice(0, -1), said: turnSaid }) : "FAILED: Darkly Agent isn't set up on this phone.";
     if (["use_phone", "open_app", "phone_key", "read_phone_screen"].includes(name)) {
@@ -1638,8 +1640,9 @@ You work for him. He built you to be useful to him, and he doesn't chat: he says
   // In two parts for Claude (parts = true): what hardly ever changes, then what changes now and then, each cached on its own.
   const head = `${who}\n\n${job}\n${voice ? "\n" + voice + "\n" : ""}\n## Rules\n${rules}${agentLine ? "\n" + agentLine : ""}\n${tail}`;
   const study = !offline && window.Study ? Study.context() : "";        // (the offline brain has no tools for her books)
-  const shop = !offline && window.Hobbies?.context ? Hobbies.context() : "";       // (hers: the side business; the others': their pet and hobbies)
-  const rest = `## Your body right now\n${bodyNow}${recent ? "\n\n## The last few times you two talked\n" + recent : ""}${study ? "\n\n" + study : ""}${shop ? "\n\n" + shop : ""}\n\n## What you know and remember\n${mem}`;
+  const shop = !offline && window.Hobbies?.context ? Hobbies.context() : "";
+  const webNote = !offline && window.Web ? Web.context() : "";                    // (her reach onto the web)       // (hers: the side business; the others': their pet and hobbies)
+  const rest = `## Your body right now\n${bodyNow}${recent ? "\n\n## The last few times you two talked\n" + recent : ""}${study ? "\n\n" + study : ""}${shop ? "\n\n" + shop : ""}${webNote ? "\n\n" + webNote : ""}\n\n## What you know and remember\n${mem}`;
   return parts ? { head, rest } : `${head}\n\n${rest}`;
 }
 // The offline brain's copy of her notes is frozen between full re-reads (an "epoch"): a changed note means it reads
@@ -3113,7 +3116,7 @@ function showTab(name) {
   if (name === "watch") window.Watch?.render();
   if (name === "sensors") $("#sensorDump").textContent = sensorReport(true);
   if (name === "talk") scrollChat();
-  if (name === "stuff") window.Hobbies?.render();
+  if (name === "stuff") { window.Hobbies?.render(); window.Web?.render(); }
 }
 // newest message at the bottom, always (also after opening the tab: a hidden list can't scroll)
 function scrollChat() { const t = $("#transcript"); requestAnimationFrame(() => { t.scrollTop = t.scrollHeight; }); }

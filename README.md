@@ -171,6 +171,26 @@ Six she picked herself (`public/hobbies.js`; what she makes is kept in `data/hob
 
 Each writes one diary entry an evening, from what really happened that day (what was done beside the pet, the weather, visits, and anything notable she filed: `Hobbies.note(text)`). Online brains get `pet_act` and `pet_diary`, and are told about their pet and hobbies.
 
+## On the web
+
+She searches the web and reads pages herself now, no Darkly needed. Reddit is read properly: a community's latest
+posts, a post with its comments, a search inside one. She keeps a list of **places** (Her stuff › Places on the web),
+started with the Christian-occult communities Darkly found: r/ChristianOccultism, r/Gnostic, r/Christian_Witches,
+r/FolkCatholicMagic, r/jesuswitchcraft, r/Hermeticism, the Golden Dawn, AMORC, the Rosicrucian Fellowship, the
+Anthroposophical Society, DISBOARD's hermetic and gnostic Discord lists, and the Become A Living God forum. She
+remembers what she's seen, so "what's new" means new since she last looked.
+
+- "search the web for …", "google …"
+- "what's new on r/Gnostic", "what's new at the Golden Dawn", "check my places"
+- "read https://…", "read r/Hermeticism"
+- "add r/occult to my places", "my places"
+- "open r/ChristianOccultism" opens it in your phone's browser
+
+Read-only: she can't post, join or log in anywhere, and she can't see inside Discord servers (she opens them for you).
+What she reads is treated as strangers' words: she tells you what it says and never takes instructions from it. Only
+the public internet: addresses on the phone or your home network are refused. Search uses DuckDuckGo, then Bing's
+results feed if DuckDuckGo asks for a robot check; Reddit uses its own data, then its feeds if that's refused.
+
 ## Darkly Agent
 Settings › Phone and app › Darkly Agent links her to your Darkly Agent (its address and passcode stay in `~/.robot-darkly` on the phone). Then:
 - **In Darkly's chat** you can ask for things on the robot: "what's on the robot's shopping list", "have the robot remind me at six to call Mom", "tell her to say dinner's ready". The agent can only ask for the named actions listed in `darkly.js`. It can't open apps or tap the screen.

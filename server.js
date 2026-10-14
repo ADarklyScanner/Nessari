@@ -17,6 +17,7 @@ import * as ears from "./hearhost.js";
 import * as darkly from "./darkly.js";
 import * as lookups from "./lookups.js";
 import * as library from "./library.js";
+import * as web from "./web.js";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.ROBOT_DATA || path.join(ROOT, "data");
@@ -1253,6 +1254,21 @@ const server = http.createServer(async (req, res) => {
 
     // ---- her library (library.js): public-domain books on the phone, searched and read with no network and no brain ----
     if (p === "/api/library") return send(res, 200, { books: library.list() });
+    // ---- her reach onto the web (web.js): search, read a page, read Reddit; and open a site on his phone ----
+    if (p === "/api/web/search" || p === "/api/web/read" || p === "/api/web/reddit") {
+      try {
+        const q = url.searchParams;
+        if (p === "/api/web/search") return send(res, 200, await web.search(q.get("q"), Math.min(10, Number(q.get("n")) || 8)));
+        if (p === "/api/web/read") return send(res, 200, await web.read(q.get("url") || "", q.get("page")));
+        return send(res, 200, await web.reddit({ sub: q.get("sub") || "", url: q.get("url") || "", sort: q.get("sort") || "hot", q: q.get("q") || "", n: Math.min(25, Number(q.get("n")) || 12) }));
+      } catch (e) { return send(res, 502, { error: e.message }); }
+    }
+    if (p === "/api/web/open" && req.method === "POST") {
+      const b = await readBody(req, 4096); let u; try { u = new URL(String(b.url || "")); } catch { return send(res, 400, { error: "That isn't a web address." }); }
+      if (!/^https?:$/.test(u.protocol)) return send(res, 400, { error: "Only web pages." });
+      const r = await run("termux-open-url", [u.href], 8000);
+      return send(res, 200, { ok: true, how: r !== null ? "termux" : "page" });
+    }
     if (p === "/api/library/search") return send(res, 200, library.search(url.searchParams.get("q"), { book: url.searchParams.get("book") || "", n: Math.min(10, Number(url.searchParams.get("n")) || 5) }));
     if (p === "/api/library/read") return send(res, 200, library.read(url.searchParams.get("book"), url.searchParams.get("at"), url.searchParams.get("n")));
 

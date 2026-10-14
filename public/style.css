@@ -226,3 +226,11 @@ body.typing #whoBtn,body.panel-open #whoBtn,body.panel-open #whoPop{display:none
 #stuffList table.hours tr.now td { color: #c9a7ff; font-weight: 600; }
 #stuffList p.diary { font-style: italic; margin: 8px 0; }
 .ghostshot{width:31%;margin:4px 1% 0 0;border-radius:6px;border:1px solid var(--line);aspect-ratio:4/3;object-fit:cover}
+
+.place{border-top:1px solid var(--line);padding:8px 0}
+.place .pl-top{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+.place .pl-top > span:first-child{min-width:0;overflow-wrap:anywhere}
+.place .pl-btns{display:flex;gap:6px;flex-shrink:0}
+.place .pl-out{white-space:pre-wrap;font-size:.85rem;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}
+.place .pl-out:empty{display:none}
+#placeAdd{flex:1;min-width:0}
