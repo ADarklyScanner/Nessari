@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v1.05 · My brain doesn't drop a question when it changes places
+**New for me**
+- Before, when you went to Termux my brain could fall back to running in Termux, and the moment my app came back it was moved home in the middle of an answer. That answer broke off, which is why the check-up kept saying my offline brain "won't answer". Now it waits until the answer is finished, then moves.
+- Before, the check-up only said the brain failed. Now it also lists where my brain has been running lately (my app or Termux), so the cause shows up in the log.
+
 ## 2026-10-14 · v1.04 · robot-go waits for my brain properly
 **New for me**
 - Before, robot-go's check-up said my offline brain "won't answer" every time. Right after a restart the brain that said "up" was the old one, about to stop, so the test question was cut off, and my new brain took longer than the minute I waited for it. Now robot-go waits until a real question gets a real answer, and a cut-off question waits up to two minutes for my brain to come back.
