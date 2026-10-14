@@ -1,13 +1,13 @@
 // Nessari's perception, off the main page: camera frames and sound clips come in, plain results go out.
 // The face animation and touch keep running smoothly while the models work here.
-import { makeVisionTasks, makeAudioTask, makeTextTask, embedTexts, detect, classify } from "./perception-common.js";
+import { makeVisionTasks, makeAudioTask, makeTextTask, embedTexts, detect, classify, haveTasks, ensure } from "./perception-common.js";
 
 let tasks = null, audio = null, text = null, textFailed = false;
 self.onmessage = async ({ data: m }) => {
   if (m.type === "init") {
     try {
       tasks = await makeVisionTasks(true);              // true = the module build of the engine, which works inside workers
-      const have = Object.fromEntries(Object.entries(tasks).map(([k, v]) => [k, !!v]));
+      const have = haveTasks(tasks);
       self.postMessage({ type: "ready", have });
     } catch (e) { self.postMessage({ type: "error", where: "vision", error: String(e?.message || e) }); return; }
     try { audio = await makeAudioTask(true); self.postMessage({ type: "audio-ready" }); }
@@ -32,7 +32,7 @@ self.onmessage = async ({ data: m }) => {
   }
   if (m.type === "embed-image") {                       // what a cut-out of the picture "looks like", as numbers
     let vec = null;
-    try { const e = tasks?.embed?.embed(m.bitmap).embeddings?.[0]; if (e) vec = Array.from(e.floatEmbedding || e.quantizedEmbedding || []); } catch {}
+    try { const e = tasks && (await ensure(tasks, "embed"))?.embed(m.bitmap).embeddings?.[0]; if (e) vec = Array.from(e.floatEmbedding || e.quantizedEmbedding || []); } catch {}
     finally { m.bitmap.close?.(); }
     self.postMessage({ type: "image", id: m.id, vec });
     return;

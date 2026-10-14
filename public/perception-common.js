@@ -14,6 +14,12 @@ export function embedTexts(task, texts) {
   return texts.map(t => { const e = task.embed(String(t).slice(0, 300)).embeddings?.[0]; return Array.from(e?.floatEmbedding || e?.quantizedEmbedding || []); });
 }
 
+// Faces load at once: she looks for faces from the first moment. The rest (hands, objects, body, scene memory) load
+// the first time a look asks for them, and are let go again after 5 minutes nobody asked (each is its own copy of
+// the engine, with its own memory). Loading all five together, as her camera came on, was the moment Android
+// most often ended Termux for memory; and with nobody about only faces and the odd object check are wanted.
+const LAZY = { hand: "gesture_recognizer.task", obj: "efficientdet_lite0.tflite", pose: "pose_landmarker_lite.task", embed: "mobilenet_v3_small.tflite" };
+const IDLE_MS = 5 * 60000;
 export async function makeVisionTasks(useModule) {
   const mp = await import(BASE + "vision_bundle.mjs");
   const files = await mp.FilesetResolver.forVisionTasks(BASE + "wasm", useModule);
@@ -23,13 +29,38 @@ export async function makeVisionTasks(useModule) {
       catch (e) { if (delegate === "CPU") throw e; }
     }
   };
-  const t = {};
-  t.face = await make(mp.FaceLandmarker, "face_landmarker.task", { numFaces: 4, outputFaceBlendshapes: true });
-  t.hand = await make(mp.GestureRecognizer, "gesture_recognizer.task", { numHands: 2 }).catch(() => null);
-  t.obj = await make(mp.ObjectDetector, "efficientdet_lite0.tflite", { scoreThreshold: 0.45, maxResults: 8 }).catch(() => null);
-  t.pose = await make(mp.PoseLandmarker, "pose_landmarker_lite.task", { numPoses: 1 }).catch(() => null);
-  try { t.embed = await mp.ImageEmbedder.createFromOptions(files, { baseOptions: { modelAssetPath: BASE + "mobilenet_v3_small.tflite" }, runningMode: "IMAGE", quantize: true }); } catch { t.embed = null; }
+  const makers = {
+    hand: () => make(mp.GestureRecognizer, LAZY.hand, { numHands: 2 }),
+    obj: () => make(mp.ObjectDetector, LAZY.obj, { scoreThreshold: 0.45, maxResults: 8 }),
+    pose: () => make(mp.PoseLandmarker, LAZY.pose, { numPoses: 1 }),
+    embed: () => mp.ImageEmbedder.createFromOptions(files, { baseOptions: { modelAssetPath: BASE + LAZY.embed }, runningMode: "IMAGE", quantize: true })
+  };
+  const t = { face: await make(mp.FaceLandmarker, "face_landmarker.task", { numFaces: 4, outputFaceBlendshapes: true }) };
+  // (what is there to load: the file is on the phone; a model that won't load is marked missing on the first try)
+  const there = async k => { try { return (await fetch(BASE + LAZY[k], { method: "HEAD" })).status !== 404; } catch { return true; } };
+  const lazy = { makers, loading: {}, used: {}, missing: {} };
+  for (const k of Object.keys(LAZY)) { t[k] = null; if (!(await there(k))) lazy.missing[k] = true; }
+  Object.defineProperty(t, "lazy", { value: lazy, enumerable: false });
   return t;
+}
+// What each task can do, for the page (true: it's there, loaded or not).
+export const haveTasks = t => Object.fromEntries(["face", ...Object.keys(LAZY)].map(k => [k, k === "face" ? !!t.face : !!t[k] || !t.lazy?.missing[k]]));
+// The task, loading it first if need be (for one-off uses such as remembering a scene).
+export async function ensure(t, k) {
+  const z = t.lazy; if (!z || t[k] || z.missing[k] || !z.makers[k]) return t[k];
+  z.loading[k] ||= z.makers[k]().then(x => { t[k] = x; }, () => { z.missing[k] = true; }).finally(() => { delete z.loading[k]; });
+  await z.loading[k]; z.used[k] = Date.now();
+  return t[k];
+}
+// Start loading what a look asks for and let go what hasn't been asked for in a while. A look that asks for a task
+// still loading simply goes without it.
+function tend(t, want) {
+  const z = t.lazy; if (!z) return;
+  const at = Date.now();
+  for (const k of Object.keys(LAZY)) {
+    if (want[k]) { z.used[k] = at; if (!t[k]) ensure(t, k); }
+    else if (t[k] && at - (z.used[k] || 0) > IDLE_MS) { const x = t[k]; t[k] = null; try { x.close?.(); } catch {} }
+  }
 }
 
 export async function makeAudioTask(useModule) {
@@ -45,6 +76,7 @@ const cats = c => (c || []).map(k => ({ categoryName: k.categoryName, score: k.s
 // w,h = the frame size, so object boxes come back as 0..1 fractions whatever the frame size was.
 export function detect(t, src, ts, want, w, h) {
   const out = {};
+  tend(t, want);
   if (want.face && t.face) {
     const r = t.face.detectForVideo(src, ts);
     out.face = { faceLandmarks: (r.faceLandmarks || []).map(lm => lm.map(pt)),

@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v1.10 · I use less memory, so Android stops ending Termux
+**New for me**
+- Before, Android ended Termux (and my server with it) for low memory a few times a day, most often a few seconds after my camera came on. My eyes loaded all five of their models at once when my page started (faces, hands, objects, body, scene memory), each its own copy of the vision engine. Now only faces load at once. The others load the first time I need them, and are let go after 5 minutes nobody needed them, so with nobody about I keep faces and the odd object check only.
+- Before, my offline brain kept what it had read at full 16-bit size and read 512 words at a step. Now it keeps it at 8 bits and reads 256 at a step. That's about 350 MB less, with answers that read the same. The first answer after the update reads my notes once more (the saved readings were made the old way).
+
 ## 2026-10-14 · v1.09 · My clock names its zone, and I can switch cameras
 **New for me**
 - Before, the time that came with each of your messages had no day or time zone on it, so I could read it as another zone's and end up hours off yours. Now it says the day, the time and the zone ("Wednesday, October 14, 2026 at 4:51 AM Pacific Daylight Time"), and it's the phone's own clock, the same as yours. If my page and my server ever disagree about the zone, I log it so Claude can see it in robot-send.
