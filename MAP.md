@@ -1,0 +1,266 @@
+# Nessari
+A phone robot: a Galaxy S22 is her head and brain, with a face, voice, eyes, ears, an offline brain, and a tank body on the way.
+_Updated: 2026-10-14_
+
+## Face and screens
+- **Face** `public/face.js` : her home screen, drawn live: eyes, brows, a talking mouth with teeth and tongue, nose, ears, jaw nodes
+  - **Fans** : two cooling fans low on her face; spin up when she is warm, thinking, talking or charging
+  - **Charging straw** : her own design, clipped to the cable; sips power under 50%, slurps when full
+  - **Azazel hologram** : her pet rock on a projector below her chin; poke him and he flares
+  - **Floating hands** `public/hands.js` : 29 gestures plus counting 0 to 10
+  - **Makeup and pastimes** : lipstick, mascara, blush, perfume, nails, tarot, sigils, humming, holiday hats
+  - **Touch** : knows where and how you touch (tap, stroke, scratch, tickle, boop, pinch, slap) and reacts
+- **Chips** : brain, body, phone controls (tap to recheck) and battery, at the top
+- **Buttons on the face** : Chat, Her stuff, Settings, and the speaker (mute) button
+- **Talk circle** : the mic button; tap for one sentence (green), double tap or hold for always listening (purple, name needed)
+- **Type box** : type to her instead of talking
+- **Suggestion buttons** `public/picks.js` : one-tap offers for what you might want next; tap an empty spot to see them
+- **STOP button** : red, always on screen; stops every motor
+- **Light mode (stick figure)** `public/stick.js` : a stick figure on black; far less drawing, cooler phone
+  - **Pastimes** : about forty (juggling, yo-yo, skateboard, handstand, a nap, a cat to pet)
+  - **Touch map** : head, arms, hands, belly, feet; petting and poking get different reactions
+- **Avatars** : the colour look for each personality (Nessari's face; Robot, Sparky the robot dog, Gus the brass robot)
+- **Go dark** `public/dark.js` : a dim silver stick figure on black; everything keeps running; a touch brings it back
+- **Lock screen card** : her face, mood and last line on the lock screen, with play, next and previous buttons
+- **Remote page** `/remote` : open from another phone on the same Wi-Fi, with a PIN
+  - **Watch live** : her camera with sound; switch cameras while watching
+  - **Make her talk** : "Say exactly this" or "Ask her this"
+  - **Buttons** : tricks, moods, face moves, effects, sounds, songs, hands, body moves, vibration, voices
+
+## Panel tabs
+- **Settings list** : the Panel's home page; every tab below is reached from it; "Avatar" closes it
+- **Chat** : the conversation, with a picture button to send her a photo or screenshot
+- **Her stuff** : her sigils, music, tarot, Azazel and the shop
+  - **Places on the web** : her saved sites, with Open and What's new buttons
+  - **Her hobbies switches** : Azazel on her face, the nightly tarot card, and its hour
+- **Status** : brains, hearing, voice, battery, heat, memory, cache reuse, and the body inventory
+- **Timers and reminders** : every timer, alarm and reminder, with cancel
+- **Room watch** : start a watch, pick what happens if someone is there, browse past watches and pictures, delete one
+- **Personality** : the personality builder
+  - **Presets** : Nessari, Plain robot, Grumpy old robot (Gus), Hyper puppy-bot (Sparky)
+  - **Figure and voice** : stick figure, voice, pitch, speed, Hear it
+  - **Traits** : sliders for sarcasm, warmth, chaos, bluntness, confidence, curiosity, drama, swearing, reply length
+  - **Who she is** : name, identity, inspiration, body feelings, catchphrases, likes, mastery, notes
+  - **Saves and backups** : save a copy, undo, restore an older version
+  - **What she'll be told** : the exact text her brain receives
+- **Voice and hearing** : how she listens and speaks
+  - **When she listens** : on tap, or all the time
+  - **What she answers** : only her name; name, a look or a follow-up; or everything
+  - **Speech to words** : automatic, offline only, or online only; Test hearing
+  - **Her voice** : one list of named voices with a speed score (~99 fastest); speed, pitch, Test voice
+- **Brain** : which brain answers (Gemini first, Claude first, one only, or offline only), and which one does her own chatter
+- **Look and screen** : light mode, stick figure colour, pastimes, gravity, switch when hot, hands, lock screen card, hide the notification bar, full screen
+- **Eyes and senses** : faces and hand signs, recognizing people, eyes follow movement, resting eyes, QR codes, marker tags, NFC, photos by herself, front or back camera
+  - **Camera and sensor readings** : live camera, Test look, and every sensor's numbers
+- **Behaviour** : how often she talks on her own, react to things, quiet at night, daily rundown time, "good morning" gets the rundown
+- **Tricks and fun** : buttons for videos: trick book, photo, 10s video, 15s memo, face moves, songs, sounds, effects, vibration, Morse, voice styles, Stop everything
+- **Body** : connect USB or Bluetooth, hold-to-drive pad, parts list, safety switches (stop if tipped, move on her own)
+- **Phone and app** : her app's battery setting, morning rundown, announce notifications, your town for weather, Darkly Agent link, remote control
+- **Files** : browse and edit her data files
+- **Logs** : what she heard, said and did
+
+## What she can do (tools)
+### Plain words, no brain needed
+- **Timers and alarms** : "set a timer for ten minutes", "wake me up at 7:30"; rings until "okay" or "snooze"
+- **Reminders** : "remind me at 6 to call Mom", "remind me every weekday at 7 to take my pills"
+- **Time and dates** : "what time is it", "how many days until Christmas"
+- **Sums and conversions** : "15 percent of 80", "10 mm in inches"
+- **Lists** : "add milk to the shopping list", "what's on the shopping list", "take eggs off"
+- **Notes** : "note that the oil filter is a 26300-35505", "what did I say about the oil filter"
+- **Where things are** : "the socket is in the top drawer", "where's the socket"
+- **Step by step** : "walk me through the oil change list", then "next", "repeat", "back"
+- **Voice memos** : "take a memo", "read my last memo"
+- **Flashlight, volume, brightness** : "flashlight on", "quieter", "dim the screen"
+- **Notifications** : "read my notifications", "what did I miss", "announce my notifications"
+- **Music files** : "play some music", "play (name)", "pause", "next"
+- **What's new** : "what's new", "what can you do now"
+- **Hearing corrections** : "when you hear grok, I mean Groq", "what words do you correct", "forget the correction for grok"
+- **Roundabout requests** `public/pick.js` : "we're out of milk" is matched to a job by the offline brain, held to a fixed shape
+### Look-ups (need internet, no key)
+- **Weather** : "what's the weather", "will it rain", "weather in Denver"; set your town once
+- **Wikipedia** : "look up the Hoover Dam", then "tell me more"
+- **find** `lookups.js` : definitions, synonyms, rhymes, currency, crypto, stocks, scores, earthquakes, jokes, facts, quotes, this day in history, holidays, sunset, air quality, alerts, time elsewhere, recipes, drinks, lottery, TV, who's in space, translation, countries
+- **news** : "any news", "AI news", "news about Reno"
+- **Morning rundown** `public/day.js` : weather, reminders and Darkly's holdings; "good morning", "what's my day"
+### Web and Reddit
+- **web_search** : "search the web for …", "google …"
+- **read_page** : "read https://…"
+- **reddit** : "what's new on r/Gnostic", "read r/Hermeticism"
+- **places** : "check my places", "add r/occult to my places", "my places"
+- **open_site** : "open r/ChristianOccultism" opens it in the phone's browser
+### Using the phone
+- **use_phone** : "open YouTube and search for cat videos", "check my email"; reads, taps, types, scrolls, then reports
+- **open_app** : opens an app instantly
+- **phone_key** : home, back, recents, volume, play/pause
+- **read_phone_screen** : reads the app behind her face
+- **Direct switches** : wifi, bluetooth, mobile data, airplane mode, location, dark mode, do not disturb, battery saver, auto rotate
+- **Close all apps** : "close all apps", then puts her back on screen
+- **Turn the bloat back off** : re-applies the robot-dedicate list
+- **phone_routines** : finished phone tasks are saved and replayed with no AI; forget_phone_routine clears one
+- **phone** : flashlight, location, Wi-Fi, nearby networks, cell towers, brightness, volume, notification, toast
+### Camera and seeing
+- **take_photo, record_video, record_voice** : saved to the gallery under Nessari
+- **look** : takes a photo and sees it (online brains)
+- **see_my_face** : a picture of her own screen
+- **read_text** : "read this"; reads printed text offline
+- **scan_code** : reads a QR code or barcode
+- **see_people, see_objects** : who and what is in view, offline
+- **count_fingers** : fingers, hand signs and pointing
+- **learn_gesture** : "learn this gesture as peace out"; can start a trick
+- **see_tags, name_tag** : "this tag is the charger"
+- **mirror_mode** : copies your expression
+### People, places and memory
+- **remember_face** : "this is Sam", "remember my face as Johnny"
+- **who_is_here, list_people, note_about_person, forget_face** : who she knows and what she knows about them
+- **name_room, which_room** : "this is the kitchen"
+- **learn_thing** : "this is my good screwdriver" (hold it up)
+- **remember_place, where_am_i** : named places by location
+- **remember, read_memory, forget_memory** : "remember that …", "what do you know about me", "forget about …"
+- **save_note, list_notes, read_note, delete_note** : notes and lists
+- **Open loops** : things she meant to bring up later (when you're back, when internet returns)
+### Her desk
+- **manage_timers** : list, cancel, snooze, alarms, reminders
+- **lists** : add, read, remove, clear
+- **music** : play, pause, next, shuffle your own files
+- **watch_room** : "watch the room" … "I'm back"
+- **switch_personality** : "be Gus", "bring back Nessari", "who can you be"
+### Performing
+- **play_song** : synth songs (Twinkle, Ode to Joy, The Entertainer, Für Elise…) or her own notes; face dances
+- **sing** : "sing me a song about my cat"; her own words on a melody
+- **sound_effect** : drumroll, rimshot, airhorn, laser, sad trombone, boing, coin, explosion, applause and more
+- **vibrate** : heartbeat, purr, SOS, laugh, knock, earthquake, or a custom pattern
+- **face_effect** : disco, rainbow, dance, dizzy, heart eyes, shades, laser eyes, glitch storm, sparkle, strobe
+- **face_gesture** : wink, eye roll, side eye, startle, reboot, nod, shake head
+- **morse** : "say SOS in morse", "with the flashlight"
+- **voice_style** : normal, chipmunk, deep, whisper, dramatic, fast, slow, villain, excited, anime ("use your anime voice")
+- **echo** : "echo me like a robot"; chipmunk, deep, reverse, robot, fast, slow
+- **listen_pitch, hum_back** : "what note is this", "hum it back"
+- **hands** : any gesture or a number on her fingers
+- **move** : "stand on one foot", "wave", "bow", "do a handstand"
+### Tricks and games
+- **do_trick** : "do a trick", "do the possessed thing", "fortune teller"; 72 built in
+- **list_tricks, save_trick, forget_trick** : she can invent and save her own (marked ★)
+- **play_game** : rock paper scissors, Simon Says, reaction test, staring contest, red light green light, colour hunt, clap-back, scavenger hunt, what's missing, body Simon Says, finger math, follow my finger, balance, guess the sound, match my note
+- **Claps** : two claps and she listens; three for a random trick
+- **QR triggers** : a printed `nessari:trick:possessed` code starts that trick
+- **vibro_spin** : "spin"; turns on a smooth table with the vibration motor
+### Library and study
+- **library_list, library_search, library_read** : 19 public-domain grimoires and old texts, plus your own books
+- **Your own books** : .txt, .md, .epub, .pdf in Download/Nessari library
+- **study_book** : "study the Goetia"; notes on each passage, in the background
+- **study_quiz, study_check, study_mark** : "quiz yourself"; spaced repetition
+- **study_note, study_notes** : "what have you learned about Paimon"
+### Hobbies and Azazel
+- **make_sigil** : "draw a sigil for …"
+- **planetary_hour, planetary_ring** : "what's the planetary hour", "ring me at the hour of Venus"
+- **compose_piece, play_piece** : "compose something", "play your latest piece"
+- **tarot_pull** : "pull a card"; a nightly card too
+- **ghost_hunt** : "let's go ghost hunting"
+- **azazel_act** : "dust Azazel", "glare at Azazel", "pay Azazel", "show me Azazel up close", "pet Azazel"
+- **azazel_diary** : "read me Azazel's diary"
+- **shop** : her play-money side business: sigils, seals, overnight ghost watch, tarot subscription; "what do I owe you", "I paid"
+- **pet_act, pet_diary** : the others' pets: Gus's cactus Herbert, Sparky's toy stash, Robot's drone Unit 2
+- **Straw** : "take a sip", "bend your straw", "share your straw", "give Azazel some"
+### Darkly Agent
+- **ask_darkly** : "ask Darkly …", or just say what you want from it; she asks first before anything that changes something
+- **Scheduled asks** : "every two hours ask Darkly what's going on", "what did Darkly say", "stop asking Darkly"
+- **Her books** `books.js` : "what am I holding", "is the trader running", "how are the leads", "am I beating the market", "what's the AI spend", "update your books"
+### Herself
+- **self_check** : "systems check", "are you okay"
+- **hearing_test, calibrate_ears** : tests her microphone and sound direction
+- **read_sensors** : every sensor reading
+- **read_diary, write_diary** : her daily diary and achievements
+- **read_changelog** : what changed in her
+- **tweak_personality** : "be more sarcastic", "stop swearing", "your name is Bolt now"
+
+## Brains and voice
+- **Gemini** : online brain, tried first by default; picks Google's newest stable Flash model
+- **Claude** : online brain; backup keys switch over by themselves; prompt caching keeps cost down
+- **Offline brain** `brainhost.js` : llama.cpp with a .gguf model, no internet
+  - **Runs inside her app** `BrainHost.java` : gets the phone's fast cores; Termux runs it if the app can't
+  - **Biggest model that fits** : chosen from free RAM; steps down if a model keeps dying
+  - **Saved readings** `data/brain-saves/` : her standing notes reload in a second after a restart
+  - **Trained voice** `training/` : an optional adapter for her manner, added with robot-voice
+- **Brain order** : set in Settings, Brain
+- **Hearing** : Google's recognizer online, whisper.cpp offline, or the phone's speech service in her app
+  - **Hearing fixes** `public/hearfix.js` : words her hearing gets wrong are put right
+- **Voices** : natural Piper voices (best, offline), offline phone voices (instant), online phone voices
+- **Personalities** : Nessari, Gus, Sparky, Robot, or your own; each has its own conversation, figure, voice and manner
+  - **Switching** : "be Gus", "next personality", a swipe across her, or L1/R1 on a controller
+- **Manners** `public/talk.js` : say less, one strike, no unasked talk at night or after "be quiet"
+- **Not repeating herself** `public/variety.js` : her own lines are checked against what she said lately
+
+## Body
+- **Body board** `firmware/darkly_body` : ESP32-S3 over USB-C or Bluetooth ("Darkly Body") (not finished: never flashed on real hardware)
+  - **M1, M2** : left and right tank tracks
+  - **M3** : spare motor (crane, spinner, anything)
+  - **S1 to S4** : servos; S1 and S2 are the arms
+  - **D1** : on/off output (light, relay, or a buzzer that plays songs)
+  - **Watchdog** : stops every motor if the phone goes quiet for 1.5 seconds
+- **drive** : "drive forward for two seconds"
+- **use_part** : "lift the crane"
+- **update_part** : "motor three is a little crane; forward lifts the hook"
+- **update_tracks** : mark tracks installed, flip a backwards side
+- **Tip-over stop** : motors stop if she falls over
+- **Move on her own** : a switch in Body (off)
+
+## Phone and sensors
+- **Camera** : front, back and wide; she looks when she wants or when asked
+- **Offline vision** `public/vision.js` : MediaPipe face tracking, smiles, frowns, blinks, nods as yes, head shakes as no, hand signs
+- **Face recognition** `public/people.js` : people you introduce, kept only on the phone
+- **Marker tags** `public/tags.js` : recognized instantly, with distance
+- **QR codes and barcodes** : read on sight
+- **NFC stickers** : stickers as triggers (off by default)
+- **Photos by herself** : (off by default)
+- **Hearing sounds** `public/audiosmarts.js` : claps, bangs, music, applause, sirens; dances on the beat
+- **Motion and other sensors** : accelerometer, gyro, magnetometer, light, proximity, pressure, steps, battery, heat, RAM, through Termux:API
+- **Location, Wi-Fi, cell** : where she is and what's around
+- **Game controller** `public/pad.js` : a Bluetooth gamepad as her remote (listen, stop, repeat, time, volume, personalities, walk the figure)
+
+## On her own (behaviors)
+- **Speaks up** : now and then, less when you don't answer; never at night or after "be quiet"
+- **Living face** `public/behaviors.js` : blinks, gaze, squints, chewing while charging, startles, eye contact
+- **Attention** `public/attention.js` : one place decides where she looks
+- **Greets you** : waves when you come in, by name if she knows you; a wary look for strangers
+- **Morning rundown** : once, when she first sees you in the morning
+- **Remembers the conversation** : after a quiet spell she writes down what it was about and what you told her
+- **Weather and calendar** : umbrella, shiver, sunglasses; witch's hat in late October, Santa hat, party hat; a sandwich at noon
+- **Gestures from words** : a salute for "aye aye", a clap for "bravo", thumbs down for "nope"
+- **Keeping cool** `public/selfcare.js` : slows her senses when hot or low on battery; stick figure above 42°C
+- **Nightly tarot** : a card at the hour set in Her stuff
+- **Pet diaries** : one entry each evening, from what really happened
+- **Announcements** : new notifications out loud (off until you ask)
+- **Darkly checks** : her books refreshed every 20 minutes to 6 hours when linked
+- **After an update** : reads her changelog and mentions the most useful new thing
+
+## Commands and install
+- **Install** `install.sh` : F-Droid, Termux, Termux:API, Termux:Boot, then one paste in Termux
+- **robot** `robot` : starts her: brain, server and face
+- **robot-stop** `robot-stop` : shuts her down, natural voice too
+- **robot-update** `robot-update` : newest code from GitHub; keeps memory, body, personality and chats
+- **robot-go** `robot-go` : update, her app if it changed, dedicate, restart, check-up, in order; log kept
+- **robot-doctor** `robot-doctor` : checks everything, says what to fix, tests every look-up, shows the last things said
+- **robot-controls** `robot-controls` : are her phone controls on right now
+- **robot-app** `robot-app` : signs and installs her Android app on the phone
+- **robot-dedicate** `robot-dedicate` : turns off about 140 apps she doesn't need, keeps her awake
+- **robot-undedicate** `robot-undedicate` : turns it all back on
+- **robot-hearing-setup** `robot-hearing-setup` : installs offline hearing (once, needs internet)
+- **robot-vision-download** `robot-vision-download` : installs offline vision (once, about 40 MB)
+- **robot-piper** `robot-piper` : installs her natural voices (about 320 MB)
+- **robot-voice** `robot-voice` : uses or removes her trained voice adapter
+- **robot-tune** `robot-tune` : finds the fastest thread count for her brain (about 3 minutes)
+- **robot-speed** `robot-speed` : finds what is slowing her brain (about 4 minutes)
+- **robot-brain-build** `robot-brain-build` : builds her brain for this phone's processor, keeps it if faster (20 to 30 minutes)
+- **robot-send** `robot-send` : sends a check-up or log to her private repo for reading
+- **Old chat page** `termux/` : her browser chat page from before the robot; not used
+
+## Android app
+- **Nessari app** `app/` : her own full-screen app instead of Chrome; version 1.7
+- **Permissions** : microphone, camera and location granted once, no browser prompts
+- **Phone's own hearing and voice** : the speech service and voice, directly
+- **Screen-off listening** `KeepAlive.java` : keeps running and answers to her name with the screen off
+- **Lock screen** : her face shows when you press the power button
+- **Wake her up** : a button that starts her in Termux if she isn't running
+- **Runs her brain** `BrainHost.java` : the offline brain and offline hearing run inside the app for speed
+- **Battery setting** : "Let her keep running with the screen off" in Phone and app
+- **Signed on the phone** : the signing key is made and kept on the phone
