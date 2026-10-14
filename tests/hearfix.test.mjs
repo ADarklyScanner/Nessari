@@ -20,3 +20,14 @@ test("only whole words change", () => {
 test("never throws on odd input", () => {
   assert.equal(fix(""), ""); assert.equal(fix(null), ""); assert.equal(fix(undefined), "");
 });
+
+test("he can teach her a correction, hear the list, and take it back", () => {
+  const H = ctx.HearFix;
+  assert.match(H.command("when you hear grok, I mean Groq"), /Got it/);
+  assert.equal(H.fix("ask grok now"), "ask Groq now");
+  assert.match(H.command("what words do you correct"), /"grok" as "Groq"/);
+  assert.match(H.command("forget the correction for grok"), /Done/);
+  assert.equal(H.fix("ask grok now"), "ask grok now");
+  assert.equal(H.command("hello there"), null);
+  assert.equal(H.fix("use your amine voice"), "use your anime voice");    // the built-in ones stay
+});

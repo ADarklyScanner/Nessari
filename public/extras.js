@@ -573,7 +573,7 @@
     [/^(?:please )?remember (?:that )?(.+)/i, m => ["remember", { note: m[1] }]],
     [/(?:set|start) (?:a )?timer (?:for )?(\d+) ?(second|minute|hour)/i, m => ["set_timer", { seconds: +m[1] * ({ second: 1, minute: 60, hour: 3600 }[m[2].toLowerCase()]), label: "timer" }]],
     [/take (?:a |my )?(?:photo|picture|selfie)/i, () => ["take_photo", { label: "asked" }]],
-    [/(?:play|sing) (?:the song |a song |some music|me )?(.*)/i, m => { const songs = window.Abilities?.songList || []; const t = m[1].toLowerCase().replace(/[^a-z ]/g, ""); const hit = songs.find(s => t && (t.includes(s.replace(/_/g, " ")) || s.replace(/_/g, " ").includes(t.trim()))); return ["play_song", { song: hit || pick(songs) }]; }],
+    [/\b(?:play|sing) (?:the song |a song |some music|me )?(.*)/i, m => { const songs = window.Abilities?.songList || []; const t = m[1].toLowerCase().replace(/[^a-z ]/g, ""); const hit = songs.find(s => t && (t.includes(s.replace(/_/g, " ")) || s.replace(/_/g, " ").includes(t.trim()))); return ["play_song", { song: hit || pick(songs) }]; }],
     [/how was your day|what did you do today|read (?:your|the) diary/i, () => ["read_diary", {}]],
     [/(?:copy|mirror) (?:my face|me|my expression)/i, () => ["mirror_mode", { on: true }]],
     [/stop (?:copying|mirroring)/i, () => ["mirror_mode", { on: false }]],
@@ -593,7 +593,10 @@
   };
   E.offlineIntent = text => {
     const t = String(text || "").split("\n")[0].trim(); if (!t || t.startsWith("(")) return null;      // system notes aren't requests
-    for (const [re, make] of INTENTS) { const m = t.match(re); if (m && commandShaped(t, m)) { try { const r = make(m); if (r) return { tool: r[0], input: r[1] }; } catch {} } }
+    // A question about her ("what's missing from you", "why did you do that") is answered, never acted out: no
+    // song, trick, game or screen change for a sentence that starts with what, why, how, who, where or when.
+    const asks = /^(?:\w+,? )?(?:what|why|how|who|where|when)\b/i.test(t);
+    for (const [re, make] of INTENTS) { const m = t.match(re); if (m && commandShaped(t, m)) { try { const r = make(m); if (r && !(asks && DO_TOOLS.has(r[0]))) return { tool: r[0], input: r[1] }; } catch {} } }
     return null;
   };
   E.intentCount = INTENTS.length;

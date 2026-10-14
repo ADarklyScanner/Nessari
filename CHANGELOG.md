@@ -2,6 +2,12 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v1.07 · Questions get answers, and you can teach me words
+**New for me**
+- Before, "what's missing from you" played my boot-up jingle, because "missing" has "sing" in it. Now a question that starts with what, why, how, who, where or when is always answered, never acted out with a song, trick, game or screen change.
+- Before, only Claude could add to the list of words my hearing gets wrong. Now you can teach me one: "when you hear grok, I mean Groq". "What words do you correct" reads the list, and "forget the correction for grok" takes one off.
+- Before, you only found out my phone controls were down when a phone task failed. Now a chip on my face says "controls: on" or "controls: off" (tap it to check again), "are your phone controls on?" gets a straight answer, and robot-controls in Termux checks too.
+
 ## 2026-10-14 · v1.06 · robot-go doesn't stop to ask for a pairing code
 **New for me**
 - Before, when my phone controls had dropped, robot-go stopped at "Giving the phone to her" to ask for a Wireless debugging pairing code. Getting it meant leaving Termux for Settings, and Android closed Termux while you were there, so robot-go never finished. Now robot-go skips that step when my controls aren't connected and carries on. The apps it turned off before stay off. To pair again, run robot-dedicate on its own.
