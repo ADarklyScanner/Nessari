@@ -56,7 +56,7 @@
     lastSleep = sleeping;
 
     if (sleeping) { peekWhileAsleep(); return; }
-    if (!busyFace() && !st.thinking && !st.listening) fidget(s);
+    if (!busyFace() && !st.thinking && !st.listening) { fidget(s); music(st); }
     socialTick();
     presenceDim();
     // very close face: eyes converge on it; quiet speaker: lean in
@@ -86,6 +86,13 @@
     const pool = options.filter(([n]) => n !== lastFidget);
     const [name, fn] = pool[Math.floor(Math.random() * pool.length)];
     lastFidget = name; fn(); did("bored:" + name);
+  }
+
+  // ---------------- music playing: her hands dance to it now and then ----------------
+  function music(st) {
+    if (!(window.Jobs?.musicOn?.() || st.beat) || window.Stick?.on || window.Hands?.busy || window.Face?.doing) return;
+    if (!ready("music-dance", 18000) || !chance(0.45)) return;
+    window.Hands?.gesture?.(chance(0.75) ? "dance" : "rock_on"); P().tilt(chance(0.5) ? 0.08 : -0.08, 1500); did("music:dance");
   }
 
   // ---------------- charging: politely chewing ----------------
@@ -181,7 +188,7 @@
 
   // ---------------- startle and recovery ----------------
   let startles = [], sensitizedUntil = 0, lastLoud = 0;
-  function startle(strength = 0.8, dir = null, loudness = 0) {
+  function startle(strength = 0.8, dir = null, loudness = 0, noise = false) {
     startles = startles.filter(t => now() - t < 90000);
     let k = strength * Math.pow(0.55, startles.length);                     // repeated harmless bangs matter less
     if (loudness && lastLoud && loudness > lastLoud * 1.5) k = Math.max(k, strength);   // ...unless it's suddenly much louder
@@ -195,6 +202,7 @@
     after(60, () => P().blink({ ms: 60 }));                                  // hard blink
     after(200, () => look(x, y, 1500 + 1500 * k, { snap: true, overshoot: true }));   // eyes snap toward it
     if (k > 0.5) P().tremble(k, 350);
+    if (noise && k > 0.55 && !window.Stick?.on && ready("cover-ears", 8000)) after(250, () => { window.Hands?.gesture?.("cover_ears"); P().squint(0.3, 0.3, 1600); P().ears(-1, -1, 2000); });   // a loud bang: hands over her ears
     after(700, () => P().blink({ ms: 90 }));                                 // faster blinking for a bit
     after(1600, () => P().blink({ ms: 100 }));
     if (k > 0.6) after(1900, () => { look(-x * 0.6, y, 700); after(800, () => look(x, y, 1200)); });   // check around, then back to the source
@@ -205,8 +213,11 @@
 
   // ---------------- shaken, dropped, picked up ----------------
   let shakes = [];
+  // (app.js hands a shake to the figure; the mind calls this for the face. With the figure up it's the figure's to show.)
   function shaken() {
+    if (window.Stick?.on) return;
     shakes = shakes.filter(t => now() - t < 60000); shakes.push(now());
+    P().shakeFace?.(500); if (!window.Hands?.busy) window.Hands?.gesture?.("flail");
     [0, 160, 320, 480].forEach(ms => after(ms, () => P().blink({ ms: 55 })));   // rapid blinks
     P().tremble(0.8, 500);
     const n = shakes.length;
@@ -295,9 +306,34 @@
   let nodAt = 0;
   B.onUserSpeaking = partial => {
     if (!B.enabled) return;
-    const name = (typeof personality !== "undefined" && personality?.name || "Nessari").toLowerCase();
-    if (partial && partial.toLowerCase().includes(name) && ready("name-snap", 6000)) heardName();
+    if (partial && saysName(partial) && ready("name-snap", 6000)) heardName();
     if (now() - nodAt > rand(4000, 8000)) { nodAt = now(); P().blink({ ms: 100 }); did("listen:ack-blink"); }
+  };
+  // her name, the way the recognizer writes it: dark.js's rules (her name, its sound-alikes, and the spellings he
+  // taught her, personality.heardAs), or just those spellings if dark.js isn't there
+  function saysName(text) {
+    try { if (window.Dark?.saysName) return !!Dark.saysName(text); } catch {}
+    const low = String(text).toLowerCase(), name = (typeof personality !== "undefined" && personality?.name || "Nessari").toLowerCase();
+    const heard = String((typeof personality !== "undefined" && personality?.heardAs) || "").split(",").map(x => x.trim().toLowerCase()).filter(x => x.length >= 3);
+    return low.includes(name) || heard.some(h => low.includes(h));
+  }
+  // while he's been talking a while: a small sign she's still with him (a nod, a slow blink, a little brow lift)
+  B.backchannel = () => {
+    if (!B.enabled || asleep() || busyFace() || window.Stick?.on || !ready("backchannel", 3500)) return;
+    const pick = Math.random();
+    if (pick < 0.45) { look(0, 0.3, 200); after(220, () => look(0, -0.05, 250)); after(500, () => look(0, 0.2, 180)); after(700, () => look(0, 0, 300)); did("listen:nod"); }
+    else if (pick < 0.75) { P().blink({ ms: 260 }); P().hold({ low: 0.3, mouth: 0.25 }, 900); did("listen:slow-blink"); }
+    else { P().hold({ browY: -0.35, browAsym: 0.3, mouth: 0.15 }, 900); P().earTwitch(); did("listen:brow"); }
+  };
+  // his hand signs, answered with hers (the mind calls this; names like vision.js's: wave, thumbs_up, Thumb_Down, ok, call_me...)
+  B.handSign = name => {
+    if (!B.enabled || window.Stick?.on) return 0;
+    const n = String(name || "").toLowerCase().replace(/[\s-]+/g, "_"), secs = window.Hands?.fromSign?.(n) || 0;
+    if (/thumbs?_down/.test(n)) P().hold({ mouth: -0.45, browA: -0.5, browY: 0.1 }, 1600);
+    else if (/thumbs?_up|wave|ok|peace|victory/.test(n)) P().hold({ mouth: 0.6, low: 0.3 }, 1200);
+    else if (n === "call_me") after(400, () => Face.gesture(chance(0.5) ? "wink_left" : "wink_right"));
+    if (secs) did("sign:" + n);
+    return secs;
   };
   function heardName() {
     P().squint(1.2, 1.2, 900); P().pupils(1.3, 1200); look(0, 0, 1500, { snap: true });
@@ -354,7 +390,7 @@
       look(o.x, o.y, 1300, { snap: true }); P().pupils(1.3, 1300); P().tilt(o.x > 0 ? 0.1 : -0.1, 1600); did("curious:inspect " + o.label);   // head tilts toward the new thing
       if (window.Vision.main) { after(1400, () => look(Vision.main.x, Vision.main.y, 700)); after(2200, () => look(o.x, o.y, 800)); }   // object → you → object
     });
-    V.on("sound", s => { if (s.run === 1 && s.base >= 0.5 && /bang|glass|alarm|knock|doorbell/.test(s.what)) startle(s.base, null); });
+    V.on("sound", s => { if (s.run === 1 && s.base >= 0.5 && /bang|glass|alarm|knock|doorbell/.test(s.what)) startle(s.base, null, 0, /bang|glass|alarm/.test(s.what)); });
   }
 
   // ---------------- asleep: peek with one eye, then drift back off ----------------
@@ -373,7 +409,7 @@
     if (!B.enabled) return;
     if (/^sound|bang|shout|clap|knock/.test(key)) { P().ears(1, 1, 1500); P().earTwitch(); if (sal > 0.5 && chance(0.5)) P().tilt(chance(0.5) ? 0.1 : -0.1, 1300); }   // ears up at a sound; a curious tilt if it's notable
     if (key === "loom") P().lean(-1.2, 700);                                    // pull back from something coming at her
-    if (key === "bang") startle(Math.max(0.5, sal), null, sal);
+    if (key === "bang") startle(Math.max(0.5, sal), null, sal, true);
     else if (key === "shout") startle(0.5 * sal);
     else if (key === "shake") shaken();
     else if (key === "tip" || key === "impact") fell();
