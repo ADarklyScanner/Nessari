@@ -27,3 +27,12 @@ test("plain requests still work", () => {
   assert.equal(intent("set a timer for 5 minutes"), "set_timer");
   assert.equal(intent("who am i"), "who_is_here");
 });
+
+test("switching cameras", () => {
+  const which = s => win.Extras.offlineIntent(s)?.input?.which;
+  for (const s of ["switch cameras", "flip the camera", "switch your camera"]) { assert.equal(intent(s), "switch_camera", s); assert.equal(which(s), "other", s); }
+  assert.equal(which("use your back camera"), "back");
+  assert.equal(which("switch to the rear camera"), "back");
+  assert.equal(which("use the front camera"), "front");
+  assert.notEqual(intent("turn the camera off"), "switch_camera");
+});
