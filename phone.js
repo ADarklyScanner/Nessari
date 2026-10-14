@@ -256,7 +256,39 @@ export async function busiest() {
   }
   const top = [...seen].filter(x => x[1] >= 5 && !/^top$/.test(x[0])).sort((a, b) => b[1] - a[1]).slice(0, 6);
   const cap = await processorCap().catch(() => null);
-  return { top, camera: seen.get("the camera's driver") || 0, temp: cap?.temp ?? null, heat: cap?.heat ?? null, caps: cap?.all || [] };
+  // Her app was at 94% of a core with her eyes resting and the camera off, and nobody could say what inside it.
+  // So when it is busy, the same two readings again for its threads, named where the name says what it is.
+  const app = (seen.get("her app") || 0) >= 25 ? await appThreads().catch(() => []) : [];
+  return { top, app, camera: seen.get("the camera's driver") || 0, temp: cap?.temp ?? null, heat: cap?.heat ?? null, caps: cap?.all || [] };
+}
+const THREADS = [[/^Chrome_InProcGp|^CrGpuMain|^GpuMain|^VizCompositor|^Viz/, "drawing (the page's pictures)"], [/^RenderThread|^hwuiTask/, "putting the picture on the screen"],
+  [/^AudioOutputDevi|^AudioTrack|^AudioRecord|^AudioInputDevi|^Audio/, "sound in and out"], [/^Chrome_InProcRe|^CrRendererMain/, "her page's own code"],
+  [/^Chrome_IOThread|^ThreadPool|^CrBrowserMain/, "the browser part of her app"], [/^Camera|^CameraBg/, "the camera"], [/^main$|^com\.darkly/, "her app's own code"]];
+async function appThreads() {
+  const pid = ((await shell("pidof com.darkly.nessari", 5000)).out || "").trim().split(/\s+/)[0];
+  if (!/^\d+$/.test(pid)) return [];
+  const o = (await shell(`top -H -b -q -n 2 -d 2 -p ${pid} -o TID,%CPU,CMD -s 2`, 20000)).out || "";
+  const seen = new Map(), last = new Map();
+  for (const line of o.split("\n")) {                     // (two readings again: only the second is "now", so each thread's replaces its first)
+    const m = line.trim().match(/^(\d+)\s+(\d+(?:\.\d+)?)\s+(.+)$/); if (!m) continue;
+    const raw = m[3].trim(), name = (THREADS.find(n => n[0].test(raw)) || [0, raw.slice(0, 24)])[1];
+    last.set(m[1], [name, +m[2]]);
+  }
+  for (const [name, v] of last.values()) seen.set(name, (seen.get(name) || 0) + v);
+  return [...seen].map(([n, v]) => [n, Math.round(v)]).filter(x => x[1] >= 3).sort((a, b) => b[1] - a[1]).slice(0, 6);
+}
+// What is holding the phone's memory: Android has been ending Termux (her server) for lack of it. Biggest first, in MB.
+export async function memoryHolders() {
+  if (!serial || task?.state === "running") return null;
+  const o = ((await shell("dumpsys meminfo -s 2>/dev/null || dumpsys meminfo", 25000)).out || "").split("\n");
+  const at = o.findIndex(l => /Total (?:PSS|RSS) by process/i.test(l)); if (at < 0) return null;
+  const out = [];
+  for (const l of o.slice(at + 1)) {
+    const m = l.match(/^\s*([\d,]+)K:\s+(\S+)/); if (!m) { if (out.length) break; continue; }
+    const raw = m[2], name = (NAMES.find(n => n[0].test(raw)) || [0, raw.slice(0, 40)])[1];
+    out.push([name, Math.round(+m[1].replace(/,/g, "") / 1024)]); if (out.length >= 8) break;
+  }
+  return out;
 }
 
 // ---- power saving that comes on by itself ----

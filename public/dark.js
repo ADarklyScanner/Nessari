@@ -29,8 +29,7 @@
       veil.style.cssText = "position:fixed;inset:0;background:#000;z-index:2147483000;touch-action:none;display:none;align-items:flex-end;justify-content:center";
       // a tiny breathing dot and a hint, so "she's dark" can be told from "the phone is off"
       veil.innerHTML = '<div id="veilHint" style="position:absolute;bottom:14%;left:0;right:0;text-align:center;color:#8a6aa8;font:15px system-ui;transition:opacity 1.5s">touch anywhere to bring her face back</div>'
-        + '<div style="position:absolute;bottom:6%;left:50%;width:7px;height:7px;margin-left:-3px;border-radius:50%;background:#7a3fb0;animation:veilDot 4s ease-in-out infinite"></div>'
-        + '<style>@keyframes veilDot{0%,100%{opacity:.12}50%{opacity:.45}}</style>';
+        + '<div id="veilDot" style="position:absolute;bottom:6%;left:50%;width:7px;height:7px;margin-left:-3px;border-radius:50%;background:#7a3fb0;opacity:.12"></div>';
       // any kind of touch brings her back; whichever of these the phone delivers first
       for (const ev of ["pointerdown", "touchstart", "mousedown", "click"]) veil.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); D.wake("touched"); }, { passive: false });
       document.body.appendChild(veil);
@@ -38,6 +37,10 @@
     veil.style.display = "flex"; veil.style.opacity = "1"; veil.style.pointerEvents = "auto";
     const hint = veil.querySelector("#veilHint"); hint.style.opacity = "1"; setTimeout(() => { hint.style.opacity = "0"; }, 5000);
     D.on = true; D.since = Date.now();
+    // The dot breathes in two steps, a change every 2 seconds. (It was a never-ending CSS animation, and that keeps
+    // the phone redrawing the whole screen at full speed, 120 times a second, all the while she is dark.)
+    const dot = veil.querySelector("#veilDot"); clearInterval(D.dotTimer);
+    D.dotTimer = setInterval(() => { dot.style.opacity = dot.style.opacity === "0.4" ? "0.12" : "0.4"; }, 2000);
     window.NessariNative?.brightness(0.01);                    // in her own app: the backlight right down as well
     window.Face?.pause?.(true);                               // no point drawing a face nobody can see
     try { logEvent("auto", { detail: "went dark (" + why + "); still seeing, hearing and talking" }); } catch {}
@@ -45,7 +48,7 @@
   };
   D.wake = (why = "asked") => {
     if (!D.on) return "Your face is already showing.";
-    D.on = false; wokeAt = Date.now();
+    D.on = false; wokeAt = Date.now(); clearInterval(D.dotTimer);
     window.NessariNative?.brightness(-1);
     // stay in the way (invisible) for a moment, so the touch that woke her doesn't also press whatever is underneath
     veil.style.opacity = "0";

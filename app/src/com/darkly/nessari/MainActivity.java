@@ -68,7 +68,7 @@ import java.util.Set;
  */
 public class MainActivity extends Activity {
     static final String HOME = "http://127.0.0.1:3000/";
-    static final String VERSION = "1.5";
+    static final String VERSION = "1.6";
     static final String TERMUX_RUN = "com.termux.permission.RUN_COMMAND";
     static final int REQ_PERMS = 1, REQ_FILE = 2, REQ_TERMUX = 3;
 
@@ -107,6 +107,7 @@ public class MainActivity extends Activity {
         else w.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         w.setStatusBarColor(Color.BLACK);
         w.setNavigationBarColor(Color.BLACK);
+        sixtyHertz(w);
         audio = (AudioManager) getSystemService(AUDIO_SERVICE);
         prefs = getSharedPreferences("nessari", MODE_PRIVATE);
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
@@ -121,6 +122,25 @@ public class MainActivity extends Activity {
         firstAsk();
         keepAlive();
         if (prefs.getBoolean("fullscreen", false)) fullscreen(true);
+    }
+
+    /** The S22 redraws its screen up to 120 times a second. Her face draws at 30 at most, so the extra refreshes only
+     *  cost processor time and heat (the screen's compositor was at half a core with her eyes resting). Asks Android
+     *  for the screen's 60 Hz mode while she is on it; the rest of the phone is left as it was. */
+    void sixtyHertz(Window w) {
+        try {
+            android.view.Display d = getWindowManager().getDefaultDisplay();
+            android.view.Display.Mode now = d.getMode(), best = null;
+            for (android.view.Display.Mode m : d.getSupportedModes()) {
+                if (m.getPhysicalWidth() != now.getPhysicalWidth() || m.getPhysicalHeight() != now.getPhysicalHeight()) continue;
+                if (m.getRefreshRate() < 59f) continue;
+                if (best == null || m.getRefreshRate() < best.getRefreshRate()) best = m;
+            }
+            WindowManager.LayoutParams lp = w.getAttributes();
+            if (best != null) lp.preferredDisplayModeId = best.getModeId();
+            lp.preferredRefreshRate = best != null ? best.getRefreshRate() : 60f;
+            w.setAttributes(lp);
+        } catch (Throwable t) { }
     }
 
     // ------------------------------------------------------------------ her page
