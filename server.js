@@ -616,7 +616,7 @@ const SAVES_MAX_FILES = 6, SAVES_MAX_BYTES = 1400 * 1024 * 1024;
 let savesOff = "", keeping = false, streaming = 0;                                      // (savesOff: the brain that said it can't do this)
 const loraName = () => { try { return path.basename(String(config().localLora || "")); } catch { return ""; } };
 const brainProgram = () => { try { return fs.readFileSync(path.join(DATA, ".brain-program"), "utf8").trim(); } catch { return ""; } };
-const notesFile = content => "notes-" + crypto.createHash("sha1").update([brainModel(), loraName(), brainProgram(), localProps.n_ctx, content].join("\n")).digest("hex").slice(0, 20) + ".bin";
+const notesFile = content => "notes-" + crypto.createHash("sha1").update([brainModel(), loraName(), brainProgram(), localProps.n_ctx, "kv8", content].join("\n")).digest("hex").slice(0, 20) + ".bin";
 async function slotAction(action, filename, ms) {
   const r = await timedFetch(config().localUrl + "/slots/0?action=" + action, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ filename }) }, ms);
   const text = await r.text(); let j = {}; try { j = JSON.parse(text); } catch {}

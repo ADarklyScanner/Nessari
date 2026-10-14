@@ -35,6 +35,13 @@ fi
 OPTS=(--host 127.0.0.1 --port 8080 -t "$THREADS" -c 4096)
 [ -n "$BATCH" ] && has "--threads-batch" && OPTS+=(--threads-batch "$BATCH")
 has "--parallel" && OPTS+=(--parallel 1)
+# Less memory for the same brain (the same as leanOpts in brainhost.js): what it has read kept at 8 bits instead of
+# 16, and 256 tokens read at a step instead of 512. About 350 MB less, so Android has less reason to end Termux.
+has "--ubatch-size" && OPTS+=(-ub 256)
+FA=0
+if printf '%s' "$HELP" | grep -q -- "--flash-attn.*auto"; then OPTS+=(-fa on); FA=1
+elif has "--flash-attn"; then OPTS+=(-fa); FA=1; fi
+[ "$FA" = 1 ] && has "--cache-type-k" && has "--cache-type-v" && OPTS+=(-ctk q8_0 -ctv q8_0)
 has "--cache-reuse" && OPTS+=(--cache-reuse 256)
 # A place to keep what it has read (her standing notes), so a restart or a change of personality puts that back
 # from a file in about a second instead of reading it all again. Her server asks for the saves and the loads.
