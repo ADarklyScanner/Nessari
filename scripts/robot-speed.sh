@@ -38,7 +38,6 @@ say() { local rw="$1"; echo "reads ${rw% *}, writes ${rw#* } tokens a second$( c
 # the same settings her brain loop uses, so "the old way" here is how she really ran before v0.66
 SAME=(-c 4096); printf '%s' "$HELP" | grep -q -- "--cache-reuse" && SAME+=(--cache-reuse 256)
 printf '%s' "$HELP" | grep -q -- "--ubatch-size" && SAME+=(-ub 256)
-if printf '%s' "$HELP" | grep -q -- "--flash-attn.*auto"; then SAME+=(-fa on -ctk q8_0 -ctv q8_0); elif printf '%s' "$HELP" | grep -q -- "--flash-attn"; then SAME+=(-fa -ctk q8_0 -ctv q8_0); fi
 run() { time_brain "$LLAMA" "$MODEL" "$T" "$TB" "${SAME[@]}" "$@"; }
 USUAL_R=$(grep -o '"read":[0-9]*' "$D/.brain-speed.json" 2>/dev/null | head -1 | cut -d: -f2); USUAL_W=$(grep -o '"write":[0-9]*' "$D/.brain-speed.json" 2>/dev/null | head -1 | cut -d: -f2)
 # more than a fifth faster? (smaller differences than that come and go between two identical runs)

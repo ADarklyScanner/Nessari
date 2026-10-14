@@ -6,13 +6,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { leanOpts } from "../brainhost.js";
 
-test("the brain is started with the lean options its program knows", () => {
+test("the brain is started with the lean option its program knows", () => {
   const now = "-ub, --ubatch-size N  physical maximum batch size\n-fa, --flash-attn [on|off|auto]  set Flash Attention use\n-ctk, --cache-type-k TYPE\n-ctv, --cache-type-v TYPE\n";
-  assert.deepEqual(leanOpts(now), ["-ub", "256", "-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0"]);
-  const older = "-ub, --ubatch-size N\n-fa, --flash-attn  enable Flash Attention (default: disabled)\n-ctk, --cache-type-k TYPE  (default: f16)\n-ctv, --cache-type-v TYPE\n";
-  assert.deepEqual(leanOpts(older), ["-ub", "256", "-fa", "-ctk", "q8_0", "-ctv", "q8_0"]);
-  // without flash attention an 8-bit store can't be used, so it isn't asked for
-  assert.deepEqual(leanOpts("-ub, --ubatch-size N\n-ctk, --cache-type-k TYPE\n-ctv, --cache-type-v TYPE\n"), ["-ub", "256"]);
+  assert.deepEqual(leanOpts(now), ["-ub", "256"], "no 8-bit store: it halved her writing speed on her phone");
   assert.deepEqual(leanOpts("usage"), []);
 });
 
