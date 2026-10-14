@@ -2,6 +2,16 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v1.03 · "Anime", not "amine", and my first automatic tests
+**New for me**
+- Before, "use your anime voice" could reach me as "use your amine voice", and I had to guess. Now a short list of words my hearing gets wrong is put right before I read what you said, and my own hearing is told up front how to spell the unusual words I hear a lot (my name, Azazel, anime, Darkly).
+- My version numbers agree now: this changelog says v1.03, and my package says 1.0.3. My app keeps its own number (1.6), since it only changes when the app itself does.
+
+**Details**
+- The list is public/hearfix.js: whole words only, the first letter keeps its case. Add to it when the check-up shows a word coming through wrong.
+- If my hearing is handed silence and only says those spelling words back, that counts as nothing heard.
+- `npm test` runs my first automatic tests: my server started for real with a pretend brain and pretend hearing, my hearing on the page fed made-up sound, the word list, and the version numbers. They also run by themselves on GitHub after every change.
+
 ## 2026-10-14 · v1.02 · Tap-to-talk answers sooner
 **New for me**
 - Before, after you tapped my circle I heard you, but I didn't notice you had stopped talking: the quiet hum of the room still counted as talking, so I waited about 12 seconds before working out what you said. Now I notice the end of your sentence after a normal pause (a 3-second sentence is on its way in under 5 seconds), and after a tap I only take one sentence, so the room's hum can't start another.

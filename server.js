@@ -368,7 +368,8 @@ async function transcribe(wav, name = "") {
   if (await whisperUp()) {
     const form = new FormData();
     form.append("file", new Blob([wav], { type: "audio/wav" }), "speech.wav");
-    if (name) form.append("prompt", `${name}, `);          // her name is an unusual word: tell the recognizer how it's spelled
+    // Unusual words she hears often: told to the recognizer up front, so it spells them her way ("anime", not "amine").
+    form.append("prompt", `${name ? name + ", " : ""}Azazel, anime, Darkly. `);
     form.append("temperature", "0.0"); form.append("temperature_inc", "0.2"); form.append("response_format", "json");
     // The speech check inside whisper is only there to say "that wasn't speech" (taps, a fan) without the cost of working
     // it out. Left at its own settings it also trims what it keeps to the syllable, which cut the first word or two off
@@ -390,6 +391,10 @@ async function transcribe(wav, name = "") {
     if (text === null) throw new Error("whisper-cli failed");
   }
   text = text.replace(/\[[^\]]*\]|\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+  // Handed silence, whisper sometimes just says back the words it was told up front ("Azazel, anime, Darkly.").
+  const told = ["azazel", "anime", "darkly", String(name).toLowerCase()].filter(Boolean);
+  const words = text.toLowerCase().match(/[a-z']+/g) || [];
+  if (words.length >= 2 && words.every(w => told.includes(w))) return "";
   return HALLUCINATED.test(text) ? "" : text;
 }
 
