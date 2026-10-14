@@ -54,9 +54,221 @@
     { name: "news", description: "Current news headlines (needs internet): leave topic empty for the front page, or give one (\"AI\", \"Reno\", a company, a team). Use it when he asks what's new, what's happening or for news, instead of saying you have no news feed. Returns titles and where they're from.", input_schema: obj({ topic: { type: "string" } }) },
     { name: "look_up", description: "Look something up on Wikipedia (needs internet): a person, place, thing or event. Use it when he asks about a fact you aren't sure of. Returns the article's summary.", input_schema: obj({ query: { type: "string" } }, ["query"]) }
   ];
+  // =============================== her desk, as tools ===============================
+  // What the plain words already do for timers, lists and music (quick.js, jobs.js), now for her online brains too, so
+  // "cancel my pizza timer", "put eggs on the shopping list" or "skip this song" don't depend on his exact wording.
+  // Each goes through the same stores and the same code the plain words use (Quick.reminders, Quick.lists, Quick.handle
+  // for the music), so there is one place that knows how they work.
+  const Qk = () => window.Quick, onHisOwn = () => { try { return !!autoTurn; } catch { return false; } };
+  const KINDS_MINE = ["timer", "alarm", "reminder"];
+  const clock = ms => Qk().clock(ms);
+  const describeR = r => { const Q = Qk(), rep = Q.everyWords?.(r), left = r.kind === "timer" ? `${Q.span((r.at - Date.now()) / 1000)} left` : Q.whenWords(r.at);
+    return `[${r.id}] ${r.kind}${r.label && r.label !== "timer" ? ` "${r.label}"` : ""}, ${left}${rep ? ", " + rep : ""}`; };
+  async function manageTimers(i) {
+    const Q = Qk(); if (!Q?.reminders) return "FAILED: timers aren't loaded.";
+    const a = String(i.action || "list").toLowerCase(), mine = () => Q.reminders.filter(r => KINDS_MINE.includes(r.kind));
+    const aimed = () => {                                               // which ones he means: an id, or a kind and some of the label
+      if (i.id) return Q.reminders.filter(r => r.id === i.id);
+      const kind = KINDS_MINE.find(k => new RegExp("^" + k).test(String(i.kind || "").toLowerCase())), lab = String(i.label || "").toLowerCase();
+      return mine().filter(r => (!kind || r.kind === kind) && (!lab || (r.label || "").toLowerCase().includes(lab)));
+    };
+    if (a === "list") return mine().length ? mine().map(describeR).join("\n") : "Nothing is set.";
+    if (a === "cancel" || a === "snooze") {
+      if (onHisOwn()) return "FAILED: you only change his timers when he asks.";
+      let hit = a === "snooze" && Q.ringing ? [Q.ringing] : aimed();
+      if (!hit.length) return "FAILED: no timer, alarm or reminder matches that. Use manage_timers list.";
+      if (hit.length > 1 && !i.all && a === "cancel") return `FAILED: which one? ${hit.map(describeR).join("; ")}. Give the id, or all: true.`;
+      if (a === "cancel") { hit.forEach(r => Q.remove(r)); return hit.length === 1 ? `Cancelled ${hit[0].kind}${hit[0].label && hit[0].label !== "timer" ? ` "${hit[0].label}"` : ""}.` : `Cancelled ${hit.length}.`; }
+      if (hit.length > 1) return `FAILED: which one? ${hit.map(describeR).join("; ")}.`;
+      const r = hit[0], secs = Math.max(30, Math.min(7200, Math.round(+i.seconds || 300)));
+      Q.remove(r); const n = Q.add({ at: Date.now() + secs * 1000, label: r.label, kind: r.kind }); return `Snoozed for ${Q.span(secs)}: ${describeR(n)}.`;
+    }
+    if (a === "alarm" || a === "remind" || a === "set") {
+      const kind = a === "alarm" ? "alarm" : a === "remind" ? "reminder" : "timer";
+      let at = 0, repeat = "";
+      if (i.time) {
+        const t = String(i.time), w = Q.when(/^(in|at|on|every|tomorrow|tonight|today|this|next|around|noon|midnight)\b/i.test(t) ? t : "at " + t);
+        if (!w) return `FAILED: couldn't make a time of "${t}". Try "6:30 pm", "tomorrow at 7" or "every weekday at 8 am".`;
+        at = w.at; repeat = w.repeat;
+      } else if (+i.seconds > 0) at = Date.now() + Math.min(+i.seconds, 30 * 86400) * 1000;
+      else return "FAILED: give a time (like \"6:30 pm\") or seconds.";
+      const r = Q.add({ at, label: kind === "timer" ? i.label || "timer" : i.label || "", kind, repeat });
+      return `${kind[0].toUpperCase() + kind.slice(1)} set: ${describeR(r)}.`;
+    }
+    return "FAILED: action is list, cancel, snooze, set, alarm or remind.";
+  }
+  const toItems = v => (Array.isArray(v) ? v : String(v || "").split(/\n|\s*,\s*(?:and\s+)?|\s+and\s+/i)).map(x => String(x).replace(/^[-*]\s*/, "").trim().replace(/^(?:some|a|an|the)\s+/i, "").replace(/[.!?]+$/, "")).filter(Boolean);
+  async function listsTool(i) {
+    const Q = Qk(); if (!Q?.lists) return "FAILED: lists aren't loaded.";
+    const a = String(i.action || "read").toLowerCase();
+    if (a === "all") {
+      let names = []; try { names = ((await api("/api/files?path=notes")).items || []).filter(f => /-list\.md$/.test(f.name)).map(f => f.name.replace(/-list\.md$/, "").replace(/-/g, " ")); } catch {}
+      return names.length ? "Lists: " + names.join(", ") + "." : "No lists yet.";
+    }
+    const raw = String(i.list || i.name || "shopping").trim(), file = /\blist$/i.test(raw) ? raw : raw + " list", nm = Q.lists.name(file);
+    const cur = await Q.lists.read(file);
+    if (a === "read") return cur.length ? `The ${nm} list has ${cur.length} thing${cur.length === 1 ? "" : "s"}: ${Q.lists.say(cur)}.` : `The ${nm} list is empty.`;
+    if (onHisOwn()) return "FAILED: you change his lists when he asks.";
+    if (a === "clear") { await Q.lists.write(file, []); return `The ${nm} list is empty now.`; }
+    const items = toItems(i.items ?? i.item);
+    if (!items.length) return "FAILED: which items?";
+    if (a === "add") {
+      const added = items.filter((x, k) => !cur.some(c => c.toLowerCase() === x.toLowerCase()) && items.findIndex(y => y.toLowerCase() === x.toLowerCase()) === k);
+      await Q.lists.write(file, [...cur, ...added]); try { E.body("nod"); } catch {}
+      return added.length ? `Added ${Q.lists.say(added)} to the ${nm} list.` : `Already on the ${nm} list.`;
+    }
+    if (a === "remove") {
+      const gone = items.map(x => x.toLowerCase()), kept = cur.filter(c => !gone.some(x => c.toLowerCase() === x || c.toLowerCase().includes(x)));
+      if (kept.length === cur.length) return `Nothing like that is on the ${nm} list.`;
+      await Q.lists.write(file, kept); return `Removed. ${kept.length ? kept.length + " left." : "The list is empty now."}`;
+    }
+    return "FAILED: action is add, read, remove, clear or all.";
+  }
+  // his music (the files on the phone), through the same words he'd say: jobs.js owns the player
+  async function musicTool(i) {
+    const Q = Qk(), J = window.Jobs; if (!Q?.handle || !J?.music) return "FAILED: the music player isn't loaded.";
+    const a = String(i.action || "play").toLowerCase(), M = J.music;
+    if (a === "play") { const q = String(i.query || "").trim(); return (await Q.handle(q ? "play " + q : "play some music")) || `FAILED: couldn't start ${q || "music"}.`; }
+    if (a === "shuffle") return (await Q.handle("shuffle")) || "FAILED: couldn't shuffle.";
+    const words = { pause: "pause", resume: "resume", next: "next", previous: "previous", stop: "stop", now: "what's playing", louder: "louder", quieter: "quieter" }[a];
+    if (!words) return "FAILED: action is play, pause, resume, next, previous, shuffle, stop, now, louder or quieter.";
+    if (!M.queue.length) return "Nothing is playing right now.";
+    return (await Q.handle(words)) || "Okay.";
+  }
+  async function watchTool(i) {
+    const W = window.Watch; if (!W) return "FAILED: room watch isn't loaded.";
+    if (i.on === false) return W.stop();
+    if (onHisOwn()) return "FAILED: you watch the room when he asks (he says he's leaving).";
+    return await W.start();
+  }
+  async function switchTool(i) {
+    if (onHisOwn()) return "FAILED: you switch personality when he asks.";
+    const T = window.Tricks; if (!T?.becomePersona) return "FAILED: not loaded.";
+    const names = (typeof PRESETS === "object" ? Object.values(PRESETS).map(p => p.name) : ["Nessari", "Gus", "Sparky", "Robot"]);
+    if (!i.name) return `You are ${personality.name}. You can be: ${names.join(", ")}.`;
+    const now = await T.becomePersona(String(i.name));
+    if (!now) return `FAILED: no personality called "${i.name}". They are: ${names.join(", ")}.`;
+    try { window.Who?.mark?.(); } catch {}
+    return now === personality.name && String(i.name).toLowerCase() === String(now).toLowerCase() ? `Now ${now}. Everything after this is theirs, in their own voice.` : `Now ${now}.`;
+  }
+  E.tools.push(
+    { name: "manage_timers", description: "His timers, alarms and reminders. action: list (shows each with its id), cancel (by id, or kind + part of the label; all: true for several), snooze (the one ringing, or a named one; seconds, default 300), set (a timer: seconds + label), alarm (time like \"6:30 pm\" or \"tomorrow at 7\" or \"every weekday at 8 am\"), remind (time + label of what for). set_timer is quicker for a plain countdown.",
+      input_schema: obj({ action: { type: "string", enum: ["list", "cancel", "snooze", "set", "alarm", "remind"] }, id: { type: "string" }, kind: { type: "string", enum: ["timer", "alarm", "reminder"] }, label: { type: "string" }, time: { type: "string" }, seconds: { type: "number" }, all: { type: "boolean" } }, ["action"]) },
+    { name: "lists", description: "His lists (shopping, to-do, anything), kept in the same place the plain words keep them. action: add (items), read, remove (items), clear, or all (which lists exist). list: its name, like \"shopping\" or \"to-do\". Use this, not save_note, for any list.",
+      input_schema: obj({ action: { type: "string", enum: ["add", "read", "remove", "clear", "all"] }, list: { type: "string" }, items: { type: "array", items: { type: "string" } } }, ["action"]) },
+    { name: "music", description: "His own music, the audio files on the phone (not your synthesizer: play_song is that). action: play (with a query: a song, artist or album name; without: shuffles everything), pause, resume, next, previous, shuffle, stop, now (what's playing), louder, quieter. If nothing matches the query it says so; don't substitute a synth song unless he asks.",
+      input_schema: obj({ action: { type: "string", enum: ["play", "pause", "resume", "next", "previous", "shuffle", "stop", "now", "louder", "quieter"] }, query: { type: "string" } }, ["action"]) },
+    { name: "watch_room", description: "Watch the room while he's out: you go dark and quiet, keep your eyes and ears on, and log what happens (on: true). on: false ends it and gives him the report. Only when he asks.",
+      input_schema: obj({ on: { type: "boolean" } }, ["on"]) },
+    { name: "switch_personality", description: "Become another of your personalities when he asks (Nessari, Gus, Sparky, Robot, or one he saved). With no name: says who you are and who you can be.",
+      input_schema: obj({ name: { type: "string" } }) });
+  const DESK = { manage_timers: manageTimers, lists: listsTool, music: musicTool, watch_room: watchTool, switch_personality: switchTool };
+
+  // =============================== her body answers ===============================
+  // A little of her body for what she's doing, with no words: a nod when something is kept, a hand to her chin while a
+  // look-up runs, a book while she reads her library, an umbrella or a shiver for the weather he asked about.
+  // The figure does these when it's up (stick.js), her face and hands when that's what's showing. Quiet when she's
+  // asleep or her screen is dark.
+  E.body = (what, text = "") => {
+    try {
+      if (window.Mind?.isSleeping?.() || window.Dark?.on) return;
+      const S = window.Stick, F = window.Face, fig = !!S?.on;
+      if (what === "nod") { if (fig) S.gesture("nod"); else F?.gesture("nod"); }
+      else if (what === "think") { if (fig) S.gesture("think"); else window.Hands?.hold?.("chin_stroke"); }
+      else if (what === "thought") { window.Hands?.release?.("chin_stroke"); }
+      else if (what === "read") { if (fig) S.idle("read"); else F?.pastime?.("read"); }
+      else if (what === "umbrella" || what === "shiver") { if (fig) S.idle(what); else F?.pastime?.(what); }
+      else if (what === "weather") {                                    // (the brain's weather tool: the sky right now, not the forecast)
+        const now = String(text).split(/(?<=\.)\s/)[0] || "";
+        if (/\b(snow|sleet|freezing|frost|blizzard)\b/i.test(now)) E.body("shiver"); else if (/\b(rain|shower|drizzle|thunder|storm)/i.test(now)) E.body("umbrella");
+      }
+    } catch {}
+  };
+
+  // =============================== plain words for what she can do ===============================
+  // The library and her studying, singing, sound effects, face effects, Morse, voice styles and the echo, said plainly and
+  // done at once with no brain (so they work offline too), and "play X" saying so when he doesn't have X.
+  const norm = s => String(s || "").toLowerCase().replace(/[_-]+/g, " ").replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim();
+  const SING_LINES = ["la la la, I am singing, la la la, I do not know the words", "do re mi fa so la ti do, up the stairs and down we go", "oh the phone is warm and the battery is low, but I will sing, I will sing",
+    "ba ba boo, ba ba boo, nobody asked but here is a tune", "hey hey hey, what a day, what a day, hey hey hey"];
+  // what she does is done once she has finished saying "Okay." (the sound would be talked over otherwise)
+  const afterSpeaking = fn => { let tries = 0; const t = setInterval(() => { if ((typeof talking === "undefined" || !talking) || ++tries > 30) { clearInterval(t); try { fn(); } catch {} } }, 250); };
+  addEventListener("load", () => {
+    const Q = window.Quick; if (!Q) return;
+    const FLASH = /\b(?:flashlight|torch|light)\b/;
+    Q.before.push(async (text, low) => {
+      let m;
+      const t = norm(low);
+      // ---- the library and her study ----
+      if (window.Study) {
+        if ((m = t.match(/^(?:start |go )?(?:study|studying|learn|read up on|get to know)(?: up on| up| about)? (.+?)(?: for (\d+|a few|a couple of|five|ten) (?:passages?|pages?))?$/)) && !/^(?:for |at |to |hard|up\b)/.test(m[1])) {
+          const b = await Study.bookNamed(m[1]); if (!b) return /\b(?:book|library|grimoire|goetia|abramelin|key|lemegeton|solomon)\b/.test(m[1]) ? `I don't have a book like that. Ask me what's in my library.` : null;
+          const n = /^\d+$/.test(m[2] || "") ? +m[2] : { "a few": 3, "a couple of": 2, five: 5, ten: 10 }[m[2]] || 5;
+          const r = await Study.start(b.id, n); E.body("read"); return r;
+        }
+        if (/^(?:read (?:me )?(?:the )?next (?:page|passage|bit|part)|read (?:me )?(?:a|another|one more) (?:page|passage)|read on|carry on reading|continue reading|keep reading|go on reading|next (?:page|passage))$/.test(t)) { E.body("read"); return await Study.readNext(); }
+        if ((m = t.match(/^read (?:me )?(?:from |some of |a (?:page|passage) (?:of|from) )(?:the |my )?(.+)$/))) { const b = await Study.bookNamed(m[1]); if (b) { E.body("read"); return await Study.readNext(b.id); } }
+        if (/^(?:quiz yourself|test yourself|quiz me on (?:your|the) notes|go over (?:your|the) notes|review (?:your|the) notes|check your notes|recite (?:your )?notes)$/.test(t)) { E.body("think"); const r = await Study.recite(3); E.body("thought"); return r; }
+        if (/^(?:what are you (?:reading|studying|learning)|what(?:'s| is) (?:your|the) (?:study|reading)|how(?:'s| is) (?:your )?(?:studying|study|reading)|what have you (?:learned|studied|read))$/.test(t)) return await Study.brief();
+        if (/^(?:stop|quit|end|finish) (?:studying|reading|the study)$/.test(t)) return await Study.stop();
+        if (/^(?:what|which) (?:books|texts|grimoires) do you have|^(?:what(?:'s| is) in|list|show) (?:your |the )?library$|^what(?:'s| is) in your library$/.test(t)) {
+          try { const r = await api("/api/library"); return r.books?.length ? `My library has ${r.books.length} books: ${r.books.map(b => b.title).join("; ")}.` : "My library is empty."; } catch { return "I can't open my library right now."; }
+        }
+      }
+      // ---- sing ----
+      if ((m = t.match(/^sing(?: me)?(?: a| the| some| something)?(?: song| tune| little song)?(?: about (.+))?$/)) || (m = t.match(/^(?:sing|do) (?:a )?(?:little )?(?:song|karaoke)(?: about (.+))?$/))) {
+        const about = m[1] ? m[1].trim() : "", lyrics = about ? `oh ${about}, oh ${about}, I sing of ${about}, la la la ${about}` : SING_LINES[Math.floor(Math.random() * SING_LINES.length)];
+        afterSpeaking(() => runTool("sing", { lyrics })); return "Ahem.";
+      }
+      if ((m = t.match(/^(?:sing|play|do) (.+)$/)) && window.Abilities) {                  // "sing happy birthday": her synth does the tune (she doesn't know the words to songs)
+        const song = Abilities.songList.find(s => norm(s) === norm(m[1]) || norm(Abilities.songs[s]?.title) === norm(m[1]));
+        if (song && /^sing/.test(t)) { afterSpeaking(() => runTool("play_song", { song })); return "Here goes."; }
+      }
+      // ---- sound effects ----
+      if (window.Abilities && ((m = t.match(/^(?:play|make|do|give me|let me hear|use)(?: me)?(?: an?| the| some)? (.+?) (?:sound effect|sound|noise|sfx)$/)) || (m = t.match(/^(?:play|do|use|make) (?:the |an? )?(?:sound effect|sfx|sound)(?: of| called| named)? (.+)$/)))) {
+        const name = Abilities.sfxList.find(s => norm(s) === norm(m[1]) || norm(m[1]).replace(/ /g, "") === norm(s).replace(/ /g, ""));
+        if (/^(?:an?|the|some|my|your|that|this|it|one)$/.test(m[1])) return null;
+        if (name) { afterSpeaking(() => runTool("sound_effect", { name })); return "Okay."; }
+        return `I don't have a sound called ${m[1]}. I have: ${Abilities.sfxList.map(s => s.replace(/_/g, " ")).join(", ")}.`;
+      }
+      // ---- face effects ----
+      if (window.Face?.effects && (m = t.match(/^(?:do|show|give me|make|use|turn on|start|put on|switch on)(?: me)?(?: an?| the| your| some)? (.+?)( effect| mode| face)?$/))) {
+        const eff = Face.effects.find(e => norm(e) === norm(m[1]));
+        if (eff && (m[2] || /^(?:show|give me|put on|turn on|switch on)/.test(t))) { afterSpeaking(() => runTool("face_effect", { effect: eff, seconds: 8 })); return "Okay."; }
+      }
+      // ---- morse ----
+      if ((m = t.match(/^(?:say|send|tap out|spell|write|beep|blink|flash|signal)(?: out)?(?: me)? (.+?) in morse(?: code)?(?: (?:with|using|on) (?:the |your )?(?:flashlight|torch|light))?$/)) || (m = t.match(/^(?:send|tap out|do|beep|blink|flash) (?:a )?morse(?: code)?(?: message)?(?: saying| that says| of| for| with)? (.+)$/)) || (m = t.match(/^morse (?:code )?(?:for |of )?(.+)$/))) {
+        const msg = m[1].replace(/\b(?:with|using|on) (?:the |your )?(?:flashlight|torch|light)$/, "").trim().toUpperCase();
+        if (msg) { afterSpeaking(() => runTool("morse", { text: msg, flashlight: FLASH.test(t) })); return `${msg}, in Morse.`; }
+      }
+      // ---- voice styles ----
+      if (typeof VOICE_STYLES === "object" && ((m = t.match(/^(?:use|switch to|go to|change to|put on|try|go back to|back to|talk in|speak in|go|be|sound)(?: in)?(?: your| a| an| the| back to your)? (\w+)(?: voice| tone| style)?$/)) || (m = t.match(/^(?:talk|speak|sound) like (?:a |an |the )?(\w+)$/)) || (m = t.match(/^(?:change|set) (?:your )?voice to (\w+)$/))) && VOICE_STYLES[m[1]] && /voice|tone|style|talk|speak|sound/.test(t)) {              // ("go slow", "be excited" aren't about voices)
+        settings.voiceStyle = m[1]; saveSettings(); return m[1] === "normal" ? "Back to my normal voice." : `This is my ${m[1]} voice.`;
+      }
+      // ---- echo ----
+      if ((m = t.match(/^(?:echo me|echo|repeat after me|play (?:it|me|that) back|record me and play it back|say it back)(?: (?:in|as|with|like)(?: a| an| the)? (\w+)(?: voice| effect)?)?$/)) || (m = t.match(/^play (?:it|that|me) (backwards?)$/))) {
+        const eff = /^backward/.test(m[1] || "") ? "reverse" : ["chipmunk", "deep", "reverse", "robot", "fast", "slow", "normal"].find(e => e === m[1]) || (m[1] === "backwards" ? "reverse" : "chipmunk");
+        afterSpeaking(() => runTool("echo", { seconds: 4, effect: eff })); return "Say something.";
+      }
+      return null;
+    });
+    // "play X" with nothing by that name in his music, and not one of her own songs or games: say so, instead of her brain making up a synth song
+    Q.after.push(async (text, low) => {
+      const m = low.match(/^(?:play|put on)(?: me)?(?: some| the song| the album| the artist| something by| anything by)?\s+(.+)$/); if (!m) return null;
+      const want = m[1].replace(/^(?:some|the|my)\s+/, "").replace(/\s+(?:music|songs?|album|please)$/, "").trim(), t = norm(want);
+      if (!t || (window.Abilities?.songList || []).some(s => norm(s) === t || norm(Abilities.songs[s]?.title) === t)) return null;
+      if (/\b(?:game|games|rock paper|scissors|trivia|hide and seek|hide|simon|dead|dumb|a (?:sound|trick|joke|song|tune|piece)|with me|along|again|your (?:own|latest|last|new|piece|song|tune|synth)|something|anything|ball|fetch|catch|tag|cards?|chess|quiz|twenty|20|guess|red light|staring|reaction|color|colour|claps?|clap|scavenger|bingo|tricks?|piano|instrument|beat|drums?|sound|noise|it|that|this|back)\b/.test(want) || want.length < 2) return null;
+      let files = []; try { files = (await api("/api/music")).files || []; } catch { return null; }
+      const hit = files.some(f => t.split(" ").every(w => norm(f).includes(w)));
+      if (hit) return null;                                             // (jobs.js plays those; it only got here because it was busy)
+      return files.length ? `I don't have ${want} on this phone. I can shuffle what's there, or play one of my own synth songs.` : `I don't have ${want}: there's no music on this phone at all. Audio files in the phone's Music folder would do it, or I can play one of my own synth songs.`;
+    });
+  });
+
   const NAMES = new Set(E.tools.map(t => t.name));
   E.handles = n => NAMES.has(n);
   E.run = async (name, input = {}) => {
+    if (DESK[name]) return await DESK[name](input);
     if (name === "name_room" || name === "which_room" || name === "learn_thing") return V()?.run ? await V().run(name, input) : "FAILED: vision isn't loaded.";
     if (name === "count_fingers" || name === "learn_gesture" || name === "forget_gesture") return V()?.run ? await V().run(name, input) : "FAILED: vision isn't loaded.";
     if (name === "remember_face") return window.People ? await People.remember(input.name, input.notes) : "FAILED: not loaded.";

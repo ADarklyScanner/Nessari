@@ -48,6 +48,9 @@
   <h3>Face effects</h3><div class="grid" id="effects"></div>
   <h3>Sound effects</h3><div class="grid" id="sfx"></div>
   <h3>Songs</h3><div class="grid" id="songs"></div>
+  <h3>Hands</h3><div class="grid" id="hands"></div>
+  <h3>Move her body</h3><div class="grid" id="moves"></div>
+  <h3>Vibration</h3><div class="grid" id="vibes"></div>
   <h3>Voice</h3><div class="grid" id="voices"></div>
 </div>
 <button id="stop" hidden>STOP</button>
@@ -71,6 +74,7 @@ function grid(id, items, cmd) {
 function build() {
   grid("#tricks", lists.tricks, "trick"); grid("#moods", lists.moods, "mood"); grid("#gestures", lists.gestures, "gesture");
   grid("#effects", lists.effects, "effect"); grid("#sfx", lists.sfx, "sfx"); grid("#songs", lists.songs, "song"); grid("#voices", lists.voices, "voice");
+  grid("#hands", lists.hands || [], "hands"); grid("#moves", lists.moves || [], "move"); grid("#vibes", lists.vibes || [], "vibrate");
 }
 function start() {
   $("#login").hidden = true; $("#app").hidden = false; $("#stop").hidden = false;

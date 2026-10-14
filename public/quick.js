@@ -369,7 +369,8 @@
   // ============================== lists and notes ==============================
   const listFile = name => `notes/${slugOf(name.replace(/\blist\b/gi, "").trim() || "to do")}-list.md`;
   const listName = name => (name.replace(/\blist\b/gi, "").replace(/\b(the|my|our)\b/gi, "").trim() || "to-do").replace(/^to ?do$/i, "to-do");
-  const readList = async name => { try { return (await readFile(listFile(name))).split("\n").map(l => l.replace(/^[-*]\s*/, "").trim()).filter(Boolean); } catch { return []; } };
+  const readList = async name => { try { return (await readFile(listFile(name))).split("\n").filter(l => !/^#/.test(l)).map(l => l.replace(/^[-*]\s*/, "").trim()).filter(Boolean); } catch { return []; } };      // (a "# heading" line isn't an item: save_note used to put one at the top)
+  const nod = () => { try { G.Extras?.body?.("nod"); } catch {} };                  // (her body says "kept" with no words)
   const writeList = (name, items) => writeFile(listFile(name), items.map(i => "- " + i).join("\n") + (items.length ? "\n" : ""));
   const splitItems = s => s.split(/\s*,\s*(?:and\s+)?|\s+and\s+/i).map(x => x.trim().replace(/^(?:some|a|an|the)\s+/i, "").replace(/[.!?]+$/, "")).filter(Boolean);
   const sayList = items => items.length <= 1 ? items.join("") : items.slice(0, -1).join(", ") + " and " + items[items.length - 1];
@@ -583,7 +584,7 @@
     // ---- lists ----
     if ((m = text.match(/^(?:add|put)\s+(.+?)\s+(?:to|on|onto|in)\s+(?:the|my|our)\s+(.+?\s+list|list)$/i))) {
       const items = splitItems(m[1]), cur = await readList(m[2]), added = items.filter(i => !cur.some(c => c.toLowerCase() === i.toLowerCase()));
-      await writeList(m[2], [...cur, ...added]);
+      await writeList(m[2], [...cur, ...added]); if (added.length) nod();
       return added.length ? `Added ${sayList(added)} to the ${listName(m[2])} list.` : `${items.length > 1 ? "Those are" : "That's"} already on the ${listName(m[2])} list.`;
     }
     if ((m = low.match(/^(?:what(?:'s| is)(?: on| in)?|read(?: me| out)?|tell me|show me)\s+(?:what(?:'s| is) on\s+)?(?:the|my|our)\s+(.+?\s+list|list)$/))) {
@@ -603,7 +604,7 @@
     // ---- notes, and finding things again ----
     if ((m = text.match(/^(?:note|make a note|take a note|write down|jot down|write this down|note down)(?: that| this| of)?[:,\s]+(.+)$/i))) {
       const d = new Date(now), stampDay = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-      await writeFile("notes/notes.md", `- [${stampDay}] ${m[1].trim()}\n`, true);
+      await writeFile("notes/notes.md", `- [${stampDay}] ${m[1].trim()}\n`, true); nod();
       return "Noted.";
     }
     if ((m = low.match(/^(?:what did i (?:say|tell you|note|write)(?: down)? about|what do (?:you|i) (?:know|have)(?: written)?(?: down)? about|find (?:my |the )?notes? (?:about|on|for)|search (?:my )?notes for|look up my notes? (?:about|on))\s+(.+)$/))) {
