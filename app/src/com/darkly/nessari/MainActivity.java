@@ -68,7 +68,7 @@ import java.util.Set;
  */
 public class MainActivity extends Activity {
     static final String HOME = "http://127.0.0.1:3000/";
-    static final String VERSION = "1.4";
+    static final String VERSION = "1.5";
     static final String TERMUX_RUN = "com.termux.permission.RUN_COMMAND";
     static final int REQ_PERMS = 1, REQ_FILE = 2, REQ_TERMUX = 3;
 
@@ -636,7 +636,7 @@ public class MainActivity extends Activity {
     void openTermux() {
         try {
             Intent i = getPackageManager().getLaunchIntentForPackage("com.termux");
-            if (i == null) { note("Termux isn't installed on this phone."); js("note", obj("text", "Termux isn't installed on this phone.")); return; }
+            if (i == null) { note("Termux isn't installed on this phone."); return; }
             startActivity(i);
         } catch (Exception e) { note("Couldn't open Termux: " + e.getMessage()); }
     }
@@ -682,7 +682,6 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void stopSpeaking() {
             ui.post(new Runnable() { public void run() { ttsWaiting.clear(); try { if (tts != null) tts.stop(); } catch (Exception e) { } } });
         }
-        @JavascriptInterface public boolean speaking() { try { return tts != null && tts.isSpeaking(); } catch (Exception e) { return false; } }
         @JavascriptInterface public String voices() {
             JSONArray a = new JSONArray();
             if (!ttsReady) return a.toString();
@@ -751,7 +750,6 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public void startHer() { ui.post(new Runnable() { public void run() { MainActivity.this.startHer(); } }); }
         @JavascriptInterface public void openTermux() { ui.post(new Runnable() { public void run() { MainActivity.this.openTermux(); } }); }
-        @JavascriptInterface public void reload() { ui.post(new Runnable() { public void run() { waiting = false; open(); } }); }
     }
 
     @Override protected void onDestroy() {

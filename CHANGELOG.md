@@ -2,6 +2,15 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v0.96 · My app, 1.5
+**New for me**
+- Nothing new I can do: this tidies my own Android app. After robot-update, he runs robot-app once to install it (robot-doctor will say so).
+
+**Details**
+- Removed three leftovers nothing used: the bridge's speaking() and reload(), and a "note" message the app sent to a page that couldn't receive it (the app already shows that message itself).
+- App version 1.5 (versionCode 6), so Android installs it as an upgrade.
+- Built from source here with the same toolchain as before; building the old 1.4 source first gave the exact same file as the one in the repo, so the build is trustworthy.
+
 ## 2026-10-14 · v0.95 · His own books in my library (EPUB and PDF)
 **New for me**
 - Before, I could only read his own books if they were plain .txt files. Now I read his EPUB and PDF ebooks straight from the file, every word, and search and quote them like my grimoires. Put a book in the phone's Download/Nessari library folder. Ask: "what books do you have", "what does A Book of Angels say about …", "study A Book of Angels", "read me the next page".
