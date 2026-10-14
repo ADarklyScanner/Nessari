@@ -48,6 +48,7 @@
     { name: "move", description: "Move your body. The figure on your screen IS your body: head, arms, hands, legs and feet, as real as anyone's. When he asks you to do something with it (stand on one foot, lift your left foot, wave, bow, nod, shrug, point, salute, dance, jumping jacks, a handstand, a cartwheel, juggle...), do it with this, then talk about it as something you did, because you did. If only your face is showing, you step out as your whole figure for it.",
       input_schema: obj({ move: { type: "string", description: "what to do, in plain words: 'stand on one foot', 'lift your right foot', 'wave', 'bow', 'dance', 'handstand'" } }, ["move"]) },
     { name: "screen", description: "Turn your screen dark (pure black; you keep seeing, hearing and talking, it just saves the display and the battery) or bring your face back. Use when he says 'go dark', 'screen off', 'lights out', 'screen on', 'show your face'. Also switches how you look: 'light' = a simple stick figure of you on black (light mode, much less work for the phone), 'avatar' (or 'face', the same thing) = your avatar: your full face if you are Nessari, otherwise your own body in colour. With 'light' you can also give a colour for the figure.", input_schema: obj({ state: { type: "string", enum: ["dark", "on", "light", "avatar", "face"] }, color: { type: "string", enum: ["white", "gray", "dim", "purple", "pink", "red", "orange", "yellow", "green", "cyan", "blue"] } }, ["state"]) },
+    { name: "switch_camera", description: "Switch which of the phone's cameras you see through: front (the screen side, facing him), back (the other side), or other (flip to the one you're not using). Use when he says 'switch cameras', 'flip the camera', 'use your back camera'.", input_schema: obj({ which: { type: "string", enum: ["front", "back", "other"] } }) },
     { name: "where_am_i", description: "Check the phone's location and tell which remembered place you're at or near (or that it's somewhere new).", input_schema: obj() },
     { name: "weather", description: "The real weather outside right now and the forecast for today and the next two days (needs internet). Leave place empty for where he lives.", input_schema: obj({ place: { type: "string", description: "A town, only if he asks about somewhere else" } }) },
     { name: "find", description: "Look something up from a public service (needs internet). kind is one of: define, synonyms, rhymes, money, crypto, stock, scores, quakes, joke, fact, quote, onthisday, holiday, sun, air, alerts, timein, recipe, drink, lottery, show, space, translate, country. query depends on the kind: a word; amount|from|to for money; a coin; a ticker or company; league or league|team for scores; a city for timein; a dish; a drink; powerball or mega; a show; text|language for translate; a country. Use it instead of guessing prices, scores, times or facts.", input_schema: obj({ kind: { type: "string" }, query: { type: "string" } }, ["kind"]) },
@@ -287,6 +288,7 @@
       const colored = input.color && settings.light ? " " + Stick.color(input.color) : "";
       return Stick.show(input.state === "light" ? "stick" : "avatar", "asked") + colored;
     }
+    if (name === "switch_camera") return typeof turnCamera === "function" ? await turnCamera(input.which) : "FAILED: not loaded.";
     if (name === "screen") return window.Dark ? Dark.set(input.state) : "FAILED: not loaded.";
     if (name === "move") return window.Stick?.move ? await Stick.move(input.move) : "FAILED: not loaded.";
     if (name === "hands") {
@@ -542,6 +544,7 @@
     [/\b(?:light(?:er)? mode|stick ?(?:figure|man|girl|woman|person)(?: mode)?|simple (?:mode|face)|easy mode)\b/i, () => ["screen", { state: "light" }]],
     [/\b(?:avatar(?: mode)?|colou?r(?:ed)? (?:mode|form|body|robot|version)|(?:your |the )?robot (?:body|form|mode)|(?:show|be|in) (?:me )?(?:your|the) (?:colou?r(?:ed)?|robot|3d|real) (?:body|form|self|model))\b/i, () => ["screen", { state: "avatar" }]],
     [/\b(?:face mode|full face|normal (?:mode|face)|real face|(?:your|the) (?:whole|regular|old) face)\b/i, () => ["screen", { state: "avatar" }]],
+    [/\b(?:switch|flip|swap|change|turn) (?:(?:to )?(?:your|the) )?cameras?\b(?!.*\b(?:off|on)\b)|\b(?:use|switch to|try|look through|go to) (?:your |the )?(front|back|rear|selfie) (?:camera|cam)\b/i, m => ["switch_camera", { which: !m[1] ? "other" : /front|selfie/i.test(m[1]) ? "front" : "back" }]],
     [/\b(?:go dark|screen off|lights out|(?:turn|switch) (?:off )?(?:your|the) (?:screen|face|display)(?: off)?\b(?!.* on\b)|hide your face|black ?out)/i, () => ["screen", { state: "dark" }]],
     [/\b(?:screen on|(?:turn|switch) (?:your|the) (?:screen|face|display) (?:back )?on|show (?:me )?your face|lights on|face on)\b/i, () => ["screen", { state: "on" }]],
     [/systems? check|self.?(?:check|test)|diagnostic|are you (?:ok|okay|working|broken)|what(?:'s| is) wrong with you/i, () => ["self_check", {}]],
@@ -604,7 +607,7 @@
   // the answer; no brain needed. LOOK: the tool looks or reads and comes back with a sentence; said as it is when the
   // offline brain would otherwise rephrase it (10 to 40 seconds for the same sentence) or the phone is warm, and
   // handed to the online brain as a note when the phone is cool. Anything not listed is treated as LOOK.
-  const DO_TOOLS = new Set(["hands", "screen", "play_game", "do_trick", "play_song", "mirror_mode", "eye_mode", "take_photo", "open_app", "name_room", "note_where", "remember",
+  const DO_TOOLS = new Set(["hands", "screen", "switch_camera", "play_game", "do_trick", "play_song", "mirror_mode", "eye_mode", "take_photo", "open_app", "name_room", "note_where", "remember",
     "remember_face", "forget_face", "remember_place", "name_tag", "learn_gesture", "learn_thing", "calibrate_ears", "hearing_test", "set_timer", "use_phone", "hum_back"]);
   E.intentKind = tool => DO_TOOLS.has(tool) ? "do" : "look";
 

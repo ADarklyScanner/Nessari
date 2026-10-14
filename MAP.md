@@ -63,7 +63,7 @@ _Updated: 2026-10-14_
 ### Plain words, no brain needed
 - **Timers and alarms** : "set a timer for ten minutes", "wake me up at 7:30"; rings until "okay" or "snooze"
 - **Reminders** : "remind me at 6 to call Mom", "remind me every weekday at 7 to take my pills"
-- **Time and dates** : "what time is it", "how many days until Christmas"
+- **Time and dates** : "what time is it", "how many days until Christmas"; her brains get the day, time and time zone with every message
 - **Sums and conversions** : "15 percent of 80", "10 mm in inches"
 - **Lists** : "add milk to the shopping list", "what's on the shopping list", "take eggs off"
 - **Notes** : "note that the oil filter is a 26300-35505", "what did I say about the oil filter"
@@ -100,6 +100,7 @@ _Updated: 2026-10-14_
 - **phone** : flashlight, location, Wi-Fi, nearby networks, cell towers, brightness, volume, notification, toast
 ### Camera and seeing
 - **take_photo, record_video, record_voice** : saved to the gallery under Nessari
+- **switch_camera** : "switch cameras", "use your back camera"; front, back or the other one
 - **look** : takes a photo and sees it (online brains)
 - **see_my_face** : a picture of her own screen
 - **read_text** : "read this"; reads printed text offline

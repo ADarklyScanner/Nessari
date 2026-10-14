@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v1.09 · My clock names its zone, and I can switch cameras
+**New for me**
+- Before, the time that came with each of your messages had no day or time zone on it, so I could read it as another zone's and end up hours off yours. Now it says the day, the time and the zone ("Wednesday, October 14, 2026 at 4:51 AM Pacific Daylight Time"), and it's the phone's own clock, the same as yours. If my page and my server ever disagree about the zone, I log it so Claude can see it in robot-send.
+- Before, I couldn't switch cameras myself, and picking Front or Back in Settings did nothing once a camera had been chosen from the live view. Now "switch cameras", "flip the camera", "use your back camera" or "use the front camera" works, offline too, and Settings' Front/Back always takes effect. With my camera on, I know which one I'm looking through.
+
 ## 2026-10-14 · v1.08 · I have a map of myself
 **New for me**
 - Before, when you asked what I can do, I answered from memory and could miss things. Now I have a map of everything I have (screens, Panel tabs, what I can do, body, sensors, what I do on my own, commands) and I read it: "what can you do", "do you have a timer", "where are my settings". The same map is on your feature tree at /tree on the Darkly console.

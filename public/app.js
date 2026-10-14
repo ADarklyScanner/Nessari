@@ -1257,9 +1257,9 @@ function sensorReport(full = false) {
     light != null ? `The room is ${light < 3 ? "dark" : light < 40 ? "dim" : "lit"}` : "",
     `On your screen: ${lookNow()}`,
     touchNow(),
-    `Camera ${camStream ? "on" : Eyes.resting ? "resting, since nobody is about (it opens the moment it is needed)" : "off"}`,
+    `Camera ${camStream ? `on (${settings.facing === "environment" ? "back" : "front"})` : Eyes.resting ? "resting, since nobody is about (it opens the moment it is needed)" : "off"}`,
     `Internet ${status.online ? "yes" : "no"}`,
-    `Time ${new Date().toLocaleString()}`
+    `Time ${timeNow()}`
   ].filter(Boolean).join("\n");
   return [
     hwReport(full),
@@ -1267,10 +1267,19 @@ function sensorReport(full = false) {
     orient ? `Compass ${f(orient.compass)}°, tilt front/back ${f(orient.tiltFrontBack)}°, side ${f(orient.tiltSide)}°${tipped ? " — TIPPED OVER" : ""}, pose: ${pose === "flat" ? "lying flat (resting)" : pose}` : "Orientation unknown",
     motion ? `Accel x${f(motion.x)} y${f(motion.y)} z${f(motion.z)}` : "",
     light != null ? `Light ${f(light)} lux` : "",
-    `Camera ${camStream ? "on" : Eyes.resting ? "resting, since nobody is about (it opens the moment it is needed)" : "off"}`,
+    `Camera ${camStream ? `on (${settings.facing === "environment" ? "back" : "front"})` : Eyes.resting ? "resting, since nobody is about (it opens the moment it is needed)" : "off"}`,
     `Internet ${status.online ? "yes" : "no"}`,
-    `Time ${new Date().toLocaleString()}`
+    `Time ${timeNow()}`
   ].filter(Boolean).join("\n");
+}
+
+// Her clock. The time that rides along with every message used to be bare ("10/14/2026, 4:51:00 AM"), and a brain
+// could take it for another zone's and land hours off his. Now it names the day and the zone. If her page and her
+// server ever disagree about the zone (one of them not reading the phone's), that's logged once (refreshStatus).
+const clockZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { return ""; } };
+function timeNow(d = new Date()) {
+  const t = d.toLocaleString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "long" });
+  return `${t}, the phone's own clock, which is his time too`;
 }
 
 /* ================= camera ================= */
@@ -3329,6 +3338,8 @@ async function refreshStatus() {
     // once she isn't in the middle of saying something. Her app otherwise keeps the old page until it's reopened.
     if (status.boot) { if (!window.serverBoot) window.serverBoot = status.boot;
       else if (status.boot !== window.serverBoot && !talking && !window.Hobbies?.ghost?.on) { logEvent("boot", { detail: "server restarted with new code: reloading the page" }); setTimeout(() => location.reload(), 300); } }
+    if (status.zone && !window.zoneChecked) { window.zoneChecked = true; const z = clockZone();
+      if (z && z !== status.zone) logEvent("error", { where: "clock", detail: `her page's time zone is ${z} but her server's is ${status.zone}` }); }
     if (serverFails >= 2) { $("#said").textContent = "I'm back."; setFaceState("offline", false); logEvent("boot", { detail: "server came back" }); }
     serverFails = 0;
   } catch {
@@ -3532,7 +3543,7 @@ function onSettingChange(key) {
   if (key === "hands") window.Hands?.show(settings.hands);
   if (key === "lockCard") settings.lockCard ? window.Dark?.startCard() : window.Dark?.stopCard();
   if (key === "hearing") { stopListening(); window.Hearing?.stop(); if (settings.listen === "always") setTimeout(startListening, 400); }
-  if (key === "facing" && camStream) { camOff(); camOn(true).catch(() => {}); }
+  if (key === "facing") { settings.cameraId = ""; saveSettings(); if (camStream) { camOff(); camOn(true).catch(() => {}); } }   // (a camera picked by name would win over Front/Back)
   if (key === "ears") { if (settings.ears) Tricks.earsStart(); else if (!window.Hearing?.active) Tricks.earsStop(); }
   if (key === "track") { if (settings.track) startTracking(); else { stopTracking(); camOff(); } }
   refreshChips();
@@ -3600,6 +3611,21 @@ async function switchCamera(deviceId) {
   const track = camStream.getVideoTracks()[0];
   for (const pc of Object.values(lives)) pc.getSenders().find(s => s.track?.kind === "video")?.replaceTrack(track);
   return track?.label || "camera";
+}
+// "Use your back camera", "switch cameras": front, back, or the other one from the one she's on. The camera is
+// found by its name (Android calls them "facing front" and "facing back"), so it holds whichever was picked before.
+async function turnCamera(which = "other") {
+  const was = settings.facing === "environment" ? "environment" : "user";
+  const want = which === "front" ? "user" : which === "back" ? "environment" : was === "user" ? "environment" : "user";
+  const word = want === "user" ? "front" : "back";
+  const hit = (await listCameras()).find(c => (want === "user" ? /front|user|selfie/i : /back|rear|environment/i).test(c.label));
+  settings.cameraId = hit?.id || ""; settings.facing = want; saveSettings();
+  try { $("#setFacing").value = want; } catch {}
+  try { await switchCamera(settings.cameraId); }
+  catch (e) { return `FAILED: the ${word} camera wouldn't open (${e.message || e}).`; }
+  const got = camStream?.getVideoTracks()[0]?.getSettings?.().facingMode;
+  if (got && got !== want) return `This phone only gave me its ${want === "user" ? "back" : "front"} camera.`;
+  return `I'm using my ${word} camera now.`;
 }
 async function startLive(session, { audio = true } = {}) {
   if (!/^[\w-]{8,64}$/.test(session || "")) return;
