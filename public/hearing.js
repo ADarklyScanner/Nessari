@@ -93,7 +93,7 @@
       // someone started talking: two loud blocks out of the last three (a soft first syllable wobbles around the line)
       recent.push(loud ? 1 : 0); if (recent.length > 3) recent.shift();
       speechBlocks = recent.reduce((a, b) => a + b, 0);
-      if (speechBlocks >= 2) {
+      if (speechBlocks >= 2 && !(H.oneShot && sending)) {          // (after a tap, one sentence: nothing new starts while it is worked out)
         recent = []; tapBuf = [];
         rec = [...pre]; pre = []; silentBlocks = 0; startedAt = now(); H.state = "hearing";
         try { window.onSpeechStart?.(); } catch {}
@@ -107,7 +107,11 @@
       return;
     }
     rec.push(new Float32Array(block)); if (loud) recLevels.push(rms);
-    silentBlocks = loud ? 0 : silentBlocks + 1;
+    // Whether he has finished is judged against a higher line than the tap line (2.5 times the room after a tap, 3
+    // otherwise): the tap line only helps a soft voice start a sentence. With the room's own murmur crossing it, the
+    // end of a short sentence went unnoticed and clips ran on to 12 seconds or more.
+    const talkingStill = rms > Math.max(0.002, floor * (H.oneShot ? 2.5 : 3));
+    silentBlocks = talkingStill ? 0 : silentBlocks + 1;
     // No words until he's done, but she knows he's still talking: every 3 to 5 seconds of it, a nod (mind.js)
     if (loud && now() - startedAt > 2500 && now() - nodAt > nodGap) { nodAt = now(); nodGap = 3000 + Math.random() * 2000; try { window.Mind?.backchannel?.(); } catch {} }
     const long = now() - startedAt > MAX_MS;

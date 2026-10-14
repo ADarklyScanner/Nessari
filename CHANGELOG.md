@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v1.02 · Tap-to-talk answers sooner
+**New for me**
+- Before, after you tapped my circle I heard you, but I didn't notice you had stopped talking: the quiet hum of the room still counted as talking, so I waited about 12 seconds before working out what you said. Now I notice the end of your sentence after a normal pause (a 3-second sentence is on its way in under 5 seconds), and after a tap I only take one sentence, so the room's hum can't start another.
+- The check-up gives my natural voice a minute and a half to wake up, instead of 30 seconds, before saying it didn't answer.
+
 ## 2026-10-14 · v1.01 · Cooler, steadier, and better at hearing a soft voice
 **New for me**
 - Before, when you tapped my circle and spoke softly in a room with some noise, I could miss you completely: I took your quiet voice for the room's own sound and raised my bar until you were under it. Now, after a tap, I don't learn the room from what I hear, a voice only has to be twice the room's level, and if 12 seconds pass with something louder than the room in them, I work that out anyway instead of giving up.
