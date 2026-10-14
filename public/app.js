@@ -1421,7 +1421,7 @@ const TOOLS = [
     input_schema: { type: "object", properties: { name: { type: "string" }, type: { type: "string", enum: ["dc_motor", "servo", "switch", "buzzer"] }, port: { type: "string" }, installed: { type: "boolean" }, what: { type: "string" }, actions: { type: "object" } }, required: ["name"] } },
   { name: "update_tracks", description: "Mark your tank tracks installed or not, or flip a side that drives backwards.",
     input_schema: { type: "object", properties: { installed: { type: "boolean" }, invertLeft: { type: "boolean" }, invertRight: { type: "boolean" }, speed: { type: "number" } } } },
-  { name: "tweak_personality", description: "Change your own personality when he asks (\"be more sarcastic\", \"stop swearing\", \"your name is now Bolt\"). Traits are numbers: sarcasm, warmth, chaos, bluntness, confidence, curiosity, drama (0-10), swearing (0-3), talk (reply length 1-5). Text fields: name, identity, inspiredBy, relationship, style, catchphrases, likes, dislikes, never, notes, mastery (what she is a master of, a few words), expertise (what she knows about it). body: frustrated, proud or plain.",
+  { name: "tweak_personality", description: "Change your own personality when he asks (\"be more sarcastic\", \"stop swearing\", \"your name is now Bolt\"). Traits are numbers: sarcasm, warmth, chaos, bluntness, confidence, curiosity, drama (0-10), swearing (0-3), talk (reply length 1-5). Text fields: name, identity, inspiredBy, relationship, style, catchphrases, likes, dislikes, never, notes, mastery (what you are a master of, a few words), expertise (what you know about it). body: frustrated, proud or plain.",
     input_schema: { type: "object", properties: { traits: { type: "object" }, field: { type: "string" }, text: { type: "string" } } } },
   { name: "remember", description: "Save a short note to your permanent memory.", input_schema: { type: "object", properties: { note: { type: "string" } }, required: ["note"] } },
   // (agent.js, A.tool: what it will and won't pass on)
@@ -1435,7 +1435,7 @@ let turnTools = [], turnSaid = "";
 async function runTool(name, input) {
   turnTools.push(name);
   // her "thinking" look matches what she's doing: looking at something, or digging through memory
-  const style = /^(see_|what_color|take_photo|look|scan_code|read_phone_screen)/.test(name) ? "visual" : /^(recall|recent_events|read_|list_notes|library_|study_)/.test(name) ? "memory" : null;
+  const style = /^(see_|what_color|take_photo|look|scan_code|read_phone_screen|read_text|read_notifications)/.test(name) ? "visual" : /^(recall|recent_events|read_|list_notes|library_|study_)/.test(name) ? "memory" : null;
   if (style) window.Face?.thinkStyle(style);
   // her body while it runs, with no words (extras.js, Extras.body): a hand to her chin for a look-up, a book while she reads her library
   const looks = /^(weather|news|look_up|find|where_am_i|library_search|study_notes|study_quiz|recall|recent_events)$/.test(name), reads = /^(library_read|study_book)$/.test(name);
@@ -2869,7 +2869,7 @@ function chargeCheck() {
 }
 
 // tipped over, lights, a hand near her face (Termux:API sensors)
-let wasTipped = false, lastLux = null, wasNear = false;
+let wasTipped = false, lastLux = null, wasNear = false, nearAt = 0;
 function sensorEvents() {
   // only a real fall counts (on her side / face down), and only if she was standing a moment ago
   if (tipped && !wasTipped && pose !== "upside_down") react("tip", pose === "face_down" ? "you just fell flat on your face (screen down)" : "you just fell over onto your side", 1, true);
@@ -2887,7 +2887,14 @@ function sensorEvents() {
   const proxName = hw?.sensors && Object.keys(hw.sensors).find(n => /proximity/i.test(n));
   if (proxName) {
     const near = hw.sensors[proxName][0] < 1;
-    if (near && !wasNear) react("near", "something is right up against your face (a hand or object covering your sensor)", 3);
+    // Covered and dark is a pocket, a bag or face-down on the table: not something to remark on, and not again and
+    // again. Otherwise a hand right up to her: she leans back and squints (both looks), once every couple of minutes.
+    const pocket = near && lux != null && lux < 2;
+    if (near && !wasNear && !pocket && Date.now() - nearAt > 120000) {
+      nearAt = Date.now();
+      try { window.Face?.prim?.lean?.(-1, 1200); window.Face?.prim?.squint?.(0.6, 0.6, 900); window.Face?.gesture?.("squint"); } catch {}
+      react("near", "something is right up against your face (a hand or object covering your sensor)", 3);
+    }
     wasNear = near;
   }
 }
@@ -2949,6 +2956,7 @@ if (window.Face) Face.onTouch = (kind, zone = "face", extra = "") => {
   const desc = window.Stick?.on ? bodyTouch(kind, zone, extra) : (TOUCH_VERB[kind] || (z => `he touched your ${z}`))(zone, extra);
   const base = { slap: 0.95, tickle: 0.7, scratch: 0.6, stroke: 0.55, boop: 0.6, tap: /eye/.test(zone) ? 0.8 : 0.5, double_tap: 0.55, hold: 0.45, squish: 0.6, stretch: 0.55, rub: 0.5, swipe: 0.35 }[kind] ?? 0.5;
   if (window.Mind) Mind.perceive(`touch-${kind}-${zone}`, `${desc}.${streak}`, { base, recoverMin: 3, source: "FELT" });
+  if (window.Watch?.on) Watch.note(`touch-${kind}-${zone}`, desc);        // (the room watch writes touches down too)
   else if (canSpeakUp()) speakUp(`(system: ${desc}.${streak} React out loud in character, one short sentence.)`, `touched: ${kind} ${zone}`);
 };
 

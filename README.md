@@ -541,7 +541,7 @@ Heat is the limit on this phone, so everything that costs processor is paced. On
 ## Files
 
 Everything that belongs to her is in `~/robot/data`:
-- `persona.md`: her personality
+- `persona.md`: a readable copy of the current personality, written when you save the builder (the brain is given the builder itself)
 - `memory.md`: what Nessari has remembered; `memories/<name>.md` for each other personality
 - `conversations/<name>.json`, `talk.json` and `talk/<name>.json`: each personality's conversation and what it has asked
 - `old-saves/`: saves that were started over

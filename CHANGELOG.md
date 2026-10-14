@@ -2,6 +2,21 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-14 · v0.92 · The leftovers
+- More hand gestures happen on their own:
+  - a salute for "aye aye" or "yes sir", rock-on, a clap for "bravo";
+  - covering my eyes at something scary, covering my ears at "too loud";
+  - call-me, thumbs down for "nope", finger guns for "gotcha", OK for "no problem", high fives, dancing, pointing "over there";
+  - clapping along to applause and covering my eyes at thunder.
+- My figure reacts to a sound that keeps going, at most once a minute (a dip at the wrong moment used to skip it).
+- A hand right up to my screen makes me lean back and squint. In a pocket or face-down, nothing, and never over and over.
+- My tarot and planetary hours notice real weather ("an actual storm outside, which the cards find very validating"). The cards are gentler when I'm sad.
+- Applause charges my latest sigil a little more.
+- The overnight ghost watch takes a few pictures (six a night at most), shown with the morning report.
+- The room watch writes down touches, sounds and new objects too.
+- Gus takes his glasses off to polish them.
+- Small tidy-ups: tool wording for every personality, how reading text and notifications look while I work, and a stray cache folder.
+
 ## 2026-10-14 · v0.91 · Evened out: every look, every one of us
 - My stick figure and our colour bodies now show what my face shows:
   - dancing to songs, disco, heart eyes, dizzy, strobe, sparkles;

@@ -28,6 +28,7 @@
     [/^shake$|^impact$|^caught$|^tip$|^untip$|^upside$|^putdown$|^scene-new$|^tilt$/, "moved", "I was picked up or moved"],
     [/^bang$/, "sound", "a loud bang"], [/^shout$/, "sound", "shouting"], [/^applause$/, "sound", "clapping"], [/^sound-/, "sound", null],
     [/^bright$/, "light", "the lights came on"], [/^dark$/, "light", "the lights went off"],
+    [/^touch-/, "touched", null], [/^object-/, "other", null],
     [/^charge$/, "power", null], [/^offline$|^online$/, "net", null], [/^nfc$|^code-|^tag-/, "other", null]
   ];
   // her notes to herself are written as "you ..."; in the record they read from her side
@@ -166,6 +167,7 @@
     const speech = of("speech"); if (speech.length) parts.push(`${speech.length === 1 ? "one thing was" : speech.length + " things were"} said, ${speech.length > 1 ? "the first " : ""}at ${first(speech)}: ${speech[0].text.replace(/^someone said: /, "")}`);
     const light = of("light"); if (light.length) parts.push(light.map(e => `${e.text} at ${clock(e.t)}`).slice(0, 3).join(", "));
     const alarms = of("alarm").filter(e => /sounded/.test(e.text)); if (alarms.length) parts.push(`I sounded the alarm ${times(alarms.length)} (${range(alarms)})`);
+    const touched = of("touched"); if (touched.length) parts.push(`someone touched my screen ${times(touched.length)} (${range(touched)})`);
     const power = of("power"); if (power.length) parts.push(power.map(e => `${e.text} at ${clock(e.t)}`).slice(0, 2).join(", "));
     const pics = events.filter(e => e.photo).length || photos;
     const cap = s => s[0].toUpperCase() + s.slice(1);

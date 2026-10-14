@@ -137,7 +137,19 @@
         [/\b(ta-?da+|behold|presenting)\b/, "jazz_hands"],
         [/\b(hmm+|let me think|thinking)\b/, "chin_stroke"],
         [/\b(mwah|kiss(es)?|love you)\b/, "blow_kiss"],
-        [/\b(shh+|quiet|secret)\b/, "cover_mouth"]
+        [/\b(shh+|quiet|secret)\b/, "cover_mouth"],
+        [/\b(aye aye|yes,? sir|yes,? ma'?am|roger( that)?|at your service|reporting for duty)\b/, "salute"],
+        [/\b(let'?s rock|rock on|metal|headbang|epic riff)\b/, "rock_on"],
+        [/\b(bravo|congrat\w*|well played|encore|round of applause)\b/, "clap"],
+        [/\b(can'?t look|too scary|so scary|spooky|don'?t look|gross)\b/, "cover_eyes"],
+        [/\b(too loud|so loud|my ears)\b/, "cover_ears"],
+        [/\b(call me|ring me|give me a (call|ring))\b/, "call_me"],
+        [/\b(nope|terrible|that'?s bad|boo+|thumbs down|hard pass)\b/, "thumbs_down"],
+        [/\b(gotcha|got you|pew pew|you got me)\b/, "finger_gun"],
+        [/\b(all good|no problem|got it|okay dokey|perfectly fine)\b/, "ok"],
+        [/\b(high five|up top)\b/, "high_five"],
+        [/\b(let'?s dance|party time|dance party|groove)\b/, "dance"],
+        [/\b(over there|that way)\b/, Math.random() < 0.5 ? "point_left" : "point_right"]
       ];
       const num = t.match(/\b(?:that'?s|there (?:are|is)|i count(?:ed)?|you'?re holding up|holding up) (zero|one|two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\b/);
       if (num) { const w = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"].indexOf(num[1]); const n = w >= 0 ? w : +num[1]; if (n <= 10) { lastAuto = now(); H.count(n); return "count_" + n; } }
@@ -145,6 +157,17 @@
       return "";
     }
   };
+
+  // ---- sounds she hears get hands too: clapping along, covering her eyes at thunder (her face only: the figure has its own) ----
+  (function hook() {
+    const V = window.Vision; if (!V?.on) return setTimeout(hook, 3000);
+    V.on("sound", e => {
+      if (!shown || play || window.Stick?.on || now() - lastAuto < 9000 || (e.score ?? 1) < 0.5) return;
+      const w = String(e.what || "").toLowerCase();
+      const g = /applause|clapping/.test(w) ? "clap" : /thunder/.test(w) ? "cover_eyes" : /siren|alarm/.test(w) ? "cover_ears" : /cheer/.test(w) ? "fist_pump" : "";
+      if (g && Math.random() < 0.6) { lastAuto = now(); H.gesture(g); }
+    });
+  })();
 
   // ---- one frame: move, then draw ----
   H.frame = (e, t, dt) => {

@@ -525,6 +525,7 @@
     specs(c, J, s) { const u = J.u, r = J.rh; gusCane(c, J, "lean");
       if (s < 0.6) { c.globalAlpha = 0.6 * (1 - s / 0.6); for (let i = 0; i < 2; i++) J.ring(J.head.x - J.hr * 0.2 + i * J.hr * 0.4, J.head.y - J.hr * 0.1 - s * u * 0.6, u * (0.15 + s * 0.3)); c.globalAlpha = 1; }   // a huff on them
       if (s > 0.4 && s < 3.0) { c.beginPath(); c.moveTo(r.x - u * 0.3, r.y - u * 0.15); c.lineTo(r.x + u * 0.2, r.y - u * 0.3); c.lineTo(r.x + u * 0.32, r.y + u * 0.2); c.lineTo(r.x - u * 0.1, r.y + u * 0.42); c.closePath(); c.fillStyle = "#000"; c.fill(); c.stroke(); c.fillStyle = J.ink; }   // the cloth
+      if (s > 0.9 && s < 3.0) { const gx = r.x - u * 0.1, gy = r.y + u * 0.32; c.save(); c.lineWidth = Math.max(1, u * 0.06); for (const sd of [-1, 1]) { c.beginPath(); c.arc(gx + sd * u * 0.2, gy, u * 0.15, 0, Math.PI * 2); c.fillStyle = "#000"; c.fill(); c.stroke(); } J.line({ x: gx - u * 0.05, y: gy }, { x: gx + u * 0.05, y: gy }); c.fillStyle = J.ink; c.restore(); }   // the glasses, off and in his hand under the cloth
       if (s > 3.0 && s < 3.9) for (const sd of [-1, 1]) { const x = J.head.x + sd * J.hr * 0.38 + J.hr * 0.12, y = J.head.y - J.hr * 0.3, k = u * 0.16 * Math.sin((s - 3.0) / 0.9 * Math.PI); J.line({ x: x - k, y }, { x: x + k, y }); J.line({ x, y: y - k }, { x, y: y + k }); } },   // a gleam
     comb(c, J, s) { gusCane(c, J, "lean"); const u = J.u, h = s < 2.0 ? J.rh : s < 3.9 ? J.lh : null; if (!h) { if (s > 4.4 && s < 5.1) { const k = u * 0.18; J.line({ x: J.head.x - J.hr * 0.7 - k, y: J.head.y + J.hr * 0.4 }, { x: J.head.x - J.hr * 0.7 + k, y: J.head.y + J.hr * 0.4 }); J.line({ x: J.head.x - J.hr * 0.7, y: J.head.y + J.hr * 0.4 - k }, { x: J.head.x - J.hr * 0.7, y: J.head.y + J.hr * 0.4 + k }); } return; }
       const sd = h === J.rh ? -1 : 1; J.line({ x: h.x, y: h.y - u * 0.05 }, { x: h.x + sd * u * 0.55, y: h.y - u * 0.05 }); for (let i = 0; i < 6; i++) J.line({ x: h.x + sd * u * (0.08 + i * 0.09), y: h.y - u * 0.05 }, { x: h.x + sd * u * (0.08 + i * 0.09), y: h.y + u * 0.1 }); },
@@ -1294,6 +1295,7 @@
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
     const who = kindName(), AV = S.skin === "avatar", kn = AV ? "avatar" : who, K = AV ? AVK[who] || AVK.robot : KINDS[who];
     const STEEL = PAL[who] || PAL.robot, DOG = AV && who === "puppy", OLD = AV && who === "oldman";
+    const specsOff = !!gest && gest.name === "glasses_polish" && (t - gest.t0) / 1000 > 0.9 && (t - gest.t0) / 1000 < 3.0;   // (Gus has them off to polish them)
     const f = floorNow(t), LW = f.LW, LH = f.LH, u = f.u * K.size;  // everything below is drawn as if her floor were at the bottom
     ctx.translate(W / 2, H / 2); ctx.rotate(rad(f.rot)); ctx.translate(-LW / 2, -LH / 2);
     const FM = ctx.getTransform();                          // the floor's own frame: the ball lives in it
@@ -1642,8 +1644,8 @@
       const open = Math.max(st.talking ? 0.25 + 0.75 * st.kick : 0, cur.mouth), mw = hr * (OLD ? 0.26 : 0.4), my = hr * (OLD ? 0.5 : 0.36);
       if (OLD) {
         ctx.strokeStyle = STEEL.shine; ctx.lineWidth = hr * 0.045;
-        for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(gx + s * ex, ey, es * 0.92, 0, TAU); ctx.stroke(); }
-        ctx.beginPath(); ctx.moveTo(gx - ex + es * 0.92, ey); ctx.lineTo(gx + ex - es * 0.92, ey); ctx.stroke();
+        if (!specsOff) { for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(gx + s * ex, ey, es * 0.92, 0, TAU); ctx.stroke(); }
+          ctx.beginPath(); ctx.moveTo(gx - ex + es * 0.92, ey); ctx.lineTo(gx + ex - es * 0.92, ey); ctx.stroke(); }
         ctx.lineCap = "round"; ctx.strokeStyle = glow(0.95); ctx.lineWidth = hr * 0.15;                     // a walrus moustache: out from the middle and drooping
         for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(gx + s * hr * 0.05, hr * 0.2); ctx.quadraticCurveTo(gx + s * mw * 0.9, hr * 0.14, gx + s * mw * 1.5, hr * 0.5); ctx.stroke(); }
       }
@@ -1703,9 +1705,9 @@
         if (kn === "woman") ctx.lineTo(bx + s * half * 0.3, Math.min(inY, outY) - arch * 1.9); else ctx.quadraticCurveTo(bx, Math.min(inY, outY) - arch, bx, Math.min(inY, outY) - arch);   // (hers peak sharply, two thirds out)
         ctx.lineTo(bx + s * half, outY + (kn === "woman" ? hr * 0.03 : 0)); ctx.stroke(); }
       ctx.lineWidth = FINE;
-      if (kn === "oldman") { ctx.beginPath(); ctx.arc(gx + s * ex, ey, er * 2.5, 0, TAU); ctx.stroke(); line({ x: gx + s * (ex + er * 2.5), y: ey }, { x: s * hr * 0.97, y: ey - hr * 0.08 }); }   // glasses
+      if (kn === "oldman" && !specsOff) { ctx.beginPath(); ctx.arc(gx + s * ex, ey, er * 2.5, 0, TAU); ctx.stroke(); line({ x: gx + s * (ex + er * 2.5), y: ey }, { x: s * hr * 0.97, y: ey - hr * 0.08 }); }   // glasses
     }
-    if (kn === "oldman") line({ x: gx - ex + er * 2.5, y: ey }, { x: gx + ex - er * 2.5, y: ey });
+    if (kn === "oldman" && !specsOff) line({ x: gx - ex + er * 2.5, y: ey }, { x: gx + ex - er * 2.5, y: ey });
     // mouth: a curve for the mood, opening with each word (or wide, for a yawn)
     const open = Math.max(st.talking ? 0.25 + 0.75 * st.kick : 0, cur.mouth), mw = hr * 0.42, my = hr * (kn === "oldman" ? 0.56 : kn === "puppy" ? 0.5 : 0.42);
     const curve = ({ happy: 0.5, excited: 0.7, smug: 0.3, flirty: 0.4, calm: 0.18, annoyed: -0.15, angry: -0.4, sad: -0.5, sleepy: 0, confused: -0.1, bored: -0.05, suspicious: -0.12 }[st.mood] ?? 0.15) - (kn === "oldman" ? 0.3 : 0);
@@ -2705,10 +2707,12 @@
   // into view, the internet going, Darkly's day.
   let didAt = 0;
   const does = (g, gap = 12000) => { const t = performance.now(); if (!S.on || (gest && !gest.idle) || fl.from !== fl.to || t - didAt < gap || !GEST[g]) return false; didAt = t; S.gesture(g); if (gest) gest.idle = true; return true; };
+  const heardAt = {};
   S.heard = (what, score = 1, run = 1) => {
     if (score < 0.7) return;
     const k = kindName(), once = /knock|doorbell|glass|sneez|bang|slam|thunder|applause|clap|laugh/.test(what);
-    if (run !== (once ? 1 : 3)) return;                    // (a sound that goes on: only once she's heard it a few times running)
+    if (once ? run !== 1 : run < 3) return;                // (a sound that goes on: only once she's heard it a few times running)
+    if (!once) { const last = heardAt[what] || 0; if (performance.now() - last < 60000) return; heardAt[what] = performance.now(); }   // (once a minute, not only at exactly the third hearing)
     return does(/bang|slam|glass|thunder|alarm|siren/.test(what) ? "cover" : /music/.test(what) ? "sway" : /dog|bark/.test(what) ? (k === "puppy" ? "beg" : "look_around") : /knock|doorbell/.test(what) ? "look_left"
       : /applause|clap/.test(what) ? "bow" : /laugh/.test(what) ? "giggle" : /sneez/.test(what) ? "startle" : /ringing|crying|cat|meow/.test(what) ? "look_around" : "");
   };

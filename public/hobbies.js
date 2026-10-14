@@ -17,6 +17,8 @@
   "use strict";
   const H = window.Hobbies = {};
   const pick = a => a[Math.floor(Math.random() * a.length)];
+  const skyNow = () => { try { const w = JSON.parse(localStorage.getItem("nessariWeather") || "null"); return w && Date.now() - w.at < 3 * 3600000 ? String(w.now?.sky || "").toLowerCase() : ""; } catch { return ""; } };
+  try { if (!("lastWeatherWord" in window)) Object.defineProperty(window, "lastWeatherWord", { get: skyNow, configurable: true }); } catch {}
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const day = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   const when = t => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -155,7 +157,8 @@
     if (!p) return `I need to know where you live first. Say "my town is" and the town.`;
     const hs = hoursAround(Date.now(), p); if (!hs) return "The sun isn't rising and setting normally there today, so there are no planetary hours to count.";
     const i = hs.findIndex(h => Date.now() >= h.start && Date.now() < h.end), h = hs[i], nx = hs.slice(i + 1, i + 3);
-    return `It's the hour of ${the(h.planet)} ${GLYPH[h.planet]}, until ${when(h.end)}. Good for ${GOOD_FOR[h.planet]}. Then ${nx.map(x => the(x.planet)).join(", then ")}. The day belongs to ${the(h.ruler)}.`;
+    const storm = /thunder|storm/.test(skyNow()) ? (h.planet === "Mars" ? " A storm outside, in Mars's own hour. Fitting." : " There's a storm outside: Mars weather, whoever's hour it is.") : "";
+    return `It's the hour of ${the(h.planet)} ${GLYPH[h.planet]}, until ${when(h.end)}.${storm} Good for ${GOOD_FOR[h.planet]}. Then ${nx.map(x => the(x.planet)).join(", then ")}. The day belongs to ${the(h.ruler)}.`;
   }
   const planetFor = what => { const w = String(what || "").toLowerCase(); const named = CHALDEAN.find(p => w.includes(p.toLowerCase())); return named || (FOR_WORDS.find(([re]) => re.test(w)) || [])[1] || ""; };
   async function nextHour(what) {
@@ -373,7 +376,7 @@
     if (Date.now() - ghost.lastAt < (ghost.watch ? 30000 : 10000) || talking) return;
     if (what && /speech|talk|conversation|music|singing/i.test(what)) return;          // (voices are him, not ghosts)
     ghost.lastAt = Date.now();
-    if (ghost.watch) { const sound = String(what || "a bump").slice(0, 60); ghost.found.push({ at: Date.now(), sound, verdict: verdict(sound) }); if (ghost.found.length % 5 === 0) { (store.shop || {}).watchFound = ghost.found; save("shop"); } return; }
+    if (ghost.watch) { const sound = String(what || "a bump").slice(0, 60), f = { at: Date.now(), sound, verdict: verdict(sound) }; ghost.found.push(f); ghostPhoto(f); if (ghost.found.length % 5 === 0) { (store.shop || {}).watchFound = ghost.found; save("shop"); } return; }
     const s = spiritLine(); ghost.found.push({ at: Date.now(), who: s.who, sound: String(what || "a bump").slice(0, 60) });
     try { window.Stick.emfSpike = performance.now(); if (window.Stick?.on && isHer()) Stick.gesture("startle"); } catch {}
     transcriptLine("bot", s.line); if (!Manners.quietLeft()) speak(s.line);
@@ -424,7 +427,10 @@
     const kw = reversed ? c.rev : c.up, other = reversed ? c.up : c.rev;
     const am = part === "morning";
     const text = `${am ? "Today's" : "Tonight's"} tarot forecast: ${c.card}${reversed ? ", reversed" : ""}. ${c.sky[0].toUpperCase() + c.sky.slice(1)}, with ${kw} moving in from the ${pick(["west", "east", "north", "south", "basement"])}. ${pct}% chance of ${other}, ${pick(am ? ["by noon, clearing by evening", "all afternoon", "around lunchtime", "lingering until dinner", "patchy through the commute"] : ["clearing by morning", "persisting into the weekend", "worst around three a.m.", "patchy after midnight"])}. ${pick(ADVISORY)}`;
-    return { card: c.card + (reversed ? " (reversed)" : ""), text, at: Date.now(), day: day() };
+    const sky = skyNow(), m = typeof mood !== "undefined" ? mood : "";
+    const real = /thunder|storm/.test(sky) ? " There's an actual storm outside, which the cards find very validating." : /rain|drizzle|shower/.test(sky) ? " It's really raining too. The deck takes credit." : /snow/.test(sky) ? " Actual snow, as foretold." : /clear|sun/.test(sky) && /Tower|Death|Devil/.test(c.card) ? " Clear skies outside, though. Don't be fooled." : "";
+    const feel = m === "sad" ? " Be gentle with yourself tonight." : m === "angry" || m === "annoyed" ? " Breathe before you reply to anyone." : "";
+    return { card: c.card + (reversed ? " (reversed)" : ""), text: text + real + feel, at: Date.now(), day: day() };
   }
   const FACE = { "The Sun": "☉", "The Moon": "☽", "The Star": "★", "The Tower": "⚡", "Death": "☠", "The World": "◯", "The Devil": "⛧", "The Lovers": "♡" };
   async function tarot(again = false) {
@@ -484,7 +490,16 @@
     } catch (e) { console.error(e); }
   }, 60000);
   // every creak, for the ghost hunt: classified sounds, and her ears' own bumps (tricks.js)
-  (function hook() { const V = window.Vision; if (!V?.on) return setTimeout(hook, 3000); V.on("sound", e => { if (ghost.on && e.score >= 0.3) H.ghostSound(e.what); }); })();
+  (function hook() { const V = window.Vision; if (!V?.on) return setTimeout(hook, 3000); V.on("sound", e => { if (ghost.on && e.score >= 0.3) H.ghostSound(e.what); if (/applause|clapping|cheer/i.test(e.what || "")) applauded(); }); })();
+  // Applause charges her latest sigil a little more (she counts it: "charged, plus three rounds of applause")
+  let applaudAt = 0;
+  async function applauded() {
+    if (!isHer() || Date.now() - applaudAt < 60000) return; applaudAt = Date.now();
+    const list = await load("sigils"), sg = list[list.length - 1]; if (!sg || Date.now() - sg.at > 7 * 86400000) return;
+    sg.applause = (sg.applause || 0) + 1; await save("sigils");
+    try { window.Stick.sigilShape = sg.points; if (window.Stick?.on && Stick.look?.() === "stick") Stick.gesture("sigil"); else window.Face?.hobby?.("sigil"); } catch {}
+    transcriptLine("act", `applause charged the sigil for "${sg.intent}" (${sg.applause} round${sg.applause === 1 ? "" : "s"})`);
+  }
   H.bump = () => { if (ghost.on) H.ghostSound("a bump"); };
 
   // =============================== her side business ===============================
@@ -571,11 +586,21 @@
     const who = Math.random() < 0.3 ? "Gary" : Math.random() < 0.7 ? pick(SPIRITS).name : pick(FOLK);
     return `${why}, ${pick(["probably the house", "probably nothing", "almost certainly the pipes", "probably the house"])}, possibly ${who}`;
   }
+  let ghostShots = 0, ghostShotAt = 0;
+  async function ghostPhoto(f) {
+    if (ghostShots >= 6 || Date.now() - ghostShotAt < 600000 || typeof snapshot !== "function") return;
+    ghostShotAt = Date.now();
+    try {
+      const b64 = await snapshot(), session = "ghost-" + day(ghost.started), name = new Date(f.at).toISOString().slice(11, 19).replace(/:/g, "-") + ".jpg";
+      const r = await fetch(`/api/watch/photo?session=${session}&name=${name}`, { method: "PUT", headers: { "content-type": "image/jpeg" }, body: Uint8Array.from(atob(b64), c => c.charCodeAt(0)) });
+      if (r.ok) { f.photo = `${session}/${name}`; ghostShots++; }
+    } catch {}
+  }
   const morningOf = t => { const d = new Date(t); if (d.getHours() >= 7) d.setDate(d.getDate() + 1); d.setHours(7, 0, 0, 0); return d.getTime(); };
   async function watchStart() {
     if (ghost.on && ghost.watch) return `I'm already on watch, until ${when(ghost.until)}.`;
     const shop = await shopNow();
-    ghost.on = true; ghost.watch = true; ghost.started = Date.now(); ghost.until = Math.min(morningOf(Date.now()), Date.now() + 14 * 3600000); ghost.found = []; ghost.lastAt = 0;
+    ghost.on = true; ghost.watch = true; ghost.started = Date.now(); ghostShots = 0; ghostShotAt = 0; ghost.until = Math.min(morningOf(Date.now()), Date.now() + 14 * 3600000); ghost.found = []; ghost.lastAt = 0;
     shop.watch = { started: ghost.started, until: ghost.until }; bill(shop, "Ghost watch, " + new Date().toLocaleDateString(), PRICE.watch); await save("shop");
     clearTimeout(ghost.timer); ghost.timer = setTimeout(() => watchEnd(), ghost.until - Date.now() + 500);
     const ears = !!window.Vision?.on;
@@ -951,7 +976,8 @@
         `<select id="shopTarot"><option value="off"${tier ? "" : " selected"}>No morning tarot</option><option value="free"${tier === "free" ? " selected" : ""}>Morning tarot, free</option><option value="paid"${tier === "paid" ? " selected" : ""}>Morning tarot + Azazel</option></select></div>` +
         `<p>${owed(shop) ? `You owe ${money(owed(shop))}. <button data-act="pay" class="ghost">Pay her</button>` : "All paid up."} <span class="muted">Azazel: ${pebbles(shop)} pebble${pebbles(shop) === 1 ? "" : "s"}.</span></p>` +
         (ord.length ? `<div class="sigils">${ord.map(o => `<button class="sigil" data-order="${o.id}" title="${esc(o.purpose)}">${orderSvg(o, 88)}<span>${esc(o.purpose)}<br><span class="muted">${o.status === "designed" ? `charging ${when(o.chargeAt)}, ${the(o.planet)}` : o.status === "delivered" ? "in your gallery" : "charged"}</span></span></button>`).join("")}</div>` : "") +
-        reps.map(r => `<p><span class="muted">Ghost report · ${new Date(r.from).toLocaleDateString()}</span><br>${esc(reportText(r))}</p>`).join("")),
+        reps.map(r => `<p><span class="muted">Ghost report · ${new Date(r.from).toLocaleDateString()}</span><br>${esc(reportText(r))}</p>` +
+          ((r.found || []).filter(f => f.photo).map(f => { const [ss, nn] = f.photo.split("/"); return `<img class="ghostshot" loading="lazy" alt="${esc(f.sound)} at ${when(f.at)}" title="${esc(f.verdict || f.sound)}" src="/api/watch/photo?session=${ss}&name=${nn}">`; }).join(""))).join("")),
       sec("Azazel", `<p>${esc(H.AZAZEL)}</p><div class="row"><button data-act="dust" class="ghost">Dust him</button><button data-act="show" class="ghost">Show him off</button><button data-az="zoom" class="ghost">Up close</button><button data-az="leash" class="ghost">Walk him</button><button data-az="balance" class="ghost">Balance him</button>` +
           `<button data-az="pet" class="ghost">Pet him</button><button data-az="glare" class="ghost">Glare</button><button data-az="sing" class="ghost">Sing to him</button><button data-az="pay" class="ghost">Pay him</button><button data-az="cards" class="ghost">Read him cards</button><button data-az="chalk" class="ghost">Redraw chalk</button><button data-az="emf" class="ghost">Ghost meter</button><button data-az="talk" class="ghost">Talk to him</button></div>` +
         ((z.entries || []).slice(-12).reverse().map(e => `<p class="diary"><span class="muted">${esc(e.day)}</span><br>${esc(e.text)}</p>`).join("") || "<p class='muted'>No diary entries yet: the first is written this evening.</p>")),

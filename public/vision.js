@@ -513,6 +513,7 @@ function onObjects(r) {
       if (!familiar && !o.announced && window.Mind) {       // something new: curiosity (habituates, so #37 doesn't get question #37)
         o.announced = true; Mind.S.curiosity = Math.min(1, Mind.S.curiosity + 0.15);
         Mind.perceive("object-" + label, `you noticed a ${label} ${o.where} (you don't know this one well yet)`, { base: 0.45, recoverMin: 30 });
+        if (window.Watch?.on) Watch.note("object-" + label, `you noticed a ${label} ${o.where}`);
       }
     }
     if (o.hits % 10 === 2) window.Mind && Mind.run("note_where", { thing: label, where: `${o.where} of the camera`, how: "saw" }).catch?.(() => {});
@@ -646,7 +647,7 @@ async function initAudio() {
         const sure = c.score >= 0.6, oneOff = /knocked|doorbell|glass|sneezed|bang|slammed/.test(what);
         if (window.Watch?.on) { if (sure && soundRun === (oneOff ? 1 : 2)) react("sound-" + what, what, 1); }   // watching the room: every sound she's sure of is written down
         else if (SOUND_SAY.test(what) && sure && soundRun === (oneOff ? 1 : 2)) {
-          if (window.Mind) Mind.perceive("sound-" + what, what, { base, recoverMin: 30, source: "HEARD" }); else react("sound-" + what, what, 30);
+          if (window.Mind) { Mind.perceive("sound-" + what, what, { base, recoverMin: 30, source: "HEARD" }); if (window.Watch?.on) Watch.note("sound-" + what, what); } else react("sound-" + what, what, 30);
         } else if (sure && soundRun === 2) window.Mind?.event("sound", what, { source: "HEARD", salience: 0.2 });   // noticed, not remarked on
       }
       break;

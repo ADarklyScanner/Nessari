@@ -45,7 +45,7 @@ Your library is ${libCount || "a set of"} public-domain books kept on the phone:
   // ---- what she learns from a passage, written by whichever online brain is on (Gemini or Claude, in her order) ----
   async function noteTaker(passage, meta) {
     const p = personality || {};
-    const sys = `You take study notes for ${p.name || "Nessari"}${p.mastery ? ", a master of " + p.mastery : ""}, from a public-domain book she is reading. ` +
+    const sys = `You take study notes for ${p.name || "Nessari"}${p.mastery ? ", a master of " + p.mastery : ""}, from a public-domain book they are reading. ` +
       `Write up to 5 notes on what this passage actually says that is worth knowing: names, ranks, numbers of legions, offices, seals described, hours, materials, words of a conjuration, claims, and who says them. ` +
       `Only what is in the passage; no outside knowledge, no opinions. Skip title pages, indexes, publishers' notices and scanning garbage: for a passage with nothing worth keeping, answer []. ` +
       `Each note: {"topic": a short heading such as "Goetia: Paimon", "note": one or two plain sentences, "question": a question it answers, "answer": the short answer}. Answer with the JSON array only.`;
