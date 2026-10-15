@@ -55,6 +55,6 @@ test("\"drive the car\" means she drives it; \"let me drive\" gives him the cont
 
 test("no car, no driving", async () => {
   car = { wifi: false, answered: false, gear: 2, trim: 0 }; sent.length = 0;
-  assert.match(await say("car left"), /can't see the car/);
+  assert.match(await say("car left"), /can't reach the car.*mobile data/);
   assert.equal(drives().length, 0);
 });

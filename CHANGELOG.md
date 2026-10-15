@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-15 · v1.16 · Why the car stops answering
+**New for me**
+- Before, the car worked once and then stopped answering, and I only said to join its Wi-Fi. The car's Wi-Fi has no internet, so with mobile data on the phone sends my messages to the car over mobile data and it never hears them. Now when the car isn't answering I tell you to turn mobile data off while we drive.
+
 ## 2026-10-15 · v1.15 · You can see what the car sees
 **New for me**
 - Before, the car's controls sat on my face like an add-on, and you couldn't see through its camera. Now Drive the car (Body > Toy car, or "let me drive the car") opens a drive screen: the car's camera fills the screen, with the stick, speed and a big STOP on top. Turn the phone sideways for a bigger picture.

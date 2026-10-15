@@ -587,7 +587,8 @@ She drives Darkly's little FPV car (the WL Tech "FPV CAR" with the HD720 Wi-Fi c
 his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild. (`car.js` on her server, `public/car.js` on her page).
 
 1. Turn the car on. In the phone's Wi-Fi settings join **WL_FPV_CAR_...**. It has no internet, so she's offline while
-   driving; if Android asks whether to stay connected anyway, say yes.
+   driving; if Android asks whether to stay connected anyway, say yes. **Turn mobile data off while driving:** with it on,
+   Android sends her messages to the car over mobile data (the car's Wi-Fi has no internet) and the car never hears them.
 2. Drive it any of these ways:
    - **Say it:** "drive the car" (she takes it out herself), "drive the car forward for two seconds", "car back", "car left", "spin the car", "car faster",
      "stop the car", "is the car connected", "car help".
