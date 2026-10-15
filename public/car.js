@@ -72,7 +72,7 @@
     if (!box) return;
     box.querySelector("#carDot").className = "dot " + cls;
     box.querySelector("#carTitle").textContent = C.answered ? "Car connected" : C.wifi ? "On the car's Wi-Fi" : "Not connected";
-    box.querySelector("#carInfo").textContent = C.answered ? "Tap Drive the car to see through its camera and drive." : C.wifi ? "The car hasn't answered yet. Tap Check. If the phone asks whether to stay on a Wi-Fi with no internet, say yes." : "Turn the car on and join WL_FPV_CAR in the phone's Wi-Fi settings.";
+    box.querySelector("#carInfo").textContent = C.answered ? "Tap Drive the car to see through its camera and drive." : C.wifi ? "The car hasn't answered yet. Turn mobile data off, then tap Check. If the phone asks whether to stay on a Wi-Fi with no internet, say yes." : "Turn the car on and join WL_FPV_CAR in the phone's Wi-Fi settings. Turn mobile data off while you drive: with it on, the phone sends my messages to the car over mobile data and the car never hears them.";
     box.querySelector("#carTrim").textContent = (C.trim > 0 ? "+" : "") + C.trim;
   }
   function stick(pad) {
@@ -93,7 +93,7 @@
     const el = over?.querySelector("#carNoView"); if (!el) return;
     el.hidden = cam.frames > 0;
     el.textContent = !canDecode() || cam.fails >= 3 ? "This phone can't show the car's camera. The controls still work."
-      : C.answered ? "Waiting for the car's camera..." : C.wifi ? "On the car's Wi-Fi, waiting for the car to answer..." : "Not on the car's Wi-Fi. Turn the car on and join WL_FPV_CAR in the phone's settings.";
+      : C.answered ? "Waiting for the car's camera..." : C.wifi ? "On the car's Wi-Fi, waiting for the car to answer..." : "The car isn't answering. Turn it on, join WL_FPV_CAR in the phone's settings, and turn mobile data off while you drive.";
   }
   const codecOf = buf => {                               // from the picture's settings (SPS): avc1.PPCCLL
     for (let i = 0; i + 8 < buf.length; i++) if (!buf[i] && !buf[i + 1] && !buf[i + 2] && buf[i + 3] === 1 && (buf[i + 4] & 31) === 7)
@@ -225,7 +225,7 @@
   const NUM = { a: 1, one: 1, two: 2, three: 3, four: 4, five: 5, "half a": 0.5 };
   const secs = w => { const n = w == null ? 1 : NUM[w] ?? parseFloat(w); return Math.max(0.3, Math.min(5, n || 1)); };
   const WAY = { forward: [1, 0], forwards: [1, 0], ahead: [1, 0], straight: [1, 0], back: [-1, 0], backward: [-1, 0], backwards: [-1, 0], reverse: [-1, 0], left: [0.7, -1], right: [0.7, 1] };
-  const NO_CAR = "I can't see the car. Turn it on and join its Wi-Fi, WL_FPV_CAR, in the phone's settings.";
+  const NO_CAR = "I can't reach the car. Turn it on, join its Wi-Fi, WL_FPV_CAR, and turn mobile data off while we drive.";
   const needCar = async () => { await C.refresh(); return C.ready() ? null : NO_CAR; };
   const STOP_WORDS = /^(?:stop|halt|freeze|stop it|whoa|got it|caught it|i got it|gotcha)$/;
   const tidy = low => String(low).toLowerCase().replace(/[.!?,]+$/g, "").replace(/^(?:(?:please|ok(?:ay)?|hey|nessari|can you|could you|will you|would you|now)[, ]+)+/, "").trim();
@@ -247,7 +247,7 @@
     if (/^(?:stop|halt|park) (?:the |your |my )?car$|^car,? stop$/.test(s)) { await C.stop(); return "Car stopped."; }
     if (/^(?:is (?:the |my |your )?car (?:connected|there|on|ready)|car status|can you (?:see|reach) the car|are you connected to the car)$/.test(s)) {
       await C.check();
-      return C.answered ? `The car is connected. Speed ${C.gear} of 3.` : C.wifi ? "I'm on the car's Wi-Fi, but it isn't answering. Is it switched on?" : "No. Join the phone to the car's Wi-Fi, WL_FPV_CAR, first.";
+      return C.answered ? `The car is connected. Speed ${C.gear} of 3.` : C.wifi ? "I'm on the car's Wi-Fi, but it isn't answering. Is it switched on? If mobile data is on, turn it off." : "No. Join the phone to the car's Wi-Fi, WL_FPV_CAR, and turn mobile data off.";
     }
     if (/^(?:what can (?:the|your) car do|car (?:help|commands|tricks)|how do i (?:drive|use) the car)$/.test(s))
       return "Say: drive the car forward for two seconds, car back, car left, car right, spin the car, car faster or slower, stop the car. Tricks: car dance, figure eight, victory lap, let the car pick, and car tag. Or hold the stick in Body, or use a controller: R2 forward, L2 back, left stick steers.";
