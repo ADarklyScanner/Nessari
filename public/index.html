@@ -52,6 +52,10 @@
 
 <!-- ============ STOP (always on top) ============ -->
 <button id="stopBtn" aria-label="Stop all motors">STOP</button>
+<div id="carDrive" hidden>
+  <div class="carStick"><i></i></div>
+  <div class="carSide"><button data-gear="1">1</button><button data-gear="2">2</button><button data-gear="3">3</button><button id="carStop" class="carStopBtn">Stop</button><button id="carHide" class="ghost" aria-label="Close the car controls">✕</button></div>
+</div>
 
 <!-- ============ CONTROL PANEL ============ -->
 <section id="panel" hidden>
@@ -112,6 +116,15 @@
       <span></span><button data-drive="forward">▲</button><span></span>
       <button data-drive="left">◀</button><button data-drive="stop">■</button><button data-drive="right">▶</button>
       <span></span><button data-drive="back">▼</button><span></span>
+    </div>
+    <h3>Toy car</h3>
+    <div id="carBox" class="group">
+      <p id="carInfo" class="muted"></p>
+      <div class="row"><button id="carCheck" class="ghost">Check</button><button id="carShow">Drive over her face</button></div>
+      <div class="row"><span class="muted">Speed</span><button data-gear="1">1</button><button data-gear="2">2</button><button data-gear="3">3</button></div>
+      <div class="row"><span class="muted">Steering trim</span><button id="carTrimL" class="ghost">◀</button><b id="carTrim">0</b><button id="carTrimR" class="ghost">▶</button></div>
+      <div class="carStick"><i></i></div>
+      <label class="check"><span><b>Let her play with the car on her own</b><small>Tricks when she's bored, a victory lap for your good news, and it runs off when a timer rings</small></span><input id="setCarPlay" type="checkbox"></label>
     </div>
     <h3>Parts</h3>
     <div id="partsList"></div>
@@ -378,6 +391,7 @@
 <script src="find.js"></script>
 <script src="picks.js"></script>
 <script src="who.js"></script>
+<script src="car.js"></script>
 <script src="pad.js"></script>
 <script type="module" src="vision.js"></script>
 </body>

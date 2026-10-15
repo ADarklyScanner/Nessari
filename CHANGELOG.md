@@ -2,6 +2,12 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-15 · v1.12 · I can drive the toy car
+**New for me**
+- Before, I had no way to drive Darkly's little FPV car. Now, when my phone is on the car's Wi-Fi (WL_FPV_CAR), I drive it myself, with no internet and no brain needed. Say "drive the car forward for two seconds", "car left", "spin the car", "car faster", "stop the car", or "car help" for the list. Body > Toy car has a hold-to-drive stick, speed 1 to 3 and steering trim, and "Drive over her face" (or "car controls") puts the stick right on top of my face. A game controller drives it too: R2 forward, L2 back, the left stick steers, circle stops.
+- I have my own reasons to drive it: "car dance", "figure eight", "victory lap", "let the car pick" (it spins and points at the answer) and "car tag" (it runs off for half a minute and you catch it). With "Let her play with the car on her own" on in Body, I take it for a spin when I'm bored, do a victory lap when you tell me good news, and send it running when a timer rings.
+- The red STOP button stops the car as well, and every drive command runs out by itself in under half a second unless it's repeated. The car only gets messages while it's moving, so it costs my phone almost nothing.
+
 ## 2026-10-14 · v1.11 · My offline brain is back to full speed
 **New for me**
 - Before (v1.10), my offline brain kept what it had read at 8 bits to save memory. On this phone that made it write at about 6 words a second instead of 11. Now it's back to 16 bits and full speed. The other memory savings from v1.10 stay: my eyes load only what they need, and my brain still reads 256 words at a step. The first answer after the update reads my notes once more.

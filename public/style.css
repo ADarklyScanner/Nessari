@@ -234,3 +234,16 @@ body.typing #whoBtn,body.panel-open #whoBtn,body.panel-open #whoPop{display:none
 .place .pl-out{white-space:pre-wrap;font-size:.85rem;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}
 .place .pl-out:empty{display:none}
 #placeAdd{flex:1;min-width:0}
+
+/* the toy car (car.js): a hold-to-drive stick in Body, and the same stick over her face */
+.carStick{position:relative;width:170px;height:170px;margin:10px auto;border-radius:50%;background:#1c1029;border:2px solid var(--line);touch-action:none;user-select:none}
+.carStick i{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:#4a2a70;border:2px solid var(--muted);pointer-events:none}
+[data-gear].on{background:#6b3fa0;border-color:var(--muted)}
+#carDrive{position:fixed;left:0;right:0;bottom:calc(112px + env(safe-area-inset-bottom));z-index:45;display:flex;align-items:flex-end;justify-content:space-between;padding:0 14px;pointer-events:none}
+#carDrive[hidden]{display:none}
+#carDrive > *{pointer-events:auto}
+#carDrive .carStick{margin:0;background:rgba(28,16,41,.55)}
+#carDrive .carSide{display:grid;grid-template-columns:repeat(3,52px);gap:8px}
+#carDrive .carStopBtn{grid-column:span 2}
+#carDrive .carSide button{min-width:0;padding:12px 0;background:rgba(42,23,64,.8)}
+#carDrive .carStopBtn{background:#a3122a !important;font-weight:700}
