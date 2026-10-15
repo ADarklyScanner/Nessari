@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-15 · v1.17 · I drive the car myself
+**New for me**
+- Before, I could only run set routines with the car. Now say "explore" (or "drive around on your own", or tap Explore on the drive screen) and I drive it around by its camera for a minute: when the picture stops moving while I'm going forward, I know I've hit something, so I back up, turn and carry on. Say stop, tap STOP, or grab the stick to take over.
+- How it went goes in my log (how long, how many bumps, how much the picture was changing), so Claude can tune how I tell a bump from a slow roll.
+
 ## 2026-10-15 · v1.16 · Why the car stops answering
 **New for me**
 - Before, the car worked once and then stopped answering, and I only said to join its Wi-Fi. The car's Wi-Fi has no internet, so with mobile data on the phone sends my messages to the car over mobile data and it never hears them. Now when the car isn't answering I tell you to turn mobile data off while we drive.

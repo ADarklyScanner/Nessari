@@ -597,7 +597,12 @@ his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild.
      picture. Body > Toy car also has speed and steering trim, for when it pulls to one side.
    - **Game controller:** R2 forward, L2 reverse (or the right stick up and down), left stick steers, ○ stops. The
      other buttons still do what they always do.
-3. Her own reasons: "car dance", "figure eight", "victory lap", "let the car pick" (it spins and points at the
+3. **She drives it herself:** "explore" (or "drive around on your own", "go find the door", or **Explore** on the drive
+   screen) opens the drive screen and she drives by the car's camera for a minute. Each third picture is shrunk to 32x18
+   grey and compared with the one before; when it stops changing while she's driving forward, the car has hit
+   something, so she backs up, turns and goes on. Stop, STOP or grabbing the stick ends it. She won't drive blind: no
+   picture, no exploring.
+4. Her own reasons: "car dance", "figure eight", "victory lap", "let the car pick" (it spins and points at the
    answer), "car tag" (it runs off for 30 seconds; say "got it"). With **Let her play with the car on her own** on, she
    takes it out when she's bored, does a victory lap for good news, and sends it running when a timer rings. She asks
    her manners first, like anything else she does unasked.
