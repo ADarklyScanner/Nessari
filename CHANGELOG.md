@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-15 · v1.13 · My server starts again
+**New for me**
+- Before (v1.12), the update didn't copy my new car file onto the phone, so my server couldn't start and kept trying. Now it's copied, and a check makes sure every file my server needs gets copied. Everything from v1.12 (driving the toy car) works as described there.
+
 ## 2026-10-15 · v1.12 · I can drive the toy car
 **New for me**
 - Before, I had no way to drive Darkly's little FPV car. Now, when my phone is on the car's Wi-Fi (WL_FPV_CAR), I drive it myself, with no internet and no brain needed. Say "drive the car forward for two seconds", "car left", "spin the car", "car faster", "stop the car", or "car help" for the list. Body > Toy car has a hold-to-drive stick, speed 1 to 3 and steering trim, and "Drive over her face" (or "car controls") puts the stick right on top of my face. A game controller drives it too: R2 forward, L2 back, the left stick steers, circle stops.
