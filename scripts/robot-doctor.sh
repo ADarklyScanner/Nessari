@@ -345,6 +345,12 @@ if grep -q '"where":"eyes"' "$LOG" 2>/dev/null; then
   echo "  her eyes, most recent last:"
   grep -h '"where":"eyes"' "$LOG" | tail -4 | sed 's/.*"t":"\([^"]*\)".*"detail":"\(.*\)"}$/     \1 \2/; s/\\"/"/g' | cut -c1-200
 fi
+# The toy car (car.js, public/car.js): is the phone on its Wi-Fi now, and what it did lately.
+CAR=$(curl -s -m 3 http://127.0.0.1:3000/api/car/status 2>/dev/null)
+if [ -n "$CAR" ] && grep -q '"where":"car"' "$LOG" 2>/dev/null || echo "$CAR" | grep -q '"wifi":true'; then
+  echo "  the toy car right now: $(echo "$CAR" | grep -q '"answered":true' && echo connected || (echo "$CAR" | grep -q '"wifi":true' && echo "on its Wi-Fi, not answering" || echo "not on its Wi-Fi"))"
+  grep -h '"where":"car"' "$LOG" 2>/dev/null | tail -6 | sed 's/.*"t":"\([^"]*\)".*"detail":"\(.*\)"}$/     \1 \2/; s/\\"/"/g' | cut -c1-200
+fi
 if grep -q '"kind":"heat"' "$LOG" 2>/dev/null; then
   echo "  what was using the processor, as her server measured it (of one core):"
   for k in "her eyes open" "her eyes resting"; do grep -h '"kind":"heat"' "$LOG" | grep "$k" | tail -1 | sed 's/.*"t":"\([^"]*\)".*"detail":"\(.*\)"}$/     \1 \2/; s/\\"/"/g' | cut -c1-700; done

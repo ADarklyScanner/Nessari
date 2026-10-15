@@ -589,10 +589,10 @@ his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild.
 1. Turn the car on. In the phone's Wi-Fi settings join **WL_FPV_CAR_...**. It has no internet, so she's offline while
    driving; if Android asks whether to stay connected anyway, say yes.
 2. Drive it any of these ways:
-   - **Say it:** "drive the car forward for two seconds", "car back", "car left", "spin the car", "car faster",
+   - **Say it:** "drive the car" (she takes it out herself), "drive the car forward for two seconds", "car back", "car left", "spin the car", "car faster",
      "stop the car", "is the car connected", "car help".
    - **Body > Toy car:** hold the stick to drive; speed 1-3; steering trim if it pulls to one side.
-     **Drive over her face** (or say "car controls") puts the stick, speed and Stop on top of her face.
+     **Drive over her face** (or say "car controls" or "let me drive the car") puts the stick, speed and Stop on top of her face.
    - **Game controller:** R2 forward, L2 reverse (or the right stick up and down), left stick steers, ○ stops. The
      other buttons still do what they always do.
 3. Her own reasons: "car dance", "figure eight", "victory lap", "let the car pick" (it spins and points at the
