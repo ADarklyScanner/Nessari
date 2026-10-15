@@ -2,6 +2,12 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-15 · v1.15 · You can see what the car sees
+**New for me**
+- Before, the car's controls sat on my face like an add-on, and you couldn't see through its camera. Now Drive the car (Body > Toy car, or "let me drive the car") opens a drive screen: the car's camera fills the screen, with the stick, speed and a big STOP on top. Turn the phone sideways for a bigger picture.
+- My face and my own camera rest while the drive screen is open, so the phone only works on the car's picture, and the video stops the moment you close it.
+- Body > Toy car is tidier: whether the car is connected, Drive the car, speed and trim.
+
 ## 2026-10-15 · v1.14 · "Drive the car" means I drive it
 **New for me**
 - Before, "drive the car" put the controls on my face and told you to drive. Now I take it out myself (a victory lap, a figure eight or a dance). "Let me drive the car" or "car controls" still gives you the stick.

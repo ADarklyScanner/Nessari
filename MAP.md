@@ -55,7 +55,7 @@ _Updated: 2026-10-15_
 - **Behaviour** : how often she talks on her own, react to things, quiet at night, daily rundown time, "good morning" gets the rundown
 - **Tricks and fun** : buttons for videos: trick book, photo, 10s video, 15s memo, face moves, songs, sounds, effects, vibration, Morse, voice styles, Stop everything
 - **Body** : connect USB or Bluetooth, hold-to-drive pad, parts list, safety switches (stop if tipped, move on her own)
-  - **Toy car** : the WL Tech FPV car: connected or not, Check, speed 1 2 3, steering trim, hold-to-drive stick, "Drive over her face", play with the car on her own (off)
+  - **Toy car** : the WL Tech FPV car: connected or not, Drive the car, Check, speed 1 2 3, steering trim, play with the car on her own (off)
 - **Phone and app** : her app's battery setting, morning rundown, announce notifications, your town for weather, Darkly Agent link, remote control
 - **Files** : browse and edit her data files
 - **Logs** : what she heard, said and did
@@ -205,8 +205,8 @@ _Updated: 2026-10-15_
 - **update_tracks** : mark tracks installed, flip a backwards side
 - **Tip-over stop** : motors stop if she falls over
 - **Move on her own** : a switch in Body (off)
-- **Toy car** `car.js`, `public/car.js` : drives the WL Tech FPV car over its own Wi-Fi (WL_FPV_CAR, no internet), from Darkly's controller remake (RC-Controller-wifi.app.rebuild.); no car video
-  - **Drive over her face** : a stick, speed 1 2 3, Stop and close, on top of her face; "car controls" or "let me drive the car" opens it
+- **Toy car** `car.js`, `public/car.js` : drives the WL Tech FPV car over its own Wi-Fi (WL_FPV_CAR, no internet), from Darkly's controller remake (RC-Controller-wifi.app.rebuild.)
+  - **Drive screen** : the car's camera full screen (`/api/car/video`, decoded on the phone's hardware), with a stick, speed 1 2 3, STOP, connection state and close on top; her face and camera rest while it's open; "let me drive the car", "car controls" or "look through the car" opens it
   - **Game controller** : on the car's Wi-Fi, R2 forward, L2 reverse (or the right stick), left stick steers, ○ stops
   - **Plain words** : "drive the car" (she takes it out herself), "drive the car forward for two seconds", "car left", "spin the car", "car faster", "stop the car", "is the car connected", "car help"
   - **Car tricks** : "car dance", "figure eight", "victory lap", "let the car pick" (spins and points), "car tag" (it runs for 30 s, say "got it")

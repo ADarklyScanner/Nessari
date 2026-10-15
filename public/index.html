@@ -52,9 +52,21 @@
 
 <!-- ============ STOP (always on top) ============ -->
 <button id="stopBtn" aria-label="Stop all motors">STOP</button>
+<!-- the toy car's drive screen (car.js): its camera fills the screen, the controls sit on top -->
 <div id="carDrive" hidden>
-  <div class="carStick"><i></i></div>
-  <div class="carSide"><button data-gear="1">1</button><button data-gear="2">2</button><button data-gear="3">3</button><button id="carStop" class="carStopBtn">Stop</button><button id="carHide" class="ghost" aria-label="Close the car controls">✕</button></div>
+  <canvas id="carView"></canvas>
+  <p id="carNoView"></p>
+  <div class="cdTop">
+    <span id="carState" class="cdPill"><i></i><b>Checking</b></span>
+    <button id="carHide" class="cdRound" aria-label="Close the drive screen">✕</button>
+  </div>
+  <div class="cdBottom">
+    <div class="carStick"><i></i></div>
+    <div class="cdRight">
+      <div class="seg" role="group" aria-label="Speed"><button data-gear="1">1</button><button data-gear="2">2</button><button data-gear="3">3</button></div>
+      <button id="carStop" class="cdStop">STOP</button>
+    </div>
+  </div>
 </div>
 
 <!-- ============ CONTROL PANEL ============ -->
@@ -119,11 +131,10 @@
     </div>
     <h3>Toy car</h3>
     <div id="carBox" class="group">
-      <p id="carInfo" class="muted"></p>
-      <div class="row"><button id="carCheck" class="ghost">Check</button><button id="carShow">Drive over her face</button></div>
-      <div class="row"><span class="muted">Speed</span><button data-gear="1">1</button><button data-gear="2">2</button><button data-gear="3">3</button></div>
-      <div class="row"><span class="muted">Steering trim</span><button id="carTrimL" class="ghost">◀</button><b id="carTrim">0</b><button id="carTrimR" class="ghost">▶</button></div>
-      <div class="carStick"><i></i></div>
+      <div class="carHead"><span id="carDot" class="dot"></span><span><b id="carTitle">Not connected</b><small id="carInfo"></small></span></div>
+      <div class="row carBtns"><button id="carShow" class="primary">Drive the car</button><button id="carCheck" class="ghost">Check</button></div>
+      <div class="row carRow"><span>Speed</span><div class="seg" role="group" aria-label="Speed"><button data-gear="1">1</button><button data-gear="2">2</button><button data-gear="3">3</button></div></div>
+      <div class="row carRow"><span>Steering trim</span><div class="seg step"><button id="carTrimL" aria-label="Trim left">◀</button><b id="carTrim">0</b><button id="carTrimR" aria-label="Trim right">▶</button></div></div>
       <label class="check"><span><b>Let her play with the car on her own</b><small>Tricks when she's bored, a victory lap for your good news, and it runs off when a timer rings</small></span><input id="setCarPlay" type="checkbox"></label>
     </div>
     <h3>Parts</h3>

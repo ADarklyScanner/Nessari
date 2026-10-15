@@ -1381,6 +1381,8 @@ function eyesTick() {
     if (camStream && ++eyesHiddenFor > 20 && !recording && !Object.keys(lives).length) { camOff(); Eyes.hidden = true; }
     return;
   }
+  // The toy car's drive screen is open: the phone is busy with the car's picture, and her face is covered anyway.
+  if (window.Car?.driving) { if (camStream && !recording && !Object.keys(lives).length) { camOff(); Eyes.hidden = true; } return; }
   eyesHiddenFor = 0;
   if (Eyes.hidden) { Eyes.hidden = false; if (!Eyes.resting && trackTimer) camOn(true).catch(() => {}); }
   if (!trackTimer) return;                               // her eyes never started (no permission yet)

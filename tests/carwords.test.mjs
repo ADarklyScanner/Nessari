@@ -50,7 +50,7 @@ test("\"drive the car\" means she drives it; \"let me drive\" gives him the cont
   assert.equal(r, "On it. Watch.");
   assert.equal(await say("stop"), "Stopped.");
   assert.match(await say("let me drive the car"), /yours/);
-  assert.match(await say("look through the car"), /can't see through the car's camera/);
+  assert.match(await say("look through the car"), /can.t see through the car.s camera myself, but you can/);
 });
 
 test("no car, no driving", async () => {
