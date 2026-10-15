@@ -1,6 +1,6 @@
 # Nessari
 A phone robot: a Galaxy S22 is her head and brain, with a face, voice, eyes, ears, an offline brain, and a tank body on the way.
-_Updated: 2026-10-14_
+_Updated: 2026-10-15_
 
 ## Face and screens
 - **Face** `public/face.js` : her home screen, drawn live: eyes, brows, a talking mouth with teeth and tongue, nose, ears, jaw nodes
@@ -55,6 +55,7 @@ _Updated: 2026-10-14_
 - **Behaviour** : how often she talks on her own, react to things, quiet at night, daily rundown time, "good morning" gets the rundown
 - **Tricks and fun** : buttons for videos: trick book, photo, 10s video, 15s memo, face moves, songs, sounds, effects, vibration, Morse, voice styles, Stop everything
 - **Body** : connect USB or Bluetooth, hold-to-drive pad, parts list, safety switches (stop if tipped, move on her own)
+  - **Toy car** : the WL Tech FPV car: connected or not, Check, speed 1 2 3, steering trim, hold-to-drive stick, "Drive over her face", play with the car on her own (off)
 - **Phone and app** : her app's battery setting, morning rundown, announce notifications, your town for weather, Darkly Agent link, remote control
 - **Files** : browse and edit her data files
 - **Logs** : what she heard, said and did
@@ -204,6 +205,13 @@ _Updated: 2026-10-14_
 - **update_tracks** : mark tracks installed, flip a backwards side
 - **Tip-over stop** : motors stop if she falls over
 - **Move on her own** : a switch in Body (off)
+- **Toy car** `car.js`, `public/car.js` : drives the WL Tech FPV car over its own Wi-Fi (WL_FPV_CAR, no internet), from Darkly's controller remake (RC-Controller-wifi.app.rebuild.); no car video
+  - **Drive over her face** : a stick, speed 1 2 3, Stop and close, on top of her face; "car controls" opens it
+  - **Game controller** : on the car's Wi-Fi, R2 forward, L2 reverse (or the right stick), left stick steers, ○ stops
+  - **Plain words** : "drive the car forward for two seconds", "car left", "spin the car", "car faster", "stop the car", "is the car connected", "car help"
+  - **Car tricks** : "car dance", "figure eight", "victory lap", "let the car pick" (spins and points), "car tag" (it runs for 30 s, say "got it")
+  - **Plays on her own** : with the Body switch on: a trick when she's bored, a victory lap for your good news, it runs off when a timer rings
+  - **STOP** : the red STOP button, "stop", and ○ stop the car; every command runs out in under half a second unless repeated
 
 ## Phone and sensors
 - **Camera** : front, back and wide; she looks when she wants or when asked

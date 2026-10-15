@@ -581,6 +581,29 @@ Part types:
 - `servo`: an action is an angle (`90`) or a move sequence (`[[160,300],[40,300]]`)
 - `switch`: `{"on":1,"off":0}`
 
+## The toy car (WL Tech FPV car)
+
+She drives Darkly's little FPV car (the WL Tech "FPV CAR" with the HD720 Wi-Fi camera) using the protocol worked out in
+his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild. (`car.js` on her server, `public/car.js` on her page).
+
+1. Turn the car on. In the phone's Wi-Fi settings join **WL_FPV_CAR_...**. It has no internet, so she's offline while
+   driving; if Android asks whether to stay connected anyway, say yes.
+2. Drive it any of these ways:
+   - **Say it:** "drive the car forward for two seconds", "car back", "car left", "spin the car", "car faster",
+     "stop the car", "is the car connected", "car help".
+   - **Body > Toy car:** hold the stick to drive; speed 1-3; steering trim if it pulls to one side.
+     **Drive over her face** (or say "car controls") puts the stick, speed and Stop on top of her face.
+   - **Game controller:** R2 forward, L2 reverse (or the right stick up and down), left stick steers, ○ stops. The
+     other buttons still do what they always do.
+3. Her own reasons: "car dance", "figure eight", "victory lap", "let the car pick" (it spins and points at the
+   answer), "car tag" (it runs off for 30 seconds; say "got it"). With **Let her play with the car on her own** on, she
+   takes it out when she's bored, does a victory lap for good news, and sends it running when a timer rings. She asks
+   her manners first, like anything else she does unasked.
+
+Safety: the red STOP button, "stop" and ○ all stop it, and every drive command runs out in under half a second unless
+it's repeated. Light on the phone: the car is sent nothing unless it's moving. There's no car video in Nessari (decoding
+it would heat the phone); use the controller app when you want the camera.
+
 ## How she keeps cool
 Heat is the limit on this phone, so everything that costs processor is paced. One signal, "is she free?", gates every brain call she starts herself (read-aheads, her notes, speaking up): not while she's answering, talking, looking something up, hearing a sentence, or already thinking, and never above 42°C. Her own hearing counts as thinking. The offline brain's standing notes are kept byte-stable (the body description is fixed; the current look and new notes ride along in her senses) so it reuses what it has read instead of re-reading 45 seconds' worth. Her face wakes only at its own frame rate and slows when nobody is there; the camera, tracker, sound classifier and figure pastimes slow with the phone and with absence; polling of her server slows to once a minute when nobody is about. Above 42°C she drops to the stick figure and stays there until below 40.
 

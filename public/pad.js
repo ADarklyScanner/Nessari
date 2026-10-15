@@ -12,13 +12,14 @@
      Options         always listening on or off
      Share, or pressing the right stick   the stick figure does something
      Left stick      walks the stick figure left and right
+     On the toy car's Wi-Fi: R2 forward, L2 reverse (or the right stick), the left stick steers, ○ stops it (car.js)
 
    A ringing timer buzzes the controller, where the phone lets a page do that.
    The buttons are read twelve times a second, and only while a controller is connected. */
 (() => {
   "use strict";
   const P = window.Pad = { connected: false, id: "", presses: 0 };
-  const HELP = "Cross: listen to the next thing you say. Circle: stop. Square: say that again. Triangle: the time. D-pad up and down: volume. D-pad right and left: next and back. R1 and L1: change who I am. Options: always listening on or off. The left stick walks the stick figure.";
+  const HELP = "Cross: listen to the next thing you say. Circle: stop. Square: say that again. Triangle: the time. D-pad up and down: volume. D-pad right and left: next and back. R1 and L1: change who I am. Options: always listening on or off. The left stick walks the stick figure. On the toy car's Wi-Fi, R2 drives forward, L2 backs up, and the left stick steers.";
   let timer = null, was = [], buzzAt = 0, steering = false;
   const pads = () => { try { return [...(navigator.getGamepads?.() || [])].filter(Boolean); } catch { return []; } };
   const say = async text => { try { transcriptLine("bot", text); await speak(text); window.lastSpokeAt = Date.now(); } catch {} };
@@ -41,6 +42,7 @@
     const down = g.buttons.map(b => !!(b && (b.pressed || b.value > 0.5)));
     for (let i = 0; i < down.length; i++) if (down[i] && !was[i]) P.press(i);
     was = down;
+    if (window.Car?.pad?.(g)) return;                       // on the toy car's Wi-Fi the sticks and triggers drive the car (car.js)
     const x = g.axes?.[0] || 0, y = g.axes?.[1] || 0;      // (the left stick: across, and up for away into the background)
     if (Math.abs(x) > 0.3 || Math.abs(y) > 0.3) { steering = true; window.Stick?.steer?.(Math.abs(x) > 0.3 ? x : 0, Math.abs(y) > 0.3 ? y : 0); } else if (steering) { steering = false; window.Stick?.steer?.(0, 0); }
     // a ringing timer buzzes in his hands

@@ -18,6 +18,7 @@ import * as darkly from "./darkly.js";
 import * as lookups from "./lookups.js";
 import * as library from "./library.js";
 import * as web from "./web.js";
+import * as car from "./car.js";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.ROBOT_DATA || path.join(ROOT, "data");
@@ -1050,7 +1051,7 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       return send(res, 200, await phone.runTask(body.goal, { maxSteps: Math.min(40, body.maxSteps || 25) }));
     }
-    if (p === "/api/phone/stop" && req.method === "POST") return send(res, 200, { stopped: phone.stop() });
+    if (p === "/api/phone/stop" && req.method === "POST") { car.stop(); return send(res, 200, { stopped: phone.stop() }); }
     if (p === "/api/phone/busiest" && req.method === "POST") {         // what is using the processor right now, written in her log with what she was doing (her page asks: eyes open, eyes resting)
       const body = await readBody(req), b = await phone.busiest().catch(() => null);
       if (b && b.top.length) log({ kind: "heat", detail: `${String(body.note || "now").slice(0, 80)}: ${b.top.map(x => `${x[0]} ${x[1]}%`).join(", ")} of one core${b.app?.length ? ` (inside her app: ${b.app.map(x => `${x[0]} ${x[1]}%`).join(", ")})` : ""}${b.temp != null ? `; battery ${b.temp}°C` : ""}${b.caps.length ? `, processor allowed ${b.caps.join("/")}%` : ""}` });
@@ -1223,6 +1224,9 @@ const server = http.createServer(async (req, res) => {
       if (!ROUTINE_FILE.test(String(body.path))) log({ kind: "file", action: body.append ? "append" : "write", path: body.path });
       return send(res, 200, { ok: true });
     }
+
+    // ---- the toy car (car.js): the WL Tech FPV car, over its own Wi-Fi ----
+    if (p.startsWith("/api/car/")) return car.handle(p, req, res, { send, readBody });
 
     // ---- Darkly Agent: it asks her for things, she asks it things (darkly.js). Only from this phone. ----
     if (p.startsWith("/api/darkly/")) return darkly.handle(p, req, res, { send, readBody, url });
