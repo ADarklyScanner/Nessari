@@ -5,7 +5,9 @@
 //   ca 47 d5 00 00 00 00 00 66 [steer] [throttle] [trim] 00 00 [xor] 99   (128 = centre; xor of bytes 9-13)
 // Light on the phone: the socket opens on first use, and packets go out 20 a second only while the car is moving
 // and for a second after it stops (so it surely hears the stop); otherwise nothing runs at all.
-// No video here: her own camera is her eyes, and decoding the car's 720p stream would heat the phone.
+// Video: only while the drive screen is open (a viewer is connected to /api/car/video). The car sends H.264 (1280x720,
+// ~25 a second) to the phone's UDP port 1234 in pieces; they are joined into frames here and passed on as they are.
+// Her page decodes them with the phone's hardware decoder. With nobody watching, the video socket is closed.
 import dgram from "node:dgram";
 import os from "node:os";
 
@@ -71,12 +73,70 @@ export async function check(ms = 700) {
 export function status() {
   const now = Date.now();
   return { wifi: onCarWifi(), answered: st.answeredAt > 0 && now - st.answeredAt < 15000, answeredAgo: st.answeredAt ? Math.round((now - st.answeredAt) / 1000) : null,
-    moving: !!(st.t || st.s), t: st.t, s: st.s, gear: st.gear, trim: st.trim, sending: !!loop };
+    moving: !!(st.t || st.s), t: st.t, s: st.s, gear: st.gear, trim: st.trim, sending: !!loop,
+    video: vid.subs.size ? (now - vid.lastFrame < 2000 ? "live" : "waiting") : "off" };
+}
+
+// ---- video ----
+// Each UDP piece: 32-byte little-endian header (0 magic c6 6c a5 5a, 4 frame size, 8 frame number, 20 piece count,
+// 24 offset in the frame, 28 piece length), then the piece. A whole frame is Annex-B H.264.
+const VIDEO_PORT = Number(process.env.NESSARI_CAR_VIDEO_PORT) || 1234, MAGIC = 0x5aa56cc6;
+const vid = { sock: null, subs: new Set(), frames: new Map(), newest: 0, needKey: true, lastFrame: 0, keep: null, closeTimer: null };
+export const isKey = buf => {
+  for (let i = buf.indexOf(Buffer.from([0, 0, 0, 1])); i >= 0 && i + 4 < buf.length; i = buf.indexOf(Buffer.from([0, 0, 0, 1]), i + 4))
+    if ([5, 7].includes(buf[i + 4] & 31)) return true;
+  return false;
+};
+function onPiece(d) {
+  if (d.length < 32 || d.readUInt32LE(0) !== MAGIC) return;
+  const size = d.readUInt32LE(4), fno = d.readUInt32LE(8), count = d.readUInt16LE(20), off = d.readUInt32LE(24), len = d.readUInt32LE(28);
+  if (fno + 100 < vid.newest) { vid.frames.clear(); vid.newest = fno; vid.needKey = true; }        // the camera restarted its count
+  if (fno > vid.newest) { for (const k of vid.frames.keys()) if (k < fno - 2) { vid.frames.delete(k); vid.needKey = true; } vid.newest = fno; }   // never finished = lost
+  let f = vid.frames.get(fno); if (!f) vid.frames.set(fno, f = { size, count, parts: new Map() });
+  f.parts.set(off, d.subarray(32, 32 + len));
+  if (f.parts.size < f.count) return;
+  vid.frames.delete(fno);
+  const buf = Buffer.concat([...f.parts.keys()].sort((a, b) => a - b).map(k => f.parts.get(k)));
+  if (buf.length !== size) { vid.needKey = true; return; }
+  const key = isKey(buf);
+  if (vid.needKey && !key) return;                 // after a lost frame, wait for the next whole picture
+  vid.needKey = false; vid.lastFrame = Date.now();
+  for (const sub of vid.subs) sub(buf, key);
+}
+function videoOn() {
+  clearTimeout(vid.closeTimer); vid.closeTimer = null;
+  if (vid.sock) return;
+  vid.sock = dgram.createSocket({ type: "udp4", reuseAddr: true });
+  vid.sock.on("message", onPiece);
+  vid.sock.on("error", () => videoOff(true));
+  vid.sock.bind(VIDEO_PORT);
+  hello(); vid.keep = setInterval(hello, 3000);    // the car keeps sending while it hears a hello every few seconds
+}
+function videoOff(now) {
+  const off = () => { clearInterval(vid.keep); vid.keep = null; try { vid.sock?.close(); } catch {} vid.sock = null; vid.frames.clear(); vid.needKey = true; };
+  if (now) return off();
+  clearTimeout(vid.closeTimer); vid.closeTimer = setTimeout(() => { if (!vid.subs.size) off(); }, 3000);
+}
+// the stream to her page: [u32 length][1 byte: 1 whole picture, 0 change][H.264 frame], repeated. Each viewer starts on a
+// whole picture, and one that falls behind (its connection backs up) skips to the next one instead of lagging.
+function videoStream(req, res) {
+  res.writeHead(200, { "Content-Type": "application/octet-stream", "Cache-Control": "no-store" }); res.flushHeaders();
+  let needKey = true;
+  const sub = (buf, key) => {
+    if (res.writableLength > 400000) needKey = true;
+    if (needKey && !key) return;
+    needKey = false;
+    const h = Buffer.alloc(5); h.writeUInt32BE(buf.length, 0); h[4] = key ? 1 : 0;
+    res.write(h); res.write(buf);
+  };
+  vid.subs.add(sub); videoOn();
+  res.on("close", () => { vid.subs.delete(sub); if (!vid.subs.size) videoOff(); });
 }
 
 // /api/car/... routes
 export async function handle(p, req, res, { send, readBody }) {
   if (p === "/api/car/status") return send(res, 200, status());
+  if (p === "/api/car/video") return videoStream(req, res);
   if (req.method !== "POST") return send(res, 405, { error: "POST only" });
   const b = await readBody(req, 4096).catch(() => ({})) || {};
   if (p === "/api/car/check") return send(res, 200, await check());

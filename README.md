@@ -591,8 +591,9 @@ his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild.
 2. Drive it any of these ways:
    - **Say it:** "drive the car" (she takes it out herself), "drive the car forward for two seconds", "car back", "car left", "spin the car", "car faster",
      "stop the car", "is the car connected", "car help".
-   - **Body > Toy car:** hold the stick to drive; speed 1-3; steering trim if it pulls to one side.
-     **Drive over her face** (or say "car controls" or "let me drive the car") puts the stick, speed and Stop on top of her face.
+   - **Body > Toy car > Drive the car** (or say "let me drive the car", "car controls" or "look through the car"):
+     the car's camera fills the screen with the stick, speed 1-3 and STOP on top. Turn the phone sideways for a bigger
+     picture. Body > Toy car also has speed and steering trim, for when it pulls to one side.
    - **Game controller:** R2 forward, L2 reverse (or the right stick up and down), left stick steers, ○ stops. The
      other buttons still do what they always do.
 3. Her own reasons: "car dance", "figure eight", "victory lap", "let the car pick" (it spins and points at the
@@ -601,8 +602,10 @@ his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild.
    her manners first, like anything else she does unasked.
 
 Safety: the red STOP button, "stop" and ○ all stop it, and every drive command runs out in under half a second unless
-it's repeated. Light on the phone: the car is sent nothing unless it's moving. There's no car video in Nessari (decoding
-it would heat the phone); use the controller app when you want the camera.
+it's repeated. Light on the phone: the car is sent nothing unless it's moving, and its video comes only while the drive
+screen is open. Her server joins the car's video pieces into frames and passes them on untouched; the page decodes them
+with the phone's hardware decoder, and her face and her own camera rest while the drive screen is open. If the phone
+can't decode it, the screen says so and the controls still work.
 
 ## How she keeps cool
 Heat is the limit on this phone, so everything that costs processor is paced. One signal, "is she free?", gates every brain call she starts herself (read-aheads, her notes, speaking up): not while she's answering, talking, looking something up, hearing a sentence, or already thinking, and never above 42°C. Her own hearing counts as thinking. The offline brain's standing notes are kept byte-stable (the body description is fixed; the current look and new notes ride along in her senses) so it reuses what it has read instead of re-reading 45 seconds' worth. Her face wakes only at its own frame rate and slows when nobody is there; the camera, tracker, sound classifier and figure pastimes slow with the phone and with absence; polling of her server slows to once a minute when nobody is about. Above 42°C she drops to the stick figure and stays there until below 40.

@@ -1,6 +1,6 @@
 /* The toy car: the WL Tech FPV CAR, driven by her (her server sends the car's packets, see car.js at the top).
    Join the phone to the car's Wi-Fi (WL_FPV_CAR_...), then any of these drives it, with no internet and no brain:
-     Body tab > Toy car: a hold-to-drive stick, speed 1 2 3, steering trim, Check
+     Body tab > Toy car > Open drive screen: the car's camera full screen, a hold-to-drive stick, speed 1 2 3, STOP
      A game controller: R2 forward, L2 reverse (or the right stick up and down), left stick steers, ○ stops
      Plain words: "drive the car forward for 2 seconds", "car left", "spin the car", "car faster", "stop the car",
                   "is the car connected"
@@ -16,7 +16,7 @@
   const take = s => { if (s) {
       const was = C.answered ? "answered" : C.wifi ? "wifi" : "none", now = s.answered ? "answered" : s.wifi ? "wifi" : "none";
       if (C.checkedAt && was !== now) note(now === "answered" ? "the car answered: connected" : now === "wifi" ? "on the car's Wi-Fi, but the car isn't answering" : "the car is gone (not on its Wi-Fi)");
-      C.wifi = s.wifi; C.answered = s.answered; C.gear = s.gear; C.trim = s.trim; C.checkedAt = Date.now(); paint(); } return s; };
+      C.wifi = s.wifi; C.answered = s.answered; C.video = s.video; C.gear = s.gear; C.trim = s.trim; C.checkedAt = Date.now(); paint(); } return s; };
   C.refresh = async () => take(await fetch("/api/car/status").then(r => r.json()).catch(() => null));
   C.check = async () => take(await post("check"));
   C.ready = () => C.wifi || C.answered;
@@ -59,12 +59,20 @@
     return true;
   };
 
-  // ---- the screens: Body > Toy car, and the same stick over her face ("Drive over her face", or "car controls") ----
-  const box = document.querySelector("#carBox"), over = document.querySelector("#carDrive");
+  // ---- the screens: Body > Toy car (status, speed, trim), and the drive screen: the car's camera full screen with the
+  //      stick and STOP on it ("Open drive screen", or "let me drive the car"). Her face and her own camera rest
+  //      while it's open, so the phone only works on the car's picture, and that decoding is the phone's hardware. ----
+  const $c = q => document.querySelector(q);
+  const box = $c("#carBox"), over = $c("#carDrive");
+  const state = () => C.answered ? (C.driving && cam.frames ? ["ok", "Connected, camera live"] : ["ok", "Connected"]) : C.wifi ? ["warn", "Car Wi-Fi, no answer yet"] : ["", "Not connected"];
   function paint() {
-    if (!box) return;
-    box.querySelector("#carInfo").textContent = C.answered ? "Car connected." : C.wifi ? "On the car's Wi-Fi, but the car hasn't answered yet. Tap Check. If the phone asked whether to stay on a Wi-Fi with no internet, say yes." : "Not on the car's Wi-Fi. Turn the car on and join WL_FPV_CAR in the phone's Wi-Fi settings.";
+    const [cls, label] = state();
     document.querySelectorAll("[data-gear]").forEach(b => b.classList.toggle("on", +b.dataset.gear === C.gear));
+    if (over) { const pill = over.querySelector("#carState"); pill.className = "cdPill " + cls; pill.querySelector("b").textContent = label; viewNote(); }
+    if (!box) return;
+    box.querySelector("#carDot").className = "dot " + cls;
+    box.querySelector("#carTitle").textContent = C.answered ? "Car connected" : C.wifi ? "On the car's Wi-Fi" : "Not connected";
+    box.querySelector("#carInfo").textContent = C.answered ? "Tap Drive the car to see through its camera and drive." : C.wifi ? "The car hasn't answered yet. Tap Check. If the phone asks whether to stay on a Wi-Fi with no internet, say yes." : "Turn the car on and join WL_FPV_CAR in the phone's Wi-Fi settings.";
     box.querySelector("#carTrim").textContent = (C.trim > 0 ? "+" : "") + C.trim;
   }
   function stick(pad) {
@@ -77,23 +85,96 @@
     pad.onpointermove = e => { if (held) read(e); };
     pad.onpointerup = pad.onpointercancel = () => { held = null; clearInterval(hold); knob.style.transform = ""; C.send(0, 0); };
   }
+
+  // the car's camera: her server joins its pieces into H.264 frames and streams them as [u32 length][1 key/0 not][frame]
+  const cam = { reader: null, dec: null, frames: 0, ts: 0, behind: false, gen: 0, fails: 0 };
+  const canDecode = () => typeof VideoDecoder === "function" && typeof EncodedVideoChunk === "function";
+  function viewNote() {
+    const el = over?.querySelector("#carNoView"); if (!el) return;
+    el.hidden = cam.frames > 0;
+    el.textContent = !canDecode() || cam.fails >= 3 ? "This phone can't show the car's camera. The controls still work."
+      : C.answered ? "Waiting for the car's camera..." : C.wifi ? "On the car's Wi-Fi, waiting for the car to answer..." : "Not on the car's Wi-Fi. Turn the car on and join WL_FPV_CAR in the phone's settings.";
+  }
+  const codecOf = buf => {                               // from the picture's settings (SPS): avc1.PPCCLL
+    for (let i = 0; i + 8 < buf.length; i++) if (!buf[i] && !buf[i + 1] && !buf[i + 2] && buf[i + 3] === 1 && (buf[i + 4] & 31) === 7)
+      return "avc1." + [buf[i + 5], buf[i + 6], buf[i + 7]].map(x => x.toString(16).padStart(2, "0")).join("");
+    return null;
+  };
+  function newDecoder(cv) {
+    const cx = cv.getContext("2d");
+    try { cam.dec?.close(); } catch {}
+    cam.dec = new VideoDecoder({
+      output: f => { if (cv.width !== f.displayWidth) { cv.width = f.displayWidth; cv.height = f.displayHeight; }
+        cx.drawImage(f, 0, 0); f.close(); if (!cam.frames++) { viewNote(); note("car camera showing"); } },
+      error: () => { cam.dec = null; if (++cam.fails === 3) { viewNote(); note("car camera: this phone couldn't decode it"); } }
+    });
+    cam.configured = false;
+  }
+  async function camStart() {
+    if (!over || !canDecode() || cam.reader) return viewNote();
+    const my = ++cam.gen, cv = over.querySelector("#carView");
+    cam.frames = 0; cam.behind = false; cam.fails = 0; viewNote();
+    try {
+      const r = await fetch("/api/car/video", { cache: "no-store" });
+      if (my !== cam.gen || !r.body) return;
+      cam.reader = r.body.getReader();
+      let pend = new Uint8Array(0);
+      for (;;) {
+        const { value, done } = await cam.reader.read();
+        if (done || my !== cam.gen) break;
+        const j = new Uint8Array(pend.length + value.length); j.set(pend); j.set(value, pend.length); pend = j;
+        let at = 0;
+        while (pend.length - at >= 5) {
+          const len = (pend[at] << 24 | pend[at + 1] << 16 | pend[at + 2] << 8 | pend[at + 3]) >>> 0, key = pend[at + 4] === 1;
+          if (pend.length - at - 5 < len) break;
+          const frame = pend.subarray(at + 5, at + 5 + len); at += 5 + len;
+          if (!cam.dec) newDecoder(cv);
+          if (!cam.configured) { if (!key) continue; const codec = codecOf(frame); if (!codec) continue;
+            try { cam.dec.configure({ codec, optimizeForLatency: true }); cam.configured = true; } catch { cam.dec = null; if (++cam.fails === 3) { viewNote(); note("car camera: this phone couldn't decode it"); } continue; } }
+          if (cam.fails >= 3) { camStop(); viewNote(); return; }            // (the controls still work)
+          if (cam.dec.decodeQueueSize > 2) cam.behind = true;          // the phone can't keep up: skip to the next whole picture
+          if (cam.behind && !key) continue;
+          cam.behind = false;
+          try { cam.dec.decode(new EncodedVideoChunk({ type: key ? "key" : "delta", timestamp: (cam.ts += 40000), data: frame })); } catch { cam.dec = null; }
+        }
+        pend = pend.slice(at);
+      }
+    } catch {}
+    if (my === cam.gen) { cam.reader = null; if (!over.hidden) setTimeout(() => !over.hidden && my === cam.gen && camStart(), 2000); }   // the stream dropped: try again
+  }
+  function camStop() { cam.gen++; try { cam.reader?.cancel(); } catch {} cam.reader = null; try { cam.dec?.close(); } catch {} cam.dec = null; cam.frames = 0; }
+
+  let watchStatus = null;
+  C.driving = false;
   C.show = on => {
-    if (!over) return;
-    over.hidden = !on;
-    if (on) { C.refresh(); try { document.querySelector("#panel").hidden = true; document.body.classList.remove("panel-open"); } catch {} }
-    else C.stop();
-    note("controls " + (on ? "shown over her face" : "hidden"));
+    if (!over || C.driving === !!on) return;
+    C.driving = !!on; over.hidden = !on;
+    document.body.classList.toggle("car-driving", !!on);
+    if (on) {
+      try { $c("#panel").hidden = true; document.body.classList.remove("panel-open"); } catch {}
+      window.Face?.pause?.(true);                      // nobody is looking at her face; her eyes rest too (eyesTick)
+      C.refresh(); camStart();
+      watchStatus = setInterval(C.refresh, 3000);      // (one small request every 3 s, only while this screen is open)
+    } else {
+      clearInterval(watchStatus); camStop(); C.stop();
+      window.Face?.pause?.(!!window.Dark?.on); window.Face?.poke?.();
+    }
+    note("drive screen " + (on ? "opened" : "closed"));
   };
   document.querySelectorAll(".carStick").forEach(stick);
   document.querySelectorAll("[data-gear]").forEach(b => b.onclick = () => C.setGear(+b.dataset.gear));
-  if (over) { over.querySelector("#carStop").onclick = () => C.stop(); over.querySelector("#carHide").onclick = () => C.show(false); }
+  if (over) {
+    over.querySelector("#carStop").onclick = () => C.stop(); over.querySelector("#carHide").onclick = () => C.show(false);
+    document.addEventListener("visibilitychange", () => { if (!C.driving) return; if (document.hidden) { camStop(); C.stop(); } else camStart(); });   // (no picture for a screen that's off)
+    paint();
+  }
   if (box) {
     box.querySelector("#carCheck").onclick = () => C.check();
     box.querySelector("#carShow").onclick = () => C.show(true);
     box.querySelector("#carTrimL").onclick = () => C.setTrim(C.trim - 2);
     box.querySelector("#carTrimR").onclick = () => C.setTrim(C.trim + 2);
     // look when the Body tab is opened (nothing is polled otherwise)
-    new MutationObserver(() => { if (!document.querySelector("#tab-body").hidden) C.refresh(); }).observe(document.querySelector("#tab-body"), { attributes: true, attributeFilter: ["hidden"] });
+    new MutationObserver(() => { if (!$c("#tab-body").hidden) C.refresh(); }).observe($c("#tab-body"), { attributes: true, attributeFilter: ["hidden"] });
     paint();
   }
 
@@ -154,9 +235,9 @@
     let m;
     if (STOP_WORDS.test(s) && (C.moving || tricking)) { const was = tricking; await C.stop(); return was === "tag" ? pickOne(TRICKS.tag.caught) : "Stopped."; }
     if (!/\bcar\b|figure (?:8|eight)|victory lap/.test(s)) return null;
-    if (/^(?:show |open )?(?:the )?car (?:controls|controller|remote)$|^(?:let me|i want to|can i|i'?ll) drive(?: the car)?$/.test(s)) { C.show(true); await C.refresh(); return C.ready() ? "It's yours. Stick on the left." : "Here are the controls. " + NO_CAR; }
+    if (/^(?:show |open )?(?:the )?car (?:controls|controller|remote)$|^(?:let me|i want to|can i|i'?ll) drive(?: the car)?$/.test(s)) { C.show(true); await C.refresh(); return C.ready() ? "It's yours. Stick on the left, and that's its camera." : "Here's the drive screen. " + NO_CAR; }
     if (/^(?:look|see|watch) (?:through|with|from) (?:the |your )?car|car(?:'s)? camera|what (?:does|can) (?:the|your) car see/.test(s))
-      return "I can't see through the car's camera. Its video would heat my phone, so I only send it where to go. The controller app shows the camera.";
+      { C.show(true); return "I can't see through the car's camera myself, but you can. There it is."; }
     if (/^(?:drive|take|play with) (?:the |your )?car(?: around| for a (?:spin|bit)| for me)?$|^(?:go )?(?:for a |take a )?(?:spin|ride) (?:in|with) the car$/.test(s)) {
       const no = await needCar(); if (no) return no;
       note("drove it when asked: lap");
