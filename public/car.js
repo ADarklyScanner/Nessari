@@ -11,17 +11,23 @@
   const mtk = () => { try { return motionToken; } catch { return 0; } };   // (app.js bumps it on every STOP)
   const C = window.Car = { wifi: false, answered: false, gear: 2, trim: 0, moving: false };
   const post = (p, b) => fetch("/api/car/" + p, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b || {}) }).then(r => r.json()).catch(() => null);
-  const take = s => { if (s) { C.wifi = s.wifi; C.answered = s.answered; C.gear = s.gear; C.trim = s.trim; C.checkedAt = Date.now(); paint(); } return s; };
+  // what the car did goes in her log as "where":"car", so robot-doctor (and robot-send) can show it
+  const note = detail => { try { logEvent("auto", { where: "car", detail }); } catch {} };
+  const take = s => { if (s) {
+      const was = C.answered ? "answered" : C.wifi ? "wifi" : "none", now = s.answered ? "answered" : s.wifi ? "wifi" : "none";
+      if (C.checkedAt && was !== now) note(now === "answered" ? "the car answered: connected" : now === "wifi" ? "on the car's Wi-Fi, but the car isn't answering" : "the car is gone (not on its Wi-Fi)");
+      C.wifi = s.wifi; C.answered = s.answered; C.gear = s.gear; C.trim = s.trim; C.checkedAt = Date.now(); paint(); } return s; };
   C.refresh = async () => take(await fetch("/api/car/status").then(r => r.json()).catch(() => null));
   C.check = async () => take(await post("check"));
   C.ready = () => C.wifi || C.answered;
 
   // one place that talks to the server: at most 10 times a second, and a held position is repeated every 250 ms
-  let last = { t: 0, s: 0, at: 0 }, token = 0;
+  let last = { t: 0, s: 0, at: 0 }, token = 0, handAt = 0;
   C.send = (t, s) => {
     t = Math.round(t * 20) / 20; s = Math.round(s * 20) / 20;
     const now = Date.now(), same = t === last.t && s === last.s;
-    if (!t && !s) { if (last.t || last.s) { last = { t: 0, s: 0, at: now }; C.moving = false; post("stop"); } return; }
+    if (!t && !s) { if (last.t || last.s) { last = { t: 0, s: 0, at: now }; C.moving = false; post("stop"); if (handAt) { note(`driven by hand for ${((now - handAt) / 1000).toFixed(1)}s`); handAt = 0; } } return; }
+    if (!handAt) handAt = now;
     if ((same && now - last.at < 250) || (!same && now - last.at < 100)) return;
     last = { t, s, at: now }; C.moving = true;
     post("drive", { t, s, ms: 400 });
@@ -76,7 +82,7 @@
     over.hidden = !on;
     if (on) { C.refresh(); try { document.querySelector("#panel").hidden = true; document.body.classList.remove("panel-open"); } catch {} }
     else C.stop();
-    logEvent("auto", { detail: "car controls " + (on ? "shown" : "hidden") });
+    note("controls " + (on ? "shown over her face" : "hidden"));
   };
   document.querySelectorAll(".carStick").forEach(stick);
   document.querySelectorAll("[data-gear]").forEach(b => b.onclick = () => C.setGear(+b.dataset.gear));
@@ -116,7 +122,7 @@
   C.trick = name => {
     if (tricking) return false;
     tricking = name; const t = TRICKS[name], started = Date.now(), mt = mtk();
-    const stopped = () => C.stoppedAt > started || mt !== mtk();
+    const stopped = () => C.stoppedAt >= started || mt !== mtk();
     (async () => {
       if (name === "pick") await C.move(0.9, pickOne([-1, 1]), 1.5 + Math.random() * 2.5);
       else if (name === "tag") {
@@ -128,7 +134,7 @@
       } else for (const [th, st, sec] of t.steps) { if (stopped()) break; if (!th && !st) await pause(sec * 1000); else await C.move(th, st, sec); }
     })().catch(() => {}).finally(() => {
       tricking = null;
-      if (name === "tag" && C.stoppedAt > started) line(pickOne(t.caught));
+      if (name === "tag" && C.stoppedAt >= started) line(pickOne(t.caught));
       else if (!stopped()) line(pickOne(t.done));
     });
     return true;
@@ -148,7 +154,14 @@
     let m;
     if (STOP_WORDS.test(s) && (C.moving || tricking)) { const was = tricking; await C.stop(); return was === "tag" ? pickOne(TRICKS.tag.caught) : "Stopped."; }
     if (!/\bcar\b|figure (?:8|eight)|victory lap/.test(s)) return null;
-    if (/^(?:show |open )?(?:the )?car (?:controls|controller|remote)$|^(?:let me |i want to )?drive the car$/.test(s)) { C.show(true); await C.refresh(); return C.ready() ? "It's yours. Stick on the left." : "Here are the controls. " + NO_CAR; }
+    if (/^(?:show |open )?(?:the )?car (?:controls|controller|remote)$|^(?:let me|i want to|can i|i'?ll) drive(?: the car)?$/.test(s)) { C.show(true); await C.refresh(); return C.ready() ? "It's yours. Stick on the left." : "Here are the controls. " + NO_CAR; }
+    if (/^(?:look|see|watch) (?:through|with|from) (?:the |your )?car|car(?:'s)? camera|what (?:does|can) (?:the|your) car see/.test(s))
+      return "I can't see through the car's camera. Its video would heat my phone, so I only send it where to go. The controller app shows the camera.";
+    if (/^(?:drive|take|play with) (?:the |your )?car(?: around| for a (?:spin|bit)| for me)?$|^(?:go )?(?:for a |take a )?(?:spin|ride) (?:in|with) the car$/.test(s)) {
+      const no = await needCar(); if (no) return no;
+      note("drove it when asked: lap");
+      return C.trick(pickOne(["lap", "eight", "dance"])) ? "On it. Watch." : "The car's already busy.";
+    }
     if (/^(?:hide|close) (?:the )?car (?:controls|controller|remote)$/.test(s)) { C.show(false); return "Okay."; }
     if (/^(?:stop|halt|park) (?:the |your |my )?car$|^car,? stop$/.test(s)) { await C.stop(); return "Car stopped."; }
     if (/^(?:is (?:the |my |your )?car (?:connected|there|on|ready)|car status|can you (?:see|reach) the car|are you connected to the car)$/.test(s)) {
@@ -164,18 +177,19 @@
     }
     for (const [re, name] of TRICK_WORDS) if (re.test(s)) {
       const no = await needCar(); if (no) return no;
-      return C.trick(name) ? TRICKS[name].start : "The car's already busy.";
+      if (!C.trick(name)) return "The car's already busy.";
+      note("trick when asked: " + name); return TRICKS[name].start;
     }
     if ((m = s.match(/^(?:spin|circle|turn) (?:the |your )?car(?: around| in a circle)?(?: to the)?(?: (left|right))?$/)) || (m = s.match(/^(?:do a )?(?:donut|circle) with the car(?: (left|right))?$/))) {
       const no = await needCar(); if (no) return no;
-      C.move(0.8, m[1] === "left" ? -1 : 1, 3);
+      C.move(0.8, m[1] === "left" ? -1 : 1, 3); note("spun when asked");
       return "Spinning.";
     }
     if ((m = s.match(/^(?:drive|move|go|take|send|roll) (?:the |your |my )?car (forwards?|ahead|straight|back(?:wards?)?|reverse|left|right)(?: for (a|one|two|three|four|five|half a|[\d.]+) seconds?)?$/))
      || (m = s.match(/^car,? (?:go )?(forwards?|ahead|straight|back(?:wards?)?|reverse|left|right)(?: for (a|one|two|three|four|five|half a|[\d.]+) seconds?)?$/))) {
       const no = await needCar(); if (no) return no;
       const [t, st] = WAY[m[1]], n = secs(m[2]);
-      C.move(t, st, n);
+      C.move(t, st, n); note(`drove ${m[1]} ${n}s when asked`);
       return `Going ${m[1]}.`;
     }
     return null;
@@ -187,14 +201,14 @@
   function showOff(name, kind) {
     if (!settings.carPlay || !C.ready() || tricking || C.moving || window.Watch?.on) return;
     if (!window.Manners?.ok(kind) || !canSpeakUp()) return;
-    Manners.note(); logEvent("auto", { detail: "played with the car: " + name });
+    Manners.note(); note("played on her own: " + name);
     if (C.trick(name)) line(kind === "idle" ? pickOne(["I'm bored. Watch this.", "Hold on, the car needs exercise.", "Nobody's driving it, so I am."]) : TRICKS[name].start);
   }
   let wasRinging = false, ticks = 0;
   setInterval(() => {                         // (a few property reads every 3 s, and only with the switch on)
     if (!settings.carPlay) return;
     const ringing = !!window.Quick?.ringing;
-    if (ringing && !wasRinging && C.ready() && !tricking) { logEvent("auto", { detail: "timer rang: the car ran off" }); C.move(0.8, pickOne([-0.6, 0.6]), 1.5); }
+    if (ringing && !wasRinging && C.ready() && !tricking) { note("timer rang: the car ran off"); C.move(0.8, pickOne([-0.6, 0.6]), 1.5); }
     wasRinging = ringing;
     if (++ticks % 40 === 0) C.refresh().then(() => { if (Math.random() < 0.3) showOff(pickOne(["dance", "eight", "lap"]), "idle"); });   // every two minutes or so
   }, 3000);

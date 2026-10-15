@@ -43,6 +43,16 @@ test("speed, status and tricks", async () => {
   assert.equal(await say("stop the car"), "Car stopped.");
 });
 
+test("\"drive the car\" means she drives it; \"let me drive\" gives him the controls", async () => {
+  car = { wifi: true, answered: true, gear: 2, trim: 0 };
+  await new Promise(r => setTimeout(r, 600));          // (the dance stopped above finishes its last step)
+  const r = await say("Drive the car");
+  assert.equal(r, "On it. Watch.");
+  assert.equal(await say("stop"), "Stopped.");
+  assert.match(await say("let me drive the car"), /yours/);
+  assert.match(await say("look through the car"), /can't see through the car's camera/);
+});
+
 test("no car, no driving", async () => {
   car = { wifi: false, answered: false, gear: 2, trim: 0 }; sent.length = 0;
   assert.match(await say("car left"), /can't see the car/);

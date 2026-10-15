@@ -206,12 +206,13 @@ _Updated: 2026-10-15_
 - **Tip-over stop** : motors stop if she falls over
 - **Move on her own** : a switch in Body (off)
 - **Toy car** `car.js`, `public/car.js` : drives the WL Tech FPV car over its own Wi-Fi (WL_FPV_CAR, no internet), from Darkly's controller remake (RC-Controller-wifi.app.rebuild.); no car video
-  - **Drive over her face** : a stick, speed 1 2 3, Stop and close, on top of her face; "car controls" opens it
+  - **Drive over her face** : a stick, speed 1 2 3, Stop and close, on top of her face; "car controls" or "let me drive the car" opens it
   - **Game controller** : on the car's Wi-Fi, R2 forward, L2 reverse (or the right stick), left stick steers, ○ stops
-  - **Plain words** : "drive the car forward for two seconds", "car left", "spin the car", "car faster", "stop the car", "is the car connected", "car help"
+  - **Plain words** : "drive the car" (she takes it out herself), "drive the car forward for two seconds", "car left", "spin the car", "car faster", "stop the car", "is the car connected", "car help"
   - **Car tricks** : "car dance", "figure eight", "victory lap", "let the car pick" (spins and points), "car tag" (it runs for 30 s, say "got it")
   - **Plays on her own** : with the Body switch on: a trick when she's bored, a victory lap for your good news, it runs off when a timer rings
   - **STOP** : the red STOP button, "stop", and ○ stop the car; every command runs out in under half a second unless repeated
+  - **In her log** : connected or not, driven by hand and how long, tricks; robot-doctor shows the last few
 
 ## Phone and sensors
 - **Camera** : front, back and wide; she looks when she wants or when asked

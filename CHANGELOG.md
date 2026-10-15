@@ -2,6 +2,12 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-15 · v1.14 · "Drive the car" means I drive it
+**New for me**
+- Before, "drive the car" put the controls on my face and told you to drive. Now I take it out myself (a victory lap, a figure eight or a dance). "Let me drive the car" or "car controls" still gives you the stick.
+- Before, "look through the car" got no real answer. Now I tell you straight: I can't see through the car's camera (its video would heat my phone), and the controller app shows it.
+- What the car does now goes in my log (connected, driven by hand and for how long, tricks), and robot-doctor shows it, so Claude can see how it went after robot-send.
+
 ## 2026-10-15 · v1.13 · My server starts again
 **New for me**
 - Before (v1.12), the update didn't copy my new car file onto the phone, so my server couldn't start and kept trying. Now it's copied, and a check makes sure every file my server needs gets copied. Everything from v1.12 (driving the toy car) works as described there.
