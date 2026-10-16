@@ -60,3 +60,21 @@ test("no car, no driving", async () => {
   assert.match(await say("go find the door"), /can't reach the car/);
   assert.equal(drives().length, 0);
 });
+
+test("the stick is shaped by the turn gear and less steering at speed; MAX goes as oc", async () => {
+  const C = win.Car;
+  await C.setGear(3);
+  C.cfg.tg = 3; C.cfg.ssr = 0.4;
+  await new Promise(r => setTimeout(r, 120)); sent.length = 0; C.send(0, 1);
+  assert.deepEqual(drives().at(-1), { t: 0, s: 1, ms: 400 }, "standing still: full lock");
+  C.send(0, 0); await new Promise(r => setTimeout(r, 120)); sent.length = 0;
+  C.send(1, 1);
+  assert.equal(drives().at(-1).s, Math.round((1 - 0.4 * 76 / 127) * 100) / 100, "flat out at speed 3: less steering");
+  C.send(0, 0); await new Promise(r => setTimeout(r, 120)); sent.length = 0;
+  C.cfg.tg = 1; C.send(0, 1);
+  assert.equal(drives().at(-1).s, 0.33, "turn 1: a third");
+  C.send(0, 0); await new Promise(r => setTimeout(r, 120)); sent.length = 0;
+  C.cfg.tg = 3; C.unlocked = true; C.max = true; C.send(1, 0);
+  assert.equal(drives().at(-1).oc, true, "MAX");
+  C.max = false; C.unlocked = false; C.send(0, 0);
+});

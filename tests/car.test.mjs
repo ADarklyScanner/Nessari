@@ -16,11 +16,33 @@ test("a drive packet is the 16 bytes the car expects", () => {
   assert.equal(p[14], p[9] ^ p[10] ^ p[11] ^ p[12] ^ p[13]); assert.equal(p[15], 0x99);
 });
 
+test("MAX sends the full range, and extra lock leans the trim only at full turn", () => {
+  // speed 3: +/-76; MAX: +/-127 (the stock app's top setting)
+  assert.equal(car.packetFor(1, 0, { gear: 3 })[10], 128 + 76);
+  assert.equal(car.packetFor(1, 0, { gear: 3, oc: true })[10], 255);
+  assert.equal(car.packetFor(-1, 0, { gear: 1, oc: true })[10], 1);
+  assert.equal(car.packetFor(0.5, 0, { gear: 2 })[10], 128 + 26);
+  // trim 4, extra lock 32: right full lock 128+4+32, left full lock 128+4-32, short of full lock just the trim
+  const r = car.packetFor(1, 1, { gear: 3, oc: true, trim: 4, boost: 32 });
+  assert.equal(r.toString("hex"), "ca47d5000000000066ffffa40000a499");
+  assert.equal(car.packetFor(0.4, -1, { trim: 4, boost: 32 })[11], 100);
+  assert.equal(car.packetFor(0.4, -0.9, { trim: 4, boost: 32 })[11], 132);
+  assert.equal(car.packetFor(0, 1, { trim: -60, boost: 48 })[11], 116);
+  for (const p of [r, car.packetFor(0.4, -1, { trim: 4, boost: 32 })]) assert.equal(p[14], p[9] ^ p[10] ^ p[11] ^ p[12] ^ p[13]);
+});
+
+test("MAX lasts only for the command that asks for it; boost and trim are kept within range", () => {
+  car.setTrim(0); assert.equal(car.setBoost(99), 48); assert.equal(car.setBoost(-5), 0); car.setBoost(32);
+  assert.equal(car.drive(1, 0, 300, 3, true).oc, true);
+  assert.equal(car.drive(1, 0, 300).oc, false);
+  car.stop(); assert.equal(car.status().oc, false); car.setBoost(0);
+});
+
 test("drives a pretend car, stops by itself, then goes quiet", { timeout: 8000 }, async () => {
-  const got = { hello: 0, drive: [] };
+  const got = { hello: 0, drive: [], trimmed: [] };
   const helloSock = dgram.createSocket("udp4"), ctrl = dgram.createSocket("udp4");
   helloSock.on("message", (m, r) => { got.hello++; helloSock.send(Buffer.from("a88a2100020000000100", "hex"), r.port, r.address); });
-  ctrl.on("message", m => got.drive.push([m[9], m[10], Date.now()]));
+  ctrl.on("message", m => { got.drive.push([m[9], m[10], Date.now()]); got.trimmed.push([m[9], m[10], m[11]]); });
   await new Promise(r => helloSock.bind(23459, "127.0.0.1", r));
   await new Promise(r => ctrl.bind(23458, "127.0.0.1", r));
   try {
@@ -29,6 +51,10 @@ test("drives a pretend car, stops by itself, then goes quiet", { timeout: 8000 }
     car.drive(1, 0, 300, 3);
     await new Promise(r => setTimeout(r, 200));
     assert.ok(got.drive.some(([st, th]) => st === 128 && th === 128 + 76), "full forward at speed 3");
+    car.setBoost(32); car.drive(1, 1, 300, 3, true);
+    await new Promise(r => setTimeout(r, 200));
+    assert.ok(got.trimmed.some(([st, th, a]) => st === 255 && th === 255 && a === 160), "MAX, full right, trim leaned by the extra lock");
+    car.setBoost(0);
     await new Promise(r => setTimeout(r, 1600));
     assert.deepEqual(got.drive.at(-1).slice(0, 2), [128, 128], "it ends on a stop");
     assert.equal(car.status().sending, false, "nothing is sent once it's been still a second");
@@ -74,4 +100,26 @@ test("passes the car's video on whole, starting on a whole picture, and lets go 
     await new Promise((ok, bad) => { probe.once("error", bad); probe.bind(port, "127.0.0.1", ok); });
     probe.close();
   } finally { out.close(); server.close(); }
+});
+
+test("holds the video port alone; while another controller has it the status says busy, and it takes the port once free", { timeout: 10000 }, async () => {
+  const port = Number(process.env.NESSARI_CAR_VIDEO_PORT);
+  const other = dgram.createSocket("udp4");          // the FPV Car app or the Termux controller, holding the port
+  await new Promise(r => other.bind(port, r));
+  const server = http.createServer((req, res) => car.handle(new URL(req.url, "http://x").pathname, req, res, { send: (r, c, b) => { r.writeHead(c); r.end(JSON.stringify(b)); }, readBody: async () => ({}) }));
+  await new Promise(r => server.listen(0, "127.0.0.1", r));
+  const ac = new AbortController();
+  try {
+    const r = await fetch(`http://127.0.0.1:${server.address().port}/api/car/video`, { signal: ac.signal });
+    const rd = r.body.getReader(); rd.read().catch(() => {});
+    await new Promise(r => setTimeout(r, 300));
+    assert.equal(car.status().video, "busy");
+    other.close();
+    await new Promise(r => setTimeout(r, 2600));
+    assert.equal(car.status().video, "waiting", "it took the port once the other let go");
+    const probe = dgram.createSocket("udp4");          // and holds it alone
+    await assert.rejects(new Promise((ok, bad) => { probe.once("error", bad); probe.bind(port, ok); }));
+    try { probe.close(); } catch {}
+  } finally { ac.abort(); await new Promise(r => setTimeout(r, 3400)); server.close(); }
+  assert.equal(car.status().video, "off");
 });

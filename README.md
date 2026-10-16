@@ -595,8 +595,20 @@ his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild.
    - **Body > Toy car > Drive the car** (or say "let me drive the car", "car controls" or "look through the car"):
      the car's camera fills the screen with the stick, speed 1-3 and STOP on top. Turn the phone sideways for a bigger
      picture. Body > Toy car also has speed and steering trim, for when it pulls to one side.
+     The drive screen has what Darkly's own controller has for driving: speed 1 2 3, and MAX (the car's full range)
+     once **Full speed** is unlocked in its settings (it locks again each time the screen opens); turn 1 2 3; circle
+     left and right (at the circle speed, full lock; any stick ends it); a photo button (saved to Pictures/Nessari); a
+     timer since the picture came up, gold at 4:00, about when the battery runs low; and "Car disconnected" (and the
+     car stopped) when the picture stops for 2 seconds. Its settings (⚙): whole picture or fill, zoom, brightness,
+     upside down, circle speed, less steering at speed, extra lock at full turn (the car's own trim leaned into a full
+     turn for a tighter circle) and steering trim, remembered on the phone. The car's picture goes to one controller at
+     a time: with the FPV Car app or the Termux controller page open, the screen says so, and the picture comes over by
+     itself once that is closed. No video recording here (it would heat the phone); the controller app records.
    - **Game controller:** R2 forward, L2 reverse (or the right stick up and down), left stick steers, ○ stops. The
-     other buttons still do what they always do.
+     other buttons still do what they always do, except with the drive screen open, where they are the car's, as on
+     Darkly's controller: hold ✕ to brake, D-pad up and down speed (MAX when unlocked), left and right turn, □ photo,
+     L1 and R1 circle, press the left stick for whole or fill, the right stick to zoom. It buzzes at 4:00 and when the
+     car drops out.
 3. **She drives it herself:** "explore" (or "drive around on your own", "go find the door", or **Explore** on the drive
    screen) opens the drive screen and she drives by the car's camera for a minute. Each third picture is shrunk to 32x18
    grey and compared with the one before; when it stops changing while she's driving forward, the car has hit

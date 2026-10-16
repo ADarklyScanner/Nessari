@@ -207,7 +207,13 @@ _Updated: 2026-10-15_
 - **Move on her own** : a switch in Body (off)
 - **Toy car** `car.js`, `public/car.js` : drives the WL Tech FPV car over its own Wi-Fi (WL_FPV_CAR, no internet), from Darkly's controller remake (RC-Controller-wifi.app.rebuild.)
   - **Drive screen** : the car's camera full screen (`/api/car/video`, decoded on the phone's hardware), with a stick, speed 1 2 3, STOP, connection state and close on top; her face and camera rest while it's open; "let me drive the car", "car controls" or "look through the car" opens it
-  - **Game controller** : on the car's Wi-Fi, R2 forward, L2 reverse (or the right stick), left stick steers, ○ stops
+    - **Speed and turn** : speed 1 2 3, MAX (full range) once Full speed is unlocked (locks again each time the screen opens); turn 1 2 3
+    - **Circle left / right** : drives round at the circle speed, full lock; any stick, STOP or ○ ends it
+    - **Photo** : saves the car's picture to Pictures/Nessari
+    - **Connected timer** : time since the picture came up, gold at 4:00; "Car disconnected" and the car stopped when the picture stops for 2 s
+    - **Drive settings (⚙)** : whole or fill, zoom, brightness, flip; circle speed, less steering at speed, extra lock at full turn, steering trim, Full speed; remembered on the phone
+    - **Picture busy** : when the FPV Car app or the Termux controller holds the car's picture, it says so and takes it once they close
+  - **Game controller** : on the car's Wi-Fi, R2 forward, L2 reverse (or the right stick), left stick steers, ○ stops; with the drive screen open every button is the car's: hold ✕ brake, D-pad speed and turn, □ photo, L1/R1 circle, L3 fit, R3 zoom, buzzes at 4:00 and when the car drops out
   - **Plain words** : "drive the car" (she takes it out herself), "drive the car forward for two seconds", "car left", "spin the car", "car faster", "stop the car", "is the car connected", "car help"
   - **Explore** : "explore", "drive around on your own", "go find the door", or the Explore button on the drive screen: she drives by the car's camera for a minute, backs up and turns when the picture freezes (a bump); stop, STOP or the stick ends it
   - **Car tricks** : "car dance", "figure eight", "victory lap", "let the car pick" (spins and points), "car tag" (it runs for 30 s, say "got it")

@@ -13,13 +13,15 @@
      Share, or pressing the right stick   the stick figure does something
      Left stick      walks the stick figure left and right
      On the toy car's Wi-Fi: R2 forward, L2 reverse (or the right stick), the left stick steers, ○ stops it (car.js)
+     With the car's drive screen open every button is the car's instead: hold ✕ brake, D-pad speed and turn, □ photo,
+     L1 / R1 circle, pressing the sticks fit and zoom (car.js, C.pad)
 
    A ringing timer buzzes the controller, where the phone lets a page do that.
    The buttons are read twelve times a second, and only while a controller is connected. */
 (() => {
   "use strict";
   const P = window.Pad = { connected: false, id: "", presses: 0 };
-  const HELP = "Cross: listen to the next thing you say. Circle: stop. Square: say that again. Triangle: the time. D-pad up and down: volume. D-pad right and left: next and back. R1 and L1: change who I am. Options: always listening on or off. The left stick walks the stick figure. On the toy car's Wi-Fi, R2 drives forward, L2 backs up, and the left stick steers.";
+  const HELP = "Cross: listen to the next thing you say. Circle: stop. Square: say that again. Triangle: the time. D-pad up and down: volume. D-pad right and left: next and back. R1 and L1: change who I am. Options: always listening on or off. The left stick walks the stick figure. On the toy car's Wi-Fi, R2 drives forward, L2 backs up, and the left stick steers. With the drive screen open, every button drives the car: hold cross to brake, the D-pad changes speed and turn, square takes a photo, L1 and R1 circle.";
   let timer = null, was = [], buzzAt = 0, steering = false;
   const pads = () => { try { return [...(navigator.getGamepads?.() || [])].filter(Boolean); } catch { return []; } };
   const say = async text => { try { transcriptLine("bot", text); await speak(text); window.lastSpokeAt = Date.now(); } catch {} };
@@ -40,7 +42,8 @@
     if (!g) { if (P.connected) lost(); return; }
     if (document.hidden) return;
     const down = g.buttons.map(b => !!(b && (b.pressed || b.value > 0.5)));
-    for (let i = 0; i < down.length; i++) if (down[i] && !was[i]) P.press(i);
+    const carOwns = !!window.Car?.driving;                  // (the drive screen is open: the buttons are the car's)
+    for (let i = 0; i < down.length; i++) if (down[i] && !was[i] && !carOwns) P.press(i);
     was = down;
     if (window.Car?.pad?.(g)) return;                       // on the toy car's Wi-Fi the sticks and triggers drive the car (car.js)
     const x = g.axes?.[0] || 0, y = g.axes?.[1] || 0;      // (the left stick: across, and up for away into the background)

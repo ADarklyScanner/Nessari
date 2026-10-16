@@ -276,3 +276,31 @@ button.primary{background:var(--purple);border-color:var(--purple);color:#fff;fo
 .cdPillBtn.on{background:var(--purple);border-color:var(--purple)}
 .cdStop{width:84px;height:84px;padding:0;border-radius:50%;background:#d0213d;border:3px solid rgba(255,255,255,.85);color:#fff;font-weight:700;letter-spacing:.5px;box-shadow:0 4px 16px rgba(0,0,0,.5)}
 body.car-driving #stopBtn{display:none}
+#carView.fill{object-fit:cover}
+#carDrive.down #carView{filter:grayscale(1) brightness(.45)!important}
+.cdLeft{display:inline-flex;align-items:center;gap:8px}
+.cdTime{padding:7px 11px;border-radius:999px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.12);font-size:.85rem;font-variant-numeric:tabular-nums}
+.cdTime.late{color:var(--gold);border-color:var(--gold)}
+#carDrive .cdTools{position:absolute;right:14px;top:calc(66px + env(safe-area-inset-top));display:flex;gap:8px}
+#carDrive .cdTools .on{background:var(--purple);border-color:var(--purple)}
+#carDrive .cdTools button:disabled{opacity:.35}
+#carDrive .seg .cdMax{color:var(--gold)}
+#carDrive .seg .cdMax.on{background:var(--gold);color:#16011e}
+#carDrive .cdTurn span{align-self:center;padding:0 6px 0 8px;color:#aaa;font-size:.8rem}
+#carDrive .cdTurn button{min-width:34px}
+#carLost{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,calc(100% - 32px));padding:14px 16px;border-radius:14px;background:rgba(0,0,0,.7);border:1px solid var(--gold);text-align:center;line-height:1.4}
+#carLost b{display:block;color:var(--gold);margin-bottom:4px}
+#carLost span{font-size:.88rem;color:#ccc}
+#carToast{position:absolute;left:50%;bottom:calc(196px + env(safe-area-inset-bottom));transform:translateX(-50%);margin:0;padding:7px 14px;border-radius:999px;background:rgba(0,0,0,.7);font-size:.85rem;white-space:nowrap}
+#carSheet{touch-action:pan-y;position:absolute;top:0;right:0;bottom:0;width:min(340px,100%);overflow-y:auto;z-index:2;padding:calc(12px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));background:rgba(14,6,22,.94);border-left:1px solid rgba(255,255,255,.12)}
+.cdSheetHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+#carSheet h3{margin:14px 0 6px;font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.cdRow{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 10px;padding:6px 0}
+.cdRow input[type=range]{grid-column:1;grid-row:2}
+.cdRow output{grid-row:1/3;grid-column:2;align-self:center;min-width:52px;text-align:right;font-size:.85rem;color:#ddd}
+.cdRow span{font-size:.9rem}
+.cdInfo{margin:2px 0 6px;color:var(--muted);font-size:.78rem;line-height:1.4}
+.cdWarn{color:var(--gold)}
+#carReset{width:100%;margin-top:10px}
+#carSheet .seg button{padding:8px 10px}
+@media (max-height:440px){.cdRight{gap:8px}.cdStop{width:68px;height:68px}#carDrive .cdBottom{padding-top:16px}#carToast{bottom:auto;top:calc(66px + env(safe-area-inset-top))}}
