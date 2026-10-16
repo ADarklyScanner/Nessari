@@ -207,7 +207,7 @@ _Updated: 2026-10-15_
 - **Tip-over stop** : motors stop if she falls over
 - **Move on her own** : a switch in Body (off)
 - **Toy car** `car.js`, `public/car.js` : drives the WL Tech FPV car over its own Wi-Fi (WL_FPV_CAR, no internet), from Darkly's controller remake (RC-Controller-wifi.app.rebuild.)
-  - **Drive screen** : the car's camera full screen (`/api/car/video`, decoded on the phone's hardware), with a stick, speed 1 2 3, STOP, connection state and close on top; her face and camera rest while it's open; "let me drive the car", "car controls" or "look through the car" opens it
+  - **Drive screen** : the car's camera full screen (`/api/car/video`, decoded on the phone's hardware), with a stick (steers by angle: straight within 20°, gentle at first, full turn at 90°), speed 1 2 3, STOP, connection state and close on top; her face and camera rest while it's open; "let me drive the car", "car controls" or "watch through the car" opens it
     - **Speed and turn** : speed 1 2 3, MAX (full range) once Full speed is unlocked (locks again each time the screen opens); turn 1 2 3
     - **Circle left / right** : drives round at the circle speed, full lock; any stick, STOP or ○ ends it
     - **Photo** : saves the car's picture to Pictures/Nessari

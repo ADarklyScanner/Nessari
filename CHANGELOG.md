@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-16 · v1.26 · The drive stick goes straight more easily
+**Fixed**
+- Before, the drive screen's stick turned the car the moment it leaned even a little to one side. Now it steers by the stick's angle: within 20° of straight up (or down) the car goes straight at full speed, then it turns gently at first and more and more, to a full turn only when the stick points straight sideways.
+
 ## 2026-10-16 · v1.25 · I pick my own camera, hear which way sounds come from, and use more of my phone's senses
 **Fixed**
 - Before, once you asked me to use my back camera I looked through it for good, whatever it saw. Now I pick for myself: I keep the camera I'm on while it shows me something, and when it shows only black, a blur, or a blank table or ceiling for 20 seconds (or nothing has moved on that side for a while), I try the other one for a few seconds and keep whichever shows more. A face settles it at once. Lying on my back I use my front camera, face down my back one. I use the room's light sensor too, so a dark room isn't blamed on the camera. Each try opens a camera, which warms the phone, so I try at most every 3 minutes, less often when a try didn't help or the phone is warm. If you tell me which camera to use, I keep it for 20 minutes, or for good if you pick it in Settings > Senses > Camera.

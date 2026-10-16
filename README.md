@@ -597,8 +597,10 @@ his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild.
 2. Drive it any of these ways:
    - **Say it:** "drive the car" (she takes it out herself), "drive the car forward for two seconds", "car back", "car left", "spin the car", "car faster",
      "stop the car", "is the car connected", "car help".
-   - **Body > Toy car > Drive the car** (or say "let me drive the car", "car controls" or "look through the car"):
-     the car's camera fills the screen with the stick, speed 1-3 and STOP on top. Turn the phone sideways for a bigger
+   - **Body > Toy car > Drive the car** (or say "let me drive the car", "car controls" or "watch through the car"):
+     the car's camera fills the screen with the stick, speed 1-3 and STOP on top. The stick steers by its angle:
+     within 20° of straight up or down it goes straight, then turns gently at first, to a full turn at 90° (straight
+     sideways); how far it's pushed is the speed. Turn the phone sideways for a bigger
      picture. Body > Toy car also has speed and steering trim, for when it pulls to one side.
      The drive screen has what Darkly's own controller has for driving: speed 1 2 3, and MAX (the car's full range)
      once **Full speed** is unlocked in its settings (it locks again each time the screen opens); turn 1 2 3; circle

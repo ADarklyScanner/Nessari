@@ -144,3 +144,16 @@ test("seeing what's coming: a wall filling the view or going dark, only as a sud
   assert.equal(C.ahead({ detail: 15, detailAvg: 16, bright: 25, brightAvg: 90 }), "dark", "suddenly dark: under something");
   assert.equal(C.ahead({ detail: 15, detailAvg: 16, bright: 25, brightAvg: 28 }), "", "a dim room all along");
 });
+
+test("the touch stick: a wide straight window, gentle turns at first, full turn at 90 degrees", () => {
+  const C = win.Car, at = (deg, r = 1, back = false) => { const a = deg * Math.PI / 180; return C.stickToDrive(Math.sin(a) * r, (back ? 1 : -1) * Math.cos(a) * r); };
+  assert.deepEqual({ ...at(0) }, { t: 1, s: 0 });
+  assert.equal(at(15).s, 0, "15°: still straight");
+  assert.equal(at(15).t, 1, "15°: full speed");
+  assert.ok(at(35).s > 0 && at(35).s < 0.15, "35°: a gentle turn, " + at(35).s);
+  assert.ok(at(60).s < 0.5, "60°: still under half, " + at(60).s);
+  assert.equal(at(90).s, 1, "90°: full turn");
+  assert.equal(at(-90).s, -1, "the other way");
+  assert.ok(at(10, 1, true).t === -1 && at(10, 1, true).s === 0, "backwards straight too");
+  assert.deepEqual({ ...at(0, 0.02) }, { t: 0, s: 0 }, "a touch in the middle: nothing");
+});
