@@ -110,3 +110,28 @@ test("car eyes: look around once the car is free", async () => {
   assert.equal(await say("car look around"), "Looking around.");
   assert.equal(await say("look around"), null, "without the car, it isn't the car's");
 });
+
+test("place memory: a view like one seen before is that place again; new views are new places; trap spots are marked", () => {
+  const C = win.Car;
+  const view = k => Array.from({ length: 64 }, (_, i) => Math.sin(i * (k + 1) * 0.7) + (i % (k + 2)));
+  const a = C.placeOf(view(1));
+  assert.equal(a.isNew, true);
+  const again = C.placeOf(view(1).map(x => x + 0.01));      // (the same view, a little different)
+  assert.equal(again.isNew, false); assert.equal(again.place.id, a.place.id);
+  const b = C.placeOf(view(5));
+  assert.equal(b.isNew, true); assert.notEqual(b.place.id, a.place.id);
+  assert.equal(a.place.links[b.place.id], 1, "it remembers that A led to B");
+  assert.equal(C.trap(b.place), false);
+  C.stuckHere(); C.placeOf(view(5)); C.stuckHere();
+  assert.equal(C.trap(b.place), true, "stuck twice in two visits: a trap spot");
+});
+
+test("veering: away from the half of the picture that's changing much more", () => {
+  const C = win.Car;
+  assert.equal(C.veer(8, 8), 0, "even: straight on");
+  assert.equal(C.veer(1, 2), 0, "barely moving: straight on");
+  let v = 0; for (let i = 0; i < 6; i++) v = C.veer(4, 16, v);
+  assert.ok(v < -0.7, "the right is busier: steer left, " + v);
+  v = 0; for (let i = 0; i < 6; i++) v = C.veer(16, 4, v);
+  assert.ok(v > 0.7, "the left is busier: steer right, " + v);
+});

@@ -620,6 +620,13 @@ his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild.
    picture, no exploring. When a trip ends on its own, her brain says a sentence or two about it in her own words
    (one answer, with the car parked; a ready-made line if her brain is busy). Each trip is written in
    `data/car-trips.json` (the last 30), and when you talk to her about the car she's reminded of the last five.
+   **Veering:** while driving forward she compares the left and right halves of the picture; close things sweep past
+   faster, so when one half changes much more she steers away from it before a bump.
+   **Place memory:** once per leg (about every 3 seconds) the car's view goes through her scene model (the one that
+   knows her rooms, from `robot-vision-download`) and is matched to the places she remembers (`data/car-places.json`,
+   the 120 that matter most). She turns away from places she knows well, toward new ones, and backs off from a place
+   where she's been stuck at least twice before driving into it again. She remembers which place led to which. With
+   the drive screen open, "this is the kitchen" names the car's spot. No floor plan: the car can't measure where it is.
 4. **Car eyes:** "what does the car see" (or "what's in front of the car", "look through the car") hands the car's
    picture to her brain to describe; "car, look around" turns it a little four times and shows her the four views in
    one picture; "take a picture with the car" saves one. The online brains can see; offline she can only read words

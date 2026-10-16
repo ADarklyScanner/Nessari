@@ -221,6 +221,8 @@ _Updated: 2026-10-15_
   - **Plain words** : "drive the car" (she takes it out herself), "drive the car forward for two seconds", "car left", "spin the car", "car faster", "stop the car", "is the car connected", "car help"
   - **Explore** : "explore", "drive around on your own", "go find the door", or the Explore button on the drive screen: she drives by the car's camera for a minute, backs up and turns when the picture freezes (a bump), tries harder when stuck and asks for a rescue after six failed tries; stop, STOP or the stick ends it. At the end her brain says a line about the trip (one answer, car parked)
   - **Car eyes** : "what does the car see" (her brain describes the car's picture), "car, look around" (four views in one picture), "take a picture with the car"; online brains see, offline reads words only
+  - **Veering** : while exploring, steers away from the half of the picture that changes much more (something close)
+  - **Place memory** `data/car-places.json` : each view matched to remembered places by her scene model; seeks new places, avoids known trap spots, remembers which led to which; "this is the kitchen" names a spot (drive screen open)
   - **Trip diary** `data/car-trips.json` : the last 30 explore trips (length, bumps, hard escapes, rescues); the last five are added to her notes when he talks about the car
   - **Car tricks** : "car dance", "figure eight", "victory lap", "let the car pick" (spins and points), "car tag" (it runs for 30 s, say "got it")
   - **Plays on her own** : with the Body switch on: a trick when she's bored, a victory lap for your good news, it runs off when a timer rings

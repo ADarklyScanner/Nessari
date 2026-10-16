@@ -191,7 +191,7 @@ setInterval(rotateLog, 24 * 3600 * 1000).unref?.();
 
 // The files her page saves on its own all day (conversations, notes about him, what she's seen...): writing one is
 // not news, so it gets no log line. Deletes and his own edits in the Files tab still do.
-const ROUTINE_FILE = /^\/?(?:conversations\/|talk\/|talk\.json$|memories\/|memory\.md$|events\/|scenes\.json$|people\.json$|said-recently\.json$|world\.json$|stats\.json$|settings\.json$|reminders\.json$|darkly-news\.json$|car-trips\.json$)/;
+const ROUTINE_FILE = /^\/?(?:conversations\/|talk\/|talk\.json$|memories\/|memory\.md$|events\/|scenes\.json$|people\.json$|said-recently\.json$|world\.json$|stats\.json$|settings\.json$|reminders\.json$|darkly-news\.json$|car-trips\.json$|car-places\.json$)/;
 
 // Keep every file operation inside the data folder.
 function safePath(rel) {
