@@ -160,12 +160,24 @@
     box.querySelector("#carInfo").textContent = C.answered ? "Tap Drive the car to see through its camera and drive." : C.wifi ? "The car hasn't answered yet. Turn mobile data off, then tap Check. If the phone asks whether to stay on a Wi-Fi with no internet, say yes." : "Turn the car on and join WL_FPV_CAR in the phone's Wi-Fi settings. Turn mobile data off while you drive: with it on, the phone sends my messages to the car over mobile data and the car never hears them.";
     box.querySelector("#carTrim").textContent = (C.trim > 0 ? "+" : "") + C.trim;
   }
+  // The stick's direction picks the steering, by angle: within 20° of straight up (or down) it goes straight; past
+  // that it turns gently at first, more and more, to a full turn when the stick points straight sideways (90°).
+  // How far it's pushed is the speed, full in the straight window and easing off toward sideways.
+  const STRAIGHT = 20, TURN_CURVE = 1.8;
+  C.stickToDrive = (x, y) => {
+    const r = Math.min(1, Math.hypot(x, y)); if (r < 0.05) return { t: 0, s: 0 };
+    const ang = Math.atan2(Math.abs(x), Math.abs(y)) * 180 / Math.PI;            // 0 straight up or down, 90 sideways
+    const u = Math.max(0, Math.min(1, (ang - STRAIGHT) / (90 - STRAIGHT)));
+    const s = Math.sign(x) * Math.pow(u, TURN_CURVE);
+    const t = (y <= 0 ? 1 : -1) * r * Math.min(1, Math.cos(ang * Math.PI / 180) / Math.cos(STRAIGHT * Math.PI / 180));
+    return { t: Math.round(t * 100) / 100 || 0, s: Math.round(s * 100) / 100 || 0 };
+  };
   function stick(pad) {
     const knob = pad.querySelector("i");
     let held = null, hold = null;
     const read = e => { const r = pad.getBoundingClientRect(), rad = r.width / 2;
       let x = (e.clientX - r.left - rad) / rad, y = (e.clientY - r.top - rad) / rad; const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; }
-      knob.style.transform = `translate(${x * rad * 0.62}px,${y * rad * 0.62}px)`; held = { t: -y, s: x }; C.send(held.t, held.s); };
+      knob.style.transform = `translate(${x * rad * 0.62}px,${y * rad * 0.62}px)`; held = C.stickToDrive(x, y); C.send(held.t, held.s); };
     pad.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); pad.setPointerCapture(e.pointerId); if (C.exploring) C.stop(); circleOff(); read(e); clearInterval(hold); hold = setInterval(() => held && C.send(held.t, held.s), 250); };
     pad.onpointermove = e => { if (held) read(e); };
     pad.onpointerup = pad.onpointercancel = () => { held = null; clearInterval(hold); knob.style.transform = ""; C.send(0, 0); };
