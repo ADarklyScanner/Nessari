@@ -183,6 +183,7 @@ _Updated: 2026-10-15_
   - **Biggest model that fits** : chosen from free RAM; steps down if a model keeps dying
   - **Saved readings** `data/brain-saves/` : her standing notes reload in a second after a restart
   - **Trained voice** `training/` : an optional adapter for her manner, added with robot-voice
+  - **Darkly's other phone** `friend.js` : when its llama-server is on and she is on its hotspot, it answers instead of hers; looked for once a minute, nothing to set up (that server needs --host 0.0.0.0); "friendBrainUrl" in config.json for another address, "off" to stop
 - **Brain order** : set in Settings, Brain
 - **Hearing** : Google's recognizer online, whisper.cpp offline, or the phone's speech service in her app
   - **Hearing fixes** `public/hearfix.js` : words her hearing gets wrong are put right
@@ -259,7 +260,7 @@ _Updated: 2026-10-15_
 - **robot-stop** `robot-stop` : shuts her down, natural voice too
 - **robot-update** `robot-update` : newest code from GitHub; keeps memory, body, personality and chats
 - **robot-go** `robot-go` : update, her app if it changed, dedicate, restart, check-up, in order; log kept
-- **robot-doctor** `robot-doctor` : checks everything, says what to fix, tests every look-up, shows the last things said
+- **robot-doctor** `robot-doctor` : checks everything, says what to fix, tests every look-up, shows the last things said; no brain test question while her brain is in her app and Termux is on the screen
 - **robot-controls** `robot-controls` : are her phone controls on right now
 - **robot-app** `robot-app` : signs and installs her Android app on the phone
 - **robot-dedicate** `robot-dedicate` : turns off about 140 apps she doesn't need, keeps her awake

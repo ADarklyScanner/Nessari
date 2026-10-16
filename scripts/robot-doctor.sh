@@ -23,6 +23,8 @@ fi
 
 # --- can she work with NO internet? brain, ears, voice ---
 echo "-- Without internet --"
+# Darkly's other phone (friend.js): when its brain is on and she is on its Wi-Fi, it answers in place of hers
+curl -s -m 4 http://127.0.0.1:3000/api/status 2>/dev/null | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{const f=JSON.parse(d).friendBrain;if(f)console.log(`  \u2714 Darkly'"'"'s other phone is thinking for her: ${f.model} at ${f.url} (her own brain rests meanwhile)`)}catch{}})' 2>/dev/null
 OFFLINE_OK=1
 # Checked by asking it, not by looking for the program's name (which isn't reliable on every Termux version).
 BH=$(curl -s -m 4 -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/health 2>/dev/null)
@@ -32,12 +34,18 @@ if [ "$BH" = 200 ]; then
   T0=$(date +%s)
   # her usual speed, as her server had it before this test (the test itself moves it)
   UR=$(grep -o '"read":[0-9]*' "$DIR/data/.brain-speed.json" 2>/dev/null | head -1 | cut -d: -f2); UW=$(grep -o '"write":[0-9]*' "$DIR/data/.brain-speed.json" 2>/dev/null | head -1 | cut -d: -f2)
-  OUT=$(curl -s -m 200 http://127.0.0.1:3000/api/local -H 'content-type: application/json' \
-    -d '{"messages":[{"role":"system","content":"Check-up '"$T0"'. This is a speed test of a small language model running on a phone. It is not a conversation and there is no character to play. The text below is long enough to time how fast the model reads: a kettle boils water, a clock tells the time, a lamp gives light, a door opens and closes, a road goes from one town to the next, and rain falls from clouds. Answer the question in one short plain sentence."},{"role":"user","content":"What do people use an umbrella for?"}],"max_tokens":32,"test":true}')
+  # Her brain inside her own app, with Termux on the screen instead of her: Android may close her app for the memory
+  # the moment the brain works hard, brain and all (every "won't answer" on Oct 15, 20:33-22:02 Pacific, was this
+  # test, asked 8-12 s into a check-up). It answered its health check above; the test question waits for her face.
+  SPARE=$(curl -s -m 3 http://127.0.0.1:3000/api/brain/where 2>/dev/null | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{const w=JSON.parse(d);if(w.active&&w.state==="running"&&!/top-app/.test(w.appGroup||""))console.log(1)}catch{}})' 2>/dev/null)
+  if [ "$SPARE" = 1 ]; then OUT='{"text":"(no test question: her app is off the screen)","timings":{}}'
+  else OUT=$(curl -s -m 200 http://127.0.0.1:3000/api/local -H 'content-type: application/json' \
+    -d '{"messages":[{"role":"system","content":"Check-up '"$T0"'. This is a speed test of a small language model running on a phone. It is not a conversation and there is no character to play. The text below is long enough to time how fast the model reads: a kettle boils water, a clock tells the time, a lamp gives light, a door opens and closes, a road goes from one town to the next, and rain falls from clouds. Answer the question in one short plain sentence."},{"role":"user","content":"What do people use an umbrella for?"}],"max_tokens":32,"test":true}'); fi
   T=$(( $(date +%s) - T0 ))
   RES=$(printf '%s' "$OUT" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s),t=j.timings||{};if(j.text&&j.text.trim())console.log(["OK",j.text.replace(/\s+/g," ").trim().slice(0,70),Math.round(t.read>=50?(t.readPerSec||0):0),Math.round(t.writePerSec||0)].join("\t"));else console.log("ERR\t"+String(j.error||s).slice(0,220))}catch{console.log("ERR\t"+(s.slice(0,220)||"no reply from her server"))}})' 2>/dev/null)
   if [ "$(printf '%s' "$RES" | cut -f1)" = OK ]; then
-    ok "Offline brain answers a test question (${T}s; a speed test, not her voice): $(printf '%s' "$RES" | cut -f2)"
+    if [ "$SPARE" = 1 ]; then ok "Offline brain is up inside her own app (no test question with Termux on the screen: Android could close her app for the memory, brain and all)"
+    else ok "Offline brain answers a test question (${T}s; a speed test, not her voice): $(printf '%s' "$RES" | cut -f2)"; fi
     RS=$(printf '%s' "$RES" | cut -f3); WS=$(printf '%s' "$RES" | cut -f4)
     # A check-up right after another finds the test question still in the brain's memory, so there is nothing to
     # read and no reading speed to time. Then the speed her server last measured is shown instead.
