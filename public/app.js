@@ -82,6 +82,8 @@ let persona = "", memory = "";
 let history = [];              // [{role, content}] plain text turns
 let busy = false;
 let status = { online: false, local: false, hasKey: false };
+// Her own offline brain is the one that would answer right now (no internet, no key, or he chose it).
+window.brainIsLocal = () => settings?.brain === "local" || !(status.online && (status.hasKey || status.geminiKeyCount > 0));
 let mood = "calm";
 
 let bodyLoaded = false;        // (body.json is not saved over until it has really been read)

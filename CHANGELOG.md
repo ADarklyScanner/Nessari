@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-16 · v1.28 · Exploring offline doesn't close my server any more
+**Fixed**
+- Before, at the end of each explore trip with no internet, my own offline brain wrote a sentence about the trip while the car's picture was still coming in. The two together ran the phone out of memory, and Android closed Termux (my server) about a minute later, twice on Oct 16 (00:42 and 00:45 Pacific). That cut the next trip short and restarted my camera. Now, while the drive screen is open and my offline brain would be the one answering, I say a ready-made line about the trip instead. With the internet, my online brain still writes it.
+
 ## 2026-10-16 · v1.27 · My ears stop fighting over the microphone
 **Fixed**
 - Before, when my app opened all the phone's microphones to hear which way a sound came from, Android took the microphone away from my own ears (Oct 16, 00:19 Pacific): they went silent, then stopped. I noticed and switched sound direction off, so nothing broke, but it never got to work. Now, when that happens, my app crosses that way of opening the microphones off and tries the next one two minutes later, starting with the way my ears already use, which Android is likelier to share. If every way takes my ears' microphone, I stop trying and say so, and my ears are never left deaf.
