@@ -267,7 +267,7 @@ _Updated: 2026-10-15_
 - **robot-stop** `robot-stop` : shuts her down, natural voice too
 - **robot-update** `robot-update` : newest code from GitHub; keeps memory, body, personality and chats
 - **robot-go** `robot-go` : update, her app if it changed, dedicate, restart, check-up, in order; log kept
-- **robot-doctor** `robot-doctor` : checks everything, says what to fix, tests every look-up, shows the last things said; no brain test question while her brain is in her app and Termux is on the screen
+- **robot-doctor** `robot-doctor` : checks everything, says what to fix, tests every look-up, shows the last things said and her senses (microphones given to her app, camera picks); no brain test question while her brain is in her app and Termux is on the screen
 - **robot-controls** `robot-controls` : are her phone controls on right now
 - **robot-app** `robot-app` : signs and installs her Android app on the phone
 - **robot-dedicate** `robot-dedicate` : turns off about 140 apps she doesn't need, keeps her awake

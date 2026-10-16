@@ -246,7 +246,7 @@
   A.directionStatus = () => {
     const N = A.native;
     if (N?.channels >= 2) return `${N.channels} microphones through her app (${N.how})${N.pos.filter(Boolean).length >= 3 ? ": left or right, above or below, and roughly in front or behind" : ": which end of the phone a sound came from"}`;
-    if (N && /silenced/.test(N.how)) return "her app's microphones are " + N.how;
+    if (N && /silenced|every way|only hands/.test(N.how)) return "no sound direction: " + N.how;
     return A.stereo.ok === true ? "two microphones: she can tell which end of the phone a sound came from" : A.stereo.ok === false ? "only one microphone is available to her, so no sound direction" + (window.NessariApp && typeof NessariApp.soundDirection !== "function" ? " (her app 1.8 opens all of them: run robot-go)" : "") : "not known yet (needs some sound first)";
   };
 

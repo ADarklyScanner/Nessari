@@ -406,6 +406,9 @@ LOG="$DIR/data/logs/robot-log.jsonl"
 if [ -f "$LOG" ]; then
   HL=$(grep -h '"where":"hearing"\|"where":"offline hearing"\|"where":"ears"\|stopped listening\|"kind":"heard"' "$LOG" | tail -8 | cut -c1-420)
   if [ -n "$HL" ]; then echo "-- Her ears, most recent last --"; echo "$HL" | sed 's/^/  /'; fi
+  # her senses (v1.25+): what Android gave her app's microphones, her own camera picks, magnets and the like
+  SL=$(grep -h '"detail":"sound direction\|"detail":"camera: \|"where":"senses"' "$LOG" | tail -8 | cut -c1-420)
+  if [ -n "$SL" ]; then echo "-- Her senses, most recent last --"; echo "$SL" | sed 's/^/  /'; fi
 fi
 # the last things said between them (for when she isn't worth talking to: what he said, what she said, which brain, how long)
 if [ -f "$LOG" ]; then

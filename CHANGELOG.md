@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-16 · v1.27 · My ears stop fighting over the microphone
+**Fixed**
+- Before, when my app opened all the phone's microphones to hear which way a sound came from, Android took the microphone away from my own ears (Oct 16, 00:19 Pacific): they went silent, then stopped. I noticed and switched sound direction off, so nothing broke, but it never got to work. Now, when that happens, my app crosses that way of opening the microphones off and tries the next one two minutes later, starting with the way my ears already use, which Android is likelier to share. If every way takes my ears' microphone, I stop trying and say so, and my ears are never left deaf.
+- My check-up (robot-doctor, also in robot-send) has a new part, "Her senses": what Android gave my app's microphones, and each time I picked a camera by myself.
+
 ## 2026-10-16 · v1.26 · The drive stick goes straight more easily
 **Fixed**
 - Before, the drive screen's stick turned the car the moment it leaned even a little to one side. Now it steers by the stick's angle: within 20° of straight up (or down) the car goes straight at full speed, then it turns gently at first and more and more, to a full turn only when the stick points straight sideways.
