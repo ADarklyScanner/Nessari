@@ -1,7 +1,12 @@
 /* The toy car: the WL Tech FPV CAR, driven by her (her server sends the car's packets, see car.js at the top).
    Join the phone to the car's Wi-Fi (WL_FPV_CAR_...), then any of these drives it, with no internet and no brain:
      Body tab > Toy car > Open drive screen: the car's camera full screen, a hold-to-drive stick, speed 1 2 3, STOP
-     A game controller: R2 forward, L2 reverse (or the right stick up and down), left stick steers, ○ stops
+     A game controller: R2 forward, L2 reverse (or the right stick up and down), left stick steers, ○ stops; with the
+                  drive screen open every button is the car's (the same as Darkly's controller, see C.pad)
+     The drive screen also has speed 1 2 3 and MAX (behind "Unlock full speed", off again each time it opens), turn 1 2 3,
+     circle left and right, a photo button, a connected timer (gold at 4:00, about when the battery runs low), a notice
+     when the car drops out, and a settings sheet (picture fit, zoom, brightness, flip; circle speed, less steering at
+     speed, extra lock at full turn, steering trim), remembered on this phone.
      Plain words: "drive the car forward for 2 seconds", "car left", "spin the car", "car faster", "stop the car",
                   "is the car connected"
    The red STOP button stops the car too. Every drive command runs out by itself in under half a second unless it's
@@ -21,16 +26,33 @@
   C.check = async () => take(await post("check"));
   C.ready = () => C.wifi || C.answered;
 
+  // ---- the drive screen's settings, remembered on this phone ----
+  const GEARS = [0, 25, 51, 76];                         // (as car.js: speed 1-3 of 127; MAX is all 127)
+  const DEF = { tg: 3, ssr: 0.4, boost: 32, orbit: 0.35, trim: 0, fit: "contain", zoom: 1, bright: 1, flip: 0 };
+  const cfg = C.cfg = { ...DEF };
+  try { Object.assign(cfg, JSON.parse(localStorage.getItem("nessariCarDrive") || "{}")); } catch {}
+  const saveCfg = () => { try { localStorage.setItem("nessariCarDrive", JSON.stringify(cfg)); } catch {} };
+  C.max = false; C.unlocked = false;                     // MAX speed, and the switch that allows it (never remembered)
+  // a stick or controller position, as the drive screen's settings shape it: the turn gear scales the steering, and
+  // the faster it goes the less it steers. MAX is sent as oc (the full range, for that command only).
+  const shape = (t, s) => {
+    s *= cfg.tg / 3;
+    if (t) s *= 1 - cfg.ssr * Math.abs(t) * (C.max ? 1 : GEARS[C.gear] / 127);
+    const b = { t, s: Math.round(s * 100) / 100, ms: 400 };
+    if (C.max) b.oc = true;
+    return b;
+  };
+
   // one place that talks to the server: at most 10 times a second, and a held position is repeated every 250 ms
   let last = { t: 0, s: 0, at: 0 }, token = 0, handAt = 0;
-  C.send = (t, s) => {
+  C.send = (t, s, raw) => {                       // (raw: as given, without the turn gear or MAX)
     t = Math.round(t * 20) / 20; s = Math.round(s * 20) / 20;
     const now = Date.now(), same = t === last.t && s === last.s;
     if (!t && !s) { if (last.t || last.s) { last = { t: 0, s: 0, at: now }; C.moving = false; post("stop"); if (handAt) { note(`driven by hand for ${((now - handAt) / 1000).toFixed(1)}s`); handAt = 0; } } return; }
     if (!handAt) handAt = now;
     if ((same && now - last.at < 250) || (!same && now - last.at < 100)) return;
     last = { t, s, at: now }; C.moving = true;
-    post("drive", { t, s, ms: 400 });
+    post("drive", raw ? { t, s, ms: 400 } : shape(t, s));
   };
   // a timed move for words: drives, then stops, unless STOP (or something else) comes first
   C.move = async (t, s, seconds) => {
@@ -40,24 +62,64 @@
     if (my === token) { C.moving = false; await post("stop"); }
     return my === token && mt === mtk();
   };
-  C.stop = () => { C.stoppedAt = Date.now(); token++; last = { t: 0, s: 0, at: Date.now() }; C.moving = false; return post("stop"); };
+  C.stop = () => { circleOff(); C.stoppedAt = Date.now(); token++; last = { t: 0, s: 0, at: Date.now() }; C.moving = false; return post("stop"); };
   C.setGear = async g => take(await post("gear", { gear: g }));
-  C.setTrim = async v => take(await post("trim", { trim: v }));
+  C.setTrim = async v => { cfg.trim = Math.max(-60, Math.min(60, Math.round(Number(v) || 0))); saveCfg(); return take(await post("trim", { trim: cfg.trim })); };
+  let trimSoon = null;
+  const sendTrim = () => { clearTimeout(trimSoon); trimSoon = setTimeout(() => post("trim", { trim: cfg.trim, boost: cfg.boost }).then(take), 150); };
+  // speed: 1 2 3, then MAX when it's unlocked
+  const setMax = on => { C.max = !!on && C.unlocked; if (C.max && C.gear !== 3) C.setGear(3); paint(); };
+  C.gearStep = d => {
+    if (d > 0) { if (C.gear >= 3) return C.unlocked && !C.max && setMax(true); C.setGear(C.gear + 1); }
+    else { if (C.max) return setMax(false); C.setGear(C.gear - 1); }
+  };
+  const setTurn = g => { cfg.tg = Math.max(1, Math.min(3, g)); saveCfg(); paint(); };
+
+  // ---- circle left / right: round and round at the circle speed, full lock; the sticks, STOP or ○ end it ----
+  let orbit = 0, orbitTimer = null, orbitMt = null;
+  function circleOff() { if (!orbit) return; orbit = 0; clearInterval(orbitTimer); orbitTimer = null; last = { t: 0, s: 0, at: Date.now() }; C.moving = false; post("stop"); paint(); }
+  C.circle = d => {
+    if (!d || orbit === d) return circleOff();
+    if (C.exploring || tricking) C.stop();
+    orbit = d; orbitMt = mtk(); clearInterval(orbitTimer);
+    const go = () => { if (mtk() !== orbitMt || !C.driving) return circleOff(); C.send(Math.min(1, cfg.orbit * 76 / GEARS[C.gear]), orbit, true); };
+    go(); orbitTimer = setInterval(go, 130);
+    note("circling " + (d < 0 ? "left" : "right")); paint();
+  };
 
   // ---- the controller (pad.js hands each reading here); true means the sticks are the car's, not the stick figure's ----
-  let padStopped = false, padMt = null;
+  let padStopped = false, padMt = null, padWas = [], padIndex = null;
+  const ZOOMS = [1, 1.5, 2, 3];
   C.pad = g => {
     if (!C.checkedAt || Date.now() - C.checkedAt > 10000) { C.checkedAt = Date.now(); C.refresh(); }
-    if (!C.ready()) return false;
-    const val = i => g.buttons?.[i]?.value || 0, dz = v => Math.abs(v) < 0.12 ? 0 : v;
-    let t = val(7) - val(6); if (Math.abs(t) < 0.05) t = dz(-(g.axes?.[3] || 0));
-    const s = dz(g.axes?.[0] || 0);
-    if (g.buttons?.[1]?.pressed) { padStopped = true; C.send(0, 0); return true; }          // ○ stops
+    padIndex = g.index;
+    const pr = i => !!g.buttons?.[i]?.pressed, owns = C.driving;
+    const before = padWas; padWas = (g.buttons || []).map(b => !!b?.pressed);
+    if (!owns && !C.ready()) return false;
+    if (owns) {                                  // the drive screen: every button is the car's (pad.js leaves them alone)
+      const e = i => pr(i) && !before[i];
+      if (e(12)) C.gearStep(1); if (e(13)) C.gearStep(-1);
+      if (e(15)) setTurn(cfg.tg + 1); if (e(14)) setTurn(cfg.tg - 1);
+      if (e(2)) C.photo(); if (e(4)) C.circle(-1); if (e(5)) C.circle(1);
+      if (e(10)) { setOpt("fit", cfg.fit === "fill" ? "contain" : "fill"); toast(cfg.fit === "fill" ? "Fill screen" : "Whole picture"); }
+      if (e(11)) { setOpt("zoom", ZOOMS[(ZOOMS.findIndex(z => z >= cfg.zoom - 0.01) + 1) % ZOOMS.length] || 1); toast("Zoom " + cfg.zoom + "×"); }
+    }
+    const val = i => g.buttons?.[i]?.value || 0;          // (pad.js has taken out drift and applied the dead zones)
+    let t = val(7) - val(6); if (!t) t = -(g.axes?.[3] || 0);
+    const s = g.axes?.[0] || 0;
+    if (pr(1)) { if (!before[1]) C.stop(); padStopped = true; return true; }                 // ○ stops
+    if (owns && pr(0)) { circleOff(); C.send(0, 0); return true; }                            // hold ✕: brake
     if (padMt !== mtk()) { padMt = mtk(); padStopped = true; }    // so does the red STOP button
     if (padStopped) { if (!t && !s) padStopped = false; else return true; }               // until the sticks are let go
+    if (orbit) { if (!t && !s) return true; circleOff(); }                                // any stick ends circling
     C.send(t, s);
     return true;
   };
+  // a buzz in his hands (at 4:00, and when the car drops out)
+  const buzz = (ms, strong) => { try {
+    const g = padIndex == null ? null : navigator.getGamepads?.()?.[padIndex];
+    g?.vibrationActuator?.playEffect?.("dual-rumble", { duration: ms, strongMagnitude: strong, weakMagnitude: strong * 0.6 })?.catch?.(() => {});
+  } catch {} };
 
   // ---- the screens: Body > Toy car (status, speed, trim), and the drive screen: the car's camera full screen with the
   //      stick and STOP on it ("Open drive screen", or "let me drive the car"). Her face and her own camera rest
@@ -67,7 +129,13 @@
   const state = () => C.answered ? (C.driving && cam.frames ? ["ok", "Connected, camera live"] : ["ok", "Connected"]) : C.wifi ? ["warn", "Car Wi-Fi, no answer yet"] : ["", "Not connected"];
   function paint() {
     const [cls, label] = state();
-    document.querySelectorAll("[data-gear]").forEach(b => b.classList.toggle("on", +b.dataset.gear === C.gear));
+    document.querySelectorAll("[data-gear]").forEach(b => b.classList.toggle("on", +b.dataset.gear === C.gear && !C.max));
+    if (over) {
+      const mx = over.querySelector("#carMax"); mx.hidden = !C.unlocked; mx.classList.toggle("on", C.max);
+      over.querySelectorAll("[data-turn]").forEach(b => b.classList.toggle("on", +b.dataset.turn === cfg.tg));
+      over.querySelector("#carOrbL").classList.toggle("on", orbit === -1); over.querySelector("#carOrbR").classList.toggle("on", orbit === 1);
+      over.querySelector("#carPhoto").disabled = !cam.frames;
+    }
     if (over) { const pill = over.querySelector("#carState"); pill.className = "cdPill " + cls; pill.querySelector("b").textContent = label; viewNote();
       const ex = over.querySelector("#carExplore"); if (ex) { ex.textContent = C.exploring ? "Stop exploring" : "Explore"; ex.classList.toggle("on", !!C.exploring); } }
     if (!box) return;
@@ -82,7 +150,7 @@
     const read = e => { const r = pad.getBoundingClientRect(), rad = r.width / 2;
       let x = (e.clientX - r.left - rad) / rad, y = (e.clientY - r.top - rad) / rad; const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; }
       knob.style.transform = `translate(${x * rad * 0.62}px,${y * rad * 0.62}px)`; held = { t: -y, s: x }; C.send(held.t, held.s); };
-    pad.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); pad.setPointerCapture(e.pointerId); if (C.exploring) C.stop(); read(e); clearInterval(hold); hold = setInterval(() => held && C.send(held.t, held.s), 250); };
+    pad.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); pad.setPointerCapture(e.pointerId); if (C.exploring) C.stop(); circleOff(); read(e); clearInterval(hold); hold = setInterval(() => held && C.send(held.t, held.s), 250); };
     pad.onpointermove = e => { if (held) read(e); };
     pad.onpointerup = pad.onpointercancel = () => { held = null; clearInterval(hold); knob.style.transform = ""; C.send(0, 0); };
   }
@@ -94,6 +162,7 @@
     const el = over?.querySelector("#carNoView"); if (!el) return;
     el.hidden = cam.frames > 0;
     el.textContent = !canDecode() || cam.fails >= 3 ? "This phone can't show the car's camera. The controls still work."
+      : C.video === "busy" ? "Another controller has the car's picture (the FPV Car app or the Termux controller page). Close it and the picture comes here by itself."
       : C.answered ? "Waiting for the car's camera..." : C.wifi ? "On the car's Wi-Fi, waiting for the car to answer..." : "The car isn't answering. Turn it on, join WL_FPV_CAR in the phone's settings, and turn mobile data off while you drive.";
   }
   const codecOf = buf => {                               // from the picture's settings (SPS): avc1.PPCCLL
@@ -106,7 +175,9 @@
     try { cam.dec?.close(); } catch {}
     cam.dec = new VideoDecoder({
       output: f => { if (cv.width !== f.displayWidth) { cv.width = f.displayWidth; cv.height = f.displayHeight; }
-        cx.drawImage(f, 0, 0); if (C.exploring && cam.frames % 3 === 0) look(f); f.close(); cam.lastAt = Date.now(); if (!cam.frames++) { viewNote(); note("car camera showing"); } },
+        cx.drawImage(f, 0, 0); if (C.exploring && cam.frames % 3 === 0) look(f); f.close(); cam.lastAt = Date.now(); if (!cam.frames++) { viewNote(); paint(); note("car camera showing"); }
+        if (!live.since) { live.since = cam.lastAt; live.late = false; }
+        live.ever = true; if (live.down) { live.down = false; over.classList.remove("down"); over.querySelector("#carLost").hidden = true; note("the car is back"); } },
       error: () => { cam.dec = null; if (++cam.fails === 3) { viewNote(); note("car camera: this phone couldn't decode it"); } }
     });
     cam.configured = false;
@@ -114,7 +185,7 @@
   async function camStart() {
     if (!over || !canDecode() || cam.reader) return viewNote();
     const my = ++cam.gen, cv = over.querySelector("#carView");
-    cam.frames = 0; cam.behind = false; cam.fails = 0; viewNote();
+    cam.frames = 0; cam.behind = false; cam.fails = 0; cam.lastAt = Date.now(); viewNote();
     try {
       const r = await fetch("/api/car/video", { cache: "no-store" });
       if (my !== cam.gen || !r.body) return;
@@ -145,6 +216,66 @@
   }
   function camStop() { cam.gen++; try { cam.reader?.cancel(); } catch {} cam.reader = null; try { cam.dec?.close(); } catch {} cam.dec = null; cam.frames = 0; }
 
+  // ---- connected timer (m:ss since the picture came up; gold at 4:00, about when the battery runs low) and the
+  //      "Car disconnected" notice when the picture stops for 2 s after it was live: the car is stopped then.
+  //      One check a second, only while the drive screen is open. ----
+  const live = { since: 0, ever: false, down: false, late: false };
+  let secTimer = null;
+  function second() {
+    const now = Date.now(), el = over.querySelector("#carTime");
+    if (live.ever && !live.down && !document.hidden && now - cam.lastAt > 2000) {
+      live.down = true; live.since = 0; C.stop(); buzz(900, 1);
+      over.classList.add("down"); over.querySelector("#carLost").hidden = false;
+      note("the car dropped out (no picture for 2 s): stopped it");
+    }
+    el.hidden = !live.since;
+    if (!live.since) return el.classList.remove("late");
+    const sec = Math.floor((now - live.since) / 1000);
+    el.textContent = Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0"); el.classList.toggle("late", sec >= 240);
+    if (sec >= 240 && !live.late) { live.late = true; buzz(600, 1); note("4:00 on the car"); }
+  }
+  const liveReset = () => { Object.assign(live, { since: 0, ever: false, down: false, late: false }); if (over) { over.classList.remove("down"); over.querySelector("#carLost").hidden = true; } };
+
+  let toastT = null;
+  function toast(msg) { const el = over?.querySelector("#carToast"); if (!el) return; el.textContent = msg; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 2500); }
+
+  // ---- photo: the picture as it is on the screen (upside down if flipped), saved to Pictures/Nessari by her server ----
+  C.photo = () => {
+    const cv = over?.querySelector("#carView");
+    if (!cv || !cam.frames) return toast("No picture yet");
+    let src = cv;
+    if (cfg.flip) { src = document.createElement("canvas"); src.width = cv.width; src.height = cv.height;
+      const x = src.getContext("2d"); x.translate(cv.width, cv.height); x.rotate(Math.PI); x.drawImage(cv, 0, 0); }
+    src.toBlob(async b => {
+      if (!b) return toast("Photo failed");
+      const r = await fetch("/api/media?kind=photo&label=car", { method: "PUT", body: b }).then(r => r.json()).catch(() => null);
+      if (!r?.ok) return toast("Photo failed");
+      toast("Saved to " + String(r.shown || r.file).replace(/\/[^/]*$/, "")); note("car photo saved: " + r.file);
+    }, "image/jpeg", 0.9);
+  };
+
+  // ---- the settings sheet ----
+  const pct = v => Math.round(v * 100) + "%";
+  const FMT = { zoom: v => (+v).toFixed(1) + "×", bright: pct, orbit: pct, ssr: pct, boost: v => v ? "+" + v : "Off", trim: v => (v > 0 ? "R " : v < 0 ? "L " : "") + Math.abs(v) };
+  function applyView() {
+    const cv = over?.querySelector("#carView"); if (!cv) return;
+    cv.classList.toggle("fill", cfg.fit === "fill");
+    cv.style.transform = `scale(${cfg.zoom}) rotate(${cfg.flip ? 180 : 0}deg)`;
+    cv.style.filter = `brightness(${cfg.bright}) contrast(${1 + (cfg.bright - 1) * 0.25})`;
+  }
+  function paintSheet() {
+    const sh = over?.querySelector("#carSheet"); if (!sh) return;
+    sh.querySelectorAll("input[data-opt]").forEach(i => { const k = i.dataset.opt; i.value = cfg[k]; i.nextElementSibling.textContent = FMT[k](cfg[k]); });
+    sh.querySelectorAll(".seg[data-opt]").forEach(g => { const v = String(g.dataset.opt === "ocu" ? +C.unlocked : cfg[g.dataset.opt]);
+      g.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === v)); });
+  }
+  function setOpt(k, v) {
+    if (k === "ocu") { C.unlocked = !!+v; if (!C.unlocked) C.max = false; note("full speed " + (C.unlocked ? "unlocked" : "locked")); }
+    else { cfg[k] = k === "fit" ? v : +v; saveCfg(); }
+    if (k === "trim" || k === "boost") sendTrim();
+    applyView(); paintSheet(); paint();
+  }
+
   // ---- explore: she drives it herself by its camera. Each third picture, shrunk to 32x18 grey, is compared with the
   //      one before; while she's driving forward a picture that stops changing means the car hit something and is
   //      stuck, so she backs off, turns and goes on. (A few hundred pixels, about 8 times a second: nothing to the phone.) ----
@@ -164,7 +295,7 @@
   const STILL = 2.5;                                     // average change (of 255) below which the picture counts as stopped
   C.explore = (seconds = 60) => {
     if (tricking || !over) return false;
-    C.show(true); tricking = "explore"; C.exploring = true; cam.motion = 99; tiny.prev = null;
+    circleOff(); C.show(true); tricking = "explore"; C.exploring = true; cam.motion = 99; tiny.prev = null;
     const started = Date.now(), mt = mtk(), end = started + seconds * 1000;
     const stopped = () => C.stoppedAt >= started || mt !== mtk() || !C.driving;
     let bumps = 0, blind = false; const seen = [];
@@ -212,20 +343,35 @@
     if (on) {
       try { $c("#panel").hidden = true; document.body.classList.remove("panel-open"); } catch {}
       window.Face?.pause?.(true);                      // nobody is looking at her face; her eyes rest too (eyesTick)
+      if (C.max) C.setGear(3);                         // full speed goes back off every time
+      C.max = false; C.unlocked = false; liveReset(); applyView(); paintSheet(); sendTrim();
       C.refresh(); camStart();
       watchStatus = setInterval(C.refresh, 3000);      // (one small request every 3 s, only while this screen is open)
+      secTimer = setInterval(second, 1000);
     } else {
-      clearInterval(watchStatus); camStop(); C.stop();
+      clearInterval(watchStatus); clearInterval(secTimer); camStop(); C.stop(); liveReset();
+      if (C.max) C.setGear(3);
+      C.max = false; C.unlocked = false; over.querySelector("#carSheet").hidden = true;
       window.Face?.pause?.(!!window.Dark?.on); window.Face?.poke?.();
     }
     note("drive screen " + (on ? "opened" : "closed"));
   };
   document.querySelectorAll(".carStick").forEach(stick);
-  document.querySelectorAll("[data-gear]").forEach(b => b.onclick = () => C.setGear(+b.dataset.gear));
+  document.querySelectorAll("[data-gear]").forEach(b => b.onclick = () => { C.max = false; C.setGear(+b.dataset.gear); });
   if (over) {
     over.querySelector("#carStop").onclick = () => C.stop(); over.querySelector("#carHide").onclick = () => C.show(false);
+    over.querySelector("#carMax").onclick = () => setMax(!C.max);
+    over.querySelectorAll("[data-turn]").forEach(b => b.onclick = () => setTurn(+b.dataset.turn));
+    over.querySelector("#carOrbL").onclick = () => C.circle(-1); over.querySelector("#carOrbR").onclick = () => C.circle(1);
+    over.querySelector("#carPhoto").onclick = () => C.photo();
+    const sheet = over.querySelector("#carSheet");
+    over.querySelector("#carCfg").onclick = () => { sheet.hidden = !sheet.hidden; paintSheet(); };
+    over.querySelector("#carSheetX").onclick = () => { sheet.hidden = true; };
+    sheet.querySelectorAll("input[data-opt]").forEach(i => i.oninput = () => setOpt(i.dataset.opt, i.value));
+    sheet.querySelectorAll(".seg[data-opt]").forEach(g => g.querySelectorAll("button").forEach(b => b.onclick = () => setOpt(g.dataset.opt, b.dataset.v)));
+    over.querySelector("#carReset").onclick = () => { Object.assign(cfg, DEF, { tg: cfg.tg }); saveCfg(); sendTrim(); applyView(); paintSheet(); paint(); };
     over.querySelector("#carExplore").onclick = () => { if (C.exploring) C.stop(); else if (!C.explore()) line("The car's busy. Stop it first."); };
-    document.addEventListener("visibilitychange", () => { if (!C.driving) return; if (document.hidden) { camStop(); C.stop(); } else camStart(); });   // (no picture for a screen that's off)
+    document.addEventListener("visibilitychange", () => { if (!C.driving) return; if (document.hidden) { camStop(); C.stop(); live.ever = false; } else camStart(); });   // (no picture for a screen that's off)
     paint();
   }
   if (box) {

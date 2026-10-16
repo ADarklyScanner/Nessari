@@ -56,16 +56,66 @@
 <div id="carDrive" hidden>
   <canvas id="carView"></canvas>
   <p id="carNoView"></p>
+  <div id="carLost" hidden><b>Car disconnected</b><span>No picture or control. The battery may be flat, or the car is out of Wi-Fi range. It reconnects by itself.</span></div>
   <div class="cdTop">
-    <span id="carState" class="cdPill"><i></i><b>Checking</b></span>
-    <button id="carHide" class="cdRound" aria-label="Close the drive screen">✕</button>
+    <span class="cdLeft"><span id="carState" class="cdPill"><i></i><b>Checking</b></span><span id="carTime" class="cdTime" hidden>0:00</span></span>
+    <span class="cdLeft"><button id="carCfg" class="cdRound" aria-label="Drive settings">⚙</button><button id="carHide" class="cdRound" aria-label="Close the drive screen">✕</button></span>
+  </div>
+  <div class="cdTools">
+    <button id="carOrbL" class="cdRound" aria-label="Circle left">↺</button>
+    <button id="carPhoto" class="cdRound" aria-label="Save a photo">◉</button>
+    <button id="carOrbR" class="cdRound" aria-label="Circle right">↻</button>
   </div>
   <div class="cdBottom">
     <div class="carStick"><i></i></div>
     <div class="cdRight">
       <button id="carExplore" class="cdPillBtn">Explore</button>
-      <div class="seg" role="group" aria-label="Speed"><button data-gear="1">1</button><button data-gear="2">2</button><button data-gear="3">3</button></div>
+      <div class="seg" role="group" aria-label="Speed"><button data-gear="1">1</button><button data-gear="2">2</button><button data-gear="3">3</button><button id="carMax" class="cdMax" hidden>MAX</button></div>
+      <div class="seg cdTurn" role="group" aria-label="Turn"><span>Turn</span><button data-turn="1">1</button><button data-turn="2">2</button><button data-turn="3">3</button></div>
       <button id="carStop" class="cdStop">STOP</button>
+    </div>
+  </div>
+  <p id="carToast" hidden></p>
+  <div id="carSheet" hidden>
+    <div class="cdSheetHead"><b>Drive settings</b><button id="carSheetX" class="cdRound" aria-label="Close settings">✕</button></div>
+    <h3>Picture</h3>
+    <div class="cdRow"><span>Fit</span><div class="seg" data-opt="fit"><button data-v="contain">Whole</button><button data-v="fill">Fill screen</button></div></div>
+    <div class="cdRow"><span>Zoom</span><input type="range" data-opt="zoom" min="1" max="3" step="0.1"><output></output></div>
+    <div class="cdRow"><span>Brightness</span><input type="range" data-opt="bright" min="0.6" max="1.8" step="0.05"><output></output></div>
+    <div class="cdRow"><span>Flip upside down</span><div class="seg" data-opt="flip"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
+    <h3>Driving</h3>
+    <div class="cdRow"><span>Circle speed</span><input type="range" data-opt="orbit" min="0.15" max="0.8" step="0.05"><output></output></div>
+    <div class="cdRow"><span>Less steering at speed</span><input type="range" data-opt="ssr" min="0" max="0.7" step="0.05"><output></output></div>
+    <div class="cdRow"><span>Extra lock at full turn</span><input type="range" data-opt="boost" min="0" max="48" step="4"><output></output></div>
+    <p class="cdInfo">Extra lock leans the car's own trim into a full turn for a tighter circle. Set it to 0 if the car drifts for a moment after a turn.</p>
+    <div class="cdRow"><span>Steering trim</span><input type="range" data-opt="trim" min="-40" max="40" step="2"><output></output></div>
+    <div class="cdRow"><span>Full speed</span><div class="seg" data-opt="ocu"><button data-v="0">Off</button><button data-v="1">Unlock</button></div></div>
+    <p class="cdInfo cdWarn">Adds MAX: the car's full range (speed 3 is already twice the stock app's normal top speed). Drains the battery faster. Goes back off every time this screen opens.</p>
+    <p class="cdInfo">Controller: R2 forward, L2 reverse, left stick steers, right stick up and down drives too, hold ✕ to brake, ○ stops. D-pad up and down: speed; left and right: turn. □ photo, L1 and R1 circle, press the left stick for whole or fill, the right stick to zoom. It buzzes at 4:00 and if the car drops out.</p>
+    <button data-pad-test class="ghost cdWide">Controller test and calibration</button>
+    <button id="carReset" class="ghost">Reset to defaults</button>
+  </div>
+</div>
+
+<div id="padTest" hidden>
+  <div class="ptHead"><b>Controller test</b><button id="ptX" class="cdRound" aria-label="Close the controller test">✕</button></div>
+  <div class="ptBody">
+    <div class="ptCol">
+      <div class="ptSticks"><div><canvas id="ptL" width="120" height="120"></canvas>Left stick</div><div><canvas id="ptR" width="120" height="120"></canvas>Right stick</div></div>
+      <p class="cdInfo">Grey dot: what the stick says. Pink dot: what gets through. The shaded circle is the dead zone; the pink dot stays in the middle until you push past it.</p>
+      <div class="ptTrig"><span>L2</span><i id="ptL2"><b></b><s></s><u></u></i><output>0%</output></div>
+      <div class="ptTrig"><span>R2</span><i id="ptR2"><b></b><s></s><u></u></i><output>0%</output></div>
+      <p class="cdInfo">Grey bar: the trigger. Gold line: where it starts to count. Pink: what gets through.</p>
+    </div>
+    <div class="ptCol">
+      <div id="ptBtns"></div>
+      <p class="cdInfo">Lit: pressed now. Red and crossed out: ignored (it pressed itself, or you turned it off). Tap a button to turn it off or on for good.</p>
+      <div class="cdRow"><span>Stick dead zone</span><input type="range" id="ptDzs" min="0" max="0.5" step="0.01"><output></output></div>
+      <div class="cdRow"><span>Trigger dead zone</span><input type="range" id="ptDzt" min="0" max="0.5" step="0.01"><output></output></div>
+      <div class="cdRow"><span>Check itself when idle</span><div class="seg" id="ptAuto"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
+      <button id="ptCal" class="primary">Recalibrate now (hands off)</button>
+      <p class="cdInfo" id="ptInfo"></p>
+      <p class="cdInfo">While this is open the controller does nothing else (the car gets nothing). Options closes it.</p>
     </div>
   </div>
 </div>
@@ -136,6 +186,7 @@
       <div class="row carBtns"><button id="carShow" class="primary">Drive the car</button><button id="carCheck" class="ghost">Check</button></div>
       <div class="row carRow"><span>Speed</span><div class="seg" role="group" aria-label="Speed"><button data-gear="1">1</button><button data-gear="2">2</button><button data-gear="3">3</button></div></div>
       <div class="row carRow"><span>Steering trim</span><div class="seg step"><button id="carTrimL" aria-label="Trim left">◀</button><b id="carTrim">0</b><button id="carTrimR" aria-label="Trim right">▶</button></div></div>
+      <div class="row carBtns"><button data-pad-test class="ghost">Controller test and calibration</button></div>
       <label class="check"><span><b>Let her play with the car on her own</b><small>Tricks when she's bored, a victory lap for your good news, and it runs off when a timer rings</small></span><input id="setCarPlay" type="checkbox"></label>
     </div>
     <h3>Parts</h3>

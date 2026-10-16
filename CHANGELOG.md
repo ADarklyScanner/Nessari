@@ -2,6 +2,18 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-16 · v1.19 · Worn controllers behave
+**New for me**
+- Before, a worn controller could drive the car by itself or press my buttons: sticks that drift, triggers that never rest at 0, buttons that press themselves. Now I measure each controller at rest when it connects (and again by myself when it has sat untouched for 6 seconds), take the drift out, and ignore a button that presses itself until it has let go. This goes for everything the controller does with me, not only the car.
+- Controller test and calibration (in the drive screen's settings, or Body > Toy car) shows both sticks, the triggers and every button, raw and as I read them. Tap a button to turn it off for good, set the dead zones, switch the idle check off, or Recalibrate (hands off for 3 seconds). While it's open the controller does nothing else; Options closes it. I remember it per controller.
+
+## 2026-10-16 · v1.18 · The drive screen drives like Darkly's controller
+**New for me**
+- Before, my drive screen had a stick, speed 1 to 3 and STOP. Now it drives like Darkly's own controller: MAX speed (the car's full range) once you unlock Full speed in its settings, turn 1 to 3, circle left and right, a photo button (into Pictures/Nessari), a timer since the picture came up that turns gold at 4:00, and "Car disconnected" (with the car stopped) when the picture stops.
+- Its settings (the ⚙ on the drive screen): whole picture or fill, zoom, brightness, upside down, circle speed, less steering at speed, extra lock at full turn and steering trim. I remember them. Full speed locks again every time the screen opens.
+- With the drive screen open, every controller button is the car's, the same as on Darkly's controller: hold ✕ to brake, the D-pad for speed and turn, □ for a photo, L1 and R1 to circle, the sticks pressed in for fit and zoom. It buzzes at 4:00 and when the car drops out.
+- The car's picture goes to one controller at a time now. If the FPV Car app or the Termux controller has it, I say so, and it comes to me once that's closed.
+
 ## 2026-10-15 · v1.17 · I drive the car myself
 **New for me**
 - Before, I could only run set routines with the car. Now say "explore" (or "drive around on your own", or tap Explore on the drive screen) and I drive it around by its camera for a minute: when the picture stops moving while I'm going forward, I know I've hit something, so I back up, turn and carry on. Say stop, tap STOP, or grab the stick to take over.
