@@ -435,9 +435,11 @@
   C.diaryHint = text => !trips.length || !/\b(?:car|drive|drove|driving|explor\w*|stuck|bump\w*|crash\w*)\b/i.test(String(text)) ? ""
     : `\n(Your toy car trips lately, for if it comes up: ${trips.slice(-5).map(tripWords).join("; ")}.)`;
   // At the end of a trip her brain says something about it in her own words: one answer, with the car parked.
-  // If her brain is already busy, a ready-made line instead.
+  // If her brain is already busy, a ready-made line instead. A ready-made line too when it would be her own offline
+  // brain with the car's picture still coming in: that answer, on top of the video, ran the phone out of memory and
+  // Android closed Termux (her server) about a minute after each trip (Oct 16, 00:42 and 00:45 Pacific).
   C.debrief = (rec, fallback) => {
-    let free = false; try { free = !busy && typeof window.ask === "function"; } catch {}
+    let free = false; try { free = !busy && typeof window.ask === "function" && !(C.driving && window.brainIsLocal?.()); } catch {}
     if (!free) return line(fallback);
     const what = (rec.bumps ? `You bumped into things ${times(rec.bumps)}.` + (rec.hard ? ` ${rec.hard === 1 ? "Once" : rec.hard + " times"} you were properly stuck and wriggled free.` : "") : "You didn't hit anything.")
       + (rec.newPlaces ? ` You found ${rec.newPlaces} spot${rec.newPlaces === 1 ? "" : "s"} you hadn't seen before.` : "") + (rec.dodged ? ` You recognized a spot where you get stuck and steered clear of it.` : "");
