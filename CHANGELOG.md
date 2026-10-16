@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-16 · v1.20 · The car drives smoothly by hand
+**New for me**
+- Before, driving the car with the stick on my drive screen stuttered: it went, stopped for a moment, went again. Each command only kept the car going for 0.4 s and a held stick was repeated about every 0.5 s, so it kept running out. Now a held stick is repeated every 0.12 s and each command lasts 0.7 s, so the car never runs out between them, even when my server is slow to answer. Letting go still stops it at once.
+- My log notes how many commands a drive took and the slowest answer, so Claude can see if it ever lags.
+
 ## 2026-10-16 · v1.19 · Worn controllers behave
 **New for me**
 - Before, a worn controller could drive the car by itself or press my buttons: sticks that drift, triggers that never rest at 0, buttons that press themselves. Now I measure each controller at rest when it connects (and again by myself when it has sat untouched for 6 seconds), take the drift out, and ignore a button that presses itself until it has let go. This goes for everything the controller does with me, not only the car.
