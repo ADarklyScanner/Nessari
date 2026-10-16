@@ -68,7 +68,7 @@ import java.util.Set;
  */
 public class MainActivity extends Activity {
     static final String HOME = "http://127.0.0.1:3000/";
-    static final String VERSION = "1.8";
+    static final String VERSION = "1.9";
     static final String TERMUX_RUN = "com.termux.permission.RUN_COMMAND";
     static final int REQ_PERMS = 1, REQ_FILE = 2, REQ_TERMUX = 3;
 
@@ -783,6 +783,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String mics() { return senses.mics(); }
         @JavascriptInterface public void soundDirection(boolean on) { senses.direction(on); }
         @JavascriptInterface public String soundDirectionStatus() { return senses.directionStatus(); }
+        @JavascriptInterface public void soundDirectionBad() { senses.directionBad(); }
     }
 
     @Override protected void onDestroy() {

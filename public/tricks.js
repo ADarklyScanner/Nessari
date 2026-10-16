@@ -355,7 +355,7 @@
       ears.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 } } });   // both microphones, if the phone allows
       // if Android takes the microphone away, take it back
       const mt = ears.stream.getAudioTracks()[0], mine = ears.stream;
-      if (mt) mt.onended = () => { if (ears.stream !== mine) return; logEvent("error", { where: "ears", detail: "microphone stopped by itself; restarting it" }); earsStop(); setTimeout(() => earsStart(!!window.Hearing?.active), 2000); };
+      if (mt) mt.onended = () => { if (ears.stream !== mine) return; logEvent("error", { where: "ears", detail: "microphone stopped by itself; restarting it" }); try { window.PhoneSenses?.earsLost?.(); } catch {} earsStop(); setTimeout(() => earsStart(!!window.Hearing?.active), 2000); };
       ears.ctx = new (window.AudioContext || window.webkitAudioContext)();
       const src = ears.ctx.createMediaStreamSource(ears.stream);
       ears.an = ears.ctx.createAnalyser(); ears.an.fftSize = 512; src.connect(ears.an);

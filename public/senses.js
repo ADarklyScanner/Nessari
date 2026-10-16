@@ -45,16 +45,32 @@
   };
 
   // ---- what's on, and when ----
-  let hiddenAt = 0, earsQuietSince = 0, dirBlockedUntil = 0, dirStartedAt = 0;
+  // On Oct 16 (Android 16) the first way her app opened the microphones took the microphone away from her own ears:
+  // they went silent, then stopped. Now, when that happens, her app crosses that way off (soundDirectionBad) and the
+  // next try, two minutes later, uses the next way. Once every way has been crossed off, she stops trying until her
+  // app is updated, and her log and check-up say so.
+  let hiddenAt = 0, earsQuietSince = 0, dirBlockedUntil = 0, dirStartedAt = 0, dirStrikes = 0;
+  S.dirGaveUp = false;
+  function earsHurt(how) {
+    if (!S.dirOn) return;
+    earsQuietSince = 0; dirStrikes++;
+    const way = window.AudioSmarts?.native?.how || "the way her app was trying";
+    const canNext = typeof A.soundDirectionBad === "function" && dirStrikes < 8;
+    S.dirOn = false;
+    try { canNext ? A.soundDirectionBad() : A.soundDirection(false); } catch {}
+    dirBlockedUntil = Date.now() + (canNext ? 2 : 30) * 60000;
+    try { logEvent("error", { where: "ears", detail: `sound direction: her own ears ${how} while her app listened with all the microphones (${way}); ${canNext ? "that way is crossed off, the next one is tried in 2 minutes" : "off for 30 minutes"}` }); } catch {}
+  }
   S.earsBlock = d => {                                              // each block of her own ears (tricks.js): gone silent?
     if (!S.dirOn) { earsQuietSince = 0; return; }
     let any = false; for (let i = 0; i < d.length; i += 16) if (d[i] !== 0) { any = true; break; }
     if (any) { earsQuietSince = 0; return; }
     earsQuietSince = earsQuietSince || Date.now();
-    if (Date.now() - earsQuietSince > 3000 && Date.now() - dirStartedAt < 10 * 60000 + 3000) {
-      dirBlockedUntil = Date.now() + 30 * 60000; earsQuietSince = 0; setDir(false);
-      try { logEvent("error", { where: "ears", detail: "her ears went silent while her app listened with all the microphones; sound direction off for 30 minutes" }); } catch {}
-    }
+    if (Date.now() - earsQuietSince > 3000 && Date.now() - dirStartedAt < 10 * 60000 + 3000) earsHurt("went silent");
+  };
+  S.earsLost = () => { if (Date.now() - dirStartedAt < 10 * 60000 + 3000) earsHurt("stopped"); };   // (tricks.js: the microphone ended by itself)
+  S.dirStatus = ev => {
+    if (ev.t === "status" && /^every way/.test(ev.how || "")) { S.dirGaveUp = true; S.dirOn = false; try { A.soundDirection(false); } catch {} }
   };
   function setDir(on) {
     if (on === S.dirOn) return;
@@ -69,7 +85,7 @@
     const hot = (window.Power?.base || 1) >= 4;
     const earsOpen = !!window.Tricks?.earsRunning?.();
     const restingEyes = window.Eyes?.resting && !window.Eyes?.peeking;
-    setDir(settings.soundDir !== false && sense && !document.hidden && earsOpen && !restingEyes && !hot && !window.Car?.driving && t > dirBlockedUntil);
+    setDir(settings.soundDir !== false && !S.dirGaveUp && sense && !document.hidden && earsOpen && !restingEyes && !hot && !window.Car?.driving && t > dirBlockedUntil);
   }
   setInterval(() => { try { tick(); } catch (e) { console.error(e); } }, 5000);
   setTimeout(tick, 3000);

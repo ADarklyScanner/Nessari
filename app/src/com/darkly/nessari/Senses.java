@@ -217,11 +217,23 @@ class Senses implements SensorEventListener {
         }
     }
     String directionStatus() { return dirHow; }
+    /** Her page heard its own microphone go silent while this way of listening ran (Android only lets one of the two
+     *  have the microphone that way). That way is crossed off, and the next start tries the next one. */
+    void directionBad() {
+        String name = prefs.getString("dirHow", "");
+        direction(false);
+        if (name.length() == 0) return;
+        String bad = badList();
+        prefs.edit().putString("dirBad", bad + name + ";").putString("dirBadFor", MainActivity.VERSION).remove("dirHow").apply();
+    }
+    String badList() { return MainActivity.VERSION.equals(prefs.getString("dirBadFor", "")) ? prefs.getString("dirBad", "") : ""; }
 
     // Ways to ask Android for more than one microphone, best first. Asking for three by number is what gets all of a
     // phone's microphones where its maker allows it; stereo gets two (usually top and bottom) on most phones.
-    static final int[] SOURCES = { MediaRecorder.AudioSource.UNPROCESSED, MediaRecorder.AudioSource.CAMCORDER, MediaRecorder.AudioSource.MIC, MediaRecorder.AudioSource.VOICE_RECOGNITION };
-    static final String[] SOURCE_NAMES = { "unprocessed", "camcorder", "mic", "voice recognition" };
+    // The plain microphone comes first: it is what her page's own ears use, so it is the likeliest to be shared with them
+    // instead of taking the microphone from them (on Android 16 the unprocessed one took it, Oct 16).
+    static final int[] SOURCES = { MediaRecorder.AudioSource.MIC, MediaRecorder.AudioSource.CAMCORDER, MediaRecorder.AudioSource.VOICE_RECOGNITION, MediaRecorder.AudioSource.UNPROCESSED };
+    static final String[] SOURCE_NAMES = { "mic", "camcorder", "voice recognition", "unprocessed" };
 
     AudioRecord open(int source, int channels) {
         try {
@@ -257,7 +269,7 @@ class Senses implements SensorEventListener {
 
     void listenForDirection() throws Exception {
         // the way that worked before is tried first, so the trying is only done once
-        String saved = prefs.getString("dirHow", "");
+        String saved = prefs.getString("dirHow", ""), bad = badList();
         AudioRecord rec = null; int ch = 0, src = -1; String how = "";
         short[] probe = new short[RATE / 2 * 3];
         boolean anySilent = false;
@@ -267,7 +279,7 @@ class Senses implements SensorEventListener {
                 if (SOURCES[s] == MediaRecorder.AudioSource.UNPROCESSED && !"true".equals(audio.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED))) continue;
                 for (int n = 3; n >= 2; n--) {
                     String name = SOURCE_NAMES[s] + " " + n;
-                    if (pass == 0 && !name.equals(saved)) continue;
+                    if ((pass == 0 && !name.equals(saved)) || bad.contains(name + ";")) continue;
                     if (!dirWanted) return;
                     AudioRecord r = open(SOURCES[s], n);
                     if (r == null) continue;
@@ -283,7 +295,8 @@ class Senses implements SensorEventListener {
             }
         }
         if (rec == null) {
-            dirHow = anySilent ? "silenced: Android gives the microphone to someone else while she listens this way" : "this phone only hands one microphone to apps";
+            dirHow = bad.length() > 0 ? "every way of opening the microphones together took the microphone from her own ears (tried: " + bad.replace(";", ", ") + "the rest gave one)"
+                : anySilent ? "silenced: Android gives the microphone to someone else while she listens this way" : "this phone only hands one microphone to apps";
             prefs.edit().remove("dirHow").apply();
             out.send("dir", obj("t", "status", "how", dirHow, "channels", 0));
             return;
