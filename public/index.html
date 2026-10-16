@@ -266,7 +266,8 @@
       <label class="check"><span><b>Read printed marker tags</b></span><input id="setTags" type="checkbox"></label>
       <label class="check"><span><b>NFC stickers as triggers</b></span><input id="setNfc" type="checkbox"></label>
       <label class="check"><span><b>Take photos by herself</b></span><input id="setAutoPhoto" type="checkbox"></label>
-      <label class="pick"><span><b>Camera</b></span><select id="setFacing"><option value="user">Front</option><option value="environment">Back</option></select></label>
+      <label class="pick"><span><b>Camera</b></span><select id="setCamPick"><option value="auto">Auto (she picks)</option><option value="user">Front</option><option value="environment">Back</option></select></label>
+      <label class="check"><span><b>Hear which way sounds come from (all microphones, in her app)</b></span><input id="setSoundDir" type="checkbox"></label>
     </div>
     <h3>Camera and sensor readings</h3>
     <video id="cam" autoplay playsinline muted></video>
@@ -442,6 +443,8 @@
 <script src="web.js"></script>
 <script src="hobbies.js"></script>
 <script src="app.js"></script>
+<script src="autocam.js"></script>
+<script src="senses.js"></script>
 <script src="stick.js"></script>
 <script src="quick.js"></script>
 <script src="pick.js"></script>

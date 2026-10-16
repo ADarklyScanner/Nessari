@@ -2,6 +2,15 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-16 · v1.25 · I pick my own camera, hear which way sounds come from, and use more of my phone's senses
+**Fixed**
+- Before, once you asked me to use my back camera I looked through it for good, whatever it saw. Now I pick for myself: I keep the camera I'm on while it shows me something, and when it shows only black, a blur, or a blank table or ceiling for 20 seconds (or nothing has moved on that side for a while), I try the other one for a few seconds and keep whichever shows more. A face settles it at once. Lying on my back I use my front camera, face down my back one. I use the room's light sensor too, so a dark room isn't blamed on the camera. Each try opens a camera, which warms the phone, so I try at most every 3 minutes, less often when a try didn't help or the phone is warm. If you tell me which camera to use, I keep it for 20 minutes, or for good if you pick it in Settings > Senses > Camera.
+- Before, I said I had one microphone and couldn't tell where a sound came from. The phone has three; Chrome only ever gave me one of them. My app (1.8) now opens them all at once where Android allows it, knows where each one sits on the phone, and on a sudden sound works out which way it came from: left or right, above or below, and roughly in front or behind. My eyes go that way. It only runs while my ears are already open, my eyes aren't resting and the phone isn't hot. If Android only gives me two microphones, I can still tell above from below. My log says what Android gave me.
+
+**New for me**
+- My app reads my sensors straight from Android, at their slowest pace, instead of starting a Termux program for every reading, so this costs less than before. New senses: the colour of the light (warm lamp or daylight), a magnet or iron brought up to me, being picked up or carried, and something near my face the moment it happens. "Read your sensors" lists every sensor, microphone and camera the phone has.
+- Settings > Senses: Camera now has Auto (the default), and a switch for hearing which way sounds come from.
+
 ## 2026-10-16 · v1.24 · I can see through the car, and it learns the room
 **New for me**
 - While I explore, I remember the spots the car has been (each view, turned into numbers by my scene model) and which spots led to which. I turn away from spots I know well, toward ones I don't, and when a view looks like a spot where I've got stuck before, I back off and turn before driving into it again. It's kept between trips (data/car-places.json), so I get better at your room over time. It's not a floor plan; the car can't measure where it is.

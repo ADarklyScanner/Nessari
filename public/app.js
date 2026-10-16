@@ -8,7 +8,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /* ================= settings ================= */
-const DEFAULTS = { brain: "auto", listen: "push", wake: "", voice: "", rate: 1.05, pitch: 1, facing: "user", tipStop: true,
+const DEFAULTS = { brain: "auto", listen: "push", wake: "", voice: "", rate: 1.05, pitch: 1, facing: "user", camPick: "auto", soundDir: true, tipStop: true,
   engine: "auto", piperVoice: "",
   auto: "normal", chatter: "offline", hearing: "auto", faces: true, tags: true, nfc: false, autoPhoto: false, offListen: true, lockCard: true, hands: true, restEyes: true, attend: "name", morning: true, watchAlarm: "off", announce: false, bright: null, lightIdle: true, lightBusy: true, lightTurn: true, agentAllow: {}, rundownAt: "", rundownOnMorning: true, light: false, autoLight: true, lightColor: "white", lightUi: false, react: true, night: true, autoMove: false, carPlay: false, track: true, ears: true, qr: true, vision: true, eyeMode: "motion", muted: false, voiceStyle: "normal", selfTalk: false, quietUntil: 0, azazel: true, tarotNightly: true, tarotAt: 21 };
 const hadSettings = localStorage.getItem("robot-settings") !== null;
@@ -1216,7 +1216,9 @@ async function refreshHw(force) {
   if (force !== true && !watching && (window.Mind?.presenceScore?.() ?? 1) < 0.5 && Date.now() - lastTalk > 60000) every = 120000;   // (lastTalk is declared further down; the first, forced call runs before it exists)
   if (force === true || Date.now() - hwAt >= every) {
     hwAt = Date.now();
-    try { hw = await api("/api/hw?age=" + (every - 1000) + (inApp && typeof window.NessariApp?.battery === "function" ? "&nobatt=1" : "")); } catch {}
+    const own = window.PhoneSenses?.sensing;                           // her app reads the sensors itself (senses.js): no Termux call for them
+    try { hw = await api("/api/hw?age=" + (every - 1000) + (inApp && typeof window.NessariApp?.battery === "function" ? "&nobatt=1" : "") + (own ? "&nosens=1" : "")); } catch {}
+    if (own && hw) { hw.sensors = { ...(hw.sensors || {}), ...PhoneSenses.values() }; hw.sensorCount = PhoneSenses.list?.length || hw.sensorCount; hw.ownSensors = true; }
     nativeBattery();
     try { sensorEvents(); } catch (e) { logEvent("error", { where: "sensors", detail: e.message }); }
     try { window.Tricks?.nightDimCheck?.(); } catch {}
@@ -1235,7 +1237,7 @@ function hwReport(full = false) {
   // they were what she talked about.)
   lines.push(`CPU ${hw.cpu.cores} cores, load ${hw.cpu.load}${full && hw.cpu.hottestC ? ", hottest " + Math.round(hw.cpu.hottestC) + "°C" : ""}`);
   if (full && hw.battery) lines.push(`Battery ${hw.battery.percentage}% ${hw.battery.status?.toLowerCase() || ""}, ${hw.battery.temperature?.toFixed?.(1) ?? "?"}°C, ${hw.battery.plugged || ""}`);
-  if (!hw.termuxApi) lines.push("Full sensor access OFF (install the Termux:API app)");
+  if (!hw.termuxApi && !hw.ownSensors) lines.push("Full sensor access OFF (install the Termux:API app)");
   else {
     lines.push(`${hw.sensorCount} hardware sensors online`);
     const names = Object.keys(hw.sensors);
@@ -1267,7 +1269,9 @@ function sensorReport(full = false) {
     orient ? `Compass ${f(orient.compass)}°, tilt front/back ${f(orient.tiltFrontBack)}°, side ${f(orient.tiltSide)}°${tipped ? " — TIPPED OVER" : ""}, pose: ${pose === "flat" ? "lying flat (resting)" : pose}` : "Orientation unknown",
     motion ? `Accel x${f(motion.x)} y${f(motion.y)} z${f(motion.z)}` : "",
     light != null ? `Light ${f(light)} lux` : "",
-    `Camera ${camStream ? `on (${settings.facing === "environment" ? "back" : "front"})` : Eyes.resting ? "resting, since nobody is about (it opens the moment it is needed)" : "off"}`,
+    `Camera ${camStream ? `on (${settings.facing === "environment" ? "back" : "front"})` : Eyes.resting ? "resting, since nobody is about (it opens the moment it is needed)" : "off"}${window.AutoCam ? `: ${AutoCam.status()}` : ""}`,
+    window.AudioSmarts ? `Sound direction: ${AudioSmarts.directionStatus()}` : "",
+    window.PhoneSenses?.ok ? PhoneSenses.report() : "",
     `Internet ${status.online ? "yes" : "no"}`,
     `Time ${timeNow()}`
   ].filter(Boolean).join("\n");
@@ -1553,7 +1557,7 @@ async function runToolInner(name, input) {
     if (name === "drive") return await drive(input.direction, input.seconds);
     if (name === "use_part") return await usePart(input.part, input.action, input.seconds, input.angle);
     if (name === "stop_all") { await stopAll("her own decision"); return "Everything stopped."; }
-    if (name === "read_sensors") { try { hw = await api("/api/hw?fresh"); } catch {} return sensorReport(true); }
+    if (name === "read_sensors") { const own = window.PhoneSenses?.sensing; try { hw = await api("/api/hw?fresh" + (own ? "&nosens=1" : "")); } catch {} if (own && hw) { hw.sensors = { ...(hw.sensors || {}), ...PhoneSenses.values() }; hw.ownSensors = true; } return sensorReport(true); }
     if (window.Tricks?.handles(name)) return await Tricks.run(name, input);
     if (name === "take_photo") return await takePhoto(input.label);
     if (name === "record_video") return await recordVideo(input.seconds, input.label);
@@ -1685,7 +1689,7 @@ ${window.Mind?.RULES || ""}`;
   // what her eyes and ears really are, so she doesn't tell him she only sees through photos or can hear where a sound came from
   // (the microphone verdict is the one saved in her settings, so it can't change under the offline brain in the middle of the day)
   const oneMic = (typeof settings.stereoMics === "boolean" ? settings.stereoMics : window.AudioSmarts?.stereo?.ok) !== true;
-  const agentLine = offline ? "You see through the phone's camera (a face, how close, its expression) and hear through its microphone." + (window.Agent?.line?.(true) ? "\n" + Agent.line(true) : "") : `Your eyes: the phone watches its camera live, a few times a second, on its own. That is how you know where a face is, how close, its expression and whether it's looking at you (it arrives in your senses).${offline ? "" : " Taking a picture to study is a separate thing, for detail."} Your ears: ${oneMic ? "one microphone. You hear words and sounds, but not which direction they came from" : "you hear words and sounds, and can tell the top of the phone from the bottom, not left from right"}.`
+  const agentLine = offline ? "You see through the phone's camera (a face, how close, its expression) and hear through its microphone." + (window.Agent?.line?.(true) ? "\n" + Agent.line(true) : "") : `Your eyes: the phone watches its camera live, a few times a second, on its own. That is how you know where a face is, how close, its expression and whether it's looking at you (it arrives in your senses).${offline ? "" : " Taking a picture to study is a separate thing, for detail."} Your ears: ${settings.earsKind === "all" ? "all of the phone's microphones. You hear words and sounds, and roughly which way a sudden sound came from (left or right, above or below, in front or behind); it arrives in your senses" : oneMic ? "one microphone. You hear words and sounds, but not which direction they came from" : "you hear words and sounds, and can tell the top of the phone from the bottom, not left from right"}.`
     + (window.Agent?.line?.(offline) ? "\n" + Agent.line(offline) : "");
   // Both brains reuse work when the start of the prompt stays the same (offline: llama's
   // cache, Claude: prompt caching, billed at a fraction of the price). So things that change
@@ -3102,6 +3106,7 @@ function trackTick() {
     }
     const frac = n / gray.length;
     window.lastMotion = { frac, t: performance.now() };
+    try { window.AutoCam?.frame(gray, frac); } catch {}                // which camera shows more (autocam.js)
     if (frac > 0.03 && frac < 0.5) eyesBigMoveAt = Date.now();      // enough of the picture to be a person, not a flicker (what keeps resting eyes open: see Eyes)
     try { window.Watch?.motion(frac); } catch {}             // watching the room: movement gets written down (watch.js)
     // ignore tiny noise, and whole-picture changes (lights flicking, the robot itself moving)
@@ -3414,7 +3419,7 @@ function renderStatus() {
     ["Tipped", tipped ? "YES" : "no"],
     ["Free RAM", hw ? hw.memory.freeMB + " MB" : "?"],
     ["Free storage", hw?.disk ? hw.disk.freeGB + " GB" : "?"],
-    ["Sensors", hw ? (hw.termuxApi ? hw.sensorCount + " online" : "need Termux:API") : "?"],
+    ["Sensors", hw ? (hw.termuxApi || hw.ownSensors ? hw.sensorCount + " online" : "need Termux:API") : "?"],
     ["CPU heat", hw?.cpu.hottestC ? Math.round(hw.cpu.hottestC) + "°C" : "?"]
   ];
   $("#statusGrid").innerHTML = "";
@@ -3545,7 +3550,7 @@ function onSettingChange(key) {
   if (key === "hands") window.Hands?.show(settings.hands);
   if (key === "lockCard") settings.lockCard ? window.Dark?.startCard() : window.Dark?.stopCard();
   if (key === "hearing") { stopListening(); window.Hearing?.stop(); if (settings.listen === "always") setTimeout(startListening, 400); }
-  if (key === "facing") { settings.cameraId = ""; saveSettings(); if (camStream) { camOff(); camOn(true).catch(() => {}); } }   // (a camera picked by name would win over Front/Back)
+  if (key === "camPick") { settings.camHoldUntil = 0; saveSettings(); if (settings.camPick !== "auto" && settings.camPick !== settings.facing) pointCamera(settings.camPick, { open: !!camStream }).catch(() => {}); }   // Auto: autocam.js
   if (key === "ears") { if (settings.ears) Tricks.earsStart(); else if (!window.Hearing?.active) Tricks.earsStop(); }
   if (key === "track") { if (settings.track) startTracking(); else { stopTracking(); camOff(); } }
   refreshChips();
@@ -3563,8 +3568,8 @@ $("#setVoice").onchange = async () => {
   piperBrokenUntil = 0; piperListed = ""; fillPiper(); await savePersonality();
   speak(SAMPLE_LINE[figureOf()] || "This is how I sound.");
 }; bindSetting("#setRate", "rate", Number); bindSetting("#setPitch", "pitch", Number);
-bindSetting("#setFacing", "facing"); bindSetting("#setTipStop", "tipStop");
-bindSetting("#setTrack", "track"); bindSetting("#setRestEyes", "restEyes"); bindSetting("#setVision", "vision"); bindSetting("#setEars", "ears"); bindSetting("#setQr", "qr");
+bindSetting("#setCamPick", "camPick"); bindSetting("#setTipStop", "tipStop");
+bindSetting("#setTrack", "track"); bindSetting("#setRestEyes", "restEyes"); bindSetting("#setVision", "vision"); bindSetting("#setEars", "ears"); bindSetting("#setSoundDir", "soundDir"); bindSetting("#setQr", "qr");
 bindSetting("#setAuto", "auto"); bindSetting("#setReact", "react"); bindSetting("#setNight", "night"); bindSetting("#setAutoMove", "autoMove"); bindSetting("#setCarPlay", "carPlay");
 $("#btnTestHearing").onclick = async () => { $("#btnTestHearing").disabled = true; $("#panel").hidden = true; document.body.classList.remove("panel-open"); try { await hearingTest(); } finally { $("#btnTestHearing").disabled = false; } };
 $("#btnFull").onclick = () => document.documentElement.requestFullscreen?.().catch(() => {});
@@ -3608,26 +3613,36 @@ async function listCameras() {
 }
 // Switch which camera she uses (her eyes, photos and any live video follow along).
 async function switchCamera(deviceId) {
-  settings.cameraId = deviceId || ""; saveSettings();
+  settings.cameraId = deviceId || ""; if ((settings.camPick || "auto") === "auto") settings.camHoldUntil = Date.now() + 20 * 60000; saveSettings();   // picked by hand: autocam.js leaves it for 20 minutes
   camOff(); await camOn();
   const track = camStream.getVideoTracks()[0];
   for (const pc of Object.values(lives)) pc.getSenders().find(s => s.track?.kind === "video")?.replaceTrack(track);
   return track?.label || "camera";
 }
-// "Use your back camera", "switch cameras": front, back, or the other one from the one she's on. The camera is
-// found by its name (Android calls them "facing front" and "facing back"), so it holds whichever was picked before.
+// Point her eyes at the front ("user") or back ("environment") camera. The camera is found by its name (Android calls
+// them "facing front" and "facing back"). quiet: her own choice (autocam.js), which doesn't count as something asking
+// for the camera; open: false just sets which one the next look uses.
+async function pointCamera(want, { quiet = false, open = true } = {}) {
+  const hit = (await listCameras()).find(c => (want === "user" ? /front|user|selfie/i : /back|rear|environment/i).test(c.label));
+  settings.cameraId = hit?.id || ""; settings.facing = want; saveSettings();
+  if (!open) return;
+  camOff(); await camOn(quiet);
+  const track = camStream.getVideoTracks()[0];
+  for (const pc of Object.values(lives)) pc.getSenders().find(s => s.track?.kind === "video")?.replaceTrack(track);
+}
+// "Use your back camera", "switch cameras": front, back, or the other one from the one she's on. Holds for 20 minutes,
+// then she picks for herself again (autocam.js). "Pick your camera yourself" (auto) hands it back to her now.
 async function turnCamera(which = "other") {
+  if (which === "auto") { settings.camPick = "auto"; settings.camHoldUntil = 0; saveSettings(); try { $("#setCamPick").value = "auto"; } catch {} return "I'll pick my camera myself again: whichever side shows me more, a face first."; }
   const was = settings.facing === "environment" ? "environment" : "user";
   const want = which === "front" ? "user" : which === "back" ? "environment" : was === "user" ? "environment" : "user";
   const word = want === "user" ? "front" : "back";
-  const hit = (await listCameras()).find(c => (want === "user" ? /front|user|selfie/i : /back|rear|environment/i).test(c.label));
-  settings.cameraId = hit?.id || ""; settings.facing = want; saveSettings();
-  try { $("#setFacing").value = want; } catch {}
-  try { await switchCamera(settings.cameraId); }
+  if ((settings.camPick || "auto") === "auto") settings.camHoldUntil = Date.now() + 20 * 60000; else { settings.camPick = want; try { $("#setCamPick").value = want; } catch {} }
+  try { await pointCamera(want); }
   catch (e) { return `FAILED: the ${word} camera wouldn't open (${e.message || e}).`; }
   const got = camStream?.getVideoTracks()[0]?.getSettings?.().facingMode;
   if (got && got !== want) return `This phone only gave me its ${want === "user" ? "back" : "front"} camera.`;
-  return `I'm using my ${word} camera now.`;
+  return `I'm using my ${word} camera now.${(settings.camPick || "auto") === "auto" ? " In 20 minutes I go back to picking for myself." : ""}`;
 }
 async function startLive(session, { audio = true } = {}) {
   if (!/^[\w-]{8,64}$/.test(session || "")) return;

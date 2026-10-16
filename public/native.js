@@ -182,6 +182,8 @@
       return lock;
     } } });
   } catch {}
+  N.sense = ev => { try { window.PhoneSenses?.onEvent(ev); } catch (e) { console.error(e); } };    // her app's sensors (Senses.java, senses.js)
+  N.dir = ev => { try { window.AudioSmarts?.onNative(ev); } catch (e) { console.error(e); } };      // all of the phone's microphones (audiosmarts.js)
   N.brightness = v => { try { A.brightness(v); } catch {} };
   N.fullscreen = on => { try { A.fullscreen(!!on); } catch {} };
   // Android's Back button: close whatever is open on her page; with nothing open the app goes to the background.

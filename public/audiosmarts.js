@@ -147,6 +147,7 @@
   let prevRms = 0;
   A.onStereo = (L, R, rate) => {
     if (A.stereo.ok === null && !A.stereo.checks && typeof settings !== "undefined" && typeof settings.stereoMics === "boolean") A.stereo.ok = settings.stereoMics;
+    if (A.native?.channels >= 2) return;                             // her app hears with all the microphones: this is the lesser way
     if (!A.enabled || (A.stereo.ok === false && A.stereo.checks >= 40)) return;
     let e = 0, diff = 0; for (let i = 0; i < L.length; i += 4) { e += L[i] * L[i]; const d = L[i] - R[i]; diff += d * d; }
     const rms = Math.sqrt(e / (L.length / 4));
@@ -163,13 +164,91 @@
     A.stereo.last = { top: Math.max(-1, Math.min(1, top)), t: now(), rms };
     A.onDirection?.(A.stereo.last);
   };
+  // ---------------- all of the phone's microphones, through her app ----------------
+  // Chrome hands her page one microphone. Her app (1.8 and later) opens them all itself where Android allows it
+  // (Senses.java), and on each sudden sound says how much sooner it reached each one, and how loud it was at each.
+  // Android also says where each microphone sits on the phone, so the delays turn into a direction:
+  // x across the screen (+ = the screen's right as he looks at it, which is HER left), y up the phone, z out of the
+  // screen (+ = in front of her face). The microphones of a phone lie nearly flat in one plane, so in front against
+  // behind comes from loudness instead: the phone's body shades the microphone on the far side.
+  A.native = null;                                                   // { channels, how, pos: [{x,y,z} per channel] }
+  const C = 343;
+  A.solveDirection = (lags, pos, rate, levels) => {
+    const rows = [], rhs = [];
+    for (const [a, b, lag, sharp] of lags || []) {
+      if (!(sharp > 2.5) || !pos[a] || !pos[b]) continue;
+      rows.push([pos[a].x - pos[b].x, pos[a].y - pos[b].y, pos[a].z - pos[b].z]); rhs.push(C * lag / rate);
+    }
+    if (!rows.length) return null;
+    // least squares with a small pull toward zero: what the microphones can't tell apart stays at zero instead of guessing
+    const M = [[1e-5, 0, 0], [0, 1e-5, 0], [0, 0, 1e-5]], v = [0, 0, 0];
+    rows.forEach((r, k) => { for (let i = 0; i < 3; i++) { v[i] += r[i] * rhs[k]; for (let j = 0; j < 3; j++) M[i][j] += r[i] * r[j]; } });
+    const det = m => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+    const D = det(M); if (!D) return null;
+    const u = [0, 1, 2].map(i => det(M.map((row, r) => row.map((x, c) => c === i ? v[r] : x))) / D);
+    let [x, y, z] = u, n = Math.hypot(x, y, z);
+    if (n < 0.3) return null;                                        // too weak to say
+    if (n > 1) { x /= n; y /= n; z /= n; n = 1; }
+    // in front or behind, from loudness: the microphones on the back of the phone against the rest
+    const zs = pos.map(p => p?.z).filter(Number.isFinite);
+    if (levels && zs.length >= 2 && Math.max(...zs) - Math.min(...zs) < 0.02) {
+      const mid = (Math.max(...zs) + Math.min(...zs)) / 2, back = [], front = [];
+      pos.forEach((p, i) => { if (p && Number.isFinite(levels[i])) (p.z < mid - 0.001 ? back : front).push(levels[i]); });
+      if (back.length && front.length) {
+        const diff = back.reduce((a, b) => a + b) / back.length - front.reduce((a, b) => a + b) / front.length;   // dB
+        if (Math.abs(diff) > 3) z = (diff > 0 ? -1 : 1) * Math.min(0.8, Math.abs(diff) / 10);
+      }
+    }
+    n = Math.hypot(x, y, z) || 1;
+    return { x: x / n, y: y / n, z: z / n };
+  };
+  // In her own words, with the phone upright (her face on the screen).
+  A.directionWords = d => {
+    const parts = [];
+    if (d.x < -0.45) parts.push("to your right"); else if (d.x > 0.45) parts.push("to your left");
+    if (d.y > 0.45) parts.push("above you"); else if (d.y < -0.45) parts.push("below you");
+    if (d.z > 0.45) parts.push("in front of you"); else if (d.z < -0.45) parts.push("behind you");
+    return parts.length ? parts.join(" and ") : "";
+  };
+  A.onNative = ev => {
+    if (ev.t === "status") {
+      const pos = [];
+      for (const m of ev.mics || []) for (const c of m.channels || []) if (Number.isFinite(m.x)) pos[c] = { x: m.x, y: m.y, z: m.z, desc: m.desc };
+      A.native = { channels: ev.channels || 0, how: ev.how || "", pos, rate: ev.rate };
+      if (ev.channels >= 2) A.stereo.ok = true;
+      const kind = ev.channels >= 3 && pos.filter(Boolean).length >= 3 ? "all" : ev.channels >= 2 ? "two" : "";
+      try {
+        if (kind && typeof settings !== "undefined" && settings.earsKind !== kind) { settings.earsKind = kind; settings.stereoMics = true; saveSettings(); }
+        logEvent("auto", { where: "ears", detail: `sound direction through her app: ${ev.how}${pos.filter(Boolean).length ? "; microphones by channel: " + pos.map((p, i) => p ? `${i}=${p.desc || "?"} (${[p.x, p.y, p.z].map(v => Math.round(v * 1000)).join(",")} mm)` : "").filter(Boolean).join(", ") : ""}` });
+      } catch {}
+      return;
+    }
+    if (ev.t !== "sound" || !A.enabled) return;
+    if ((typeof talking !== "undefined" && talking) || window.Abilities?.isPlaying?.()) return;   // her own voice
+    const N = A.native; if (!N) return;
+    let d = N.pos.filter(Boolean).length >= 2 ? A.solveDirection(ev.lags, N.pos, ev.rate, ev.levels) : null;
+    if (!d) {                                                        // where the microphones are isn't known: channel 0 and 1 as bottom and top
+      const p = (ev.lags || []).find(l => l[0] === 0 && l[1] === 1 && l[3] > 2.5); if (!p) return;
+      const top = (typeof settings !== "undefined" && settings.micTopFirst === false ? 1 : -1) * Math.sign(p[2]);
+      if (!top) return; d = { x: 0, y: top, z: 0 };
+    }
+    A.stereo.last = { top: d.y, x: d.x, y: d.y, z: d.z, t: now(), words: A.directionWords(d), native: true };
+    A.onDirection?.(A.stereo.last);
+  };
   A.onDirection = d => {                                             // eyes and ears go toward it
     const P = window.Face?.prim; if (!P) return;
-    P.ears(d.top > 0 ? 1 : -0.6, d.top > 0 ? 1 : -0.6, 1400); P.earTwitch();
-    if (window.Mind?.glance) Mind.glance(0, -d.top * 0.9, 900, d.top > 0 ? "a sound from above her" : "a sound from below her");
-    window.Mind?.event("sound_direction", `a sound came from ${d.top > 0 ? "the top end of the phone (above you, if you're upright)" : "the bottom end of the phone (below you, if you're upright)"}`, { source: "HEARD", conf: 0.6, salience: 0.25 });
+    const x = d.x || 0, y = d.y ?? d.top;
+    P.ears(y > 0 ? 1 : -0.6, y > 0 ? 1 : -0.6, 1400); P.earTwitch();
+    const words = d.words || (y > 0 ? "above you" : "below you");
+    if (window.Mind?.glance) Mind.glance(Math.max(-0.9, Math.min(0.9, x * 0.9)), -y * 0.9, 900, "a sound " + words.replace(/\byou\b/g, "her"));
+    window.Mind?.event("sound_direction", d.native ? `a sound came from ${words || "somewhere close by"}` : `a sound came from ${y > 0 ? "the top end of the phone (above you, if you're upright)" : "the bottom end of the phone (below you, if you're upright)"}`, { source: "HEARD", conf: 0.6, salience: 0.25 });
   };
-  A.directionStatus = () => A.stereo.ok === true ? "two microphones: she can tell which end of the phone a sound came from" : A.stereo.ok === false ? "only one microphone is available to her, so no sound direction" : "not known yet (needs some sound first)";
+  A.directionStatus = () => {
+    const N = A.native;
+    if (N?.channels >= 2) return `${N.channels} microphones through her app (${N.how})${N.pos.filter(Boolean).length >= 3 ? ": left or right, above or below, and roughly in front or behind" : ": which end of the phone a sound came from"}`;
+    if (N && /silenced/.test(N.how)) return "her app's microphones are " + N.how;
+    return A.stereo.ok === true ? "two microphones: she can tell which end of the phone a sound came from" : A.stereo.ok === false ? "only one microphone is available to her, so no sound direction" + (window.NessariApp && typeof NessariApp.soundDirection !== "function" ? " (her app 1.8 opens all of them: run robot-go)" : "") : "not known yet (needs some sound first)";
+  };
 
   // ---------------- tools ----------------
   const sleep = ms => new Promise(r => setTimeout(r, ms));
