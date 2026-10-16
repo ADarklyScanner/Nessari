@@ -23,8 +23,14 @@ const IDLE_MS = 5 * 60000;
 export async function makeVisionTasks(useModule) {
   const mp = await import(BASE + "vision_bundle.mjs");
   const files = await mp.FilesetResolver.forVisionTasks(BASE + "wasm", useModule);
+  // In the background worker the engine's loader is imported once, and the engine clears self.ModuleFactory after
+  // each task it makes, so every task after the first (hands, objects, body, scene memory, and the CPU try after a
+  // failed GPU one) failed with "ModuleFactory not set.". It's put back before each one.
+  const loader = useModule ? (await import(files.wasmLoaderPath).catch(() => null))?.default : null;
+  const ready = () => { if (loader && !self.ModuleFactory) self.ModuleFactory = loader; };
   const make = async (Cls, model, opts) => {
     for (const delegate of ["GPU", "CPU"]) {
+      ready();
       try { return await Cls.createFromOptions(files, { baseOptions: { modelAssetPath: BASE + model, delegate }, runningMode: "VIDEO", ...opts }); }
       catch (e) { if (delegate === "CPU") throw e; }
     }
@@ -33,7 +39,7 @@ export async function makeVisionTasks(useModule) {
     hand: () => make(mp.GestureRecognizer, LAZY.hand, { numHands: 2 }),
     obj: () => make(mp.ObjectDetector, LAZY.obj, { scoreThreshold: 0.45, maxResults: 8 }),
     pose: () => make(mp.PoseLandmarker, LAZY.pose, { numPoses: 1 }),
-    embed: () => mp.ImageEmbedder.createFromOptions(files, { baseOptions: { modelAssetPath: BASE + LAZY.embed }, runningMode: "IMAGE", quantize: true })
+    embed: () => { ready(); return mp.ImageEmbedder.createFromOptions(files, { baseOptions: { modelAssetPath: BASE + LAZY.embed }, runningMode: "IMAGE", quantize: true }); }
   };
   const t = { face: await make(mp.FaceLandmarker, "face_landmarker.task", { numFaces: 4, outputFaceBlendshapes: true }) };
   // (what is there to load: the file is on the phone; a model that won't load is marked missing on the first try)
@@ -43,12 +49,16 @@ export async function makeVisionTasks(useModule) {
   Object.defineProperty(t, "lazy", { value: lazy, enumerable: false });
   return t;
 }
+// An image embedding as plain numbers. Asked for quantized (smaller), it comes as bytes that are really -128..127;
+// read as 0..255, every picture looked much like every other.
+export const vecOf = e => !e ? [] : e.floatEmbedding ? Array.from(e.floatEmbedding)
+  : e.quantizedEmbedding ? Array.from(new Int8Array(e.quantizedEmbedding.buffer, e.quantizedEmbedding.byteOffset, e.quantizedEmbedding.length)) : [];
 // What each task can do, for the page (true: it's there, loaded or not).
 export const haveTasks = t => Object.fromEntries(["face", ...Object.keys(LAZY)].map(k => [k, k === "face" ? !!t.face : !!t[k] || !t.lazy?.missing[k]]));
 // The task, loading it first if need be (for one-off uses such as remembering a scene).
 export async function ensure(t, k) {
   const z = t.lazy; if (!z || t[k] || z.missing[k] || !z.makers[k]) return t[k];
-  z.loading[k] ||= z.makers[k]().then(x => { t[k] = x; }, () => { z.missing[k] = true; }).finally(() => { delete z.loading[k]; });
+  z.loading[k] ||= z.makers[k]().then(x => { t[k] = x; }, e => { z.missing[k] = true; z.why = String(e?.message || e).slice(0, 120); }).finally(() => { delete z.loading[k]; });
   await z.loading[k]; z.used[k] = Date.now();
   return t[k];
 }
@@ -98,7 +108,7 @@ export function detect(t, src, ts, want, w, h) {
   }
   if (want.embed && t.embed) {
     const e = t.embed.embed(src).embeddings?.[0];
-    if (e) out.embed = Array.from(e.floatEmbedding || e.quantizedEmbedding || []);
+    if (e) out.embed = vecOf(e);
   }
   return out;
 }

@@ -71,7 +71,7 @@ async function pageEngine() {
     async sound(data, rate) { return C.classify(eng.audioTask, data, rate); },
     async embedTexts(texts) { eng.textTask ||= await C.makeTextTask(false); return C.embedTexts(eng.textTask, texts); },
     async embedImage(v, sx, sy, sw, sh) { const c = document.createElement("canvas"); c.width = c.height = 224; c.getContext("2d").drawImage(v, sx, sy, sw, sh, 0, 0, 224, 224);
-      const e = (await C.ensure(t, "embed"))?.embed(c).embeddings?.[0]; return e ? Array.from(e.floatEmbedding || e.quantizedEmbedding || []) : null; }
+      const e = (await C.ensure(t, "embed"))?.embed(c).embeddings?.[0]; return e ? C.vecOf(e) : null; }
   };
   try { eng.audioTask = await C.makeAudioTask(false); eng.audio = true; } catch {}
   return eng;

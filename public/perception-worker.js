@@ -1,6 +1,6 @@
 // Nessari's perception, off the main page: camera frames and sound clips come in, plain results go out.
 // The face animation and touch keep running smoothly while the models work here.
-import { makeVisionTasks, makeAudioTask, makeTextTask, embedTexts, detect, classify, haveTasks, ensure } from "./perception-common.js";
+import { makeVisionTasks, makeAudioTask, makeTextTask, embedTexts, detect, classify, haveTasks, ensure, vecOf } from "./perception-common.js";
 
 let tasks = null, audio = null, text = null, textFailed = false;
 self.onmessage = async ({ data: m }) => {
@@ -34,8 +34,8 @@ self.onmessage = async ({ data: m }) => {
     let vec = null, error = null;
     try {
       const t = tasks && await ensure(tasks, "embed");
-      if (!t) error = tasks ? "didn't load" : "not started";
-      else { const e = t.embed(m.bitmap).embeddings?.[0]; if (e) vec = Array.from(e.floatEmbedding || e.quantizedEmbedding || []); else error = "no result"; }
+      if (!t) error = tasks ? "didn't load" + (tasks.lazy?.why ? ": " + tasks.lazy.why : "") : "not started";
+      else { const e = t.embed(m.bitmap).embeddings?.[0]; if (e) vec = vecOf(e); else error = "no result"; }
     } catch (e) { error = String(e?.message || e); }
     finally { m.bitmap.close?.(); }
     self.postMessage({ type: "image", id: m.id, vec, error });
