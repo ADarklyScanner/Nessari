@@ -191,7 +191,7 @@
     try { cam.dec?.close(); } catch {}
     cam.dec = new VideoDecoder({
       output: f => { if (cv.width !== f.displayWidth) { cv.width = f.displayWidth; cv.height = f.displayHeight; }
-        cx.drawImage(f, 0, 0); if (C.exploring && cam.frames % 3 === 0) look(f); f.close(); cam.lastAt = Date.now(); if (!cam.frames++) { viewNote(); paint(); note("car camera showing"); }
+        cx.drawImage(f, 0, 0); if (cam.frames % (C.exploring ? 3 : 6) === 0) look(f); f.close(); cam.lastAt = Date.now(); if (!cam.frames++) { viewNote(); paint(); note("car camera showing"); }
         if (!live.since) { live.since = cam.lastAt; live.late = false; }
         live.ever = true; if (live.down) { live.down = false; over.classList.remove("down"); over.querySelector("#carLost").hidden = true; note("the car is back"); } },
       error: () => { cam.dec = null; if (++cam.fails === 3) { viewNote(); note("car camera: this phone couldn't decode it"); } }
@@ -270,6 +270,79 @@
     }, "image/jpeg", 0.9);
   };
 
+  // ---- car eyes: the car's picture handed to her brain to look at (the online brains can see; offline she can only
+  //      read words in it, and says so). One picture per question: nothing runs while it just drives. ----
+  const flat = () => { const cv = over?.querySelector("#carView"); if (!cv || !cam.frames) return null;
+    const w = Math.min(640, cv.width), h = Math.round(cv.height * w / cv.width), c = document.createElement("canvas"); c.width = w; c.height = h;
+    const x = c.getContext("2d"); if (cfg.flip) { x.translate(w, h); x.rotate(Math.PI); } x.drawImage(cv, 0, 0, w, h); return c; };
+  C.frame = () => { try { return flat()?.toDataURL("image/jpeg", 0.8).split(",")[1] || null; } catch { return null; } };
+  const camReady = async () => { C.show(true); const t0 = Date.now(); while (!cam.frames && Date.now() - t0 < 5000) await pause(200); await pause(300); return cam.frames > 0; };
+  const lookWith = (image, what) => { let b = false; try { b = busy; } catch {} if (b) return line("I'm still thinking about something else. Ask me again in a moment.");
+    window.ask?.(`(system: this is a picture from the toy car's camera, not your own. ${what} Say what you see in one to three short sentences.)`, { image, quiet: true }); };
+  C.see = async question => {
+    if (!(await camReady())) return line("I can't get the car's picture right now.");
+    const image = C.frame(); if (!image) return line("I can't get the car's picture right now.");
+    note("car eyes: looked when asked"); lookWith(image, `He asked: "${question}".`);
+  };
+  // four looks as the car turns, put side by side in one picture
+  C.lookAround = async () => {
+    if (tricking || !(await camReady())) return line("I can't get the car's picture right now.");
+    tricking = "look"; const shots = [];
+    try {
+      for (let i = 0; i < 4; i++) {
+        if (i) { if (!(await C.move(0.6, 1, 0.7))) break; await pause(700); }
+        const c = flat(); if (c) shots.push(c);
+      }
+    } finally { tricking = null; }
+    if (!shots.length) return line("I couldn't get a picture from the car.");
+    const w = shots[0].width / 2, h = shots[0].height / 2, all = document.createElement("canvas"); all.width = w * 2; all.height = h * (shots.length > 2 ? 2 : 1);
+    const x = all.getContext("2d"); shots.forEach((c, i) => x.drawImage(c, (i % 2) * w, Math.floor(i / 2) * h, w, h));
+    note(`car eyes: looked around (${shots.length} pictures)`);
+    lookWith(all.toDataURL("image/jpeg", 0.8).split(",")[1], `It turned a little between each of these ${shots.length} views (left to right, then the next row), so together they show what's around it.`);
+  };
+
+  // ---- place memory: while she explores, each view is turned into numbers by her scene model (the one that knows her
+  //      rooms) and kept as a "place". A view like one she has seen is that place again; a new one is a new place. She
+  //      remembers which places led to which, and where she got stuck, so she turns away from known trap spots and from
+  //      places she knows well, toward ones she doesn't. No floor plan: the car can't measure where it is. Kept in
+  //      data/car-places.json between trips (the 120 that matter most). One look per leg, about every 3 seconds. ----
+  const SAME = 0.82, MAX_PLACES = 120;
+  let places = [], placeSeq = 0, here = null, placesDirty = false;
+  const toB64 = a => { let t = ""; const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); for (let i = 0; i < u.length; i++) t += String.fromCharCode(u[i]); return btoa(t); };
+  const fromB64 = b => { const t = atob(b), a = new Int8Array(t.length); for (let i = 0; i < t.length; i++) a[i] = t.charCodeAt(i) << 24 >> 24; return a; };
+  fetch("/api/files?path=car-places.json").then(r => r.ok ? r.json() : null).then(j => { try {
+    const d = JSON.parse(j?.content || "{}"); placeSeq = d.seq || 0;
+    places = (d.places || []).map(p => ({ ...p, v: fromB64(p.v) })).filter(p => p.v.length);
+  } catch {} }).catch(() => {});
+  const squash = vec => { let n = 0; for (const x of vec) n += x * x; n = Math.sqrt(n) || 1; return Int8Array.from(vec, x => Math.max(-127, Math.min(127, Math.round(x / n * 127)))); };
+  const likeness = (a, b) => { if (a.length !== b.length) return 0; let d = 0; for (let i = 0; i < a.length; i++) d += a[i] * b[i]; return d / 16129; };
+  C.trap = p => !!p && p.stuck >= 2 && p.stuck / p.n >= 0.3;
+  // a view's numbers: the place it is (new or known), linked to the place before it
+  C.placeOf = vec => {
+    const q = squash(vec); let best = null, score = 0;
+    for (const p of places) { const l = likeness(q, p.v); if (l > score) { score = l; best = p; } }
+    let isNew = false;
+    if (!best || score < SAME) { best = { id: ++placeSeq, v: q, n: 0, stuck: 0, links: {} }; places.push(best); isNew = true; }
+    best.n++; best.at = Date.now();
+    if (here && here !== best) here.links[best.id] = (here.links[best.id] || 0) + 1;
+    here = best; placesDirty = true;
+    if (places.length > MAX_PLACES) {                   // the least seen, least recent, unnamed one goes
+      const drop = places.filter(p => !p.name && p !== here).sort((a, b) => (a.n + a.stuck * 3) - (b.n + b.stuck * 3) || a.at - b.at)[0];
+      if (drop) places = places.filter(p => p !== drop);
+    }
+    return { place: best, isNew, score };
+  };
+  C.stuckHere = () => { if (here) { here.stuck++; placesDirty = true; } };
+  const placeNow = async () => { const c = flat(); if (!c || !window.Vision?.embedPicture) return null;
+    let v = null; try { v = await Vision.embedPicture(c); } catch {} return v?.length ? C.placeOf(v) : null; };
+  const savePlaces = () => { if (!placesDirty) return; placesDirty = false;
+    const out = { seq: placeSeq, places: places.map(p => ({ ...p, v: toB64(p.v) })) };
+    fetch("/api/files", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: "car-places.json", content: JSON.stringify(out) }) }).catch(() => {}); };
+  C.placeCount = () => places.length;
+  // "this is the kitchen" with the drive screen open names the car's place
+  C.namePlace = async name => { const r = await placeNow(); if (!r) return null; r.place.name = name; savePlaces(); return r.place; };
+  C.placeName = () => here?.name || "";
+
   // ---- the settings sheet ----
   const pct = v => Math.round(v * 100) + "%";
   const FMT = { zoom: v => (+v).toFixed(1) + "×", bright: pct, orbit: pct, ssr: pct, boost: v => v ? "+" + v : "Off", trim: v => (v > 0 ? "R " : v < 0 ? "L " : "") + Math.abs(v) };
@@ -302,10 +375,34 @@
       tiny.cx.drawImage(f, 0, 0, 32, 18);
       const d = tiny.cx.getImageData(0, 0, 32, 18).data, g = new Uint8Array(576);
       for (let i = 0; i < 576; i++) g[i] = (d[i * 4] * 3 + d[i * 4 + 1] * 6 + d[i * 4 + 2]) / 10;
-      if (tiny.prev) { let sum = 0; for (let i = 0; i < 576; i++) sum += Math.abs(g[i] - tiny.prev[i]); cam.motion = sum / 576; cam.motionAt = Date.now(); }
+      if (tiny.prev) { let sum = 0, l = 0, r = 0;
+        for (let i = 0; i < 576; i++) { const d = Math.abs(g[i] - tiny.prev[i]); sum += d; if (i % 32 < 16) l += d; else r += d; }
+        cam.motion = sum / 576; cam.left = l / 288; cam.right = r / 288; cam.motionAt = Date.now(); }
+      // how much detail the upper middle has (a wall or box right in front fills it with one flat colour; the floor is
+      // lower down) and how bright the picture is, each with a slow average of the last few seconds to compare against
+      let m = 0, mm = 0, b = 0;
+      for (let y = 0; y < 9; y++) for (let x = 8; x < 24; x++) { const v = g[y * 32 + x]; m += v; mm += v * v; }
+      for (let i = 0; i < 576; i++) b += g[i];
+      m /= 144; cam.detail = Math.sqrt(Math.max(0, mm / 144 - m * m)); cam.bright = b / 576;
+      cam.detailAvg = cam.detailAvg == null ? cam.detail : cam.detailAvg * 0.9 + cam.detail * 0.1;
+      cam.brightAvg = cam.brightAvg == null ? cam.bright : cam.brightAvg * 0.9 + cam.bright * 0.1;
       tiny.prev = g;
+      pickedUp();
     } catch {}
   }
+  // the picture swinging about while nobody is driving: someone picked the car up
+  let swingSince = 0, saidPutDown = 0;
+  function pickedUp() {
+    if (C.exploring || C.moving || tricking || pump || Date.now() - last.at < 1500 || !C.driving) { swingSince = 0; return; }
+    if (cam.motion > 14) { swingSince ||= Date.now();
+      if (Date.now() - swingSince > 700 && Date.now() - saidPutDown > 30000) { saidPutDown = Date.now(); note("the car was picked up (picture swinging while parked)");
+        line(pickOne(["Hey! Put me down.", "Whoa, I'm flying.", "Where are we going?"])); } }
+    else swingSince = 0;
+  }
+  // what's coming, judged from the picture: a wall filling the view (its detail drops to a flat colour) or going dark
+  // (heading under a couch or bed). Both only count as a sudden change from the last few seconds, so a dim room or a
+  // plain wall far off doesn't.
+  C.ahead = c => c.detail < 8 && c.detail < c.detailAvg * 0.5 ? "wall" : c.bright < 40 && c.bright < c.brightAvg * 0.6 ? "dark" : "";
   // ---- her trip diary: one line per explore in data/car-trips.json (the last 30), so later she can talk about how
   //      the car's been doing when it comes up. Nothing is read or written while the car is driving. ----
   let trips = [];
@@ -315,6 +412,7 @@
   const tripWords = t => {
     let when = ""; try { when = new Date(t.at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }); } catch {}
     return `${when}: explored for ${t.secs} seconds, bumped into things ${times(t.bumps)}` + (t.hard ? `, properly stuck and wriggled free ${times(t.hard)}` : "")
+      + (t.newPlaces ? `, found ${t.newPlaces} new spot${t.newPlaces === 1 ? "" : "s"}` : "") + (t.dodged ? `, steered clear of a known trap spot ${times(t.dodged)}` : "")
       + (t.rescue ? ", got trapped and he had to rescue it" : "") + (t.stopped ? ", he stopped it" : "");
   };
   C.noteTrip = rec => {
@@ -329,19 +427,25 @@
   C.debrief = (rec, fallback) => {
     let free = false; try { free = !busy && typeof window.ask === "function"; } catch {}
     if (!free) return line(fallback);
-    const what = rec.bumps ? `You bumped into things ${times(rec.bumps)}.` + (rec.hard ? ` ${rec.hard === 1 ? "Once" : rec.hard + " times"} you were properly stuck and wriggled free.` : "") : "You didn't hit anything.";
+    const what = (rec.bumps ? `You bumped into things ${times(rec.bumps)}.` + (rec.hard ? ` ${rec.hard === 1 ? "Once" : rec.hard + " times"} you were properly stuck and wriggled free.` : "") : "You didn't hit anything.")
+      + (rec.newPlaces ? ` You found ${rec.newPlaces} spot${rec.newPlaces === 1 ? "" : "s"} you hadn't seen before.` : "") + (rec.dodged ? ` You recognized a spot where you get stuck and steered clear of it.` : "");
     window.ask(`(system: you just drove the toy car around the room by yourself, by its camera, for ${rec.secs} seconds. ${what} Say one or two short sentences about the trip, in your own words.)`,
       { quiet: true, auto: true, note: "car trip", topic: "cartrip" });
   };
   C.exploring = false;
   C.fakeSight = motion => { cam.frames++; cam.lastAt = Date.now(); cam.motion = motion; };   // (tests: a picture changing this much)
+  // steering away from the busier half of the picture (left and right change, of 255): nothing while the two are about
+  // even or the picture is barely moving; smoothed so one jumpy picture doesn't swerve it
+  C.veer = (l, r, was = 0) => { l = l || 0; r = r || 0; const sum = l + r;
+    const want = sum < 2 * STILL || Math.abs(r - l) / sum < 0.25 ? 0 : -1.4 * (r - l) / sum;
+    return Math.max(-1, Math.min(1, was * 0.5 + want * 0.5)); };
   const STILL = 2.5;                                     // average change (of 255) below which the picture counts as stopped
   C.explore = (seconds = 60) => {
     if (tricking || !over) return false;
     circleOff(); C.show(true); tricking = "explore"; C.exploring = true; cam.motion = 99; tiny.prev = null;
     const started = Date.now(), mt = mtk(), end = started + seconds * 1000;
     const stopped = () => C.stoppedAt >= started || mt !== mtk() || !C.driving;
-    let bumps = 0, hard = 0, blind = false; const seen = [];
+    let bumps = 0, hard = 0, blind = false, newPlaces = 0, knownPlaces = 0, dodged = 0, veered = 0, warned = 0, paused = 0; const seen = []; here = null;
     // drives for ms and says how much the picture changed at most once it got going (to tell freed from still stuck)
     const step = async (t, s, ms, oc) => { const t0 = Date.now(), until = t0 + ms; let peak = 0;
       while (Date.now() < until && !stopped()) { await post("drive", oc ? { t, s, ms: HOLD, oc: true } : { t, s, ms: HOLD }); await pause(200);
@@ -356,17 +460,37 @@
       line(pickOne(["Exploring. Tell me to stop whenever.", "Off I go. Say stop if I head for something precious."]));
       while (Date.now() < end && !stopped()) {
         if (Date.now() - (cam.lastAt || 0) > 1500) { await post("stop"); await pause(500); if (Date.now() - (cam.lastAt || 0) > 5000) { blind = true; break; } continue; }
-        const s = (Math.random() - 0.5) * 0.7, legEnd = Date.now() + 1500 + Math.random() * 2500, legStart = Date.now();
+        // where am I? a known trap: back off and turn before driving into it again; a place seen often: turn harder,
+        // toward somewhere less known; a new place: keep going the way it was
+        let s = (Math.random() - 0.5) * 0.7;
+        const at = await placeNow();
+        if (at?.isNew && Math.random() < 0.3) {            // somewhere new: stop and take it in for a moment
+          paused++; await post("stop"); if (Math.random() < 0.3) line(pickOne(["Ooh. Haven't been here.", "New spot.", "Hm, what's this?"]));
+          await pause(1200); if (!stopped()) { await step(0.4, -1, 400); await step(0.4, 1, 400); } }
+        if (at) { if (at.isNew) newPlaces++; else knownPlaces++;
+          if (!at.isNew && C.trap(at.place)) { dodged++; note(`explore: this looks like a spot I get stuck in (place ${at.place.id}); turning away`);
+            await step(-0.6, 0, 500); await step(0.6, pickOne([-1, 1]), 900); continue; }
+          if (!at.isNew && at.place.n > 3) s = pickOne([-1, 1]) * (0.6 + Math.random() * 0.4); }
+        if (stopped()) break;
+        const legEnd = Date.now() + 1500 + Math.random() * 2500, legStart = Date.now();
         let stillSince = 0, hit = false;
+        // Near things sweep across the picture faster than far ones, so while it drives forward the half of the
+        // picture that's changing much more has something close on that side: it veers away before it gets there.
+        let veer = 0;
         while (Date.now() < legEnd && !stopped()) {
-          await post("drive", { t: 0.6, s, ms: HOLD }); await pause(200);
+          await post("drive", { t: 0.6, s: Math.max(-1, Math.min(1, s + veer)), ms: HOLD }); await pause(200);
+          if (Date.now() - legStart > 700) { veer = C.veer(cam.left, cam.right, veer); if (Math.abs(veer) > 0.5 && !veered++) note(`explore: something close on the ${veer < 0 ? "right" : "left"}, veering away`);
+            const what = C.ahead(cam);
+            if (what) { warned++; note(what === "wall" ? `explore: wall ahead (detail ${cam.detail.toFixed(1)}, was ${cam.detailAvg.toFixed(1)}); turning before I hit it` : `explore: going dark (brightness ${Math.round(cam.bright)}, was ${Math.round(cam.brightAvg)}); backing out before I get wedged`);
+              if (what === "dark" && Math.random() < 0.5) line(pickOne(["Too dark under there.", "Nope, not going under that."]));
+              await step(-0.6, 0, what === "dark" ? 900 : 400); cam.detailAvg = cam.brightAvg = null; await step(0.6, pickOne([-1, 1]), 700); break; } }
           if (Date.now() - legStart < 700) continue;     // (it takes a moment to get going)
           seen.push(Math.round(cam.motion * 10) / 10);
           if (cam.motion < STILL) { stillSince ||= Date.now(); if (Date.now() - stillSince > 800) { hit = true; break; } } else stillSince = 0;
         }
         if (stopped()) break;
         if (hit) {
-          bumps++; note(`explore: bumped into something (picture change ${cam.motion.toFixed(1)})`);
+          bumps++; C.stuckHere(); note(`explore: bumped into something (picture change ${cam.motion.toFixed(1)})`);
           if (bumps === 1 || Math.random() < 0.3) line(pickOne(["Oof. Wall.", "Something's there.", "Bonk. Backing up.", "Nope, not that way."]));
           const away = pickOne([-1, 1]); let free = false, tries = 0;
           for (const [t, st, ms, oc] of ESCAPES(away)) {
@@ -383,9 +507,11 @@
     })().catch(() => {}).finally(async () => {
       tricking = null; C.exploring = false; await post("stop");
       const avg = seen.length ? (seen.reduce((a, b) => a + b, 0) / seen.length).toFixed(1) : "-";
-      note(`explore: ${Math.round((Date.now() - started) / 1000)}s, ${bumps} bump${bumps === 1 ? "" : "s"}, picture change while moving ${avg} on average${blind ? ", ended: no picture" : ""}`);
+      note(`explore: ${Math.round((Date.now() - started) / 1000)}s, ${bumps} bump${bumps === 1 ? "" : "s"}, picture change while moving ${avg} on average${blind ? ", ended: no picture" : ""}`
+        + (newPlaces + knownPlaces ? `; places: ${newPlaces} new, ${knownPlaces} known, ${dodged} trap spots avoided, ${places.length} remembered; veered from something close: ${veered ? "yes" : "no"}; walls or dark seen coming: ${warned}; looked around new spots: ${paused}` : "; places: no scene model"));
+      savePlaces();
       paint();
-      const rec = { secs: Math.round((Date.now() - started) / 1000), bumps, hard, rescue, stopped: !rescue && !blind && C.stoppedAt >= started };
+      const rec = { secs: Math.round((Date.now() - started) / 1000), bumps, hard, rescue, stopped: !rescue && !blind && C.stoppedAt >= started, newPlaces, dodged };
       if (!blind && seen.length) C.noteTrip(rec);
       if (blind) line("I can't see through its camera, so I won't drive blind.");
       else if (rescue) line(pickOne(["I'm stuck and I can't get out. Can you rescue the car?", "Help. The car is trapped and nothing I try works."]));
@@ -506,10 +632,28 @@
       note("explore when asked");
       return C.explore() ? (/find/.test(s) ? "I'll go looking. I can't tell a door from a wall yet, but I'll know when I hit one." : "Opening its camera.") : "The car's already busy.";
     }
+    if (C.driving && (m = s.match(/^(?:car,? )?this (?:is|spot is|place is) (?:the |my |our )?([a-z][a-z' ]{1,28})$/))) {
+      const p = await C.namePlace(m[1].trim());
+      return p ? `Got it. The car's at the ${p.name}. I'll know it when it sees it again.` : "I can't get a good look through the car right now.";
+    }
+    if (/^where(?:'s| is) (?:the |my |your )?car$/.test(s) && C.driving && C.placeName()) return `Last I saw, it was at the ${C.placeName()}.`;
     if (!/\bcar\b|figure (?:8|eight)|victory lap/.test(s)) return null;
     if (/^(?:show |open )?(?:the )?car (?:controls|controller|remote)$|^(?:let me|i want to|can i|i'?ll) drive(?: the car)?$/.test(s)) { C.show(true); await C.refresh(); return C.ready() ? "It's yours. Stick on the left, and that's its camera." : "Here's the drive screen. " + NO_CAR; }
-    if (/^(?:look|see|watch) (?:through|with|from) (?:the |your )?car|car(?:'s)? camera|what (?:does|can) (?:the|your) car see/.test(s))
-      { C.show(true); return "I can't see through the car's camera myself, but you can. There it is."; }
+    if (/^(?:what (?:does|can) (?:the|your) car see|what(?:'s| is) (?:in front of|around) (?:the|your) car|(?:have a |take a )?look (?:with|through) the car(?: and tell me what you see)?|what do you see (?:through|with) the car)$/.test(s)) {
+      const no = await needCar(); if (no) return no;
+      C.see(text); return "Let me look.";
+    }
+    if (/^(?:(?:car,? )?look around|look around with the car|(?:have|take) a look around with the car|spin the car and look)$/.test(s) && /car/.test(s + (C.driving ? " car" : ""))) {
+      const no = await needCar(); if (no) return no;
+      if (tricking) return "The car's already busy.";
+      C.lookAround(); return "Looking around.";
+    }
+    if (/^(?:take a (?:picture|photo)|snap a (?:picture|photo)) (?:with|through|from) (?:the |your )?car$|^car,? (?:take a )?(?:picture|photo)$/.test(s)) {
+      const no = await needCar(); if (no) return no;
+      (async () => { if (await camReady()) C.photo(); })(); return "Say cheese.";
+    }
+    if (/^(?:watch|see) (?:through|with|from) (?:the |your )?car|car(?:'s)? camera/.test(s))
+      { C.show(true); return "Here's the car's camera."; }
     if (/^(?:drive|take|play with) (?:the |your )?car(?: around| for a (?:spin|bit)| for me)?$|^(?:go )?(?:for a |take a )?(?:spin|ride) (?:in|with) the car$/.test(s)) {
       const no = await needCar(); if (no) return no;
       note("drove it when asked: lap");

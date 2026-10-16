@@ -691,6 +691,8 @@ V.nameRoom = async name => {
   return `Got it: this is the ${name}. You'll know it when you see it again, and you'll remember which room things were in. (Rooms look different from different spots, so he may need to tell you again from another angle.)`;
 };
 V.whichRoom = () => V.room ? `You're in the ${V.room}.` : (scenes || []).some(s => s.name) ? `You don't recognize this view as a room you know (you know: ${[...new Set(scenes.filter(s => s.name).map(s => s.name))].join(", ")}).` : "You don't know any rooms by name yet. He can tell you 'this is the kitchen'.";
+// Any picture as numbers (the toy car's camera uses this for its place memory). Null without the scene model.
+V.embedPicture = async c => { if (!hasTask("embed") || !c?.width) return null; try { return await engine.embedImage(c, 0, 0, c.width, c.height); } catch { return null; } };
 // Things he shows her and names ("this is Frank"): she remembers what they look like.
 let shown = null, shownHit = { name: null, n: 0 }, shownAt = 0;
 const loadShown = async () => { if (!shown) { try { shown = JSON.parse(await readFile("shown-things.json")); } catch { shown = []; } } return shown; };
