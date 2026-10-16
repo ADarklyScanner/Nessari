@@ -622,6 +622,10 @@ his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild.
    `data/car-trips.json` (the last 30), and when you talk to her about the car she's reminded of the last five.
    **Veering:** while driving forward she compares the left and right halves of the picture; close things sweep past
    faster, so when one half changes much more she steers away from it before a bump.
+   **Seeing it coming:** the same tiny picture tells her when the upper middle suddenly loses its detail (a wall or box
+   filling the view: she turns before touching it) or the picture suddenly goes dark (heading under a couch or bed:
+   she backs out). Both count only as a sudden change from the last few seconds. At a new spot she sometimes stops and
+   looks around. With the drive screen open and nobody driving, a swinging picture means the car was picked up.
    **Place memory:** once per leg (about every 3 seconds) the car's view goes through her scene model (the one that
    knows her rooms, from `robot-vision-download`) and is matched to the places she remembers (`data/car-places.json`,
    the 120 that matter most). She turns away from places she knows well, toward new ones, and backs off from a place

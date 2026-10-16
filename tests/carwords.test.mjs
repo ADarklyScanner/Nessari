@@ -135,3 +135,12 @@ test("veering: away from the half of the picture that's changing much more", () 
   v = 0; for (let i = 0; i < 6; i++) v = C.veer(16, 4, v);
   assert.ok(v > 0.7, "the left is busier: steer right, " + v);
 });
+
+test("seeing what's coming: a wall filling the view or going dark, only as a sudden change", () => {
+  const C = win.Car;
+  assert.equal(C.ahead({ detail: 20, detailAvg: 22, bright: 120, brightAvg: 118 }), "", "normal room");
+  assert.equal(C.ahead({ detail: 4, detailAvg: 20, bright: 120, brightAvg: 118 }), "wall", "detail suddenly gone");
+  assert.equal(C.ahead({ detail: 4, detailAvg: 5, bright: 120, brightAvg: 118 }), "", "a plain view all along");
+  assert.equal(C.ahead({ detail: 15, detailAvg: 16, bright: 25, brightAvg: 90 }), "dark", "suddenly dark: under something");
+  assert.equal(C.ahead({ detail: 15, detailAvg: 16, bright: 25, brightAvg: 28 }), "", "a dim room all along");
+});

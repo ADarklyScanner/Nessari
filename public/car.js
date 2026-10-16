@@ -191,7 +191,7 @@
     try { cam.dec?.close(); } catch {}
     cam.dec = new VideoDecoder({
       output: f => { if (cv.width !== f.displayWidth) { cv.width = f.displayWidth; cv.height = f.displayHeight; }
-        cx.drawImage(f, 0, 0); if (C.exploring && cam.frames % 3 === 0) look(f); f.close(); cam.lastAt = Date.now(); if (!cam.frames++) { viewNote(); paint(); note("car camera showing"); }
+        cx.drawImage(f, 0, 0); if (cam.frames % (C.exploring ? 3 : 6) === 0) look(f); f.close(); cam.lastAt = Date.now(); if (!cam.frames++) { viewNote(); paint(); note("car camera showing"); }
         if (!live.since) { live.since = cam.lastAt; live.late = false; }
         live.ever = true; if (live.down) { live.down = false; over.classList.remove("down"); over.querySelector("#carLost").hidden = true; note("the car is back"); } },
       error: () => { cam.dec = null; if (++cam.fails === 3) { viewNote(); note("car camera: this phone couldn't decode it"); } }
@@ -378,9 +378,31 @@
       if (tiny.prev) { let sum = 0, l = 0, r = 0;
         for (let i = 0; i < 576; i++) { const d = Math.abs(g[i] - tiny.prev[i]); sum += d; if (i % 32 < 16) l += d; else r += d; }
         cam.motion = sum / 576; cam.left = l / 288; cam.right = r / 288; cam.motionAt = Date.now(); }
+      // how much detail the upper middle has (a wall or box right in front fills it with one flat colour; the floor is
+      // lower down) and how bright the picture is, each with a slow average of the last few seconds to compare against
+      let m = 0, mm = 0, b = 0;
+      for (let y = 0; y < 9; y++) for (let x = 8; x < 24; x++) { const v = g[y * 32 + x]; m += v; mm += v * v; }
+      for (let i = 0; i < 576; i++) b += g[i];
+      m /= 144; cam.detail = Math.sqrt(Math.max(0, mm / 144 - m * m)); cam.bright = b / 576;
+      cam.detailAvg = cam.detailAvg == null ? cam.detail : cam.detailAvg * 0.9 + cam.detail * 0.1;
+      cam.brightAvg = cam.brightAvg == null ? cam.bright : cam.brightAvg * 0.9 + cam.bright * 0.1;
       tiny.prev = g;
+      pickedUp();
     } catch {}
   }
+  // the picture swinging about while nobody is driving: someone picked the car up
+  let swingSince = 0, saidPutDown = 0;
+  function pickedUp() {
+    if (C.exploring || C.moving || tricking || pump || Date.now() - last.at < 1500 || !C.driving) { swingSince = 0; return; }
+    if (cam.motion > 14) { swingSince ||= Date.now();
+      if (Date.now() - swingSince > 700 && Date.now() - saidPutDown > 30000) { saidPutDown = Date.now(); note("the car was picked up (picture swinging while parked)");
+        line(pickOne(["Hey! Put me down.", "Whoa, I'm flying.", "Where are we going?"])); } }
+    else swingSince = 0;
+  }
+  // what's coming, judged from the picture: a wall filling the view (its detail drops to a flat colour) or going dark
+  // (heading under a couch or bed). Both only count as a sudden change from the last few seconds, so a dim room or a
+  // plain wall far off doesn't.
+  C.ahead = c => c.detail < 8 && c.detail < c.detailAvg * 0.5 ? "wall" : c.bright < 40 && c.bright < c.brightAvg * 0.6 ? "dark" : "";
   // ---- her trip diary: one line per explore in data/car-trips.json (the last 30), so later she can talk about how
   //      the car's been doing when it comes up. Nothing is read or written while the car is driving. ----
   let trips = [];
@@ -423,7 +445,7 @@
     circleOff(); C.show(true); tricking = "explore"; C.exploring = true; cam.motion = 99; tiny.prev = null;
     const started = Date.now(), mt = mtk(), end = started + seconds * 1000;
     const stopped = () => C.stoppedAt >= started || mt !== mtk() || !C.driving;
-    let bumps = 0, hard = 0, blind = false, newPlaces = 0, knownPlaces = 0, dodged = 0, veered = 0; const seen = []; here = null;
+    let bumps = 0, hard = 0, blind = false, newPlaces = 0, knownPlaces = 0, dodged = 0, veered = 0, warned = 0, paused = 0; const seen = []; here = null;
     // drives for ms and says how much the picture changed at most once it got going (to tell freed from still stuck)
     const step = async (t, s, ms, oc) => { const t0 = Date.now(), until = t0 + ms; let peak = 0;
       while (Date.now() < until && !stopped()) { await post("drive", oc ? { t, s, ms: HOLD, oc: true } : { t, s, ms: HOLD }); await pause(200);
@@ -442,6 +464,9 @@
         // toward somewhere less known; a new place: keep going the way it was
         let s = (Math.random() - 0.5) * 0.7;
         const at = await placeNow();
+        if (at?.isNew && Math.random() < 0.3) {            // somewhere new: stop and take it in for a moment
+          paused++; await post("stop"); if (Math.random() < 0.3) line(pickOne(["Ooh. Haven't been here.", "New spot.", "Hm, what's this?"]));
+          await pause(1200); if (!stopped()) { await step(0.4, -1, 400); await step(0.4, 1, 400); } }
         if (at) { if (at.isNew) newPlaces++; else knownPlaces++;
           if (!at.isNew && C.trap(at.place)) { dodged++; note(`explore: this looks like a spot I get stuck in (place ${at.place.id}); turning away`);
             await step(-0.6, 0, 500); await step(0.6, pickOne([-1, 1]), 900); continue; }
@@ -454,7 +479,11 @@
         let veer = 0;
         while (Date.now() < legEnd && !stopped()) {
           await post("drive", { t: 0.6, s: Math.max(-1, Math.min(1, s + veer)), ms: HOLD }); await pause(200);
-          if (Date.now() - legStart > 700) { veer = C.veer(cam.left, cam.right, veer); if (Math.abs(veer) > 0.5 && !veered++) note(`explore: something close on the ${veer < 0 ? "right" : "left"}, veering away`); }
+          if (Date.now() - legStart > 700) { veer = C.veer(cam.left, cam.right, veer); if (Math.abs(veer) > 0.5 && !veered++) note(`explore: something close on the ${veer < 0 ? "right" : "left"}, veering away`);
+            const what = C.ahead(cam);
+            if (what) { warned++; note(what === "wall" ? `explore: wall ahead (detail ${cam.detail.toFixed(1)}, was ${cam.detailAvg.toFixed(1)}); turning before I hit it` : `explore: going dark (brightness ${Math.round(cam.bright)}, was ${Math.round(cam.brightAvg)}); backing out before I get wedged`);
+              if (what === "dark" && Math.random() < 0.5) line(pickOne(["Too dark under there.", "Nope, not going under that."]));
+              await step(-0.6, 0, what === "dark" ? 900 : 400); cam.detailAvg = cam.brightAvg = null; await step(0.6, pickOne([-1, 1]), 700); break; } }
           if (Date.now() - legStart < 700) continue;     // (it takes a moment to get going)
           seen.push(Math.round(cam.motion * 10) / 10);
           if (cam.motion < STILL) { stillSince ||= Date.now(); if (Date.now() - stillSince > 800) { hit = true; break; } } else stillSince = 0;
@@ -479,7 +508,7 @@
       tricking = null; C.exploring = false; await post("stop");
       const avg = seen.length ? (seen.reduce((a, b) => a + b, 0) / seen.length).toFixed(1) : "-";
       note(`explore: ${Math.round((Date.now() - started) / 1000)}s, ${bumps} bump${bumps === 1 ? "" : "s"}, picture change while moving ${avg} on average${blind ? ", ended: no picture" : ""}`
-        + (newPlaces + knownPlaces ? `; places: ${newPlaces} new, ${knownPlaces} known, ${dodged} trap spots avoided, ${places.length} remembered; veered from something close: ${veered ? "yes" : "no"}` : "; places: no scene model"));
+        + (newPlaces + knownPlaces ? `; places: ${newPlaces} new, ${knownPlaces} known, ${dodged} trap spots avoided, ${places.length} remembered; veered from something close: ${veered ? "yes" : "no"}; walls or dark seen coming: ${warned}; looked around new spots: ${paused}` : "; places: no scene model"));
       savePlaces();
       paint();
       const rec = { secs: Math.round((Date.now() - started) / 1000), bumps, hard, rescue, stopped: !rescue && !blind && C.stoppedAt >= started, newPlaces, dodged };

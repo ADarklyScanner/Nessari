@@ -6,6 +6,9 @@ Newest first. She reads this herself after an update.
 **New for me**
 - While I explore, I remember the spots the car has been (each view, turned into numbers by my scene model) and which spots led to which. I turn away from spots I know well, toward ones I don't, and when a view looks like a spot where I've got stuck before, I back off and turn before driving into it again. It's kept between trips (data/car-places.json), so I get better at your room over time. It's not a floor plan; the car can't measure where it is.
 - With the drive screen open, tell me "this is the kitchen" and I'll know that spot by name.
+- I see trouble coming: when the middle of the picture suddenly goes flat (a wall or box filling the view) I turn before touching it, and when it suddenly goes dark (heading under a couch or bed) I back out before I get wedged.
+- At a spot I've never seen I sometimes stop and look around before going on.
+- If the picture swings about while nobody's driving, someone picked the car up, and I'll say so.
 - While driving forward I watch the left and right halves of the picture. Close things sweep past faster, so if one side is changing much more, something is near on that side and I veer away before I hit it.
 - Ask me "what does the car see?" and I look at the car's picture and tell you. "Car, look around" turns it a little four times and I describe all four views together. "Take a picture with the car" saves one. I can only see when I'm online; offline I can just read words in the picture, and I'll tell you that.
 
