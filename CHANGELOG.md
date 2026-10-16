@@ -2,6 +2,14 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-16 · v1.22 · My check-up stops knocking my brain out, and I can think with Darkly's other phone
+**Fixed**
+- Before, my check-up (robot-doctor, also run by robot-go and robot-send) asked my offline brain a test question while Termux was on the screen. My brain lives inside my app, and with my app off the screen Android closed it for the memory the moment the brain got to work, brain and all. Every "won't answer" on Oct 15 evening (20:33, 21:09 and 21:29 Pacific) was that test, not me going quiet on you. Now the check-up only checks that my brain is up while my app is off the screen, and shows the speed I measured in real use.
+- Before, Android closed Termux (my server) twice while you drove the car (21:00 and 21:06 Pacific), for memory, and I restarted each time. While the car's picture is on I now check memory every 10 seconds instead of every 30, and let my natural voice go at 900 MB free instead of 600, which gives back about 200 MB before Android steps in. My log says when it happened while driving.
+
+**New for me**
+- When your other phone's brain is on and I'm on its Wi-Fi, it does my offline thinking for me: a bigger model, and my own phone stays cool. I look for it once a minute on my own, at the phone giving the Wi-Fi, port 8080. If it stops answering, my own brain takes over at once. Its server has to be started with --host 0.0.0.0, or other phones can't reach it.
+
 ## 2026-10-16 · v1.21 · I fight my way out when I'm stuck
 **New for me**
 - Before, when exploring I backed up once after a bump and drove on, even if the car was really stuck (like under the front of a shoe). Now I check the picture after each try: if it still isn't moving I try harder, full power back, forward, the other way, a wiggle, up to six tries. If nothing frees it, I stop and ask you to rescue the car.

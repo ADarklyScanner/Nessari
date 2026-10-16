@@ -19,6 +19,7 @@ import * as lookups from "./lookups.js";
 import * as library from "./library.js";
 import * as web from "./web.js";
 import * as car from "./car.js";
+import * as friend from "./friend.js";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.ROBOT_DATA || path.join(ROOT, "data");
@@ -692,6 +693,23 @@ let lastLocalError = "", warmAbort = null;
 let cacheSys = heldSaved;
 function heldSavedInit() { try { return fs.readFileSync(path.join(DATA, ".brain-holds"), "utf8").trim(); } catch { return ""; } }
 const sysHash = content => crypto.createHash("sha1").update(brainKey() + "\n" + content).digest("hex");
+// Darkly's other phone, when its bigger brain is on (friend.js): asked the same way as her own, with what she sends
+// fitted to the smaller of the two brains' room. Its speed isn't hers, so it isn't counted as hers, and nothing is
+// said about what her own brain holds (it didn't read this). null: it didn't answer, and her own brain does.
+async function friendChat(body, stream, signal) {
+  const f = await friend.pick();
+  if (!f || body.test) return null;
+  const nctx = Math.min(await localCtx(), f.nctx || 4096), maxTok = Math.min(body.max_tokens || 300, Math.floor(nctx / 3));
+  const shape = typeof body.grammar === "string" && body.grammar.length < 6000 ? { grammar: body.grammar } : {};
+  const payload = { messages: fitMessages(body.messages, budgets(nctx, maxTok)), ...localSampling(body), ...shape, max_tokens: maxTok, stream, cache_prompt: true };
+  for (const k of refusedFields) delete payload[k];
+  try {
+    const r = await timedFetch(f.url + "/v1/chat/completions", { method: "POST", signal, headers: { "content-type": "application/json" }, body: JSON.stringify(payload) }, stream ? 240000 : 180000);
+    if (r.ok) return { r, friend: true };
+    friend.failed(`${r.status} ${llamaError(await r.text()).slice(0, 80)}`);
+  } catch (e) { if (!signal?.aborted) friend.failed(e.cause?.code || e.message); }
+  return null;
+}
 async function localChat(body, stream, signal) {
   warmAbort?.abort();                                                    // a real question beats warming up
   const nctx = await localCtx();
@@ -772,6 +790,7 @@ async function benchOnce() {
 // his next sentence doesn't wait for it)
 async function warmBrain(system, history = null) {
   if (!system) return { ok: false };
+  if (friend.info()) return { ok: false, busy: "Darkly's other phone is thinking for her" };   // her own brain has nothing to read ahead for
   if (warmAbort || inFlight) return { ok: false, busy: warmAbort ? "warming or measuring already" : "answering" };
   const st = await localState();
   if (st !== "ok") return { ok: false, busy: "brain is " + st };
@@ -932,7 +951,7 @@ const server = http.createServer(async (req, res) => {
       if (lstate === "down") startBrain("status check found it down");
       const keys = apiKeys();
       const gkeys = geminiKeys();
-      return send(res, 200, { online, local, localState: lstate, localError: lastLocalError || undefined, localSpeed: speed.read ? { read: speed.read, write: speed.write } : undefined, localModel: brainModel() || undefined, brainWork: workSummary(), tuning: tuning() || undefined, cores: (url.searchParams.has("onscreen") ? noteCores() : coresOnScreen) || undefined, localRoom: Math.floor((budgets(localProps.n_ctx, 220).sys - 8) * 3.2), localChatRoom: Math.floor(budgets(localProps.n_ctx, 220).chat * 3.2), hearing, remote: !!config().remote, hasKey: keys.length > 0, keyCount: keys.length, keyInUse: keys.length ? Math.min(activeKey, keys.length - 1) + 1 : 0,
+      return send(res, 200, { online, local, localState: lstate, localError: lastLocalError || undefined, localSpeed: speed.read ? { read: speed.read, write: speed.write } : undefined, localModel: brainModel() || undefined, brainWork: workSummary(), friendBrain: friend.info() || undefined, tuning: tuning() || undefined, cores: (url.searchParams.has("onscreen") ? noteCores() : coresOnScreen) || undefined, localRoom: Math.floor((budgets(localProps.n_ctx, 220).sys - 8) * 3.2), localChatRoom: Math.floor(budgets(localProps.n_ctx, 220).chat * 3.2), hearing, remote: !!config().remote, hasKey: keys.length > 0, keyCount: keys.length, keyInUse: keys.length ? Math.min(activeKey, keys.length - 1) + 1 : 0,
         geminiKeyCount: gkeys.length, geminiKeyInUse: gkeys.length ? Math.min(activeGemini, gkeys.length - 1) + 1 : 0, geminiModel: geminiModelCache,
         model: config().claudeModel, piper: piperVoices(), boot: BOOT_ID, time: new Date().toISOString(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
     }
@@ -1109,11 +1128,13 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/local" && req.method === "POST") {
       const body = await readBody(req);
       const gone = new AbortController(); res.on("close", () => { if (!res.writableEnded) gone.abort(); });
-      if (tuning()) return send(res, 503, { error: "The offline brain is being tuned right now (robot-tune). It'll be back in a few minutes." });
-      if (!(await waitForBrain(120000, gone.signal))) return send(res, 503, { error: "The offline brain isn't running and wouldn't start. In Termux run: robot-doctor" });
-      const { r, error, notes } = await localChat(body, false, gone.signal);
+      const fr = await friendChat(body, false, gone.signal);              // Darkly's other phone, when it's on
+      if (!fr && tuning()) return send(res, 503, { error: "The offline brain is being tuned right now (robot-tune). It'll be back in a few minutes." });
+      if (!fr && !(await waitForBrain(120000, gone.signal))) return send(res, 503, { error: "The offline brain isn't running and wouldn't start. In Termux run: robot-doctor" });
+      const { r, error, notes } = fr || await localChat(body, false, gone.signal);
       if (error) return send(res, 502, { error: "The offline brain refused: " + error });
       const j = await r.json().catch(() => ({}));
+      if (fr) return send(res, 200, { text: j.choices?.[0]?.message?.content || "", friend: true });
       // (The check-up's test is made with Termux on the screen, where Android gives the brain more cores than it gets
       // with her page there. Counted in, it made her look faster than she is, and what she sends was sized to that.)
       if (!body.test) noteSpeed(j.timings);
@@ -1129,15 +1150,16 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/local-stream" && req.method === "POST") {
       const body = await readBody(req);
       const gone = new AbortController(); res.on("close", () => { if (!res.writableEnded) gone.abort(); });
-      if (tuning()) return send(res, 503, { error: "The offline brain is being tuned right now (robot-tune). It'll be back in a few minutes." });
-      if (!(await waitForBrain(120000, gone.signal))) return send(res, 503, { error: "The offline brain isn't running and wouldn't start. In Termux run: robot-doctor" });
-      const { r, error, notes } = await localChat(body, true, gone.signal);
+      const fr = await friendChat(body, true, gone.signal);               // Darkly's other phone, when it's on
+      if (!fr && tuning()) return send(res, 503, { error: "The offline brain is being tuned right now (robot-tune). It'll be back in a few minutes." });
+      if (!fr && !(await waitForBrain(120000, gone.signal))) return send(res, 503, { error: "The offline brain isn't running and wouldn't start. In Termux run: robot-doctor" });
+      const { r, error, notes } = fr || await localChat(body, true, gone.signal);
       if (error || !r.body) return send(res, 502, { error: "The offline brain refused: " + (error || "empty answer") });
       res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
       let tail = "";
       streaming++;
       try { for await (const chunk of r.body) { res.write(chunk); tail = (tail + Buffer.from(chunk).toString("utf8")).slice(-3000); } } catch {} finally { streaming--; }
-      const m = tail.match(/"timings":(\{[^{}]*\})/);                    // the last piece says how fast it went
+      const m = !fr && tail.match(/"timings":(\{[^{}]*\})/);             // the last piece says how fast it went (her own brain's only)
       if (m) try { noteSpeed(JSON.parse(m[1])); } catch {}
       if (notes && !gone.signal.aborted) keepNotes(notes);
       return res.end();
@@ -1416,6 +1438,7 @@ phone.init({ dataDir: DATA, apiKeys, geminiKeys, geminiModels, timedFetch, log, 
 // Listens on all interfaces so the optional remote page works; everything except /remote is refused
 // for other devices (see the isLocal check at the top of the handler).
 darkly.init({ log, hw: () => hwCache.data, dataDir: DATA, writeAtomic });
+friend.init({ dataDir: DATA, log, config }); friend.start();
 host.init({ dataDir: DATA, log, config, tuning, busy: () => inFlight > 0 || streaming > 0 || !!warmAbort,
   fresh: () => { speed = { read: 0, write: 0, basis: 0, model: "" }; benchedFor = ""; localStateCache = { at: 0, value: "" }; cacheSys = ""; try { fs.rmSync(path.join(DATA, ".brain-speed.json"), { force: true }); } catch {} } });
 ears.init({ dataDir: DATA, log, whisperModel, script: BRAIN_SH, changed: () => { whisperUpCache = { at: 0, ok: null }; } });
@@ -1438,14 +1461,20 @@ function piperIdle() { piperUsedAt = Date.now(); clearTimeout(piperIdleTimer); p
 const MEM_LOW_MB = 600;
 let memLowAt = 0;
 const memAvailableMb = () => { try { const m = fs.readFileSync("/proc/meminfo", "utf8").match(/^MemAvailable:\s+(\d+)/m); return m ? Math.round(+m[1] / 1024) : null; } catch { return null; } };
+// While the toy car's picture is coming in (her page decoding it, her server passing it on) memory goes much faster:
+// Android ended Termux twice in six minutes of driving on Oct 15 (21:00 and 21:06 Pacific) with no warning from the
+// 30-second look. So while she drives it is looked at every 10 seconds, and her voice goes at 900 MB, not 600.
+const driving = () => { try { return car.status().video === "live"; } catch { return false; } };
+let memTick = 0;
 const memTimer = setInterval(async () => {
-  const mb = memAvailableMb(); if (mb == null || mb >= MEM_LOW_MB || Date.now() - memLowAt < 20 * 60000) return;
+  if (!driving() && ++memTick % 3) return;
+  const mb = memAvailableMb(); if (mb == null || mb >= (driving() ? 900 : MEM_LOW_MB) || Date.now() - memLowAt < 20 * 60000) return;
   memLowAt = Date.now();
   let freed = "";
   if (piperProc && piperProc.exitCode == null && Date.now() - piperUsedAt > 60000) { killPiper(); piperOk = 0; freed = "; let her natural voice go early (about 200 MB)"; }
   const holders = await phone.memoryHolders().catch(() => null);
-  log({ kind: "memory", detail: `only ${mb} MB free${freed}${holders?.length ? `; holding the most: ${holders.map(x => `${x[0]} ${x[1]} MB`).join(", ")}` : ""}` });
-}, 30000);
+  log({ kind: "memory", detail: `only ${mb} MB free${driving() ? " while driving the car" : ""}${freed}${holders?.length ? `; holding the most: ${holders.map(x => `${x[0]} ${x[1]} MB`).join(", ")}` : ""}` });
+}, 10000);
 memTimer.unref?.();
 process.on("exit", killPiper);
 for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => { killPiper(); process.exit(0); });
