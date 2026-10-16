@@ -68,7 +68,8 @@
   function paint() {
     const [cls, label] = state();
     document.querySelectorAll("[data-gear]").forEach(b => b.classList.toggle("on", +b.dataset.gear === C.gear));
-    if (over) { const pill = over.querySelector("#carState"); pill.className = "cdPill " + cls; pill.querySelector("b").textContent = label; viewNote(); }
+    if (over) { const pill = over.querySelector("#carState"); pill.className = "cdPill " + cls; pill.querySelector("b").textContent = label; viewNote();
+      const ex = over.querySelector("#carExplore"); if (ex) { ex.textContent = C.exploring ? "Stop exploring" : "Explore"; ex.classList.toggle("on", !!C.exploring); } }
     if (!box) return;
     box.querySelector("#carDot").className = "dot " + cls;
     box.querySelector("#carTitle").textContent = C.answered ? "Car connected" : C.wifi ? "On the car's Wi-Fi" : "Not connected";
@@ -81,13 +82,13 @@
     const read = e => { const r = pad.getBoundingClientRect(), rad = r.width / 2;
       let x = (e.clientX - r.left - rad) / rad, y = (e.clientY - r.top - rad) / rad; const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; }
       knob.style.transform = `translate(${x * rad * 0.62}px,${y * rad * 0.62}px)`; held = { t: -y, s: x }; C.send(held.t, held.s); };
-    pad.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); pad.setPointerCapture(e.pointerId); read(e); clearInterval(hold); hold = setInterval(() => held && C.send(held.t, held.s), 250); };
+    pad.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); pad.setPointerCapture(e.pointerId); if (C.exploring) C.stop(); read(e); clearInterval(hold); hold = setInterval(() => held && C.send(held.t, held.s), 250); };
     pad.onpointermove = e => { if (held) read(e); };
     pad.onpointerup = pad.onpointercancel = () => { held = null; clearInterval(hold); knob.style.transform = ""; C.send(0, 0); };
   }
 
   // the car's camera: her server joins its pieces into H.264 frames and streams them as [u32 length][1 key/0 not][frame]
-  const cam = { reader: null, dec: null, frames: 0, ts: 0, behind: false, gen: 0, fails: 0 };
+  const cam = { reader: null, dec: null, frames: 0, ts: 0, behind: false, gen: 0, fails: 0, motion: 99, lastAt: 0 };
   const canDecode = () => typeof VideoDecoder === "function" && typeof EncodedVideoChunk === "function";
   function viewNote() {
     const el = over?.querySelector("#carNoView"); if (!el) return;
@@ -105,7 +106,7 @@
     try { cam.dec?.close(); } catch {}
     cam.dec = new VideoDecoder({
       output: f => { if (cv.width !== f.displayWidth) { cv.width = f.displayWidth; cv.height = f.displayHeight; }
-        cx.drawImage(f, 0, 0); f.close(); if (!cam.frames++) { viewNote(); note("car camera showing"); } },
+        cx.drawImage(f, 0, 0); if (C.exploring && cam.frames % 3 === 0) look(f); f.close(); cam.lastAt = Date.now(); if (!cam.frames++) { viewNote(); note("car camera showing"); } },
       error: () => { cam.dec = null; if (++cam.fails === 3) { viewNote(); note("car camera: this phone couldn't decode it"); } }
     });
     cam.configured = false;
@@ -144,6 +145,64 @@
   }
   function camStop() { cam.gen++; try { cam.reader?.cancel(); } catch {} cam.reader = null; try { cam.dec?.close(); } catch {} cam.dec = null; cam.frames = 0; }
 
+  // ---- explore: she drives it herself by its camera. Each third picture, shrunk to 32x18 grey, is compared with the
+  //      one before; while she's driving forward a picture that stops changing means the car hit something and is
+  //      stuck, so she backs off, turns and goes on. (A few hundred pixels, about 8 times a second: nothing to the phone.) ----
+  const tiny = { cv: null, cx: null, prev: null };
+  function look(f) {
+    try {
+      if (!tiny.cv) { tiny.cv = document.createElement("canvas"); tiny.cv.width = 32; tiny.cv.height = 18; tiny.cx = tiny.cv.getContext("2d", { willReadFrequently: true }); }
+      tiny.cx.drawImage(f, 0, 0, 32, 18);
+      const d = tiny.cx.getImageData(0, 0, 32, 18).data, g = new Uint8Array(576);
+      for (let i = 0; i < 576; i++) g[i] = (d[i * 4] * 3 + d[i * 4 + 1] * 6 + d[i * 4 + 2]) / 10;
+      if (tiny.prev) { let sum = 0; for (let i = 0; i < 576; i++) sum += Math.abs(g[i] - tiny.prev[i]); cam.motion = sum / 576; cam.motionAt = Date.now(); }
+      tiny.prev = g;
+    } catch {}
+  }
+  C.exploring = false;
+  C.fakeSight = motion => { cam.frames++; cam.lastAt = Date.now(); cam.motion = motion; };   // (tests: a picture changing this much)
+  const STILL = 2.5;                                     // average change (of 255) below which the picture counts as stopped
+  C.explore = (seconds = 60) => {
+    if (tricking || !over) return false;
+    C.show(true); tricking = "explore"; C.exploring = true; cam.motion = 99; tiny.prev = null;
+    const started = Date.now(), mt = mtk(), end = started + seconds * 1000;
+    const stopped = () => C.stoppedAt >= started || mt !== mtk() || !C.driving;
+    let bumps = 0, blind = false; const seen = [];
+    const step = async (t, s, ms) => { const until = Date.now() + ms; while (Date.now() < until && !stopped()) { await post("drive", { t, s, ms: 400 }); await pause(250); } };
+    (async () => {
+      const t0 = Date.now(); while (!cam.frames && Date.now() - t0 < 5000 && !stopped()) await pause(200);
+      if (!cam.frames) { blind = true; return; }
+      line(pickOne(["Exploring. Tell me to stop whenever.", "Off I go. Say stop if I head for something precious."]));
+      while (Date.now() < end && !stopped()) {
+        if (Date.now() - (cam.lastAt || 0) > 1500) { await post("stop"); await pause(500); if (Date.now() - (cam.lastAt || 0) > 5000) { blind = true; break; } continue; }
+        const s = (Math.random() - 0.5) * 0.7, legEnd = Date.now() + 1500 + Math.random() * 2500, legStart = Date.now();
+        let stillSince = 0, hit = false;
+        while (Date.now() < legEnd && !stopped()) {
+          await post("drive", { t: 0.6, s, ms: 400 }); await pause(250);
+          if (Date.now() - legStart < 700) continue;     // (it takes a moment to get going)
+          seen.push(Math.round(cam.motion * 10) / 10);
+          if (cam.motion < STILL) { stillSince ||= Date.now(); if (Date.now() - stillSince > 800) { hit = true; break; } } else stillSince = 0;
+        }
+        if (stopped()) break;
+        if (hit) {
+          bumps++; note(`explore: bumped into something (picture change ${cam.motion.toFixed(1)})`);
+          if (bumps === 1 || Math.random() < 0.3) line(pickOne(["Oof. Wall.", "Something's there.", "Bonk. Backing up.", "Nope, not that way."]));
+          const away = pickOne([-1, 1]);
+          await step(-0.6, away, 800); await step(0.6, -away, 700);
+        } else if (Math.random() < 0.35) await step(0.5, pickOne([-1, 1]), 500 + Math.random() * 600);   // a look around a corner
+      }
+    })().catch(() => {}).finally(async () => {
+      tricking = null; C.exploring = false; await post("stop");
+      const avg = seen.length ? (seen.reduce((a, b) => a + b, 0) / seen.length).toFixed(1) : "-";
+      note(`explore: ${Math.round((Date.now() - started) / 1000)}s, ${bumps} bump${bumps === 1 ? "" : "s"}, picture change while moving ${avg} on average${blind ? ", ended: no picture" : ""}`);
+      paint();
+      if (blind) line("I can't see through its camera, so I won't drive blind.");
+      else if (!stopped()) line(bumps ? pickOne([`Done exploring. I hit ${bumps} thing${bumps === 1 ? "" : "s"}. The furniture is winning.`, `That's the tour. ${bumps} bump${bumps === 1 ? "" : "s"}, zero regrets.`]) : "Done exploring. Not a single bump.");
+    });
+    paint();
+    return true;
+  };
+
   let watchStatus = null;
   C.driving = false;
   C.show = on => {
@@ -165,6 +224,7 @@
   document.querySelectorAll("[data-gear]").forEach(b => b.onclick = () => C.setGear(+b.dataset.gear));
   if (over) {
     over.querySelector("#carStop").onclick = () => C.stop(); over.querySelector("#carHide").onclick = () => C.show(false);
+    over.querySelector("#carExplore").onclick = () => { if (C.exploring) C.stop(); else if (!C.explore()) line("The car's busy. Stop it first."); };
     document.addEventListener("visibilitychange", () => { if (!C.driving) return; if (document.hidden) { camStop(); C.stop(); } else camStart(); });   // (no picture for a screen that's off)
     paint();
   }
@@ -234,6 +294,11 @@
     const s = tidy(low);
     let m;
     if (STOP_WORDS.test(s) && (C.moving || tricking)) { const was = tricking; await C.stop(); return was === "tag" ? pickOne(TRICKS.tag.caught) : "Stopped."; }
+    if (/^(?:(?:go |let'?s )?explore(?: (?:with )?the car| the (?:room|house|place|floor))?|drive (?:the car )?around(?: on your own| by yourself)?|car,? explore|go find the (?:door|exit|kitchen|couch|bed)|explore mode)$/.test(s)) {
+      const no = await needCar(); if (no) return no;
+      note("explore when asked");
+      return C.explore() ? (/find/.test(s) ? "I'll go looking. I can't tell a door from a wall yet, but I'll know when I hit one." : "Opening its camera.") : "The car's already busy.";
+    }
     if (!/\bcar\b|figure (?:8|eight)|victory lap/.test(s)) return null;
     if (/^(?:show |open )?(?:the )?car (?:controls|controller|remote)$|^(?:let me|i want to|can i|i'?ll) drive(?: the car)?$/.test(s)) { C.show(true); await C.refresh(); return C.ready() ? "It's yours. Stick on the left, and that's its camera." : "Here's the drive screen. " + NO_CAR; }
     if (/^(?:look|see|watch) (?:through|with|from) (?:the |your )?car|car(?:'s)? camera|what (?:does|can) (?:the|your) car see/.test(s))
@@ -250,7 +315,7 @@
       return C.answered ? `The car is connected. Speed ${C.gear} of 3.` : C.wifi ? "I'm on the car's Wi-Fi, but it isn't answering. Is it switched on? If mobile data is on, turn it off." : "No. Join the phone to the car's Wi-Fi, WL_FPV_CAR, and turn mobile data off.";
     }
     if (/^(?:what can (?:the|your) car do|car (?:help|commands|tricks)|how do i (?:drive|use) the car)$/.test(s))
-      return "Say: drive the car forward for two seconds, car back, car left, car right, spin the car, car faster or slower, stop the car. Tricks: car dance, figure eight, victory lap, let the car pick, and car tag. Or hold the stick in Body, or use a controller: R2 forward, L2 back, left stick steers.";
+      return "Say: drive the car forward for two seconds, car back, car left, car right, spin the car, car faster or slower, stop the car. Tricks: car dance, figure eight, victory lap, let the car pick, and car tag. Say explore and I drive it around by its camera. Or hold the stick in Body, or use a controller: R2 forward, L2 back, left stick steers.";
     if ((m = s.match(/^(?:car )?(faster|slower|speed up|slow down)(?: (?:the )?car)?$/)) || (m = s.match(/^(?:set )?(?:the )?car(?:'s)? (?:to )?speed (?:to )?(1|2|3|one|two|three)$/))) {
       const g = NUM[m[1]] || parseInt(m[1]) || (/faster|up/.test(m[1]) ? C.gear + 1 : C.gear - 1);
       await C.setGear(g);

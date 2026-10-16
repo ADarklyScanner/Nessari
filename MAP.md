@@ -209,6 +209,7 @@ _Updated: 2026-10-15_
   - **Drive screen** : the car's camera full screen (`/api/car/video`, decoded on the phone's hardware), with a stick, speed 1 2 3, STOP, connection state and close on top; her face and camera rest while it's open; "let me drive the car", "car controls" or "look through the car" opens it
   - **Game controller** : on the car's Wi-Fi, R2 forward, L2 reverse (or the right stick), left stick steers, ○ stops
   - **Plain words** : "drive the car" (she takes it out herself), "drive the car forward for two seconds", "car left", "spin the car", "car faster", "stop the car", "is the car connected", "car help"
+  - **Explore** : "explore", "drive around on your own", "go find the door", or the Explore button on the drive screen: she drives by the car's camera for a minute, backs up and turns when the picture freezes (a bump); stop, STOP or the stick ends it
   - **Car tricks** : "car dance", "figure eight", "victory lap", "let the car pick" (spins and points), "car tag" (it runs for 30 s, say "got it")
   - **Plays on her own** : with the Body switch on: a trick when she's bored, a victory lap for your good news, it runs off when a timer rings
   - **STOP** : the red STOP button, "stop", and ○ stop the car; every command runs out in under half a second unless repeated
