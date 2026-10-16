@@ -104,9 +104,9 @@
       if (e(10)) { setOpt("fit", cfg.fit === "fill" ? "contain" : "fill"); toast(cfg.fit === "fill" ? "Fill screen" : "Whole picture"); }
       if (e(11)) { setOpt("zoom", ZOOMS[(ZOOMS.findIndex(z => z >= cfg.zoom - 0.01) + 1) % ZOOMS.length] || 1); toast("Zoom " + cfg.zoom + "×"); }
     }
-    const val = i => g.buttons?.[i]?.value || 0, dz = v => Math.abs(v) < 0.12 ? 0 : v;
-    let t = val(7) - val(6); if (Math.abs(t) < 0.05) t = dz(-(g.axes?.[3] || 0));
-    const s = dz(g.axes?.[0] || 0);
+    const val = i => g.buttons?.[i]?.value || 0;          // (pad.js has taken out drift and applied the dead zones)
+    let t = val(7) - val(6); if (!t) t = -(g.axes?.[3] || 0);
+    const s = g.axes?.[0] || 0;
     if (pr(1)) { if (!before[1]) C.stop(); padStopped = true; return true; }                 // ○ stops
     if (owns && pr(0)) { circleOff(); C.send(0, 0); return true; }                            // hold ✕: brake
     if (padMt !== mtk()) { padMt = mtk(); padStopped = true; }    // so does the red STOP button

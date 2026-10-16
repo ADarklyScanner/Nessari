@@ -608,7 +608,10 @@ his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild.
      other buttons still do what they always do, except with the drive screen open, where they are the car's, as on
      Darkly's controller: hold ✕ to brake, D-pad up and down speed (MAX when unlocked), left and right turn, □ photo,
      L1 and R1 circle, press the left stick for whole or fill, the right stick to zoom. It buzzes at 4:00 and when the
-     car drops out.
+     car drops out. Worn controllers are calibrated (`public/pad.js`): each is measured at rest when it connects and
+     after sitting untouched for 6 s, stick drift and trigger rest are taken out, and a button that presses itself is
+     ignored until it lets go. **Controller test and calibration** (drive screen settings, or Body > Toy car) shows
+     the sticks, triggers and buttons, raw and as read, with dead zones, a tap to turn a button off, and Recalibrate.
 3. **She drives it herself:** "explore" (or "drive around on your own", "go find the door", or **Explore** on the drive
    screen) opens the drive screen and she drives by the car's camera for a minute. Each third picture is shrunk to 32x18
    grey and compared with the one before; when it stops changing while she's driving forward, the car has hit
