@@ -50,7 +50,7 @@ Connected to her own phone controls: no pairing needed.
 == Screen and speed ==
 == Turning off what isn't hers (frees RAM, CPU and battery) ==
 
-Done. Turned off 0 apps (90 were already off from before). Free RAM now: 3655 MB.
+Done. Turned off 0 apps (90 were already off from before). Free RAM now: 3512 MB.
 Her own app, Termux, Chrome, Settings, Files, Gallery, Camera, the Play Store, Play services and the home screen were left on.
 Restart her with: robot-stop && robot   (she re-picks the biggest brain that fits)
 
@@ -69,23 +69,24 @@ She's up. Face: http://127.0.0.1:3000
 [32m✔[0m Node v24.18.0
 [32m✔[0m Brain server is running
 -- Without internet --
-[32m✔[0m Offline brain answers a test question (4s; a speed test, not her voice): People use umbrellas to protect themselves from rain.
+[32m✔[0m Offline brain answers a test question (5s; a speed test, not her voice): People typically use an umbrella to protect themselves from rain or ot
    model: Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf
-   where it runs: inside her own app. Right now, with Termux on the screen, Android has it in its "foreground-boost" group, cores 0-7
-     2026-10-16T04:17:42.139Z Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "foreground-boost"
-     2026-10-16T04:17:44.670Z Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "top-app"
-     2026-10-16T04:17:52.950Z Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "foreground-boost"
+   where it runs: inside her own app. Right now, with Termux on the screen, Android has it in its "foreground" group, cores 0-5,7
+     2026-10-16T04:40:48.351Z Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "top-app"
+     2026-10-16T04:40:58.515Z Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "foreground-boost"
+     2026-10-16T04:41:13.616Z Android lets her brain use cores 0-6: 3 of this phone's 4 fast cores; its group is "foreground"
    last tuning: 2026-10-06T18:41:52.855Z tuned inside her app: 4 threads to read (46.9/s), 3 to write (9.6/s); tried 2:30.3/6.9 3:39.7/9.6 4:46.9/9.2 5:35.2/7.9 6:35.6/6.3
    saved readings: 2 (473 MB, kept by her app): notes she has read before are put back instead of read again
-   speed, measured just now with Termux on the screen: reads 47 and writes 10 tokens a second (a token is about three quarters of a word)
+   speed, measured just now with Termux on the screen: reads 46 and writes 7 tokens a second (a token is about three quarters of a word)
+   speed in real use (her page on the screen), as her server last measured it: reads 55 and writes 10
    threads (set by robot-tune): 3 to write, 4 to read
    program: built on this phone (robot-brain-build)
 [32m✔[0m Offline hearing is running (she understands speech with no internet)
-   where it runs: inside her own app. Right now, with Termux on the screen, Android has it in its "foreground-boost" group, cores 0-4,6-7
+   where it runs: inside her own app. Right now, with Termux on the screen, Android has it in its "foreground" group, cores 0-5,7
    nothing heard since it moved into her app yet. Say a sentence or two to her, then run robot-doctor again: this line then shows how long each took to turn into words.
   (Her phone voice goes through her app; the backup through Termux didn't answer and isn't needed. Her natural voice, if installed, is checked below.)
 [32m   She can work with no internet.[0m
-  Free memory: 1464 MB with her brain loaded (it holds about 2 GB). robot-dedicate has already been run, so this is what this phone has left.
+  Free memory: 1327 MB with her brain loaded (it holds about 2 GB). robot-dedicate has already been run, so this is what this phone has left.
 [32m✔[0m Termux:API works (sensors, flashlight, vibration)
    (If 'Error in termuxApiReceiver' pops up: Settings > Apps > Termux:API > Permissions: allow everything it asks for,
     Battery > Unrestricted, and 'Modify system settings' > Allow. Termux and Termux:API must both come from F-Droid.)
@@ -106,17 +107,17 @@ She's up. Face: http://127.0.0.1:3000
   (no Gemini key; optional)
   ✔ Look-ups: all 25 work
 [32m✔[0m Darkly Agent: linked to referral-market-production.up.railway.app
-  her books: brought up to date 6m ago; 25 files, 55.5 MB
-    trading 6m, autotrader 6m, dat 47m (failed: Couldn't reach Darkly Agent (no internet, or the address is ), leads 47m, driver 47m, research 47m, performance 47m, summary 47m, backtests 47m, usage 47m
+  her books: brought up to date 4m ago; 25 files, 55.5 MB
+    trading 9m, autotrader 9m, dat 4m, leads 9m, driver 71m, research 70m, performance 9m, summary 9m, backtests 70m, usage 9m
     history: runs 26.8 MB, trades 168 KB of 168 KB, state 1.2 MB of 1.2 MB
 -- Heat --
-  battery temperature: 37.3°C (she eases off at 39, more at 42 and 45); off the charger, at 86%
-  right now, of one processor core: offline brain (inside her app, counted with her app below), offline hearing (inside her app too), her server 3%
-  the brain worked 29s of the last 1 min (0 read-aheads, 5 answers)
-  processor speed the phone allows right now: cores 0,1,2,3 at 76% of 1785 MHz; cores 4,5,6 at 62% of 2496 MHz; cores 7 at 61% of 2995 MHz
-  Android's own heat warning: light (it has started slowing things down)
+  battery temperature: 34.3°C (she eases off at 39, more at 42 and 45); off the charger, at 81%
+  right now, of one processor core: offline brain (inside her app, counted with her app below), offline hearing (inside her app too), her server 2%
+  the brain worked 25s of the last 1 min (0 read-aheads, 4 answers)
+  processor speed the phone allows right now: cores 0,1,2,3 at 76% of 1785 MHz; cores 4,5,6 at 80% of 2496 MHz; cores 7 at 76% of 2995 MHz
+  Android's own heat warning: none
   the phone's battery saver: off
-[33m! The phone is warm (battery 37.3°C) and is holding its processor back[0m
+[33m! The phone is warm (battery 34.3°C) and is holding its processor back[0m
    → Samsung starts easing off before Android raises its own heat warning, and the figures above move as the phone warms and cools. (A power-saving setting looks different: every group held at one figure, about 70 to 76%, on a cold phone too.) The speed comes back when the phone cools: screen dark ("go dark"), off the charger for a while, out of a case, or a fan on it.
   Android's groups and the cores each gets: top-app 0-7; foreground 0-7; background 0-3; system-background 0-2; restricted 0-7; 
   the last times Android ended Termux, and why:
@@ -126,36 +127,14 @@ She's up. Face: http://127.0.0.1:3000
      2026-10-15 03:56:50.322 com.termux: LOW_MEMORY (UNKNOWN), status 0, importance 125, said: null
   a program started through her phone controls gets: cores 0-7, group /
   the phone's power settings: global:Phenotype_flags=activity_starts_logging_enabled:alarm_manager_constants:alarm_manager_dummy_flags:always_on_display_constants:anomaly_config:anomaly_config_version:anomaly_detection_constants:app_idle_constants:app_standby_enabled:backup_agent_timeout_parameters:battery_stats_constants:battery_tip_constants:binder_calls_stats:ble_scan_balanced_interval_ms:ble_scan_balanced_window_ms:ble_scan_low_power_interval_ms:ble_scan_low_power_window_ms:blocking_helper_dismiss_to_view_ratio:blocking_helper_streak_limit:emergency_call_codes_data:emergency_gesture_power_button_cooldown_period_ms:gnss_satellite_blocklist:hybrid_sysui_battery_warning_flags:job_scheduler_constants:job_scheduler_quota_controller_constants:job_scheduler_time_controller_constants:location_background_throttle_interval_ms:location_ignore_settings_package_whitelist:network_watchlist_enabled:night_display_forced_auto_mode_available:notification_snooze_options:phenotype_test_setting:settings_use_external_provider_api:settings_use_psd_api:smart_replies_in_notifications_flags:sqlite_compatibility_wal_flags:sys_uidcpupower:text_classifier_constants:zram_enabled global:battery_stats_constants=track_cpu_times_by_proc_state=false global:battery_tip_constants=app_restriction_enabled=true global:ble_scan_low_power_interval_ms=1400 global:ble_scan_low_power_window_ms=140 global:dbsc_consent_marketing_data_processing_agree_value=false global:default_restrict_background_data=0 global:emergency_gesture_power_button_cooldown_period_ms=3000 global:enhanced_processing=0 global:low_power=0 global:low_power_back_data_off=1 global:low_power_sticky=0 global:pms_settings_dark_mode_enabled=1 global:pms_settings_refresh_rate_cover_enabled=0 global:pms_settings_refresh_rate_enabled=0 global:pms_settings_screen_time_out_enabled=0 global:power_button_long_press=103 global:power_sounds_enabled=1 global:prev_protect_battery=-1 global:prev_protect_battery_ltc=-1 global:protect_battery=0 global:psm_5G_mode=0,0 global:psm_always_on_display_mode=1, 1 global:psm_network_power_saving=0,0 global:psm_refresh_rate_cover_tag=0 global:psm_refresh_rate_tag=1 global:restricted_device_performance=1, 1 global:sem_enhanced_cpu_responsiveness=0 global:sem_low_power_brightness_limit=1 global:sem_power_mode_limited_apps_and_home_screen=1 global:sem_power_mode_refresh_rate=0,0,-1,1 global:sem_power_mode_refresh_rate_cover=0,0,-1,0 global:sem_power_saving_adjust_brightness_disabled=0 global:sem_power_saving_adjust_brightness_factor=1.0 global:theater_mode_on=0 global:wifi_power_save=120 system:aod_previous_psm_mode=0 system:game_no_interruption=0 system:game_no_interruption_white_list=null system:high_brightness_mode_pms_enter=0 
-  busiest on the phone right now (of one core): com.google.android.webview 28%, system_server 27%, android.hardware.audio.service_64 17%, audioserver 11%, her app (her face, eyes and ears) 10%
-  her server's last note on cores: inside her app, Android lets her brain use cores 0-5: 2 of this phone's 4 fast cores; its group is "foreground" (noted 2026-10-16T04:18:13.097Z)
+  busiest on the phone right now (of one core): android.hardware.audio.service_64 18%, vendor.qti.hardware.AGMIPC@1.0-service 10%, system_server 9%
+  her server's last note on cores: inside her app, Android lets her brain use cores 0-6: 3 of this phone's 4 fast cores; its group is "foreground" (noted 2026-10-16T04:41:13.616Z)
   her eyes, most recent last:
-     2026-10-16T03:59:47.994Z camera opened at 480x640 at 15 a second
-     2026-10-16T04:02:42.598Z camera opened at 480x640 at 15 a second
-     2026-10-16T04:07:22.933Z camera opened at 480x640 at 15 a second
      2026-10-16T04:17:50.587Z camera opened at 480x640 at 15 a second
+     2026-10-16T04:23:08.564Z resting her eyes: nobody about for 180s. Camera off, screen dimmed, a look every 25s at first, less often the longer nobody comes
+     2026-10-16T04:25:45.517Z eyes open again after 3 min of rest (5 looks): a touch
+     2026-10-16T04:40:53.480Z camera opened at 480x640 at 15 a second
   the toy car right now: not on its Wi-Fi
-     2026-10-16T03:36:42.372Z driven by hand for 3.1s
-     2026-10-16T03:36:46.404Z driven by hand for 3.1s
-     2026-10-16T03:36:48.500Z driven by hand for 1.5s
-     2026-10-16T03:36:51.693Z driven by hand for 2.6s
-     2026-10-16T03:36:55.130Z driven by hand for 2.7s
-     2026-10-16T03:37:01.247Z drive screen closed
-     2026-10-16T03:38:18.918Z on the car's Wi-Fi, but the car isn't answering
-     2026-10-16T04:00:06.972Z drive screen opened
-     2026-10-16T04:00:09.331Z driven by hand for 1.0s
-     2026-10-16T04:00:09.966Z the car answered: connected
-     2026-10-16T04:00:23.751Z explore: 5s, 0 bumps, picture change while moving - on average, ended: no picture
-     2026-10-16T04:00:27.972Z on the car's Wi-Fi, but the car isn't answering
-     2026-10-16T04:02:44.753Z the car answered: connected
-     2026-10-16T04:02:47.374Z drive screen opened
-     2026-10-16T04:02:48.808Z car camera showing
-     2026-10-16T04:03:03.190Z explore: bumped into something (picture change 0.5)
-     2026-10-16T04:03:06.506Z explore: bumped into something (picture change 0.6)
-     2026-10-16T04:03:10.421Z explore: bumped into something (picture change 0.7)
-     2026-10-16T04:03:13.700Z explore: bumped into something (picture change 0.6)
-     2026-10-16T04:03:16.986Z explore: bumped into something (picture change 1.7)
-     2026-10-16T04:03:23.340Z explore: bumped into something (picture change 0.5)
-     2026-10-16T04:03:26.654Z explore: bumped into something (picture change 0.5)
      2026-10-16T04:03:34.830Z explore: bumped into something (picture change 1.0)
      2026-10-16T04:03:42.721Z explore: bumped into something (picture change 1.7)
      2026-10-16T04:03:49.845Z explore: bumped into something (picture change 0.8)
@@ -179,9 +158,31 @@ She's up. Face: http://127.0.0.1:3000
      2026-10-16T04:05:46.618Z driven by hand for 5.3s
      2026-10-16T04:05:50.600Z driven by hand for 3.5s
      2026-10-16T04:06:03.349Z drive screen closed
+     2026-10-16T04:26:12.473Z on the car's Wi-Fi, but the car isn't answering
+     2026-10-16T04:26:13.923Z drive screen opened
+     2026-10-16T04:26:14.069Z the car answered: connected
+     2026-10-16T04:26:15.859Z car camera showing
+     2026-10-16T04:26:41.038Z explore: bumped into something (picture change 2.0)
+     2026-10-16T04:27:03.079Z explore: bumped into something (picture change 2.0)
+     2026-10-16T04:27:16.321Z explore: bumped into something (picture change 0.9)
+     2026-10-16T04:27:25.397Z explore: bumped into something (picture change 1.6)
+     2026-10-16T04:27:27.192Z explore: 60s, 4 bumps, picture change while moving 17.6 on average
+     2026-10-16T04:27:31.873Z driven by hand for 1.6s (20 sends, slowest answer 94 ms)
+     2026-10-16T04:27:42.328Z driven by hand for 9.5s (160 sends, slowest answer 61 ms)
+     2026-10-16T04:27:43.907Z driven by hand for 0.6s (9 sends, slowest answer 32 ms)
+     2026-10-16T04:27:47.052Z driven by hand for 1.9s (28 sends, slowest answer 28 ms)
+     2026-10-16T04:27:53.215Z drive screen closed
+     2026-10-16T04:28:17.738Z on the car's Wi-Fi, but the car isn't answering
+     2026-10-16T04:28:17.748Z explore when asked
+     2026-10-16T04:28:17.759Z drive screen opened
+     2026-10-16T04:28:17.799Z the car answered: connected
+     2026-10-16T04:28:18.302Z car camera showing
+     2026-10-16T04:28:24.424Z explore: bumped into something (picture change 0.9)
+     2026-10-16T04:28:49.203Z explore: 31s, 1 bump, picture change while moving 14.7 on average
+     2026-10-16T04:29:15.577Z drive screen closed
   what was using the processor, as her server measured it (of one core):
-     2026-10-16T03:37:50.755Z her eyes open, camera 480x640 at 15 a second: her brain 372%, the camera's driver 116%, her app 54%, thermal-engine-v2 21%, the screen's compositor 13%, sound 10% of one core (inside her app: drawing (the page's pictures) 14%, .darkly.nessari 9%, AAudio_5 6%, putting the picture on the screen 5%, VideoCaptureCam 5%, the browser part of her app 5%); battery 36.4°C, processor allowed 76/62/62%
-     2026-10-15T09:09:35.049Z her eyes resting, camera off: her app 45%, her page (drawing and eyes) 43%, the screen's compositor 11%, sound 10%, Android itself 8%, android.hardware.sensors@2.1-service.mul 7% of one core (inside her app: .darkly.nessari 13%, AAudio_60 7%, drawing (the page's pictures) 7%, putting the picture on the screen 5%, SensorsHandlerT 4%, Gamepad polling 3%); battery 35.1°C, processor allowed 100/100/100%
+     2026-10-16T04:19:38.538Z her eyes open, camera 480x640 at 15 a second: the camera's driver 108%, her app 60%, her page (drawing and eyes) 50%, the screen's compositor 11%, sound 10%, Android's camera service 10% of one core (inside her app: AAudio_4 7%, drawing (the page's pictures) 7%, .darkly.nessari 6%, VideoCaptureCam 5%, SensorsHandlerT 5%, the browser part of her app 4%); battery 36.7°C, processor allowed 76/80/76%
+     2026-10-16T04:23:34.295Z her eyes resting, camera off: her app 48%, her page (drawing and eyes) 38%, the screen's compositor 13%, sound 10%, Android itself 9%, android.hardware.sensors@2.1-service.mul 6% of one core (inside her app: .darkly.nessari 9%, AAudio_4 6%, drawing (the page's pictures) 6%, the browser part of her app 5%, putting the picture on the screen 5%, SensorsHandlerT 3%); battery 36.3°C, processor allowed 76/80/76%
   memory running short, most recent last:
      2026-10-14T23:39:18.043Z only 498 MB free; holding the most: her brain 1972 MB, her app 414 MB, system 360 MB, Termux (her server) 218 MB, the camera's driver 202 MB, her page (drawing and eyes) 193 MB, com.android.systemui 173 MB, python 150 MB
      2026-10-15T08:17:06.761Z only 484 MB free; holding the most: her brain 718 MB, her app 441 MB, system 346 MB, the camera's driver 194 MB, her page (drawing and eyes) 176 MB, Termux (her server) 142 MB, the screen's compositor 122 MB, com.samsung.android.honeyboard 108 MB
@@ -197,38 +198,38 @@ She's up. Face: http://127.0.0.1:3000
   2026-10-14T06:13:52.969Z the phone is holding its processor to 76/75/72% of top speed with no heat warning, the battery saver off and the battery at 32.5°C: a power-saving setting of Samsung's is on (Settings, Battery, Power sav
 [32m✔[0m Her app: running in her own app 1.7 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assi
 -- Saves --
-  nessari (on now): 74 lines said, 34 notes
+  nessari (on now): 76 lines said, 34 notes
   gus: 2 lines said, 0 notes
   robot: 18 lines said, 1 notes
   sparky: 54 lines said, 1 notes
 -- Her ears, most recent last --
-  {"t":"2026-10-16T04:07:23.134Z","kind":"auto","where":"ears","detail":"lent the microphone to the keyboard"}
-  {"t":"2026-10-16T04:07:32.127Z","kind":"heard","text":"Do an internal check of yourself"}
-  {"t":"2026-10-16T04:08:38.353Z","kind":"auto","where":"ears","detail":"lent the microphone to the keyboard"}
-  {"t":"2026-10-16T04:08:40.740Z","kind":"heard","text":"AI Overview  Yes, the Samsung Galaxy S22 features 3 built-in microphones."}
-  {"t":"2026-10-16T04:17:32.097Z","kind":"auto","where":"ears","detail":"running in her own app 1.7 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, 
-  {"t":"2026-10-16T04:17:32.102Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
-  {"t":"2026-10-16T04:17:50.399Z","kind":"auto","where":"ears","detail":"running in her own app 1.7 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, 
   {"t":"2026-10-16T04:17:50.413Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
+  {"t":"2026-10-16T04:28:14.333Z","kind":"auto","where":"ears","detail":"lent the microphone to the keyboard"}
+  {"t":"2026-10-16T04:28:17.762Z","kind":"heard","text":"Explore"}
+  {"t":"2026-10-16T04:29:18.810Z","kind":"error","where":"ears","detail":"microphone stopped by itself; restarting it"}
+  {"t":"2026-10-16T04:40:36.967Z","kind":"auto","where":"ears","detail":"running in her own app 1.7 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, 
+  {"t":"2026-10-16T04:40:36.971Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
+  {"t":"2026-10-16T04:40:53.300Z","kind":"auto","where":"ears","detail":"running in her own app 1.7 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, 
+  {"t":"2026-10-16T04:40:53.313Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
 -- What was said, most recent last --
-  her (none (did it herself), ?s): Opening its camera.
-  him: Check yourself
-  her (offline, 63s): Right where I am supposed to be at this precise moment: sitting idle here as per usual rules of this setup; but my current inner state shows otherwise - always ready to spring into action if need arises - even at our present uneve
-  her (none (a reflex), ?s): Easy.
   her (none (a reflex), ?s): Who's there.
   him: Do an internal check of yourself
   him: Do an internal check of yourself
   her (claude, 5s): I'm fine. The only problem is that I have one microphone, so I can't tell which direction a sound comes from. Everything else works: both brains, hearing, voice, camera, vision and tags. Battery is 89% and I'm at 38°C.
   him: AI Overview  Yes, the Samsung Galaxy S22 features 3 built-in microphones.
   her (claude, 5s): The phone may have three, but Android only hands me one of them. I just checked, and it won't give me the others, so I can't tell where a sound comes from.
+  her (none (a reflex), ?s): Who's there.
+  her (none (a reflex), ?s): What was that.
+  him: Explore
+  her (none (did it herself), ?s): Opening its camera.
 -- Her manners, last 24 hours --
-  answers to him: 12; said without being asked: 2 (2 a reflex)
+  answers to him: 13; said without being asked: 4 (4 a reflex)
   speaks up on her own: normal; reacts to things: on; quiet hours: on
 -- Last errors she logged --
-  {"t":"2026-10-16T04:05:45.168Z","kind":"error","where":"offline hearing","detail":"tap-to-talk got nothing from her own hearing (a 25.9s sentence came back with no words; loudest 0.0843, speech line 0.0052, room 0.0026
-  {"t":"2026-10-16T04:05:53.070Z","kind":"error","where":"offline hearing","detail":"tap-to-talk got nothing from her own hearing (a 2.7s sentence came back with no words; loudest 0.0287, speech line 0.0049, room 0.0025)
-  {"t":"2026-10-16T04:09:10.774Z","kind":"error","where":"local brain","try":1,"detail":"no answer (UND_ERR_SOCKET)"}
+  {"t":"2026-10-16T04:26:07.537Z","kind":"error","where":"darkly","detail":"Couldn't reach Darkly Agent (no internet, or the address is wrong)."}
+  {"t":"2026-10-16T04:29:18.810Z","kind":"error","where":"ears","detail":"microphone stopped by itself; restarting it"}
+  {"t":"2026-10-16T04:29:49.547Z","kind":"error","where":"local brain","try":1,"detail":"no answer (UND_ERR_SOCKET)"}
 
 [32mAll good.[0m
 
-robot-go finished in 1 min 29 s.
+robot-go finished in 1 min 39 s.
