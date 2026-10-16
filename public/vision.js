@@ -87,7 +87,7 @@ async function init() {
     catch (e) { V.error = /import|fetch|Failed|404/i.test(e.message) ? "not downloaded (run robot-vision-download)" : e.message; return; }
   }
   V.available = true; V.engine = engine.mode;
-  logEvent("vision", { detail: `vision engine ready (${engine.mode === "worker" ? "background worker" : "on the page"})` + (engine.have.hand ? "" : " (no hand gestures)") });
+  logEvent("vision", { detail: `vision engine ready (${engine.mode === "worker" ? "background worker" : "on the page"})` + (engine.have.embed ? "" : " (no scene memory: its model isn't on the phone)") });
   V.on("engine-died", async e => {                       // the worker crashed mid-run: carry on without it
     logEvent("error", { where: "vision-worker", detail: "worker stopped: " + e.message + "; switching to the page" });
     engine = null; try { engine = await pageEngine(); V.engine = "page"; } catch { V.available = false; }
@@ -95,7 +95,8 @@ async function init() {
   setInterval(loop, 110);
   initAudio();
 }
-const hasTask = k => !!engine?.have?.[k];
+const hasTask = k => !!engine?.have?.[k] && (k === "face" || k === "embed" || settings.extraSight === true);   // (see extraSight in loop)
+const offWhy = () => settings.extraSight === true ? "run robot-vision-download" : "switched off to spare the phone's memory";
 // Sentence embeddings for memory-by-meaning. Null when the text model isn't downloaded (callers fall back to plain matching).
 const textCache = new Map(); let textBroken = false;
 V.embedTexts = async texts => {
@@ -154,8 +155,12 @@ async function loop() {
   const v = video(); if (!v || v.currentTime === lastVideoTime) return;
   lastVideoTime = v.currentTime; tick++; lookGap = lastLook ? Math.min(4000, Date.now() - lastLook) : 400; lastLook = Date.now();
   const busyPhone = slowMs > 70 || slow > 1;              // the phone is struggling or saving energy: run the extras less often
-  const want = mode === "rest" ? { face: true, obj: tick % 30 === 5 }
-    : { face: true, hand: tick % 2 === 0, pose: tick % (busyPhone ? 9 : 3) === 1, obj: tick % (busyPhone ? 30 : 12) === 5, embed: tick % 120 === 60 };
+  // Hands, body and objects stay off unless settings.extraSight is on: until v1.30 her server answered the "is this
+  // model on the phone?" check with "no" for every one of them, so they never loaded, and the phone (short of memory)
+  // has been steadier for it. Scene memory is small, loads only now and then, and lets go after 5 idle minutes.
+  const extra = settings.extraSight === true;
+  const want = mode === "rest" ? { face: true, obj: extra && tick % 30 === 5 }
+    : { face: true, hand: extra && tick % 2 === 0, pose: extra && tick % (busyPhone ? 9 : 3) === 1, obj: extra && tick % (busyPhone ? 30 : 12) === 5, embed: tick % 120 === 60 };
   inFlight = true;
   try {
     const { res, ms } = await engine.frame(v, now(), want);
@@ -473,7 +478,7 @@ V.on("sign", ({ sign, custom }) => {
 // ---------------- games and tools that need real eyes ----------------
 let rpsWaiting = false;
 async function rockPaperScissors() {
-  if (!V.available || !hasTask("hand")) return "FAILED: hand recognition isn't available (run robot-vision-download).";
+  if (!V.available || !hasTask("hand")) return `FAILED: hand recognition isn't available (${offWhy()}).`;
   await speak("Rock, paper, scissors. Show me your hand on shoot.");
   for (const w of ["Rock.", "Paper.", "Scissors.", "Shoot!"]) { Abilities.sfx(w === "Shoot!" ? "boop" : "beep"); await speak(w); }
   rpsWaiting = true;
@@ -669,7 +674,7 @@ function describe() {
 V.describe = describe;
 V.run = async (name, input) => {
   if (name === "see_people") return describe() + (hasTask("obj") ? " Objects: " + objectsNow() : "") + (V.sounds?.length ? ` Hearing: ${V.sounds.join(", ")}.` : "");
-  if (name === "see_objects") return hasTask("obj") ? objectsNow() : "FAILED: object recognition isn't downloaded (robot-vision-download).";
+  if (name === "see_objects") return hasTask("obj") ? objectsNow() : `FAILED: object recognition isn't available (${offWhy()}).`;
   if (name === "mirror_mode") { V.mirror = !!input.on; if (!V.mirror) setMood("calm"); return V.mirror ? "Mirroring his expressions." : "Stopped mirroring."; }
   if (name === "rock_paper_scissors") return await rockPaperScissors();
   if (name === "count_fingers") return V.handsNow();

@@ -58,6 +58,12 @@ test("every script her page loads is there", async () => {
   assert.ok(srcs.includes("hearfix.js"));
   for (const s of srcs) assert.equal((await fetch(BASE + "/" + s)).status, 200, s);
 });
+test("asking whether a file is there (HEAD) works: her vision finds its models this way", async () => {
+  const r = await fetch(BASE + "/perception-common.js", { method: "HEAD" });
+  assert.equal(r.status, 200, "before, every model looked missing: no hand signs, objects, body or scene memory");
+  assert.equal((await r.text()), "");
+  assert.equal((await fetch(BASE + "/vendor/mediapipe/not-here.task", { method: "HEAD" })).status, 404);
+});
 test("the hearing program is told the unusual words she hears", async () => {
   hearing.say = "Use your anime voice."; hearing.forms.length = 0;
   const r = await fetch(BASE + "/api/hear?name=Nessari", { method: "POST", headers: { "content-type": "audio/wav" }, body: Buffer.alloc(2000) });

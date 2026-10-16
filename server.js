@@ -1418,7 +1418,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ---- static page ----
-    if (req.method === "GET") {
+    if (req.method === "GET" || req.method === "HEAD") {      // (HEAD: her vision checks which models are on the phone this way)
       const file = path.resolve(PUBLIC, p === "/" ? "index.html" : "." + p);
       if (!file.startsWith(PUBLIC)) return send(res, 404, { error: "Not found" });
       if (fs.existsSync(file) && fs.statSync(file).isFile()) {
