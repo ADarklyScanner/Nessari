@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-16 · v1.23 · I talk about my car trips
+**New for me**
+- When I finish exploring with the car, I say a sentence or two about the trip in my own words instead of a ready-made line. It's one answer from my brain, with the car parked, so it doesn't heat the phone while I drive. If my brain is busy, I use a ready-made line.
+- I keep a diary of my car trips (data/car-trips.json, the last 30): how long, how many bumps, how often I was properly stuck and got free, and when you had to rescue me. When you talk to me about the car, I'm reminded of the last five, so I can tell you how it's been going.
+
 ## 2026-10-16 · v1.22 · My check-up stops knocking my brain out, and I can think with Darkly's other phone
 **Fixed**
 - Before, my check-up (robot-doctor, also run by robot-go and robot-send) asked my offline brain a test question while Termux was on the screen. My brain lives inside my app, and with my app off the screen Android closed it for the memory the moment the brain got to work, brain and all. Every "won't answer" on Oct 15 evening (20:33, 21:09 and 21:29 Pacific) was that test, not me going quiet on you. Now the check-up only checks that my brain is up while my app is off the screen, and shows the speed I measured in real use.
