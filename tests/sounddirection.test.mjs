@@ -50,3 +50,11 @@ test("her app's report becomes a direction she hears, without positions too", ()
   A.onNative({ t: "sound", lags: [[0, 1, -20, 5]], levels: [60, 60], rate: RATE });          // reached channel 1 (the top) first
   assert.ok(seen.at(-1).y > 0);
 });
+
+test("when her app gives up, she goes back to saying she has one microphone", () => {
+  A.onNative({ t: "status", channels: 2, how: "camcorder 2 (2 different microphones)", rate: RATE, mics: [] });
+  assert.equal(A.stereo.ok, true);
+  A.onNative({ t: "status", channels: 0, how: "every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, the rest gave one)" });
+  assert.equal(A.stereo.ok, false);
+  assert.match(A.directionStatus(), /no sound direction/);
+});

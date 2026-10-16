@@ -219,6 +219,9 @@
       const kind = ev.channels >= 3 && pos.filter(Boolean).length >= 3 ? "all" : ev.channels >= 2 ? "two" : "";
       try {
         if (kind && typeof settings !== "undefined" && settings.earsKind !== kind) { settings.earsKind = kind; settings.stereoMics = true; saveSettings(); }
+        // her app gave up (every way it could open the microphones together took them from her ears, Oct 16): she
+        // has one microphone to work with after all, and says so, not what the last try promised
+        if (!kind && /every way|only hands/.test(ev.how || "")) { A.stereo.ok = false; if (typeof settings !== "undefined" && (settings.earsKind || settings.stereoMics !== false)) { settings.earsKind = ""; settings.stereoMics = false; saveSettings(); } }
         logEvent("auto", { where: "ears", detail: `sound direction through her app: ${ev.how}${pos.filter(Boolean).length ? "; microphones by channel: " + pos.map((p, i) => p ? `${i}=${p.desc || "?"} (${[p.x, p.y, p.z].map(v => Math.round(v * 1000)).join(",")} mm)` : "").filter(Boolean).join(", ") : ""}` });
       } catch {}
       return;

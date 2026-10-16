@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-16 · v1.31 · I'm honest about my microphones again
+**Fixed**
+- Before, after my app tried opening two microphones at once (the camcorder way, 01:08 Pacific), I kept believing I could tell the top of the phone from the bottom, even after my app gave up because that way took the microphone from my own ears. Now, when my app gives up, I go back to saying I have one microphone to work with.
+
 ## 2026-10-16 · v1.30 · My scene memory finally turns on, so the car can remember places
 **Fixed**
 - Before, my server answered "not here" whenever my eyes asked whether a model was on the phone (it only answered plain page loads). So since v1.10 my scene memory, hand signs, body and object finding never loaded, and the car's place memory said "scene model not on the phone" on every trip (Oct 16, 01:58 Pacific) though it was there. Now the server answers that check properly.
