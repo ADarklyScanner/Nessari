@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-16 · v1.24 · I can see through the car
+**New for me**
+- Ask me "what does the car see?" and I look at the car's picture and tell you. "Car, look around" turns it a little four times and I describe all four views together. "Take a picture with the car" saves one. I can only see when I'm online; offline I can just read words in the picture, and I'll tell you that.
+
 ## 2026-10-16 · v1.23 · I talk about my car trips
 **New for me**
 - When I finish exploring with the car, I say a sentence or two about the trip in my own words instead of a ready-made line. It's one answer from my brain, with the car parked, so it doesn't heat the phone while I drive. If my brain is busy, I use a ready-made line.

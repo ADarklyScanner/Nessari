@@ -620,7 +620,11 @@ his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild.
    picture, no exploring. When a trip ends on its own, her brain says a sentence or two about it in her own words
    (one answer, with the car parked; a ready-made line if her brain is busy). Each trip is written in
    `data/car-trips.json` (the last 30), and when you talk to her about the car she's reminded of the last five.
-4. Her own reasons: "car dance", "figure eight", "victory lap", "let the car pick" (it spins and points at the
+4. **Car eyes:** "what does the car see" (or "what's in front of the car", "look through the car") hands the car's
+   picture to her brain to describe; "car, look around" turns it a little four times and shows her the four views in
+   one picture; "take a picture with the car" saves one. The online brains can see; offline she can only read words
+   in the picture, and says so. "Watch through the car" just opens its camera for you.
+5. Her own reasons: "car dance", "figure eight", "victory lap", "let the car pick" (it spins and points at the
    answer), "car tag" (it runs off for 30 seconds; say "got it"). With **Let her play with the car on her own** on, she
    takes it out when she's bored, does a victory lap for good news, and sends it running when a timer rings. She asks
    her manners first, like anything else she does unasked.

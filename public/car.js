@@ -270,6 +270,37 @@
     }, "image/jpeg", 0.9);
   };
 
+  // ---- car eyes: the car's picture handed to her brain to look at (the online brains can see; offline she can only
+  //      read words in it, and says so). One picture per question: nothing runs while it just drives. ----
+  const flat = () => { const cv = over?.querySelector("#carView"); if (!cv || !cam.frames) return null;
+    const w = Math.min(640, cv.width), h = Math.round(cv.height * w / cv.width), c = document.createElement("canvas"); c.width = w; c.height = h;
+    const x = c.getContext("2d"); if (cfg.flip) { x.translate(w, h); x.rotate(Math.PI); } x.drawImage(cv, 0, 0, w, h); return c; };
+  C.frame = () => { try { return flat()?.toDataURL("image/jpeg", 0.8).split(",")[1] || null; } catch { return null; } };
+  const camReady = async () => { C.show(true); const t0 = Date.now(); while (!cam.frames && Date.now() - t0 < 5000) await pause(200); await pause(300); return cam.frames > 0; };
+  const lookWith = (image, what) => { let b = false; try { b = busy; } catch {} if (b) return line("I'm still thinking about something else. Ask me again in a moment.");
+    window.ask?.(`(system: this is a picture from the toy car's camera, not your own. ${what} Say what you see in one to three short sentences.)`, { image, quiet: true }); };
+  C.see = async question => {
+    if (!(await camReady())) return line("I can't get the car's picture right now.");
+    const image = C.frame(); if (!image) return line("I can't get the car's picture right now.");
+    note("car eyes: looked when asked"); lookWith(image, `He asked: "${question}".`);
+  };
+  // four looks as the car turns, put side by side in one picture
+  C.lookAround = async () => {
+    if (tricking || !(await camReady())) return line("I can't get the car's picture right now.");
+    tricking = "look"; const shots = [];
+    try {
+      for (let i = 0; i < 4; i++) {
+        if (i) { if (!(await C.move(0.6, 1, 0.7))) break; await pause(700); }
+        const c = flat(); if (c) shots.push(c);
+      }
+    } finally { tricking = null; }
+    if (!shots.length) return line("I couldn't get a picture from the car.");
+    const w = shots[0].width / 2, h = shots[0].height / 2, all = document.createElement("canvas"); all.width = w * 2; all.height = h * (shots.length > 2 ? 2 : 1);
+    const x = all.getContext("2d"); shots.forEach((c, i) => x.drawImage(c, (i % 2) * w, Math.floor(i / 2) * h, w, h));
+    note(`car eyes: looked around (${shots.length} pictures)`);
+    lookWith(all.toDataURL("image/jpeg", 0.8).split(",")[1], `It turned a little between each of these ${shots.length} views (left to right, then the next row), so together they show what's around it.`);
+  };
+
   // ---- the settings sheet ----
   const pct = v => Math.round(v * 100) + "%";
   const FMT = { zoom: v => (+v).toFixed(1) + "×", bright: pct, orbit: pct, ssr: pct, boost: v => v ? "+" + v : "Off", trim: v => (v > 0 ? "R " : v < 0 ? "L " : "") + Math.abs(v) };
@@ -508,8 +539,21 @@
     }
     if (!/\bcar\b|figure (?:8|eight)|victory lap/.test(s)) return null;
     if (/^(?:show |open )?(?:the )?car (?:controls|controller|remote)$|^(?:let me|i want to|can i|i'?ll) drive(?: the car)?$/.test(s)) { C.show(true); await C.refresh(); return C.ready() ? "It's yours. Stick on the left, and that's its camera." : "Here's the drive screen. " + NO_CAR; }
-    if (/^(?:look|see|watch) (?:through|with|from) (?:the |your )?car|car(?:'s)? camera|what (?:does|can) (?:the|your) car see/.test(s))
-      { C.show(true); return "I can't see through the car's camera myself, but you can. There it is."; }
+    if (/^(?:what (?:does|can) (?:the|your) car see|what(?:'s| is) (?:in front of|around) (?:the|your) car|(?:have a |take a )?look (?:with|through) the car(?: and tell me what you see)?|what do you see (?:through|with) the car)$/.test(s)) {
+      const no = await needCar(); if (no) return no;
+      C.see(text); return "Let me look.";
+    }
+    if (/^(?:(?:car,? )?look around|look around with the car|(?:have|take) a look around with the car|spin the car and look)$/.test(s) && /car/.test(s + (C.driving ? " car" : ""))) {
+      const no = await needCar(); if (no) return no;
+      if (tricking) return "The car's already busy.";
+      C.lookAround(); return "Looking around.";
+    }
+    if (/^(?:take a (?:picture|photo)|snap a (?:picture|photo)) (?:with|through|from) (?:the |your )?car$|^car,? (?:take a )?(?:picture|photo)$/.test(s)) {
+      const no = await needCar(); if (no) return no;
+      (async () => { if (await camReady()) C.photo(); })(); return "Say cheese.";
+    }
+    if (/^(?:watch|see) (?:through|with|from) (?:the |your )?car|car(?:'s)? camera/.test(s))
+      { C.show(true); return "Here's the car's camera."; }
     if (/^(?:drive|take|play with) (?:the |your )?car(?: around| for a (?:spin|bit)| for me)?$|^(?:go )?(?:for a |take a )?(?:spin|ride) (?:in|with) the car$/.test(s)) {
       const no = await needCar(); if (no) return no;
       note("drove it when asked: lap");

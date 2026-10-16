@@ -50,7 +50,9 @@ test("\"drive the car\" means she drives it; \"let me drive\" gives him the cont
   assert.equal(r, "On it. Watch.");
   assert.equal(await say("stop"), "Stopped.");
   assert.match(await say("let me drive the car"), /yours/);
-  assert.match(await say("look through the car"), /can.t see through the car.s camera myself, but you can/);
+  assert.equal(await say("watch through the car"), "Here's the car's camera.");
+  assert.equal(await say("what does the car see"), "Let me look.");
+  assert.equal(await say("take a picture with the car"), "Say cheese.");
 });
 
 test("no car, no driving", async () => {
@@ -101,4 +103,10 @@ test("after a trip her brain says something about it, or a ready-made line if it
   C.debrief({ secs: 30, bumps: 0, hard: 0 }, "Done exploring. Not a single bump.");
   assert.equal(asked.length, 1, "her brain is busy: not asked");
   assert.equal(said.at(-1), "Done exploring. Not a single bump.");
+});
+
+test("car eyes: look around once the car is free", async () => {
+  car = { wifi: true, answered: true, gear: 2, trim: 0 };
+  assert.equal(await say("car look around"), "Looking around.");
+  assert.equal(await say("look around"), null, "without the car, it isn't the car's");
 });
