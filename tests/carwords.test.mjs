@@ -66,7 +66,7 @@ test("the stick is shaped by the turn gear and less steering at speed; MAX goes 
   await C.setGear(3);
   C.cfg.tg = 3; C.cfg.ssr = 0.4;
   await new Promise(r => setTimeout(r, 120)); sent.length = 0; C.send(0, 1);
-  assert.deepEqual(drives().at(-1), { t: 0, s: 1, ms: 400 }, "standing still: full lock");
+  assert.deepEqual(drives().at(-1), { t: 0, s: 1, ms: 700 }, "standing still: full lock");
   C.send(0, 0); await new Promise(r => setTimeout(r, 120)); sent.length = 0;
   C.send(1, 1);
   assert.equal(drives().at(-1).s, Math.round((1 - 0.4 * 76 / 127) * 100) / 100, "flat out at speed 3: less steering");

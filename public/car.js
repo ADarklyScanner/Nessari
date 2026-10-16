@@ -38,31 +38,47 @@
   const shape = (t, s) => {
     s *= cfg.tg / 3;
     if (t) s *= 1 - cfg.ssr * Math.abs(t) * (C.max ? 1 : GEARS[C.gear] / 127);
-    const b = { t, s: Math.round(s * 100) / 100, ms: 400 };
+    const b = { t, s: Math.round(s * 100) / 100, ms: HOLD };
     if (C.max) b.oc = true;
     return b;
   };
 
-  // one place that talks to the server: at most 10 times a second, and a held position is repeated every 250 ms
-  let last = { t: 0, s: 0, at: 0 }, token = 0, handAt = 0;
+  // one place that hand driving talks to the server through: a change goes at once (at most every 60 ms), a held position every 120 ms
+  let last = { t: 0, s: 0, at: 0 }, token = 0, handAt = 0, want = null, pump = null, inflight = 0, sends = 0, slowest = 0;
+  const HOLD = 700;                               // how long one drive command keeps the car going (ms)
   C.send = (t, s, raw) => {                       // (raw: as given, without the turn gear or MAX)
     t = Math.round(t * 20) / 20; s = Math.round(s * 20) / 20;
-    const now = Date.now(), same = t === last.t && s === last.s;
-    if (!t && !s) { if (last.t || last.s) { last = { t: 0, s: 0, at: now }; C.moving = false; post("stop"); if (handAt) { note(`driven by hand for ${((now - handAt) / 1000).toFixed(1)}s`); handAt = 0; } } return; }
-    if (!handAt) handAt = now;
-    if ((same && now - last.at < 250) || (!same && now - last.at < 100)) return;
-    last = { t, s, at: now }; C.moving = true;
-    post("drive", raw ? { t, s, ms: 400 } : shape(t, s));
+    const now = Date.now();
+    if (!t && !s) {
+      clearInterval(pump); pump = null; want = null;
+      if (last.t || last.s) { last = { t: 0, s: 0, at: now }; C.moving = false; post("stop");
+        if (handAt) { note(`driven by hand for ${((now - handAt) / 1000).toFixed(1)}s (${sends} sends, slowest answer ${slowest} ms)`); handAt = 0; } }
+      return;
+    }
+    if (!handAt) { handAt = now; sends = 0; slowest = 0; }
+    want = raw ? { t, s, ms: HOLD } : { ...shape(t, s), ms: HOLD };
+    C.moving = true;
+    if ((t !== last.t || s !== last.s) && now - last.at >= 60) { last = { t, s, at: now }; push(); }
+    if (!pump) pump = setInterval(push, 120);       // a held stick is sent again every 120 ms, changed or not
   };
+  // Hand driving: the car is told the latest position on a steady beat, and each command keeps it going for HOLD ms,
+  // so a slow answer from her server (or a timer firing a little late) never lets it run out between sends. Before,
+  // a held stick was re-sent every 250 ms but each command lasted only 400 ms, and a late timer skipped a send, so
+  // the car cut out for a moment every half second.
+  function push() {
+    if (!want || inflight >= 2) return;            // (never pile requests up behind a busy server)
+    inflight++; sends++; const t0 = Date.now(), body = want;
+    post("drive", body).finally(() => { inflight--; slowest = Math.max(slowest, Date.now() - t0); });
+  }
   // a timed move for words: drives, then stops, unless STOP (or something else) comes first
   C.move = async (t, s, seconds) => {
     const my = ++token, mt = mtk(), end = Date.now() + seconds * 1000;
     C.moving = true;
-    while (Date.now() < end && my === token && mt === mtk()) { await post("drive", { t, s, ms: 400 }); await new Promise(r => setTimeout(r, 250)); }
+    while (Date.now() < end && my === token && mt === mtk()) { await post("drive", { t, s, ms: HOLD }); await new Promise(r => setTimeout(r, 200)); }
     if (my === token) { C.moving = false; await post("stop"); }
     return my === token && mt === mtk();
   };
-  C.stop = () => { circleOff(); C.stoppedAt = Date.now(); token++; last = { t: 0, s: 0, at: Date.now() }; C.moving = false; return post("stop"); };
+  C.stop = () => { circleOff(); clearInterval(pump); pump = null; want = null; C.stoppedAt = Date.now(); token++; last = { t: 0, s: 0, at: Date.now() }; C.moving = false; return post("stop"); };
   C.setGear = async g => take(await post("gear", { gear: g }));
   C.setTrim = async v => { cfg.trim = Math.max(-60, Math.min(60, Math.round(Number(v) || 0))); saveCfg(); return take(await post("trim", { trim: cfg.trim })); };
   let trimSoon = null;
@@ -299,7 +315,7 @@
     const started = Date.now(), mt = mtk(), end = started + seconds * 1000;
     const stopped = () => C.stoppedAt >= started || mt !== mtk() || !C.driving;
     let bumps = 0, blind = false; const seen = [];
-    const step = async (t, s, ms) => { const until = Date.now() + ms; while (Date.now() < until && !stopped()) { await post("drive", { t, s, ms: 400 }); await pause(250); } };
+    const step = async (t, s, ms) => { const until = Date.now() + ms; while (Date.now() < until && !stopped()) { await post("drive", { t, s, ms: HOLD }); await pause(200); } };
     (async () => {
       const t0 = Date.now(); while (!cam.frames && Date.now() - t0 < 5000 && !stopped()) await pause(200);
       if (!cam.frames) { blind = true; return; }
@@ -309,7 +325,7 @@
         const s = (Math.random() - 0.5) * 0.7, legEnd = Date.now() + 1500 + Math.random() * 2500, legStart = Date.now();
         let stillSince = 0, hit = false;
         while (Date.now() < legEnd && !stopped()) {
-          await post("drive", { t: 0.6, s, ms: 400 }); await pause(250);
+          await post("drive", { t: 0.6, s, ms: HOLD }); await pause(200);
           if (Date.now() - legStart < 700) continue;     // (it takes a moment to get going)
           seen.push(Math.round(cam.motion * 10) / 10);
           if (cam.motion < STILL) { stillSince ||= Date.now(); if (Date.now() - stillSince > 800) { hit = true; break; } } else stillSince = 0;
