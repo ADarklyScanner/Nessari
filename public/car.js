@@ -315,7 +315,14 @@
     const started = Date.now(), mt = mtk(), end = started + seconds * 1000;
     const stopped = () => C.stoppedAt >= started || mt !== mtk() || !C.driving;
     let bumps = 0, blind = false; const seen = [];
-    const step = async (t, s, ms) => { const until = Date.now() + ms; while (Date.now() < until && !stopped()) { await post("drive", { t, s, ms: HOLD }); await pause(200); } };
+    // drives for ms and says how much the picture changed at most once it got going (to tell freed from still stuck)
+    const step = async (t, s, ms, oc) => { const t0 = Date.now(), until = t0 + ms; let peak = 0;
+      while (Date.now() < until && !stopped()) { await post("drive", oc ? { t, s, ms: HOLD, oc: true } : { t, s, ms: HOLD }); await pause(200);
+        if (Date.now() - t0 > 400) peak = Math.max(peak, cam.motion); }
+      return peak; };
+    // stuck (under a shoe, wedged in a corner): each try is harder than the last; free as soon as the picture moves
+    const ESCAPES = away => [[-0.6, away, 800], [-1, -away, 900, true], [1, away, 700, true], [-1, away, 500, true], [-1, -away, 500, true], [1, -away, 600, true]];
+    let rescue = false;
     (async () => {
       const t0 = Date.now(); while (!cam.frames && Date.now() - t0 < 5000 && !stopped()) await pause(200);
       if (!cam.frames) { blind = true; return; }
@@ -334,8 +341,16 @@
         if (hit) {
           bumps++; note(`explore: bumped into something (picture change ${cam.motion.toFixed(1)})`);
           if (bumps === 1 || Math.random() < 0.3) line(pickOne(["Oof. Wall.", "Something's there.", "Bonk. Backing up.", "Nope, not that way."]));
-          const away = pickOne([-1, 1]);
-          await step(-0.6, away, 800); await step(0.6, -away, 700);
+          const away = pickOne([-1, 1]); let free = false, tries = 0;
+          for (const [t, st, ms, oc] of ESCAPES(away)) {
+            if (stopped()) break;
+            tries++; if (tries === 2) line(pickOne(["Hm. I'm caught on something.", "It won't budge. Trying harder."]));
+            if (await step(t, st, ms, oc) >= STILL * 1.5) { free = true; break; }
+          }
+          if (stopped()) break;
+          if (!free) { rescue = true; note(`explore: stuck after ${tries} tries to get free, asked for help`); break; }
+          if (tries > 1) { note(`explore: got free after ${tries} tries`); line(pickOne(["Free!", "Got out. That was a trap.", "Escaped."])); }
+          await step(0.6, -away, 700);
         } else if (Math.random() < 0.35) await step(0.5, pickOne([-1, 1]), 500 + Math.random() * 600);   // a look around a corner
       }
     })().catch(() => {}).finally(async () => {
@@ -344,6 +359,7 @@
       note(`explore: ${Math.round((Date.now() - started) / 1000)}s, ${bumps} bump${bumps === 1 ? "" : "s"}, picture change while moving ${avg} on average${blind ? ", ended: no picture" : ""}`);
       paint();
       if (blind) line("I can't see through its camera, so I won't drive blind.");
+      else if (rescue) line(pickOne(["I'm stuck and I can't get out. Can you rescue the car?", "Help. The car is trapped and nothing I try works."]));
       else if (!stopped()) line(bumps ? pickOne([`Done exploring. I hit ${bumps} thing${bumps === 1 ? "" : "s"}. The furniture is winning.`, `That's the tour. ${bumps} bump${bumps === 1 ? "" : "s"}, zero regrets.`]) : "Done exploring. Not a single bump.");
     });
     paint();

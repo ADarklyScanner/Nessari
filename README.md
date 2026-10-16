@@ -615,7 +615,8 @@ his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild.
 3. **She drives it herself:** "explore" (or "drive around on your own", "go find the door", or **Explore** on the drive
    screen) opens the drive screen and she drives by the car's camera for a minute. Each third picture is shrunk to 32x18
    grey and compared with the one before; when it stops changing while she's driving forward, the car has hit
-   something, so she backs up, turns and goes on. Stop, STOP or grabbing the stick ends it. She won't drive blind: no
+   something, so she backs up, turns and goes on. If the picture still doesn't move she tries harder (full power
+   back, forward, the other way, a wiggle; up to six tries) and if nothing frees it she stops and asks you to rescue it. Stop, STOP or grabbing the stick ends it. She won't drive blind: no
    picture, no exploring.
 4. Her own reasons: "car dance", "figure eight", "victory lap", "let the car pick" (it spins and points at the
    answer), "car tag" (it runs off for 30 seconds; say "got it"). With **Let her play with the car on her own** on, she
