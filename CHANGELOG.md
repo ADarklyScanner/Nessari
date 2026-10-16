@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-16 · v1.21 · I fight my way out when I'm stuck
+**New for me**
+- Before, when exploring I backed up once after a bump and drove on, even if the car was really stuck (like under the front of a shoe). Now I check the picture after each try: if it still isn't moving I try harder, full power back, forward, the other way, a wiggle, up to six tries. If nothing frees it, I stop and ask you to rescue the car.
+
 ## 2026-10-16 · v1.20 · The car drives smoothly by hand
 **New for me**
 - Before, driving the car with the stick on my drive screen stuttered: it went, stopped for a moment, went again. Each command only kept the car going for 0.4 s and a held stick was repeated about every 0.5 s, so it kept running out. Now a held stick is repeated every 0.12 s and each command lasts 0.7 s, so the car never runs out between them, even when my server is slow to answer. Letting go still stops it at once.

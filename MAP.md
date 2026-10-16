@@ -218,7 +218,7 @@ _Updated: 2026-10-15_
     - **Calibration for worn controllers** `public/pad.js` : each controller measured at rest on connecting, on Recalibrate and after 6 s untouched; stick drift and trigger rest taken out, dead zones, self-pressing buttons ignored until released 1.5 s; for everything the controller does, remembered per controller
     - **Controller test** : sticks, triggers and buttons raw and as read; tap a button to turn it off; stick and trigger dead zones, idle check, Recalibrate (3 s hands off); the car gets nothing while it's open; Options closes it
   - **Plain words** : "drive the car" (she takes it out herself), "drive the car forward for two seconds", "car left", "spin the car", "car faster", "stop the car", "is the car connected", "car help"
-  - **Explore** : "explore", "drive around on your own", "go find the door", or the Explore button on the drive screen: she drives by the car's camera for a minute, backs up and turns when the picture freezes (a bump); stop, STOP or the stick ends it
+  - **Explore** : "explore", "drive around on your own", "go find the door", or the Explore button on the drive screen: she drives by the car's camera for a minute, backs up and turns when the picture freezes (a bump), tries harder when stuck and asks for a rescue after six failed tries; stop, STOP or the stick ends it
   - **Car tricks** : "car dance", "figure eight", "victory lap", "let the car pick" (spins and points), "car tag" (it runs for 30 s, say "got it")
   - **Plays on her own** : with the Body switch on: a trick when she's bored, a victory lap for your good news, it runs off when a timer rings
   - **STOP** : the red STOP button, "stop", and ○ stop the car; every command runs out in under half a second unless repeated
