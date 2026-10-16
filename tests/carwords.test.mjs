@@ -94,15 +94,20 @@ test("after a trip her brain says something about it, or a ready-made line if it
 
   C.debrief({ secs: 61, bumps: 5, hard: 2 }, "Done exploring.");        // (no brain on this page: the ready-made line)
   assert.deepEqual(said, ["Done exploring."]);
-  vm.runInContext("var busy = false", ctx); win.ask = (t, o) => asked.push([t, o]);
-  C.debrief({ secs: 61, bumps: 5, hard: 2 }, "Done exploring.");
+  vm.runInContext("var busy = false", ctx); win.ask = async (t, o) => { asked.push([t, o]); win.lastSpokeAt = Date.now() + 1; };
+  await C.debrief({ secs: 61, bumps: 5, hard: 2 }, "Done exploring.");
   assert.equal(asked.length, 1);
+  assert.equal(said.length, 1, "her brain spoke: no ready-made line as well");
   assert.match(asked[0][0], /^\(system: you just drove the toy car.*61 seconds\. You bumped into things 5 times\. 2 times you were properly stuck/);
   assert.equal(asked[0][1].auto, true);
   vm.runInContext("busy = true", ctx);
   C.debrief({ secs: 30, bumps: 0, hard: 0 }, "Done exploring. Not a single bump.");
   assert.equal(asked.length, 1, "her brain is busy: not asked");
   assert.equal(said.at(-1), "Done exploring. Not a single bump.");
+  vm.runInContext("busy = false", ctx); win.ask = async (t, o) => { asked.push([t, o]); };    // (her brain came back with nothing)
+  await C.debrief({ secs: 30, bumps: 1, hard: 0 }, "That's the tour.");
+  assert.equal(asked.length, 2);
+  assert.equal(said.at(-1), "That's the tour.", "silence from her brain: the ready-made line");
 });
 
 test("car eyes: look around once the car is free", async () => {
@@ -124,6 +129,12 @@ test("place memory: a view like one seen before is that place again; new views a
   assert.equal(C.trap(b.place), false);
   C.stuckHere(); C.placeOf(view(5)); C.stuckHere();
   assert.equal(C.trap(b.place), true, "stuck twice in two visits: a trap spot");
+  // the scene model's numbers come as bytes (-128..127 stored as 0..255): read as such, they're the same view
+  const w = Array.from({ length: 64 }, (_, i) => Math.round(Math.sin(i * 1.9) * 40));
+  const p = C.placeOf(w);
+  assert.equal(p.isNew, true);
+  const fromBytes = C.placeOf(Array.from(new Uint8Array(Int8Array.from(w).buffer)));
+  assert.equal(fromBytes.isNew, false, "the same view, handed over as bytes"); assert.equal(fromBytes.place.id, p.place.id);
 });
 
 test("veering: away from the half of the picture that's changing much more", () => {

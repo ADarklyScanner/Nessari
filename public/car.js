@@ -326,7 +326,10 @@
     const d = JSON.parse(j?.content || "{}"); placeSeq = d.seq || 0;
     places = (d.places || []).map(p => ({ ...p, v: fromB64(p.v) })).filter(p => p.v.length);
   } catch {} }).catch(() => {});
-  const squash = vec => { let n = 0; for (const x of vec) n += x * x; n = Math.sqrt(n) || 1; return Int8Array.from(vec, x => Math.max(-127, Math.min(127, Math.round(x / n * 127)))); };
+  // (the scene model hands back its numbers as bytes, 0 to 255, that are really -128 to 127: read them that way, or
+  // every picture looks alike)
+  const signed = vec => vec.every(x => Number.isInteger(x) && x >= 0 && x <= 255) && vec.some(x => x > 1) ? vec.map(x => x > 127 ? x - 256 : x) : vec;
+  const squash = vec => { vec = signed(Array.from(vec)); let n = 0; for (const x of vec) n += x * x; n = Math.sqrt(n) || 1; return Int8Array.from(vec, x => Math.max(-127, Math.min(127, Math.round(x / n * 127)))); };
   const likeness = (a, b) => { if (a.length !== b.length) return 0; let d = 0; for (let i = 0; i < a.length; i++) d += a[i] * b[i]; return d / 16129; };
   C.trap = p => !!p && p.stuck >= 2 && p.stuck / p.n >= 0.3;
   // a view's numbers: the place it is (new or known), linked to the place before it
@@ -438,13 +441,18 @@
   // If her brain is already busy, a ready-made line instead. A ready-made line too when it would be her own offline
   // brain with the car's picture still coming in: that answer, on top of the video, ran the phone out of memory and
   // Android closed Termux (her server) about a minute after each trip (Oct 16, 00:42 and 00:45 Pacific).
-  C.debrief = (rec, fallback) => {
-    let free = false; try { free = !busy && typeof window.ask === "function" && !(C.driving && window.brainIsLocal?.()); } catch {}
-    if (!free) return line(fallback);
+  // (her brain can come back with nothing, offline or with a repeat it drops: then the ready-made line, so a trip
+  // never ends in silence)
+  const idle = () => { try { return !busy; } catch { return true; } };
+  C.debrief = async (rec, fallback) => {
+    let local = false; try { local = !!(C.driving && window.brainIsLocal?.()); } catch {}
+    if (!idle() || typeof window.ask !== "function" || local) return line(fallback);
+    const before = window.lastSpokeAt || 0;
     const what = (rec.bumps ? `You bumped into things ${times(rec.bumps)}.` + (rec.hard ? ` ${rec.hard === 1 ? "Once" : rec.hard + " times"} you were properly stuck and wriggled free.` : "") : "You didn't hit anything.")
       + (rec.newPlaces ? ` You found ${rec.newPlaces} spot${rec.newPlaces === 1 ? "" : "s"} you hadn't seen before.` : "") + (rec.dodged ? ` You recognized a spot where you get stuck and steered clear of it.` : "");
-    window.ask(`(system: you just drove the toy car around the room by yourself, by its camera, for ${rec.secs} seconds. ${what} Say one or two short sentences about the trip, in your own words.)`,
-      { quiet: true, auto: true, note: "car trip", topic: "cartrip" });
+    const text = `(system: you just drove the toy car around the room by yourself, by its camera, for ${rec.secs} seconds. ${what} Say one or two short sentences about the trip, in your own words.)`;
+    try { await window.ask(text, { quiet: true, auto: true, note: "car trip", topic: "cartrip" }); } catch {}
+    if ((window.lastSpokeAt || 0) <= before && idle()) { note("explore: her brain said nothing about the trip, so the ready-made line"); line(fallback); }
   };
   C.exploring = false;
   C.fakeSight = motion => { cam.frames++; cam.lastAt = Date.now(); cam.motion = motion; };   // (tests: a picture changing this much)
@@ -522,7 +530,7 @@
       tricking = null; C.exploring = false; await post("stop");
       const avg = seen.length ? (seen.reduce((a, b) => a + b, 0) / seen.length).toFixed(1) : "-";
       note(`explore: ${Math.round((Date.now() - started) / 1000)}s, ${bumps} bump${bumps === 1 ? "" : "s"}, picture change while moving ${avg} on average${blind ? ", ended: no picture" : ""}`
-        + (newPlaces + knownPlaces ? `; places: ${newPlaces} new, ${knownPlaces} known, ${dodged} trap spots avoided, ${places.length} remembered; veered from something close: ${veered ? "yes" : "no"}; walls or dark seen coming: ${warned}; looked around new spots: ${paused}` : "; places: no scene model"));
+        + (newPlaces + knownPlaces ? `; places: ${newPlaces} new, ${knownPlaces} known, ${dodged} trap spots avoided, ${places.length} remembered; veered from something close: ${veered ? "yes" : "no"}; walls or dark seen coming: ${warned}; looked around new spots: ${paused}` : `; places: off (${window.Vision?.embedWhy || "no scene model"})`));
       savePlaces();
       paint();
       const rec = { secs: Math.round((Date.now() - started) / 1000), bumps, hard, rescue, stopped: !rescue && !blind && C.stoppedAt >= started, newPlaces, dodged };

@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-16 · v1.29 · The car's place memory reads its pictures right, and a trip never ends in silence
+**Fixed**
+- Before, my car's place memory stayed off on your first real trips (Oct 16, 00:40 Pacific: "places: no scene model" every trip). The trip note now says exactly why when it can't run, and the scene model's numbers are read the way it really sends them (as signed bytes), so different spots no longer look alike to me.
+- Before, if my brain came back with nothing after a trip (offline and slow, or dropping a repeat), I said nothing at all. Now I say the ready-made line instead.
+
 ## 2026-10-16 · v1.28 · Exploring offline doesn't close my server any more
 **Fixed**
 - Before, at the end of each explore trip with no internet, my own offline brain wrote a sentence about the trip while the car's picture was still coming in. The two together ran the phone out of memory, and Android closed Termux (my server) about a minute later, twice on Oct 16 (00:42 and 00:45 Pacific). That cut the next trip short and restarted my camera. Now, while the drive screen is open and my offline brain would be the one answering, I say a ready-made line about the trip instead. With the internet, my online brain still writes it.

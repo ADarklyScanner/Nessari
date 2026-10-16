@@ -638,6 +638,7 @@ his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild.
    the 120 that matter most). She turns away from places she knows well, toward new ones, and backs off from a place
    where she's been stuck at least twice before driving into it again. She remembers which place led to which. With
    the drive screen open, "this is the kitchen" names the car's spot. No floor plan: the car can't measure where it is.
+   When it can't run, the trip note in her log says why ("places: off (...)").
 4. **Car eyes:** "what does the car see" (or "what's in front of the car", "look through the car") hands the car's
    picture to her brain to describe; "car, look around" turns it a little four times and shows her the four views in
    one picture; "take a picture with the car" saves one. The online brains can see; offline she can only read words

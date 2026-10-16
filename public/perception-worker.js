@@ -31,10 +31,14 @@ self.onmessage = async ({ data: m }) => {
     return;
   }
   if (m.type === "embed-image") {                       // what a cut-out of the picture "looks like", as numbers
-    let vec = null;
-    try { const e = tasks && (await ensure(tasks, "embed"))?.embed(m.bitmap).embeddings?.[0]; if (e) vec = Array.from(e.floatEmbedding || e.quantizedEmbedding || []); } catch {}
+    let vec = null, error = null;
+    try {
+      const t = tasks && await ensure(tasks, "embed");
+      if (!t) error = tasks ? "didn't load" : "not started";
+      else { const e = t.embed(m.bitmap).embeddings?.[0]; if (e) vec = Array.from(e.floatEmbedding || e.quantizedEmbedding || []); else error = "no result"; }
+    } catch (e) { error = String(e?.message || e); }
     finally { m.bitmap.close?.(); }
-    self.postMessage({ type: "image", id: m.id, vec });
+    self.postMessage({ type: "image", id: m.id, vec, error });
     return;
   }
   if (m.type === "audio") {

@@ -48,7 +48,7 @@ function workerEngine() {
       async sound(data, rate) { return (await this.call({ type: "audio", data, rate }, [data.buffer], 3000)).cats; },
       async embedTexts(texts) { return (await this.call({ type: "embed-text", texts }, [], 20000)).vecs; },
       async embedImage(v, sx, sy, sw, sh) { const bitmap = await createImageBitmap(v, sx, sy, sw, sh, { resizeWidth: 224, resizeHeight: 224, resizeQuality: "low" });
-        return (await this.call({ type: "embed-image", bitmap }, [bitmap], 5000)).vec; }
+        const d = await this.call({ type: "embed-image", bitmap }, [bitmap], 5000); if (!d.vec && d.error) throw new Error(d.error); return d.vec; }
     };
     const fail = e => { eng.dead = true; w.terminate(); for (const f of pending.values()) f({ error: "worker died" }); pending.clear(); if (!ready) reject(e); else V.emit("engine-died", e); };
     const timer = setTimeout(() => fail(new Error("worker took too long to start")), 60000);
@@ -692,7 +692,15 @@ V.nameRoom = async name => {
 };
 V.whichRoom = () => V.room ? `You're in the ${V.room}.` : (scenes || []).some(s => s.name) ? `You don't recognize this view as a room you know (you know: ${[...new Set(scenes.filter(s => s.name).map(s => s.name))].join(", ")}).` : "You don't know any rooms by name yet. He can tell you 'this is the kitchen'.";
 // Any picture as numbers (the toy car's camera uses this for its place memory). Null without the scene model.
-V.embedPicture = async c => { if (!hasTask("embed") || !c?.width) return null; try { return await engine.embedImage(c, 0, 0, c.width, c.height); } catch { return null; } };
+// V.embedWhy says why not, for the car's trip notes.
+V.embedWhy = "";
+V.embedPicture = async c => {
+  if (!engine) { V.embedWhy = "her vision engine isn't running" + (V.error ? ": " + V.error : ""); return null; }
+  if (!hasTask("embed")) { V.embedWhy = "scene model not on the phone (robot-vision-download)"; return null; }
+  if (!c?.width) return null;
+  try { const v = await engine.embedImage(c, 0, 0, c.width, c.height); V.embedWhy = v?.length ? "" : "the scene model gave nothing back"; return v; }
+  catch (e) { V.embedWhy = "scene model: " + String(e?.message || e).slice(0, 80); return null; }
+};
 // Things he shows her and names ("this is Frank"): she remembers what they look like.
 let shown = null, shownHit = { name: null, n: 0 }, shownAt = 0;
 const loadShown = async () => { if (!shown) { try { shown = JSON.parse(await readFile("shown-things.json")); } catch { shown = []; } } return shown; };
