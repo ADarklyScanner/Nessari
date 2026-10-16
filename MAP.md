@@ -50,7 +50,7 @@ _Updated: 2026-10-15_
   - **Her voice** : one list of named voices with a speed score (~99 fastest); speed, pitch, Test voice
 - **Brain** : which brain answers (Gemini first, Claude first, one only, or offline only), and which one does her own chatter
 - **Look and screen** : light mode, stick figure colour, pastimes, gravity, switch when hot, hands, lock screen card, hide the notification bar, full screen
-- **Eyes and senses** : faces and hand signs, recognizing people, eyes follow movement, resting eyes, QR codes, marker tags, NFC, photos by herself, front or back camera
+- **Eyes and senses** : faces and hand signs, recognizing people, eyes follow movement, resting eyes, QR codes, marker tags, NFC, photos by herself, camera Auto / Front / Back, hear which way sounds come from
   - **Camera and sensor readings** : live camera, Test look, and every sensor's numbers
 - **Behaviour** : how often she talks on her own, react to things, quiet at night, daily rundown time, "good morning" gets the rundown
 - **Tricks and fun** : buttons for videos: trick book, photo, 10s video, 15s memo, face moves, songs, sounds, effects, vibration, Morse, voice styles, Stop everything
@@ -101,7 +101,7 @@ _Updated: 2026-10-15_
 - **phone** : flashlight, location, Wi-Fi, nearby networks, cell towers, brightness, volume, notification, toast
 ### Camera and seeing
 - **take_photo, record_video, record_voice** : saved to the gallery under Nessari
-- **switch_camera** : "switch cameras", "use your back camera"; front, back or the other one
+- **switch_camera** : "switch cameras", "use your back camera" (held 20 min), "pick your camera yourself" (auto); front, back, the other one or auto
 - **look** : takes a photo and sees it (online brains)
 - **see_my_face** : a picture of her own screen
 - **read_text** : "read this"; reads printed text offline
@@ -232,6 +232,7 @@ _Updated: 2026-10-15_
 
 ## Phone and sensors
 - **Camera** : front, back and wide; she looks when she wants or when asked
+- **Picks her own camera** `public/autocam.js` : keeps the side that shows more (light, contrast, focus, movement, a face, how the phone lies); tries the other at most every 3 min, less when warm
 - **Offline vision** `public/vision.js` : MediaPipe face tracking, smiles, frowns, blinks, nods as yes, head shakes as no, hand signs
 - **Face recognition** `public/people.js` : people you introduce, kept only on the phone
 - **Marker tags** `public/tags.js` : recognized instantly, with distance
@@ -239,7 +240,8 @@ _Updated: 2026-10-15_
 - **NFC stickers** : stickers as triggers (off by default)
 - **Photos by herself** : (off by default)
 - **Hearing sounds** `public/audiosmarts.js` : claps, bangs, music, applause, sirens; dances on the beat
-- **Motion and other sensors** : accelerometer, gyro, magnetometer, light, proximity, pressure, steps, battery, heat, RAM, through Termux:API
+- **Sound direction** `public/audiosmarts.js`, `app/.../Senses.java` : all the phone's microphones through her app; left/right, above/below, roughly front/behind on a sudden sound
+- **Motion and other sensors** `public/senses.js`, `app/.../Senses.java` : accelerometer, gyro, magnetometer, light, light colour, proximity, pressure, hall, steps, picked up, magnet near; read by her app straight from Android (Termux:API without her app); battery, heat, RAM
 - **Location, Wi-Fi, cell** : where she is and what's around
 - **Game controller** `public/pad.js` : a Bluetooth gamepad as her remote (listen, stop, repeat, time, volume, personalities, walk the figure)
 

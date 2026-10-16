@@ -821,15 +821,16 @@ const WANTED_SENSORS = /accelerometer|gyroscope|light|proximity|magnetic|pressur
 const SKIP_SENSORS = /uncalibrated|wake.?up|secondary|non.?wakeup.*non|tilt detector|pickup|motion detect|significant|stationary|interrupt|sar|grip|auto.?rotat|device.?orient|game.?rotation|geomagnetic.?rotation|\bstep detector/i;
 // nobatt: her app reads the battery straight from Android, so the termux-battery-status call can be skipped (the
 // last reading, if any, is kept in its place).
-async function hardware(force = false, maxAge = 6000, { nobatt = false } = {}) {
+// nosens: her app reads the sensors straight from Android (Senses.java), so termux-sensor isn't started at all.
+async function hardware(force = false, maxAge = 6000, { nobatt = false, nosens = false } = {}) {
   if (!force && Date.now() - hwCache.at < maxAge && hwCache.data) return hwCache.data;
   if (hwRunning) return hwRunning;                     // one read at a time
-  hwRunning = readHardware(nobatt).finally(() => { hwRunning = null; });
+  hwRunning = readHardware(nobatt, nosens).finally(() => { hwRunning = null; });
   return hwRunning;
 }
-async function readHardware(nobatt = false) {
+async function readHardware(nobatt = false, nosens = false) {
   const startedAt = Date.now();                        // the reading is as old as when it STARTED: a slow read mustn't make the next poll a stale hit
-  if (sensorList === null) {
+  if (sensorList === null && !nosens) {
     const l = parseJson(await run("termux-sensor", ["-l"], 8000));
     const all = l?.sensors || [];
     // one of each kind, the plain version
@@ -840,7 +841,7 @@ async function readHardware(nobatt = false) {
     if (all.length && !sensorList.length) sensorList = all.slice(0, 4);
     if (l) sensorList.total = all.length;
   }
-  const sensorsOk = sensorList.length && Date.now() > sensorPauseUntil;
+  const sensorsOk = !nosens && sensorList?.length && Date.now() > sensorPauseUntil;
   const [sens, batt] = await Promise.all([
     sensorsOk ? run("termux-sensor", ["-s", sensorList.join(","), "-n", "1"], 6000) : null,
     nobatt ? null : run("termux-battery-status", [], 5000)
@@ -858,8 +859,8 @@ async function readHardware(nobatt = false) {
   for (const [name, v] of Object.entries(readings)) simple[name] = (v.values || []).map(x => +Number(x).toFixed(2));
   const load = os.loadavg()[0];
   hwCache = { at: startedAt, data: {
-    termuxApi: sensorList.length > 0 || !!batt || (nobatt && !!hwCache.data?.termuxApi),
-    sensorCount: sensorList.total || sensorList.length, sensors: simple, sensorsPaused: Date.now() < sensorPauseUntil,
+    termuxApi: sensorList?.length > 0 || !!batt || ((nobatt || nosens) && !!hwCache.data?.termuxApi),
+    sensorCount: sensorList ? sensorList.total || sensorList.length : 0, sensors: simple, sensorsPaused: Date.now() < sensorPauseUntil,
     battery: nobatt ? (hwCache.data?.battery ?? null) : parseJson(batt),
     memory: memInfo(), disk: diskInfo(),
     cpu: { cores: os.cpus().length, load: +load.toFixed(2), hottestC: cpuTemps() },
@@ -1008,7 +1009,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ---- every sensor + RAM/storage/CPU ----
-    if (p === "/api/hw") return send(res, 200, await hardware(url.searchParams.has("fresh"), Number(url.searchParams.get("age")) || 6000, { nobatt: url.searchParams.get("nobatt") === "1" }));
+    if (p === "/api/hw") return send(res, 200, await hardware(url.searchParams.has("fresh"), Number(url.searchParams.get("age")) || 6000, { nobatt: url.searchParams.get("nobatt") === "1", nosens: url.searchParams.get("nosens") === "1" }));
     if (p === "/api/hw/extra") {
       // on-demand phone abilities through Termux:API
       const what = url.searchParams.get("what");

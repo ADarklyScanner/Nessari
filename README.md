@@ -428,6 +428,11 @@ She has hands and feet, and when left standing she keeps herself busy with about
 - **Lock screen:** a media card (Media Session API) with a snapshot of her face, her state, her last line and buttons:
   pause/play = mute/unmute, next = say something, previous = repeat. A silent audio loop keeps it alive.
 
+## Her senses
+- **Which camera:** Settings > Senses > Camera is **Auto** by default. She keeps the camera she's on while it shows her something, and tries the other one when it shows only black, a blur or a blank surface for 20 seconds, or nothing has moved there for a while; she keeps whichever shows more, and a face settles it. Lying on her back she uses the front camera, face down the back one. "Use your back camera" holds for 20 minutes; Front or Back in Settings holds for good.
+- **Sound direction:** in her app (1.8 and later) she listens with all of the phone's microphones at once and, on a sudden sound, tells left from right, above from below and roughly in front from behind. Only while her ears are open, her eyes aren't resting and the phone isn't hot. What Android gave her is in her log (where: ears).
+- **Sensors:** in her app, Android reads them for her at their slowest pace (light, light colour, proximity, compass, pressure, hall, steps, picked up); Termux:API isn't needed for them. Ask "read your sensors" for everything the phone has.
+
 ## Real eyes (offline vision)
 
 `robot-vision-download` fetches Google's open-source MediaPipe engine and two small models (about 40 MB, once).

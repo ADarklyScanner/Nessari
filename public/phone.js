@@ -266,7 +266,10 @@
     if (/^(?:can you see me|do you see me|where am i|are you looking at me|can you see (?:my face|anyone|anybody)|do you see (?:anyone|anybody|a face|my face)|where(?:'s| is) my face)$/.test(low))
       return window.Vision?.describe ? mine(Vision.describe()) : "My eyes aren't running.";
     if (/^(?:can you (?:tell|hear) where (?:a |the )?(?:sounds?|noises?|voices?|i am|that) (?:comes?|came|is|are)(?: from)?|where did that (?:sound|noise) come from|how many (?:microphones|mics|ears) (?:do you have|have you got))$/.test(low)) {
-      const ok = window.AudioSmarts?.stereo?.ok;
+      const ok = window.AudioSmarts?.stereo?.ok, N = window.AudioSmarts?.native;
+      if (N?.channels >= 3 && N.pos.filter(Boolean).length >= 3) return `Yes, roughly. My app listens with all ${N.channels} of the phone's microphones at once, so on a sudden sound I can tell left from right, above from below, and more or less in front from behind.`;
+      if (N?.channels >= 2) return `Roughly. My app gets ${N.channels} of the phone's microphones, so I can tell which end of the phone a sound came from.`;
+      if (window.PhoneSenses?.mics?.length > 1 && ok !== true) return `Not yet. The phone has ${PhoneSenses.mics.length} microphones, but ${N ? "Android gave my app only one of them (" + N.how + ")" : "my app hasn't opened them yet"}.`;
       return ok === true ? "Only roughly. I have two microphones, at the top and bottom of the phone, so I can tell above from below, not left from right." : ok === false ? "No. The phone only gives me one microphone, so I hear what was said but not where it came from." : "I don't know yet. I need to hear a few sounds first to tell whether I have one microphone or two.";
     }
     return null;

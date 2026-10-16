@@ -389,6 +389,7 @@
         try { if (!document.hidden) for (let at = 0; at < d.length; at += SLICE) earsSlice(d, at); } catch (err) { console.error(err); }
         try { window.Hearing?.onAudio(d, ears.ctx.sampleRate); } catch {}
         try { window.AudioSmarts?.onAudio(d, ears.ctx.sampleRate); } catch {}
+        try { window.PhoneSenses?.earsBlock(d); } catch {}
         try { if (e.inputBuffer.numberOfChannels > 1) window.AudioSmarts?.onStereo(d, e.inputBuffer.getChannelData(1), ears.ctx.sampleRate); } catch {}
       };
       const mute = ears.ctx.createGain(); mute.gain.value = 0;
@@ -892,7 +893,7 @@
       return { data: out, rate: ears.ctx.sampleRate };
     },
     hello: n => { const h = HELLO[n] || [`${n} here.`]; return h[Math.floor(Math.random() * h.length)]; },
-    loadCustom, loadStats, bump, diary, earsStart, earsStop, scanTick, colorNow, colorName, hsv, cyclePersona, becomePersona, checkChangelog,
+    loadCustom, loadStats, bump, diary, earsStart, earsStop, earsRunning: () => ears.running, scanTick, colorNow, colorName, hsv, cyclePersona, becomePersona, checkChangelog,
     renderTrickButtons, summary: () => Object.keys(all()).join(", ")
   };
 })();

@@ -68,7 +68,7 @@ import java.util.Set;
  */
 public class MainActivity extends Activity {
     static final String HOME = "http://127.0.0.1:3000/";
-    static final String VERSION = "1.7";
+    static final String VERSION = "1.8";
     static final String TERMUX_RUN = "com.termux.permission.RUN_COMMAND";
     static final int REQ_PERMS = 1, REQ_FILE = 2, REQ_TERMUX = 3;
 
@@ -90,6 +90,8 @@ public class MainActivity extends Activity {
     final ArrayList<Object[]> ttsWaiting = new ArrayList<Object[]>();
     Set<Voice> voiceSet;
     String voiceNow = "";
+
+    Senses senses;
 
     SpeechRecognizer sr;
     String srName = "";            // which service the current recognizer is
@@ -116,6 +118,7 @@ public class MainActivity extends Activity {
             prefs.edit().remove("hushed").apply();
         }
         srPick = prefs.getInt("srPick", 0);
+        senses = new Senses(getApplicationContext(), audio, prefs, new Senses.Out() { public void send(String fn, JSONObject o) { js(fn, o); } });
         WebView.setWebContentsDebuggingEnabled(true);
         makeWeb();
         startVoice();
@@ -772,12 +775,21 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public void startHer() { ui.post(new Runnable() { public void run() { MainActivity.this.startHer(); } }); }
         @JavascriptInterface public void openTermux() { ui.post(new Runnable() { public void run() { MainActivity.this.openTermux(); } }); }
+        // her senses (Senses.java)
+        @JavascriptInterface public String sensorList() { return senses.list(); }
+        @JavascriptInterface public void sensorsOn(boolean on) { senses.on(on); }
+        @JavascriptInterface public String sensorValues() { return senses.values(); }
+        @JavascriptInterface public String cameras() { return senses.cameras(); }
+        @JavascriptInterface public String mics() { return senses.mics(); }
+        @JavascriptInterface public void soundDirection(boolean on) { senses.direction(on); }
+        @JavascriptInterface public String soundDirectionStatus() { return senses.directionStatus(); }
     }
 
     @Override protected void onDestroy() {
         gone = true;
         unhush.run();
         dropRecognizer();
+        try { senses.on(false); senses.direction(false); } catch (Exception e) { }
         try { if (tts != null) tts.shutdown(); } catch (Exception e) { }
         try { if (web != null) web.destroy(); } catch (Exception e) { }
         web = null;

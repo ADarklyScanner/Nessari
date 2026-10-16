@@ -121,7 +121,7 @@
     say(!!window.AR, "marker tags: ready", "marker tags: reader didn't load");
     if (window.AudioSmarts) say(AudioSmarts.stereo.ok !== false, "sound direction: " + AudioSmarts.directionStatus(), "sound direction: " + AudioSmarts.directionStatus());
     say(true, `people known by face: ${window.People?.people?.length || 0}${window.People?.error ? " (recognizer problem: " + window.People.error + ")" : ""}`);
-    say(h?.termuxApi, `phone sensors: ${h?.sensorCount || 0} available`, "phone sensors: Termux:API isn't answering");
+    say(h?.termuxApi || h?.ownSensors, `phone sensors: ${h?.sensorCount || 0} available`, "phone sensors: Termux:API isn't answering");
     if (b) say(b.charging || b.level > 0.2, `battery: ${Math.round(b.level * 100)}%${b.charging ? ", charging" : ""}${P.runtime ? ", " + P.runtime : ""}`, `battery: LOW, ${Math.round(b.level * 100)}%${P.runtime ? ", " + P.runtime : ""}`);
     if (h?.battery?.temperature != null) say(h.battery.temperature < 42, `temperature: ${h.battery.temperature.toFixed(0)}°C`, `temperature: HOT, ${h.battery.temperature.toFixed(0)}°C`);
     if (h?.memory) say(h.memory.freeMB > 600, `memory: ${h.memory.freeMB} MB free`, `memory: only ${h.memory.freeMB} MB free`);
