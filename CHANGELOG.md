@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-16 · v1.32 · My scene memory really loads now
+**Fixed**
+- Before, even after v1.30 my scene memory "didn't load" on your trips (Oct 16, 02:24 Pacific). In my background vision worker the engine's starter is used up by the first model it makes (faces), so every model after it failed with "ModuleFactory not set." Now it's put back before each one, so scene memory (and the car's place memory) loads. If a model ever fails to load, the reason goes in the car's trip note.
+- My scene memory's numbers are read as the signed numbers they are, so different rooms and spots no longer look alike to me.
+
 ## 2026-10-16 · v1.31 · I'm honest about my microphones again
 **Fixed**
 - Before, after my app tried opening two microphones at once (the camcorder way, 01:08 Pacific), I kept believing I could tell the top of the phone from the bottom, even after my app gave up because that way took the microphone from my own ears. Now, when my app gives up, I go back to saying I have one microphone to work with.
