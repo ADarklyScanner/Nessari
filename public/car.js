@@ -49,6 +49,9 @@
   C.send = (t, s, raw) => {                       // (raw: as given, without the turn gear or MAX)
     t = Math.round(t * 20) / 20; s = Math.round(s * 20) / 20;
     const now = Date.now();
+    // while she's exploring, his stick or controller takes the car for as long as he drives it; a moment after he
+    // lets go she takes it back (explore waits on C.handUntil)
+    if (C.exploring) C.handUntil = now + (t || s ? 1500 : 1000);
     if (!t && !s) {
       clearInterval(pump); pump = null; want = null;
       if (last.t || last.s) { last = { t: 0, s: 0, at: now }; C.moving = false; post("stop");
@@ -178,7 +181,7 @@
     const read = e => { const r = pad.getBoundingClientRect(), rad = r.width / 2;
       let x = (e.clientX - r.left - rad) / rad, y = (e.clientY - r.top - rad) / rad; const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; }
       knob.style.transform = `translate(${x * rad * 0.62}px,${y * rad * 0.62}px)`; held = C.stickToDrive(x, y); C.send(held.t, held.s); };
-    pad.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); pad.setPointerCapture(e.pointerId); if (C.exploring) C.stop(); circleOff(); read(e); clearInterval(hold); hold = setInterval(() => held && C.send(held.t, held.s), 250); };
+    pad.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); pad.setPointerCapture(e.pointerId); circleOff(); read(e); clearInterval(hold); hold = setInterval(() => held && C.send(held.t, held.s), 250); };
     pad.onpointermove = e => { if (held) read(e); };
     pad.onpointerup = pad.onpointercancel = () => { held = null; clearInterval(hold); knob.style.transform = ""; C.send(0, 0); };
   }
@@ -326,7 +329,10 @@
     const d = JSON.parse(j?.content || "{}"); placeSeq = d.seq || 0;
     places = (d.places || []).map(p => ({ ...p, v: fromB64(p.v) })).filter(p => p.v.length);
   } catch {} }).catch(() => {});
-  const squash = vec => { let n = 0; for (const x of vec) n += x * x; n = Math.sqrt(n) || 1; return Int8Array.from(vec, x => Math.max(-127, Math.min(127, Math.round(x / n * 127)))); };
+  // (the scene model hands back its numbers as bytes, 0 to 255, that are really -128 to 127: read them that way, or
+  // every picture looks alike)
+  const signed = vec => vec.every(x => Number.isInteger(x) && x >= 0 && x <= 255) && vec.some(x => x > 1) ? vec.map(x => x > 127 ? x - 256 : x) : vec;
+  const squash = vec => { vec = signed(Array.from(vec)); let n = 0; for (const x of vec) n += x * x; n = Math.sqrt(n) || 1; return Int8Array.from(vec, x => Math.max(-127, Math.min(127, Math.round(x / n * 127)))); };
   const likeness = (a, b) => { if (a.length !== b.length) return 0; let d = 0; for (let i = 0; i < a.length; i++) d += a[i] * b[i]; return d / 16129; };
   C.trap = p => !!p && p.stuck >= 2 && p.stuck / p.n >= 0.3;
   // a view's numbers: the place it is (new or known), linked to the place before it
@@ -438,13 +444,18 @@
   // If her brain is already busy, a ready-made line instead. A ready-made line too when it would be her own offline
   // brain with the car's picture still coming in: that answer, on top of the video, ran the phone out of memory and
   // Android closed Termux (her server) about a minute after each trip (Oct 16, 00:42 and 00:45 Pacific).
-  C.debrief = (rec, fallback) => {
-    let free = false; try { free = !busy && typeof window.ask === "function" && !(C.driving && window.brainIsLocal?.()); } catch {}
-    if (!free) return line(fallback);
+  // (her brain can come back with nothing, offline or with a repeat it drops: then the ready-made line, so a trip
+  // never ends in silence)
+  const idle = () => { try { return !busy; } catch { return true; } };
+  C.debrief = async (rec, fallback) => {
+    let local = false; try { local = !!(C.driving && window.brainIsLocal?.()); } catch {}
+    if (!idle() || typeof window.ask !== "function" || local) return line(fallback);
+    const before = window.lastSpokeAt || 0;
     const what = (rec.bumps ? `You bumped into things ${times(rec.bumps)}.` + (rec.hard ? ` ${rec.hard === 1 ? "Once" : rec.hard + " times"} you were properly stuck and wriggled free.` : "") : "You didn't hit anything.")
       + (rec.newPlaces ? ` You found ${rec.newPlaces} spot${rec.newPlaces === 1 ? "" : "s"} you hadn't seen before.` : "") + (rec.dodged ? ` You recognized a spot where you get stuck and steered clear of it.` : "");
-    window.ask(`(system: you just drove the toy car around the room by yourself, by its camera, for ${rec.secs} seconds. ${what} Say one or two short sentences about the trip, in your own words.)`,
-      { quiet: true, auto: true, note: "car trip", topic: "cartrip" });
+    const text = `(system: you just drove the toy car around the room by yourself, by its camera, for ${rec.secs} seconds. ${what} Say one or two short sentences about the trip, in your own words.)`;
+    try { await window.ask(text, { quiet: true, auto: true, note: "car trip", topic: "cartrip" }); } catch {}
+    if ((window.lastSpokeAt || 0) <= before && idle()) { note("explore: her brain said nothing about the trip, so the ready-made line"); line(fallback); }
   };
   C.exploring = false;
   C.fakeSight = motion => { cam.frames++; cam.lastAt = Date.now(); cam.motion = motion; };   // (tests: a picture changing this much)
@@ -457,12 +468,22 @@
   C.explore = (seconds = 60) => {
     if (tricking || !over) return false;
     circleOff(); C.show(true); tricking = "explore"; C.exploring = true; cam.motion = 99; tiny.prev = null;
-    const started = Date.now(), mt = mtk(), end = started + seconds * 1000;
+    const started = Date.now(), mt = mtk(); let end = started + seconds * 1000;
+    C.handUntil = 0;
+    const hand = () => Date.now() < (C.handUntil || 0);   // he's driving it (or just let go): hands off
+    let helped = 0, handMs = 0;
+    // he took over (backed it out of a corner, say): wait until he lets go, then carry on from where he left it, with
+    // the minute made up and what it was watching for started fresh
+    const waitHand = async () => { const t0 = Date.now();
+      while (hand() && !stopped()) await pause(200);
+      const took = Date.now() - t0; end += took; handMs += took; helped++;
+      tiny.prev = null; cam.detailAvg = cam.brightAvg = null; cam.motion = 99;
+      if (!stopped()) { note(`explore: he drove it for ${(took / 1000).toFixed(1)}s; taking back over`); if (helped === 1 || Math.random() < 0.3) line(pickOne(["Thanks. I've got it.", "Okay, my turn again.", "Got it from here."])); } };
     const stopped = () => C.stoppedAt >= started || mt !== mtk() || !C.driving;
     let bumps = 0, hard = 0, blind = false, newPlaces = 0, knownPlaces = 0, dodged = 0, veered = 0, warned = 0, paused = 0; const seen = []; here = null;
     // drives for ms and says how much the picture changed at most once it got going (to tell freed from still stuck)
     const step = async (t, s, ms, oc) => { const t0 = Date.now(), until = t0 + ms; let peak = 0;
-      while (Date.now() < until && !stopped()) { await post("drive", oc ? { t, s, ms: HOLD, oc: true } : { t, s, ms: HOLD }); await pause(200);
+      while (Date.now() < until && !stopped() && !hand()) { await post("drive", oc ? { t, s, ms: HOLD, oc: true } : { t, s, ms: HOLD }); await pause(200);
         if (Date.now() - t0 > 400) peak = Math.max(peak, cam.motion); }
       return peak; };
     // stuck (under a shoe, wedged in a corner): each try is harder than the last; free as soon as the picture moves
@@ -473,6 +494,7 @@
       if (!cam.frames) { blind = true; return; }
       line(pickOne(["Exploring. Tell me to stop whenever.", "Off I go. Say stop if I head for something precious."]));
       while (Date.now() < end && !stopped()) {
+        if (hand()) { await waitHand(); continue; }
         if (Date.now() - (cam.lastAt || 0) > 1500) { await post("stop"); await pause(500); if (Date.now() - (cam.lastAt || 0) > 5000) { blind = true; break; } continue; }
         // where am I? a known trap: back off and turn before driving into it again; a place seen often: turn harder,
         // toward somewhere less known; a new place: keep going the way it was
@@ -491,7 +513,7 @@
         // Near things sweep across the picture faster than far ones, so while it drives forward the half of the
         // picture that's changing much more has something close on that side: it veers away before it gets there.
         let veer = 0;
-        while (Date.now() < legEnd && !stopped()) {
+        while (Date.now() < legEnd && !stopped() && !hand()) {
           await post("drive", { t: 0.6, s: Math.max(-1, Math.min(1, s + veer)), ms: HOLD }); await pause(200);
           if (Date.now() - legStart > 700) { veer = C.veer(cam.left, cam.right, veer); if (Math.abs(veer) > 0.5 && !veered++) note(`explore: something close on the ${veer < 0 ? "right" : "left"}, veering away`);
             const what = C.ahead(cam);
@@ -503,32 +525,40 @@
           if (cam.motion < STILL) { stillSince ||= Date.now(); if (Date.now() - stillSince > 800) { hit = true; break; } } else stillSince = 0;
         }
         if (stopped()) break;
+        if (hand()) continue;
         if (hit) {
           bumps++; C.stuckHere(); note(`explore: bumped into something (picture change ${cam.motion.toFixed(1)})`);
           if (bumps === 1 || Math.random() < 0.3) line(pickOne(["Oof. Wall.", "Something's there.", "Bonk. Backing up.", "Nope, not that way."]));
           const away = pickOne([-1, 1]); let free = false, tries = 0;
           for (const [t, st, ms, oc] of ESCAPES(away)) {
-            if (stopped()) break;
+            if (stopped() || hand()) break;
             tries++; if (tries === 2) line(pickOne(["Hm. I'm caught on something.", "It won't budge. Trying harder."]));
             if (await step(t, st, ms, oc) >= STILL * 1.5) { free = true; break; }
           }
           if (stopped()) break;
-          if (!free) { rescue = true; note(`explore: stuck after ${tries} tries to get free, asked for help`); break; }
+          if (hand()) continue;                           // (he's getting it out himself)
+          if (!free) {                                    // stuck for good: ask him to back it out, and wait a while for him
+            note(`explore: stuck after ${tries} tries to get free, asked for help`);
+            line(pickOne(["I'm stuck. Can you back me out? I'll take over again after.", "Help. I can't get out. Steer me out and I'll carry on."]));
+            const t0 = Date.now(); while (!hand() && !stopped() && Date.now() - t0 < 30000) await pause(200);
+            end += Date.now() - t0;
+            if (hand()) continue;
+            rescue = !stopped(); break; }
           if (tries > 1) { hard++; note(`explore: got free after ${tries} tries`); line(pickOne(["Free!", "Got out. That was a trap.", "Escaped."])); }
-          await step(0.6, -away, 700);
+          if (!hand()) await step(0.6, -away, 700);
         } else if (Math.random() < 0.35) await step(0.5, pickOne([-1, 1]), 500 + Math.random() * 600);   // a look around a corner
       }
     })().catch(() => {}).finally(async () => {
-      tricking = null; C.exploring = false; await post("stop");
+      tricking = null; C.exploring = false; C.handUntil = 0; await post("stop");
       const avg = seen.length ? (seen.reduce((a, b) => a + b, 0) / seen.length).toFixed(1) : "-";
-      note(`explore: ${Math.round((Date.now() - started) / 1000)}s, ${bumps} bump${bumps === 1 ? "" : "s"}, picture change while moving ${avg} on average${blind ? ", ended: no picture" : ""}`
-        + (newPlaces + knownPlaces ? `; places: ${newPlaces} new, ${knownPlaces} known, ${dodged} trap spots avoided, ${places.length} remembered; veered from something close: ${veered ? "yes" : "no"}; walls or dark seen coming: ${warned}; looked around new spots: ${paused}` : "; places: no scene model"));
+      note(`explore: ${Math.round((Date.now() - started) / 1000)}s, ${bumps} bump${bumps === 1 ? "" : "s"}, picture change while moving ${avg} on average${helped ? `, he took over ${times(helped)} (${Math.round(handMs / 1000)}s)` : ""}${blind ? ", ended: no picture" : ""}`
+        + (newPlaces + knownPlaces ? `; places: ${newPlaces} new, ${knownPlaces} known, ${dodged} trap spots avoided, ${places.length} remembered; veered from something close: ${veered ? "yes" : "no"}; walls or dark seen coming: ${warned}; looked around new spots: ${paused}` : `; places: off (${window.Vision?.embedWhy || "no scene model"})`));
       savePlaces();
       paint();
       const rec = { secs: Math.round((Date.now() - started) / 1000), bumps, hard, rescue, stopped: !rescue && !blind && C.stoppedAt >= started, newPlaces, dodged };
       if (!blind && seen.length) C.noteTrip(rec);
       if (blind) line("I can't see through its camera, so I won't drive blind.");
-      else if (rescue) line(pickOne(["I'm stuck and I can't get out. Can you rescue the car?", "Help. The car is trapped and nothing I try works."]));
+      else if (rescue) line(pickOne(["I'm still stuck, so I'll stop here. Come get the car when you can.", "Nothing works and nobody came. Parking it right here, stuck."]));
       else if (!stopped()) C.debrief(rec, bumps ? pickOne([`Done exploring. I hit ${bumps} thing${bumps === 1 ? "" : "s"}. The furniture is winning.`, `That's the tour. ${bumps} bump${bumps === 1 ? "" : "s"}, zero regrets.`]) : "Done exploring. Not a single bump.");
     });
     paint();

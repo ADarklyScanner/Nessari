@@ -623,7 +623,7 @@ his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild.
    screen) opens the drive screen and she drives by the car's camera for a minute. Each third picture is shrunk to 32x18
    grey and compared with the one before; when it stops changing while she's driving forward, the car has hit
    something, so she backs up, turns and goes on. If the picture still doesn't move she tries harder (full power
-   back, forward, the other way, a wiggle; up to six tries) and if nothing frees it she stops and asks you to rescue it. Stop, STOP or grabbing the stick ends it. She won't drive blind: no
+   back, forward, the other way, a wiggle; up to six tries) and if nothing frees it she asks you to back it out and waits half a minute for you. Driving with the stick or a controller while she explores takes over without ending the trip: a moment after you let go she carries on from there (and makes up the time). Stop, STOP or ○ ends it. She won't drive blind: no
    picture, no exploring. When a trip ends on its own, her brain says a sentence or two about it in her own words
    (one answer, with the car parked; a ready-made line if her brain is busy). Each trip is written in
    `data/car-trips.json` (the last 30), and when you talk to her about the car she's reminded of the last five.
@@ -638,6 +638,7 @@ his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild.
    the 120 that matter most). She turns away from places she knows well, toward new ones, and backs off from a place
    where she's been stuck at least twice before driving into it again. She remembers which place led to which. With
    the drive screen open, "this is the kitchen" names the car's spot. No floor plan: the car can't measure where it is.
+   When it can't run, the trip note in her log says why ("places: off (...)").
 4. **Car eyes:** "what does the car see" (or "what's in front of the car", "look through the car") hands the car's
    picture to her brain to describe; "car, look around" turns it a little four times and shows her the four views in
    one picture; "take a picture with the car" saves one. The online brains can see; offline she can only read words
