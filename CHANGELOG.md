@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-16 · v1.30 · My scene memory finally turns on, so the car can remember places
+**Fixed**
+- Before, my server answered "not here" whenever my eyes asked whether a model was on the phone (it only answered plain page loads). So since v1.10 my scene memory, hand signs, body and object finding never loaded, and the car's place memory said "scene model not on the phone" on every trip (Oct 16, 01:58 Pacific) though it was there. Now the server answers that check properly.
+- Scene memory (rooms, things you show me, the car's places) is on: it's small and lets go after 5 idle minutes. Hand signs, body and object finding stay off, as they have been in practice since v1.10, because the phone has been steadier without them; they come on only if extraSight is switched on in my settings.
+
 ## 2026-10-16 · v1.29 · You can take the car over while I explore, and I carry on after
 **Fixed**
 - Before, my car's place memory stayed off on your first real trips (Oct 16, 00:40 Pacific: "places: no scene model" every trip). The trip note now says exactly why when it can't run, and the scene model's numbers are read the way it really sends them (as signed bytes), so different spots no longer look alike to me.

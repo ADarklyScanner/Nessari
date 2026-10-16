@@ -233,7 +233,7 @@ _Updated: 2026-10-15_
 ## Phone and sensors
 - **Camera** : front, back and wide; she looks when she wants or when asked
 - **Picks her own camera** `public/autocam.js` : keeps the side that shows more (light, contrast, focus, movement, a face, how the phone lies); tries the other at most every 3 min, less when warm
-- **Offline vision** `public/vision.js` : MediaPipe face tracking, smiles, frowns, blinks, nods as yes, head shakes as no, hand signs
+- **Offline vision** `public/vision.js` : MediaPipe face tracking, smiles, frowns, blinks, nods as yes, head shakes as no, hand signs; hand signs, body and object finding only with the extraSight setting on (off: spares memory); scene memory always
 - **Face recognition** `public/people.js` : people you introduce, kept only on the phone
 - **Marker tags** `public/tags.js` : recognized instantly, with distance
 - **QR codes and barcodes** : read on sight
