@@ -78,3 +78,27 @@ test("the stick is shaped by the turn gear and less steering at speed; MAX goes 
   assert.equal(drives().at(-1).oc, true, "MAX");
   C.max = false; C.unlocked = false; C.send(0, 0);
 });
+
+test("after a trip her brain says something about it, or a ready-made line if it's busy; the trip goes in her diary", async () => {
+  const C = win.Car, asked = [], said = [];
+  ctx.transcriptLine = (who, t) => said.push(t);
+  sent.length = 0;
+  C.noteTrip({ secs: 61, bumps: 5, hard: 2, rescue: false, stopped: false });
+  const put = sent.find(x => x[0] === "/api/files");
+  assert.equal(put[1].path, "car-trips.json");
+  assert.equal(JSON.parse(put[1].content).at(-1).bumps, 5);
+  assert.match(C.diaryHint("how did the car do"), /bumped into things 5 times, properly stuck and wriggled free 2 times/);
+  assert.equal(C.diaryHint("what time is it"), "", "only when he talks about the car");
+
+  C.debrief({ secs: 61, bumps: 5, hard: 2 }, "Done exploring.");        // (no brain on this page: the ready-made line)
+  assert.deepEqual(said, ["Done exploring."]);
+  vm.runInContext("var busy = false", ctx); win.ask = (t, o) => asked.push([t, o]);
+  C.debrief({ secs: 61, bumps: 5, hard: 2 }, "Done exploring.");
+  assert.equal(asked.length, 1);
+  assert.match(asked[0][0], /^\(system: you just drove the toy car.*61 seconds\. You bumped into things 5 times\. 2 times you were properly stuck/);
+  assert.equal(asked[0][1].auto, true);
+  vm.runInContext("busy = true", ctx);
+  C.debrief({ secs: 30, bumps: 0, hard: 0 }, "Done exploring. Not a single bump.");
+  assert.equal(asked.length, 1, "her brain is busy: not asked");
+  assert.equal(said.at(-1), "Done exploring. Not a single bump.");
+});

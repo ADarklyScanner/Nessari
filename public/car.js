@@ -306,6 +306,33 @@
       tiny.prev = g;
     } catch {}
   }
+  // ---- her trip diary: one line per explore in data/car-trips.json (the last 30), so later she can talk about how
+  //      the car's been doing when it comes up. Nothing is read or written while the car is driving. ----
+  let trips = [];
+  fetch("/api/files?path=car-trips.json").then(r => r.ok ? r.json() : null)
+    .then(j => { try { const t = JSON.parse(j?.content || "[]"); if (Array.isArray(t)) trips = t.slice(-30); } catch {} }).catch(() => {});
+  const times = n => n === 1 ? "once" : n + " times";
+  const tripWords = t => {
+    let when = ""; try { when = new Date(t.at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }); } catch {}
+    return `${when}: explored for ${t.secs} seconds, bumped into things ${times(t.bumps)}` + (t.hard ? `, properly stuck and wriggled free ${times(t.hard)}` : "")
+      + (t.rescue ? ", got trapped and he had to rescue it" : "") + (t.stopped ? ", he stopped it" : "");
+  };
+  C.noteTrip = rec => {
+    trips = [...trips, { at: Date.now(), ...rec }].slice(-30);
+    fetch("/api/files", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: "car-trips.json", content: JSON.stringify(trips) }) }).catch(() => {});
+  };
+  // (added to what he said, for her brain only, when he talks about the car)
+  C.diaryHint = text => !trips.length || !/\b(?:car|drive|drove|driving|explor\w*|stuck|bump\w*|crash\w*)\b/i.test(String(text)) ? ""
+    : `\n(Your toy car trips lately, for if it comes up: ${trips.slice(-5).map(tripWords).join("; ")}.)`;
+  // At the end of a trip her brain says something about it in her own words: one answer, with the car parked.
+  // If her brain is already busy, a ready-made line instead.
+  C.debrief = (rec, fallback) => {
+    let free = false; try { free = !busy && typeof window.ask === "function"; } catch {}
+    if (!free) return line(fallback);
+    const what = rec.bumps ? `You bumped into things ${times(rec.bumps)}.` + (rec.hard ? ` ${rec.hard === 1 ? "Once" : rec.hard + " times"} you were properly stuck and wriggled free.` : "") : "You didn't hit anything.";
+    window.ask(`(system: you just drove the toy car around the room by yourself, by its camera, for ${rec.secs} seconds. ${what} Say one or two short sentences about the trip, in your own words.)`,
+      { quiet: true, auto: true, note: "car trip", topic: "cartrip" });
+  };
   C.exploring = false;
   C.fakeSight = motion => { cam.frames++; cam.lastAt = Date.now(); cam.motion = motion; };   // (tests: a picture changing this much)
   const STILL = 2.5;                                     // average change (of 255) below which the picture counts as stopped
@@ -314,7 +341,7 @@
     circleOff(); C.show(true); tricking = "explore"; C.exploring = true; cam.motion = 99; tiny.prev = null;
     const started = Date.now(), mt = mtk(), end = started + seconds * 1000;
     const stopped = () => C.stoppedAt >= started || mt !== mtk() || !C.driving;
-    let bumps = 0, blind = false; const seen = [];
+    let bumps = 0, hard = 0, blind = false; const seen = [];
     // drives for ms and says how much the picture changed at most once it got going (to tell freed from still stuck)
     const step = async (t, s, ms, oc) => { const t0 = Date.now(), until = t0 + ms; let peak = 0;
       while (Date.now() < until && !stopped()) { await post("drive", oc ? { t, s, ms: HOLD, oc: true } : { t, s, ms: HOLD }); await pause(200);
@@ -349,7 +376,7 @@
           }
           if (stopped()) break;
           if (!free) { rescue = true; note(`explore: stuck after ${tries} tries to get free, asked for help`); break; }
-          if (tries > 1) { note(`explore: got free after ${tries} tries`); line(pickOne(["Free!", "Got out. That was a trap.", "Escaped."])); }
+          if (tries > 1) { hard++; note(`explore: got free after ${tries} tries`); line(pickOne(["Free!", "Got out. That was a trap.", "Escaped."])); }
           await step(0.6, -away, 700);
         } else if (Math.random() < 0.35) await step(0.5, pickOne([-1, 1]), 500 + Math.random() * 600);   // a look around a corner
       }
@@ -358,9 +385,11 @@
       const avg = seen.length ? (seen.reduce((a, b) => a + b, 0) / seen.length).toFixed(1) : "-";
       note(`explore: ${Math.round((Date.now() - started) / 1000)}s, ${bumps} bump${bumps === 1 ? "" : "s"}, picture change while moving ${avg} on average${blind ? ", ended: no picture" : ""}`);
       paint();
+      const rec = { secs: Math.round((Date.now() - started) / 1000), bumps, hard, rescue, stopped: !rescue && !blind && C.stoppedAt >= started };
+      if (!blind && seen.length) C.noteTrip(rec);
       if (blind) line("I can't see through its camera, so I won't drive blind.");
       else if (rescue) line(pickOne(["I'm stuck and I can't get out. Can you rescue the car?", "Help. The car is trapped and nothing I try works."]));
-      else if (!stopped()) line(bumps ? pickOne([`Done exploring. I hit ${bumps} thing${bumps === 1 ? "" : "s"}. The furniture is winning.`, `That's the tour. ${bumps} bump${bumps === 1 ? "" : "s"}, zero regrets.`]) : "Done exploring. Not a single bump.");
+      else if (!stopped()) C.debrief(rec, bumps ? pickOne([`Done exploring. I hit ${bumps} thing${bumps === 1 ? "" : "s"}. The furniture is winning.`, `That's the tour. ${bumps} bump${bumps === 1 ? "" : "s"}, zero regrets.`]) : "Done exploring. Not a single bump.");
     });
     paint();
     return true;

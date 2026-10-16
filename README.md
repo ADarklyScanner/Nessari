@@ -617,7 +617,9 @@ his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild.
    grey and compared with the one before; when it stops changing while she's driving forward, the car has hit
    something, so she backs up, turns and goes on. If the picture still doesn't move she tries harder (full power
    back, forward, the other way, a wiggle; up to six tries) and if nothing frees it she stops and asks you to rescue it. Stop, STOP or grabbing the stick ends it. She won't drive blind: no
-   picture, no exploring.
+   picture, no exploring. When a trip ends on its own, her brain says a sentence or two about it in her own words
+   (one answer, with the car parked; a ready-made line if her brain is busy). Each trip is written in
+   `data/car-trips.json` (the last 30), and when you talk to her about the car she's reminded of the last five.
 4. Her own reasons: "car dance", "figure eight", "victory lap", "let the car pick" (it spins and points at the
    answer), "car tag" (it runs off for 30 seconds; say "got it"). With **Let her play with the car on her own** on, she
    takes it out when she's bored, does a victory lap for good news, and sends it running when a timer rings. She asks

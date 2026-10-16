@@ -2296,7 +2296,7 @@ async function ask(userText, opts = {}) {
   if (real) window.Talk?.interrupted();
   // the first thing he says after hours away: she knows how long it's been and what you two talked about last
   const opening = real && window.Talk?.loaded ? Talk.opening(window.liveHistory().length > 6 || memory.split("\n").length > 3) : "";
-  let brainText = userText + (opts.hint || "") + opening + (real && window.Talk ? Talk.nudge(userText) : "");
+  let brainText = userText + (opts.hint || "") + opening + (real && window.Talk ? Talk.nudge(userText) : "") + (real && window.Car?.diaryHint ? Car.diaryHint(userText) : "");
   // a small "hmm" if the answer is taking a while, so she doesn't just sit there (the offline brain can be slow)
   const hum = opts.auto ? 0 : setTimeout(() => { if (gen === askGen && busy && !talking && !settings.muted) Abilities.sfx("hm"); }, 2800);          // notes for the brain only (how he said it), not shown in the chat
   busy = true; busySince = Date.now(); busyIsAuto = !!opts.auto; askAbort = new AbortController();
