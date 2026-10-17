@@ -487,13 +487,13 @@
     for (const l of (window.Behaviors?.log || []).filter(l => nowMs() - l.t < mins * 60000 && !NOISE.test(l.name))) {
       const [k, ...rest] = String(l.name).split(":"), v = rest.join(":").replace(/[_-]+/g, " ").trim();
       let words = (rest.length ? (WHAT[k] != null ? (WHAT[k] + " " + v).trim() : k.replace(/[_-]+/g, " ") + ": " + v) : k.replace(/[_-]+/g, " ")) + (l.detail ? ` (${l.detail})` : "");
-      words = words.slice(0, 110);
+      words = words.slice(0, 170);
       if (out.length && out[out.length - 1].words === words) { out[out.length - 1].t = l.t; continue; }
       out.push({ t: l.t, words });
     }
     return out.slice(-n);
   }
-  const ABOUT_HER = /\b(?:you|your|yourself)\b.*\b(?:do|did|doing|done|that|animation|animate|dance|danc\w*|mov\w*|face|figure|hands?|camera|look\w*|pastime|trick|car|play\w*)\b|\bwhat (?:was|is) (?:that|this)\b|\bwhy did\b|\banimation/i;
+  const ABOUT_HER = /\b(?:you|your|yourself)\b.*\b(?:do|did|doing|done|that|animation|animate|dance|danc\w*|mov\w*|face|figure|hands?|camera|look\w*|pastime|trick|car|play\w*|drop\w*|fell|fall\w*|throw\w*|azazel)\b|\bwhat (?:was|is) (?:that|this)\b|\bwhy did\b|\banimation/i;
   const lastHeard = () => { for (let i = events.length - 1; i >= 0; i--) if (events[i].type === "he_said") return events[i]; return null; };
   function doingsLine(short) {
     const h = lastHeard(), asked = h && nowMs() - h.t < 60000 && ABOUT_HER.test(h.text);

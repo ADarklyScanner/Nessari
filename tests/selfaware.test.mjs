@@ -88,3 +88,10 @@ test("the offline brain hears about it only when it's fresh or he asks", () => {
   M.onUserSaid("what was that animation you did");
   assert.match(M.context(true, 900), /You did this yourself: .*your figure did: juggle/);
 });
+
+test("every Azazel pastime of her figure says what it looks like", () => {
+  const src = read("public/stick.js"), acts = [...new Set([...src.matchAll(/^    (azazel_[a-z]+): \{/gm)].map(m => m[1]))];
+  const words = src.slice(src.indexOf("const AZ_WORDS"), src.indexOf("};", src.indexOf("const AZ_WORDS")));
+  assert.ok(acts.length >= 10);
+  for (const a of acts) assert.match(words, new RegExp(`\\b${a}: "`), a);
+});

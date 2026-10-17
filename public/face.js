@@ -1542,7 +1542,7 @@
     if (vig) endVig();
     vig = { name, d, t0: nowMs(), o }; vSince[name] = nowMs(); vLast = [name, ...vLast.filter(n => n !== name)].slice(0, 30);
     lastActivity = nowMs();
-    try { window.Behaviors?.did?.("pastime:" + name, o.card || ""); } catch {}
+    try { window.Behaviors?.did?.("pastime:" + name, [d.words, o.card].filter(Boolean).join(": ")); } catch {}
     return d.dur;
   }
   function endVig() {
