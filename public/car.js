@@ -565,7 +565,7 @@
     return true;
   };
 
-  let watchStatus = null;
+  let watchStatus = null, openedAt = 0, sendsAtOpen = 0;
   C.driving = false;
   C.show = on => {
     if (!over || C.driving === !!on) return;
@@ -578,12 +578,17 @@
       C.max = false; C.unlocked = false; liveReset(); applyView(); paintSheet(); sendTrim();
       C.refresh(); camStart();
       watchStatus = setInterval(C.refresh, 3000);      // (one small request every 3 s, only while this screen is open)
+      openedAt = Date.now(); sendsAtOpen = sends;
       secTimer = setInterval(second, 1000);
     } else {
       clearInterval(watchStatus); clearInterval(secTimer); camStop(); C.stop(); liveReset();
       if (C.max) C.setGear(3);
       C.max = false; C.unlocked = false; over.querySelector("#carSheet").hidden = true;
       window.Face?.pause?.(!!window.Dark?.on); window.Face?.poke?.();
+      // (so she knows the car went out, when he drove it himself: explores have their own trip notes)
+      const mins = Math.round((Date.now() - openedAt) / 60000);
+      if (openedAt && sends - sendsAtOpen > 20) try { window.Behaviors?.did?.("car:the drive screen was open " + (mins < 1 ? "under a minute" : mins + " min") + " and the toy car was driven"); } catch {}
+      openedAt = 0;
     }
     note("drive screen " + (on ? "opened" : "closed"));
   };
@@ -640,6 +645,7 @@
   C.trick = name => {
     if (tricking) return false;
     tricking = name; const t = TRICKS[name], started = Date.now(), mt = mtk();
+    try { window.Behaviors?.did?.("car:a car trick, " + name.replace(/_/g, " ")); } catch {}
     const stopped = () => C.stoppedAt >= started || mt !== mtk();
     (async () => {
       if (name === "pick") await C.move(0.9, pickOne([-1, 1]), 1.5 + Math.random() * 2.5);

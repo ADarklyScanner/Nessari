@@ -54,6 +54,7 @@
     AC.last = detail;
     try { logEvent("auto", { where: "eyes", detail }); } catch {}
     if (toHer) window.Mind?.event("camera_pick", toHer, { source: "SAW", salience: 0.15 });
+    if (toHer) try { window.Behaviors?.did?.("camera:" + toHer); } catch {}
   }
   async function go(want, why, toHer) {
     if (want === settings.facing) return;

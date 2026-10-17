@@ -1852,6 +1852,23 @@ async function scrubEventTalk() {
   done[slug] = 1; saveSettings();
 }
 window.liveHistory = () => history.filter(m => !m.old);
+// Everything she says is hers to remember. Lines said outside a turn of the conversation (a reflex like "Bye, then.",
+// an alarm, a tarot card, a trip remark, the trader's news) used to show in Chat and never reach the chat her brain is
+// sent, so a minute later she said she hadn't said them. Now each one goes into her chat like her other remarks of her
+// own, with why she said it when that's known. Lines close together with no reason given share one entry, so a run of
+// them doesn't push the conversation out. (A line ask() has just kept is not kept twice.)
+let turnAside = "";
+function keepOwnLine(text, why = "") {
+  text = String(text || "").trim(); if (!text) return;
+  const last = history[history.length - 1], prev = history[history.length - 2];
+  if (last?.role === "assistant" && typeof last.content === "string" && last.content.endsWith(text)) return;
+  if (busy && !busyIsAuto && turnSaid && !why) { turnAside = (turnAside + " " + text).trim().slice(-400); return; }   // (said in the middle of answering him: kept with that answer)
+  if (!why && last?.own && !last.why && prev?.auto && Date.now() - (last.at || 0) < 10 * 60000 && last.content.length < 400) { last.content += " " + text; last.at = Date.now(); }
+  else history.push({ role: "user", content: "(" + (why || "you said this on your own") + ")", auto: true }, { role: "assistant", content: text, own: true, why: why || undefined, at: Date.now() });
+  if (history.length > 80) history = history.slice(Math.floor((history.length - 60) / 10) * 10);
+  saveConversation();
+}
+window.keepOwnLine = keepOwnLine;
 // Starting the save that's loaded over (who.js puts a copy away first).
 async function clearSave() {
   history = []; saveConversation(); try { lastLocalExact = null; } catch {}
@@ -1879,7 +1896,7 @@ async function loadConversation() {
   // (marked done only once the marked-up chat is really on disk)
   if (!settings.talkFresh && convLoaded) { for (const m of history) m.old = true; if (!history.length || await saveConversation()) { settings.talkFresh = 1; saveSettings(); } }
   $("#transcript").innerHTML = "";
-  for (const m of history.slice(-30)) transcriptLine(m.auto ? "act" : m.role === "user" ? "me" : "bot", m.content);
+  for (const m of history.slice(-30)) transcriptLine(m.auto ? "act" : m.role === "user" ? "me" : "bot", m.content, { keep: false });
   scrollChat();
 }
 // Called after the personality changes: if it's now someone else, swap conversations.
@@ -2308,7 +2325,7 @@ async function ask(userText, opts = {}) {
   busy = true; busySince = Date.now(); busyIsAuto = !!opts.auto; askAbort = new AbortController();
   if (!opts.auto && !opts.quiet) window.answeringUntil = Date.now() + 150000;   // (his turn: her answer isn't interrupted by something happening to her)
   setFaceState("thinking", true);
-  autoTurn = !!opts.auto; turnTools = []; turnSaid = String(userText);
+  autoTurn = !!opts.auto; turnTools = []; turnSaid = String(userText); turnAside = "";
   if (!opts.quiet) { if (!opts.shown) transcriptLine("me", userText); logEvent("heard", { text: userText }); lastTalk = Date.now(); window.Mind?.onUserSaid(userText); }
   window.Face?.poke();
   let reply = "", brain = "", failed = false;
@@ -2425,7 +2442,7 @@ async function ask(userText, opts = {}) {
   else if (reply) history.push({ role: "user", content: userText, auto: true });      // (a quiet note to her, like a body board connecting: kept with her answer, so the chat never has an answer to nothing)
   pendingImage = null;
   if (reply && !failed) {
-    if (!swapped) history.push(exact ? { role: "assistant", content: reply, x: exact.assistant } : { role: "assistant", content: reply });
+    if (!swapped) history.push(exact ? { role: "assistant", content: reply, x: exact.assistant } : { role: "assistant", content: (turnAside ? turnAside + " " : "") + reply });
     window.Mind?.onSheSaid(reply);
     if (settings.hands) window.Hands?.fromText(reply);            // a wave with "hi", a shrug with "I don't know"
     window.Variety?.record(reply, opts.topic || (opts.auto ? "auto" : "chat"));
@@ -2819,7 +2836,7 @@ async function speakUp(prompt, note, topic = "idle", kind = "react") {
   if (kind === "react" && (hot || small || !(status.online && (status.hasKey || status.geminiKeyCount > 0))) && window.Talk?.reflex) {
     const line = Talk.reflex(topic, note.replace(/^(?:reacted|touched): /, ""), personality);
     if (line) {
-      window.Variety?.record(line, topic); transcriptLine("bot", line); logEvent("said", { text: line, brain: "none (a reflex)" });
+      window.Variety?.record(line, topic); transcriptLine("bot", line, { why: "you reacted on your own, at once, to this: " + note.replace(/^(?:reacted|touched): /, "") }); logEvent("said", { text: line, brain: "none (a reflex)" });
       Manners.note(); lastTalk = Date.now(); await speak(line); window.lastSpokeAt = Date.now();
       return true;
     }
@@ -3210,7 +3227,8 @@ function showTab(name) {
 // newest message at the bottom, always (also after opening the tab: a hidden list can't scroll)
 function scrollChat() { const t = $("#transcript"); requestAnimationFrame(() => { t.scrollTop = t.scrollHeight; }); }
 
-function transcriptLine(who, text) {
+function transcriptLine(who, text, { keep = true, why = "" } = {}) {
+  if (who === "bot" && keep) keepOwnLine(text, why);
   // what she does (tool calls, messages to Darkly, notes) folds to one line; a tap opens it
   let d;
   if (who === "act") { d = document.createElement("details"); d.className = "line act"; const sm = document.createElement("summary"); sm.textContent = text; d.append(sm); }

@@ -475,6 +475,33 @@
     event(failed ? "action_failed" : "did", `${name} ${JSON.stringify(input).slice(0, 100)} → ${String(result).slice(0, 80)}`, { source: "SELF", salience: failed ? 0.6 : 0.35 });
   }
 
+  // ---------------- what she did by herself (Behaviors.log): her pastimes, face effects, hands, looks, camera, car ----------------
+  // These happen on her screen without a word, and her brain was never told, so when he asked about "that animation"
+  // she didn't know what he meant. The latest few go with each message, in plain words; to the slow offline brain only
+  // when he seems to be asking about her or something she did, or the last one was within a minute and a half.
+  const NOISE = /^(?:listen:|speak:|touch:(?:blink|alternate-blink)|boot$|social:small-ack|curious:glance|hungry-glance)/;
+  const WHAT = { pastime: "on your face screen you did a pastime:", figure: "your figure did:", effect: "a face effect:", hands: "your hands did:",
+    look: "your look changed to", camera: "", car: "", bored: "bored, you did:", charging: "charging:", music: "music on, you did:", social: "", curious: "curious:", sign: "his hand sign, you answered:" };
+  function doings(mins = 20, n = 6) {
+    const out = [];
+    for (const l of (window.Behaviors?.log || []).filter(l => nowMs() - l.t < mins * 60000 && !NOISE.test(l.name))) {
+      const [k, ...rest] = String(l.name).split(":"), v = rest.join(":").replace(/[_-]+/g, " ").trim();
+      let words = (rest.length ? (WHAT[k] != null ? (WHAT[k] + " " + v).trim() : k.replace(/[_-]+/g, " ") + ": " + v) : k.replace(/[_-]+/g, " ")) + (l.detail ? ` (${l.detail})` : "");
+      words = words.slice(0, 110);
+      if (out.length && out[out.length - 1].words === words) { out[out.length - 1].t = l.t; continue; }
+      out.push({ t: l.t, words });
+    }
+    return out.slice(-n);
+  }
+  const ABOUT_HER = /\b(?:you|your|yourself)\b.*\b(?:do|did|doing|done|that|animation|animate|dance|danc\w*|mov\w*|face|figure|hands?|camera|look\w*|pastime|trick|car|play\w*)\b|\bwhat (?:was|is) (?:that|this)\b|\bwhy did\b|\banimation/i;
+  const lastHeard = () => { for (let i = events.length - 1; i >= 0; i--) if (events[i].type === "he_said") return events[i]; return null; };
+  function doingsLine(short) {
+    const h = lastHeard(), asked = h && nowMs() - h.t < 60000 && ABOUT_HER.test(h.text);
+    const list = short ? (asked ? doings(15, 3) : doings(1.5, 1)) : doings();
+    if (!list.length) return "";
+    return (short ? "You did this yourself: " : "What you did yourself lately, without a word (it was you, so own it if he asks about it): ") + list.map(d => `${ago(d.t)} ${d.words}`).join("; ");
+  }
+
   // ---------------- what goes to the brain each message (compact) ----------------
   // max: a character limit, for the slow offline brain (every 40 characters costs it about a second of reading).
   // Then only the most useful things go in: who and what she sees, the last couple of events, her last action.
@@ -483,6 +510,7 @@
       const parts = [];
       if (window.Vision?.available) parts.push(`Eyes: ${Vision.faces ? Vision.describe() : "nobody in view"}`);
       const who = window.People?.context?.(); if (who) parts.push(who + ".");
+      const mine = doingsLine(true); if (mine) parts.push(mine);
       const recent = events.filter(e => nowMs() - e.t < 15 * 60000 && e.salience >= 0.45 && e.type !== "she_said" && e.type !== "he_said").slice(-2);
       for (const e of recent.reverse()) parts.push(`${ago(e.t)}: ${String(e.text).slice(0, 90)}`);
       if (lastAction && nowMs() - lastAction.t < 10 * 60000) parts.push(`Your last action: ${lastAction.name}${/^FAILED/.test(lastAction.result) ? " (failed)" : ""}`);
@@ -504,6 +532,7 @@
     if (window.Vision?.room) lines.push(`Place: you're in the ${Vision.room}.`);
     const recent = events.filter(e => nowMs() - e.t < 25 * 60000 && e.salience >= 0.35 && e.type !== "she_said" && e.type !== "he_said").slice(short ? -5 : -14);
     if (recent.length) lines.push("Recent events (newest last, with how you know):\n" + recent.map(e => `- ${ago(e.t)} [${e.source}] ${e.type}: ${e.text}`).join("\n"));
+    { const mine = doingsLine(false); if (mine) lines.push(mine); }
     if (lastAction && nowMs() - lastAction.t < 20 * 60000) lines.push(`Your last action (for "do that again"): ${lastAction.name} ${JSON.stringify(lastAction.input)}${/^FAILED/.test(lastAction.result) ? " (it failed: don't repeat it the same way)" : ""}`);
     if (!short) {
       const things = Object.entries(world.things).map(([k, it]) => [k, it, currentConf(it)]).filter(([, , c]) => c > 0.2).slice(-10);
@@ -617,7 +646,7 @@ How you think and talk:
   let lastDay = dayStamp();                                           // once a minute: a new date means yesterday is finished and gets its page
   setInterval(() => { const d = dayStamp(); if (d !== lastDay) { lastDay = d; consolidate().catch(() => {}); } }, 60000);
 
-  window.Mind = { dropLoops,
+  window.Mind = { dropLoops, doings, doingsLine,
     whereIs, noteWhere, holdMood, backchannel, nameSnap, saysName: says, charging, on, emit, lonely: lonelyNow,
     S, perceive, touch, event, moodImpulse, onUserSpeaking, onUserSaid, onSheSaid, onAction, context, RULES,
     distracted, glance, presenceScore, loadWorld, activeLoops, triggerLoops, addLoop, isSleeping: () => sleepMode, wake,

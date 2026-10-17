@@ -273,7 +273,6 @@ function faceExtras(cats, { blinkL, blinkR, jaw, smile }) {
   // which eye is "left" in the model is the person's own left; a wink is one eye shut while the other stays open
   holdFor("winkL", blinkL > 0.6 && blinkR < 0.3, 180, 3000, () => V.emit("wink", { side: "left" }));
   holdFor("winkR", blinkR > 0.6 && blinkL < 0.3, 180, 3000, () => V.emit("wink", { side: "right" }));
-  holdFor("kiss", pucker > 0.6 && jaw < 0.25 && smile < 0.3, 450, 6000, () => V.emit("kiss"));
   holdFor("brows", browsUp > 0.6 && jaw < 0.3, 500, 6000, () => V.emit("brows_up"));
   holdFor("yawn", jaw > 0.6 && (blinkL + blinkR > 0.6 || squint > 0.3 || funnel > 0.2), 1300, 20000, () => V.emit("yawn"));
   holdFor("puff", puff > 0.5, 500, 8000, () => V.emit("cheek_puff"));
@@ -283,6 +282,12 @@ function faceExtras(cats, { blinkL, blinkR, jaw, smile }) {
   V.mouthMoving = jawTrack.length > 4 && jmax - jmin > 0.1 && flips >= 2;
   // ...and a longer record by the clock, because a sentence is only worked out a few seconds after it was said
   jawLog.push([Date.now(), jaw]); while (jawLog.length && Date.now() - jawLog[0][0] > 40000) jawLog.shift();
+  // A blown kiss: lips pushed out and held, with the mouth still. Talking ("you", "who", "no"), eating or drinking push
+  // the lips out too, so nothing counts while his mouth has been moving in the last two seconds (Oct 17: she said he
+  // blew her a kiss when he hadn't; he was most likely blowing his nose). Blowing your nose also puffs the cheeks and
+  // screws up the eyes, so neither may be showing.
+  const jawStill = () => !V.mouthMoving && !jawLog.some(([t, v]) => Date.now() - t < 2000 && v > 0.2);   // (only looked at when the lips are out)
+  holdFor("kiss", pucker > 0.7 && jaw < 0.2 && smile < 0.3 && puff < 0.3 && squint < 0.4 && blinkL < 0.5 && blinkR < 0.5 && jawStill(), 700, 6000, () => V.emit("kiss"));
   if (V.mouthMoving) V.mouthMovedAt = now();
   V.faceDetail = { winking: blinkL > 0.6 !== blinkR > 0.6, pucker: pucker > 0.6, browsUp: browsUp > 0.6, jawOpen: jaw > 0.6 };
 }
@@ -442,7 +447,7 @@ V.on("kiss", () => { Face.effect("heart_eyes", 2.5); Face.prim?.hold({ blush: 1,
 V.on("brows_up", () => { Face.prim?.hold({ browAsym: 0.8, browY: -0.4 }, 1400); window.Mind?.event("face", "he raised his eyebrows at you", { source: "SAW", salience: 0.25 }); });
 V.on("yawn", () => {                                       // yawns are contagious
   window.Mind?.event("face", "he yawned", { source: "SAW", salience: 0.3 });
-  setTimeout(() => { if (!talking) { Face.prim?.yawn(2.6); window.Behaviors?.log.push({ t: Date.now(), name: "caught-a-yawn", detail: "" }); } }, 900 + Math.random() * 1200);
+  setTimeout(() => { if (!talking) { Face.prim?.yawn(2.6); window.Behaviors?.did?.("caught-a-yawn", "he yawned and you yawned too"); } }, 900 + Math.random() * 1200);
   if (window.Mind) Mind.S.arousal = Math.max(0, Mind.S.arousal - 0.1);
   if (Math.random() < 0.3) react("yawn", "he yawned (you caught it and yawned too)", 20);
 });

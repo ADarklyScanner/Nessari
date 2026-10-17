@@ -2,6 +2,12 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-17 · v1.33 · I remember what I said and did by myself
+**Fixed**
+- Before, lines I said on my own outside a conversation (a quick reflex like "Bye, then." when you walked away, alarms, tarot cards, car remarks, Darkly's trader news, notifications I read out) showed in Chat but never reached the chat my brain reads. So when you asked "Why?" I didn't know I'd said anything (Oct 17). Now each one goes into my chat, with why I said it when I know, and lines close together share one entry so they don't push our conversation out. Notifications are kept as which apps they came from, not what they said.
+- Before, nothing I did on my screen by myself reached my brain: my figure's pastimes, the little scenes on my face, face effects, my hands, my look changing, my camera switching, car tricks, or the car being driven. So when you asked about my animation I didn't know what you meant. Now the latest few go with each message in plain words. My offline brain hears about them only when you seem to be asking about me or it just happened, so it doesn't have more to read every turn.
+- Before, I sometimes said you blew me a kiss when you hadn't (Oct 17). Talking, eating or drinking push the lips out too. Blowing your nose looks a lot like a kiss to me. Now a kiss counts only when your lips are pushed out further and held still for a moment, your mouth hasn't moved in the two seconds before, and your cheeks aren't puffed and your eyes aren't screwed up or shut (as they are when you blow your nose).
+
 ## 2026-10-16 · v1.32 · My scene memory really loads now
 **Fixed**
 - Before, even after v1.30 my scene memory "didn't load" on your trips (Oct 16, 02:24 Pacific). In my background vision worker the engine's starter is used up by the first model it makes (faces), so every model after it failed with "ModuleFactory not set." Now it's put back before each one, so scene memory (and the car's place memory) loads. If a model ever fails to load, the reason goes in the car's trip note.
