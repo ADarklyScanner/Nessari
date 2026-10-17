@@ -273,7 +273,6 @@ function faceExtras(cats, { blinkL, blinkR, jaw, smile }) {
   // which eye is "left" in the model is the person's own left; a wink is one eye shut while the other stays open
   holdFor("winkL", blinkL > 0.6 && blinkR < 0.3, 180, 3000, () => V.emit("wink", { side: "left" }));
   holdFor("winkR", blinkR > 0.6 && blinkL < 0.3, 180, 3000, () => V.emit("wink", { side: "right" }));
-  holdFor("kiss", pucker > 0.6 && jaw < 0.25 && smile < 0.3, 450, 6000, () => V.emit("kiss"));
   holdFor("brows", browsUp > 0.6 && jaw < 0.3, 500, 6000, () => V.emit("brows_up"));
   holdFor("yawn", jaw > 0.6 && (blinkL + blinkR > 0.6 || squint > 0.3 || funnel > 0.2), 1300, 20000, () => V.emit("yawn"));
   holdFor("puff", puff > 0.5, 500, 8000, () => V.emit("cheek_puff"));
@@ -283,6 +282,11 @@ function faceExtras(cats, { blinkL, blinkR, jaw, smile }) {
   V.mouthMoving = jawTrack.length > 4 && jmax - jmin > 0.1 && flips >= 2;
   // ...and a longer record by the clock, because a sentence is only worked out a few seconds after it was said
   jawLog.push([Date.now(), jaw]); while (jawLog.length && Date.now() - jawLog[0][0] > 40000) jawLog.shift();
+  // A blown kiss: lips pushed out and held, with the mouth still. Talking ("you", "who", "no"), eating or drinking push
+  // the lips out too, so nothing counts while his mouth has been moving in the last two seconds (Oct 17: she said he
+  // blew her a kiss when he hadn't).
+  const jawStill = () => !V.mouthMoving && !jawLog.some(([t, v]) => Date.now() - t < 2000 && v > 0.2);   // (only looked at when the lips are out)
+  holdFor("kiss", pucker > 0.7 && jaw < 0.2 && smile < 0.3 && jawStill(), 700, 6000, () => V.emit("kiss"));
   if (V.mouthMoving) V.mouthMovedAt = now();
   V.faceDetail = { winking: blinkL > 0.6 !== blinkR > 0.6, pucker: pucker > 0.6, browsUp: browsUp > 0.6, jawOpen: jaw > 0.6 };
 }
