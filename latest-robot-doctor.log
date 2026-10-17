@@ -5,21 +5,21 @@
 -- Without internet --
 [32m✔[0m Offline brain is up inside her own app (no test question with Termux on the screen: Android could close her app for the memory, brain and all)
    model: Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf
-   where it runs: inside her own app. Right now, with Termux on the screen, Android has it in its "foreground-boost" group, cores 0-5,7
-     2026-10-17T15:45:02.543Z Android lets her brain use cores 0-5: 2 of this phone's 4 fast cores; its group is "foreground-boost"
-     2026-10-17T15:45:05.069Z Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "top-app"
-     2026-10-17T15:45:57.948Z Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "foreground-boost"
+   where it runs: inside her own app. Right now, with Termux on the screen, Android has it in its "foreground" group, cores 0-6
+     2026-10-17T17:08:32.394Z Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "top-app"
+     2026-10-17T17:12:51.597Z Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "foreground-boost"
+     2026-10-17T17:13:06.738Z Android lets her brain use cores 0-6: 3 of this phone's 4 fast cores; its group is "foreground"
    last tuning: 2026-10-06T18:41:52.855Z tuned inside her app: 4 threads to read (46.9/s), 3 to write (9.6/s); tried 2:30.3/6.9 3:39.7/9.6 4:46.9/9.2 5:35.2/7.9 6:35.6/6.3
    saved readings: 2 (473 MB, kept by her app): notes she has read before are put back instead of read again
    speed, measured just now with Termux on the screen: reads 51 and writes 10 tokens a second (a token is about three quarters of a word, measured earlier)
    threads (set by robot-tune): 3 to write, 4 to read
    program: built on this phone (robot-brain-build)
 [32m✔[0m Offline hearing is running (she understands speech with no internet)
-   where it runs: inside her own app. Right now, with Termux on the screen, Android has it in its "foreground-boost" group, cores 0-6
-   the last sentences took, to turn into words: 0.3s for 6.1s of sound
+   where it runs: inside her own app. Right now, with Termux on the screen, Android has it in its "foreground" group, cores 0-4,6
+   nothing heard since it moved into her app yet. Say a sentence or two to her, then run robot-doctor again: this line then shows how long each took to turn into words.
   (Her phone voice goes through her app; the backup through Termux didn't answer and isn't needed. Her natural voice, if installed, is checked below.)
 [32m   She can work with no internet.[0m
-  Free memory: 1545 MB with her brain loaded (it holds about 2 GB). robot-dedicate has already been run, so this is what this phone has left.
+  Free memory: 1559 MB with her brain loaded (it holds about 2 GB). robot-dedicate has already been run, so this is what this phone has left.
 [32m✔[0m Termux:API works (sensors, flashlight, vibration)
    (If 'Error in termuxApiReceiver' pops up: Settings > Apps > Termux:API > Permissions: allow everything it asks for,
     Battery > Unrestricted, and 'Modify system settings' > Allow. Termux and Termux:API must both come from F-Droid.)
@@ -40,33 +40,31 @@
   (no Gemini key; optional)
   ✔ Look-ups: all 25 work
 [32m✔[0m Darkly Agent: linked to referral-market-production.up.railway.app
-  her books: brought up to date 1m ago; 25 files, 57.3 MB
-    trading 1m, autotrader 1m, dat 21m, leads 21m, driver 21m, research 21m, performance 21m, summary 21m, backtests 21m, usage 21m
+  her books: brought up to date 7m ago; 25 files, 57.2 MB
+    trading 7m, autotrader 7m, dat 17m, leads 17m, driver 2h, research 2h, performance 47m, summary 47m, backtests 2h, usage 47m
     history: runs 28.7 MB, trades 173 KB of 173 KB, state 115 KB
 -- Heat --
-  battery temperature: 35.4°C (she eases off at 39, more at 42 and 45); off the charger, at 50%
-  right now, of one processor core: offline brain (inside her app, counted with her app below), offline hearing (inside her app too), her server 7%
-  the brain worked 26s of the last 6 min (0 read-aheads, 3 answers)
-  processor speed the phone allows right now: cores 0,1,2,3 at 76% of 1785 MHz; cores 4,5,6 at 80% of 2496 MHz; cores 7 at 76% of 2995 MHz
+  battery temperature: 31.3°C (she eases off at 39, more at 42 and 45); off the charger, at 34%
+  right now, of one processor core: offline brain (inside her app, counted with her app below), offline hearing (inside her app too), her server 0%
+  the brain worked 0s of the last 10 min (0 read-aheads, 0 answers)
+  processor speed the phone allows right now: cores 0,1,2,3 at 100% of 1785 MHz; cores 4,5,6 at 100% of 2496 MHz; cores 7 at 100% of 2995 MHz
   Android's own heat warning: none
   the phone's battery saver: off
-[33m! The phone is warm (battery 35.4°C) and is holding its processor back[0m
-   → Samsung starts easing off before Android raises its own heat warning, and the figures above move as the phone warms and cools. (A power-saving setting looks different: every group held at one figure, about 70 to 76%, on a cold phone too.) The speed comes back when the phone cools: screen dark ("go dark"), off the charger for a while, out of a case, or a fan on it.
   Android's groups and the cores each gets: top-app 0-7; foreground 0-7; background 0-3; system-background 0-2; restricted 0-7; 
   the last times Android ended Termux, and why:
+     2026-10-17 08:56:00.990 com.termux: LOW_MEMORY (UNKNOWN), status 0, importance 125, said: null
      2026-10-17 08:24:43.299 com.termux: LOW_MEMORY (UNKNOWN), status 0, importance 125, said: null
      2026-10-16 04:19:48.905 com.termux: LOW_MEMORY (UNKNOWN), status 0, importance 125, said: null
      2026-10-16 02:29:39.050 com.termux: LOW_MEMORY (UNKNOWN), status 0, importance 400, said: null
-     2026-10-16 02:17:30.769 com.termux: LOW_MEMORY (UNKNOWN), status 0, importance 125, said: null
   a program started through her phone controls gets: cores 0-7, group /
   the phone's power settings: global:Phenotype_flags=activity_starts_logging_enabled:alarm_manager_constants:alarm_manager_dummy_flags:always_on_display_constants:anomaly_config:anomaly_config_version:anomaly_detection_constants:app_idle_constants:app_standby_enabled:backup_agent_timeout_parameters:battery_stats_constants:battery_tip_constants:binder_calls_stats:ble_scan_balanced_interval_ms:ble_scan_balanced_window_ms:ble_scan_low_power_interval_ms:ble_scan_low_power_window_ms:blocking_helper_dismiss_to_view_ratio:blocking_helper_streak_limit:emergency_call_codes_data:emergency_gesture_power_button_cooldown_period_ms:gnss_satellite_blocklist:hybrid_sysui_battery_warning_flags:job_scheduler_constants:job_scheduler_quota_controller_constants:job_scheduler_time_controller_constants:location_background_throttle_interval_ms:location_ignore_settings_package_whitelist:network_watchlist_enabled:night_display_forced_auto_mode_available:notification_snooze_options:phenotype_test_setting:settings_use_external_provider_api:settings_use_psd_api:smart_replies_in_notifications_flags:sqlite_compatibility_wal_flags:sys_uidcpupower:text_classifier_constants:zram_enabled global:battery_stats_constants=track_cpu_times_by_proc_state=false global:battery_tip_constants=app_restriction_enabled=true global:ble_scan_low_power_interval_ms=1400 global:ble_scan_low_power_window_ms=140 global:dbsc_consent_marketing_data_processing_agree_value=false global:default_restrict_background_data=0 global:emergency_gesture_power_button_cooldown_period_ms=3000 global:enhanced_processing=0 global:low_power=0 global:low_power_back_data_off=1 global:low_power_sticky=0 global:pms_settings_dark_mode_enabled=1 global:pms_settings_refresh_rate_cover_enabled=0 global:pms_settings_refresh_rate_enabled=0 global:pms_settings_screen_time_out_enabled=0 global:power_button_long_press=103 global:power_sounds_enabled=1 global:prev_protect_battery=-1 global:prev_protect_battery_ltc=-1 global:protect_battery=0 global:psm_5G_mode=0,0 global:psm_always_on_display_mode=1, 1 global:psm_network_power_saving=0,0 global:psm_refresh_rate_cover_tag=0 global:psm_refresh_rate_tag=1 global:restricted_device_performance=1, 1 global:sem_enhanced_cpu_responsiveness=0 global:sem_low_power_brightness_limit=1 global:sem_power_mode_limited_apps_and_home_screen=1 global:sem_power_mode_refresh_rate=0,0,-1,1 global:sem_power_mode_refresh_rate_cover=0,0,-1,0 global:sem_power_saving_adjust_brightness_disabled=0 global:sem_power_saving_adjust_brightness_factor=1.0 global:theater_mode_on=0 global:wifi_power_save=120 system:aod_previous_psm_mode=0 system:game_no_interruption=0 system:game_no_interruption_white_list=null system:high_brightness_mode_pms_enter=0 
-  busiest on the phone right now (of one core): com.google.android.webview 29%, android.hardware.audio.service_64 17%, her app (her face, eyes and ears) 11%, audioserver 11%
-  her server's last note on cores: inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "foreground-boost" (noted 2026-10-17T15:45:57.948Z)
+  busiest on the phone right now (of one core): android.hardware.audio.service_64 17%, vendor.qti.hardware.AGMIPC@1.0-service 9%
+  her server's last note on cores: inside her app, Android lets her brain use cores 0-6: 3 of this phone's 4 fast cores; its group is "foreground" (noted 2026-10-17T17:13:06.738Z)
   her eyes, most recent last:
-     2026-10-16T11:19:38.392Z camera opened at 480x640 at 15 a second
-     2026-10-17T15:24:24.920Z camera opened at 480x640 at 15 a second
-     2026-10-17T15:25:01.889Z camera opened at 480x640 at 15 a second
      2026-10-17T15:41:00.718Z camera opened at 480x640 at 15 a second
+     2026-10-17T15:55:44.622Z resting her eyes: nobody about for 180s. Camera off, screen dimmed, a look every 25s at first, less often the longer nobody comes
+     2026-10-17T15:55:58.013Z camera opened at 480x640 at 15 a second
+     2026-10-17T15:56:53.618Z camera opened at 480x640 at 15 a second
   the toy car right now: not on its Wi-Fi
      2026-10-16T09:03:13.598Z driven by hand for 12.9s (204 sends, slowest answer 55 ms)
      2026-10-16T09:03:20.862Z the car dropped out (no picture for 2 s): stopped it
@@ -114,7 +112,7 @@
      2026-10-16T09:27:32.760Z the car was picked up (picture swinging while parked)
      2026-10-16T09:27:40.370Z drive screen closed
   what was using the processor, as her server measured it (of one core):
-     2026-10-17T15:42:47.361Z her eyes open, camera 480x640 at 15 a second: the camera's driver 116%, her app 74%, her page (drawing and eyes) 59%, the screen's compositor 24%, Android itself 15%, sound 10% of one core (inside her app: drawing (the page's pictures) 25%, .darkly.nessari 9%, putting the picture on the screen 8%, AAudio_19 8%, AAudio_20 7%, the browser part of her app 6%); battery 34.1°C, processor allowed 100/100/100%
+     2026-10-17T17:09:16.513Z her eyes open, camera 480x640 at 15 a second: the camera's driver 122%, her page (drawing and eyes) 66%, her app 60%, Android itself 18%, vendor.qti.hardware.AGMIPC@1.0-service 15%, com.samsung.android.honeyboard 14% of one core (inside her app: drawing (the page's pictures) 22%, .darkly.nessari 8%, the browser part of her app 6%, putting the picture on the screen 4%, SensorsHandlerT 4%, VideoCaptureCam 3%); battery 26.6°C, processor allowed 100/100/100%
      2026-10-16T08:13:58.168Z her eyes resting, camera off: her app 40%, her page (drawing and eyes) 38%, the screen's compositor 12%, sound 10%, Android itself 6%, vendor.qti.hardware.display.composer-ser 5% of one core (inside her app: .darkly.nessari 8%, drawing (the page's pictures) 7%, AAudio_4 6%, the browser part of her app 5%, putting the picture on the screen 4%, Gamepad polling 3%); battery 36.2°C, processor allowed 76/80/76%
   memory running short, most recent last:
      2026-10-16T03:32:48.619Z only 498 MB free; holding the most: her brain 627 MB, her app 389 MB, system 370 MB, the camera's driver 196 MB, her page (drawing and eyes) 188 MB, python 149 MB, the screen's compositor 122 MB, com.samsung.android.honeyboard 117 MB
@@ -131,21 +129,20 @@
   2026-10-14T06:13:52.969Z the phone is holding its processor to 76/75/72% of top speed with no heat warning, the battery saver off and the battery at 32.5°C: a power-saving setting of Samsung's is on (Settings, Battery, Power sav
 [32m✔[0m Her app: running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assi
 -- Saves --
-  nessari (on now): 72 lines said, 34 notes
+  nessari (on now): 65 lines said, 34 notes
   gus: 2 lines said, 0 notes
   robot: 18 lines said, 1 notes
   sparky: 54 lines said, 1 notes
 -- Her ears, most recent last --
-  {"t":"2026-10-17T15:42:41.707Z","kind":"heard","text":"Look at this picture."}
-  {"t":"2026-10-17T15:43:59.234Z","kind":"auto","where":"ears","detail":"lent the microphone to the keyboard"}
-  {"t":"2026-10-17T15:44:06.269Z","kind":"heard","text":"Why did you do that animation"}
-  {"t":"2026-10-17T15:44:29.132Z","kind":"auto","where":"ears","detail":"lent the microphone to the keyboard"}
-  {"t":"2026-10-17T15:44:59.436Z","kind":"auto","where":"ears","detail":"clip of 6.1s (level 0.0178, room 0.0028) -> not speech (a knock, a tap, a hum) in 261 ms"}
-  {"t":"2026-10-17T15:44:59.441Z","kind":"error","where":"offline hearing","detail":"tap-to-talk got nothing from her own hearing (a 6.1s sentence came back with no words; loudest 0.2265, speech line 0.0057, room 0.0028)"}
-  {"t":"2026-10-17T15:45:33.498Z","kind":"auto","where":"ears","detail":"lent the microphone to the keyboard"}
-  {"t":"2026-10-17T15:45:38.577Z","kind":"heard","text":"Was that a sigil"}
+  {"t":"2026-10-17T17:09:31.688Z","kind":"auto","where":"ears","detail":"lent the microphone to the keyboard"}
+  {"t":"2026-10-17T17:09:53.643Z","kind":"heard","text":"He's microwaving thermite and stuff"}
+  {"t":"2026-10-17T17:10:11.487Z","kind":"auto","where":"ears","detail":"lent the microphone to the keyboard"}
+  {"t":"2026-10-17T17:10:23.852Z","kind":"heard","text":"Why did you say \"bye then\""}
+  {"t":"2026-10-17T17:10:47.500Z","kind":"auto","where":"ears","detail":"lent the microphone to the keyboard"}
+  {"t":"2026-10-17T17:11:02.738Z","kind":"heard","text":"Did you just drop azazel"}
+  {"t":"2026-10-17T17:12:02.428Z","kind":"auto","where":"ears","detail":"lent the microphone to the keyboard"}
+  {"t":"2026-10-17T17:12:19.430Z","kind":"heard","text":"Now he's using it to make rubies"}
 -- Her senses, most recent last --
-  {"t":"2026-10-16T08:21:34.427Z","kind":"auto","where":"eyes","detail":"camera: front, lying on her back, and the back camera would see only the table"}
   {"t":"2026-10-16T08:31:48.487Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, the rest gave one)"}
   {"t":"2026-10-16T08:37:27.014Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, the rest gave one)"}
   {"t":"2026-10-16T08:56:07.157Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, the rest gave one)"}
@@ -153,23 +150,22 @@
   {"t":"2026-10-17T15:24:28.221Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, the rest gave one)"}
   {"t":"2026-10-17T15:25:13.565Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, the rest gave one)"}
   {"t":"2026-10-17T15:42:03.010Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, the rest gave one)"}
+  {"t":"2026-10-17T15:56:57.949Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, the rest gave one)"}
 -- What was said, most recent last --
-  her (none (a reflex), ?s): There you are.
-  him: Do you know why you said bye now?
-  her (claude, 3s): No. I don't see a "bye" anywhere in my recent events, and I only remember answering "Why" about the Uber night. I may have said something that came out garbled, but I can't find it.
-  him: Look at this picture.
-  her (claude, 4s): You're right, it's there: "Bye, then." sits right after my $38 answer. I can't tell you why it was sent, and it didn't belong there.
-  her (none (a reflex), ?s): Fine. Mwah.
-  him: Why did you do that animation
-  her (claude, 6s): I don't have a record of starting one. Right now my hands are doing a wave, and the last thing I saw was you blowing me a kiss, so it may have been a reaction to that. I can't say for sure.
-  him: Was that a sigil
-  her (claude, 4s): I don't think so. I didn't make a sigil, and my log shows no sigil, only my face check and the wave. If you want a real one, tell me what it's for.
+  her (claude, 3s): I didn't see that video, so I only have your word for it. Twenty thousand watts is about twenty regular microwaves, and I'd keep my distance from it.
+  him: He's microwaving thermite and stuff
+  her (claude, 2s): Thermite doesn't burn in a microwave the way you'd want, and metal powder in there arcs and can wreck the oven. It's a good video, but I wouldn't copy it.
+  her (none (a reflex), ?s): Bye, then.
+  him: Why did you say "bye then"
+  her (claude, 2s): Because you'd just walked out of my view. It was a reflex, not a goodbye I planned.
+  him: Did you just drop azazel
+  her (claude, 3s): No. My log has me showing Azazel and talking to him, nothing about dropping him. The bang a minute ago could have been something else getting knocked, since the phone was picked up and shaken around then.
+  him: Now he's using it to make rubies
+  her (claude, 2s): Rubies from Azazel? Rocks don't make gems, they just sit there and look smug. Whatever's happening, I can't see it, so I only have your word.
 -- Her manners, last 24 hours --
-  answers to him: 11; said without being asked: 4 (2 claude, 1 morning rundown, 1 a reflex)
+  answers to him: 28; said without being asked: 7 (2 claude, 1 morning rundown, 3 a reflex, 1 her books, something changed)
   speaks up on her own: normal; reacts to things: on; quiet hours: on
 -- Last errors she logged --
-  {"t":"2026-10-16T13:30:33.687Z","kind":"error","where":"darkly","detail":"trader news: Couldn't reach Darkly Agent (no internet, or the address is wrong)."}
-  {"t":"2026-10-16T15:06:04.915Z","kind":"error","where":"darkly","detail":"Couldn't reach Darkly Agent (no internet, or the address is wrong)."}
   {"t":"2026-10-17T15:44:59.441Z","kind":"error","where":"offline hearing","detail":"tap-to-talk got nothing from her own hearing (a 6.1s sentence came back with no words; loudest 0.2265, speech line 0.0057, room 0.0028)
 
 [32mAll good.[0m
