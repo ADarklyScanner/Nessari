@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-17 · v1.34 · I know what my pastimes look like
+**Fixed**
+- Before, I knew the name of what I'd just done with Azazel ("azazel balance") but not what it looked like, so when you asked "did you just drop Azazel?" I said no (Oct 17). In that one I balance him on my head, wobble, catch him and put him down with a bump. Now each of my Azazel pastimes, and each little scene on my face, comes with a few words on what it looks like, and a question about dropping or Azazel counts as asking about me.
+
 ## 2026-10-17 · v1.33 · I remember what I said and did by myself
 **Fixed**
 - Before, lines I said on my own outside a conversation (a quick reflex like "Bye, then." when you walked away, alarms, tarot cards, car remarks, Darkly's trader news, notifications I read out) showed in Chat but never reached the chat my brain reads. So when you asked "Why?" I didn't know I'd said anything (Oct 17). Now each one goes into my chat, with why I said it when I know, and lines close together share one entry so they don't push our conversation out. Notifications are kept as which apps they came from, not what they said.

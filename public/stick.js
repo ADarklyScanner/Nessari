@@ -1851,6 +1851,17 @@
     if (/pace|wander|cartwheel|skate|kickball|cat/.test(name) && Math.min(W, H) < 300) w = 0;       // (no room)
     return w;
   }
+  // What her Azazel pastimes look like, for her brain (the names alone don't say: "azazel balance" ends with him
+  // set down on the floor with a bump, and when he asked "did you just drop Azazel?" she didn't know, Oct 17).
+  const AZ_WORDS = {
+    azazel_pet: "you crouched and patted Azazel, your pet rock", azazel_talk: "you crouched and talked to Azazel",
+    azazel_polish: "you polished Azazel with a cloth", azazel_show: "you crouched and held Azazel up to show him off",
+    azazel_leash: "you walked Azazel on a leash (he doesn't walk, so you dragged him)", azazel_zoom: "you held Azazel right up to the camera",
+    azazel_present: "you held Azazel up over your head like a newborn king", azazel_tour: "you showed Azazel round the room, then whispered to him",
+    azazel_balance: "you balanced Azazel on your head, wobbling, caught him and put him down on the floor with a bump",
+    azazel_reading: "you read the cards for Azazel", azazel_chalk: "you redrew Azazel's chalk circle", azazel_emf: "you pointed a ghost meter at Azazel",
+    azazel_pay: "you paid Azazel in pebbles", azazel_sing: "you sang to Azazel", azazel_nap: "you napped beside Azazel", azazel_glare: "you had a glaring contest with Azazel, hands on hips"
+  };
   // one of the things she does (a named one, or whatever she feels like now)
   S.idle = (name, smallOnly = false) => {
     if (!S.on) return "";
@@ -1864,7 +1875,7 @@
     }
     lately.push(pick); while (lately.length > 12) lately.shift(); doneAt[pick] = performance.now();
     try { window.Hobbies?.onPastime?.(pick); } catch {}
-    try { window.Behaviors?.did?.("figure:" + pick); } catch {}                   // (so she knows what she just did: mind.js)
+    try { window.Behaviors?.did?.("figure:" + pick, AZ_WORDS[pick] || ""); } catch {}   // (so she knows what she just did: mind.js)
     if (ACTS[pick].play) { startPlay(ACTS[pick].play); return pick; }
     S.gesture(pick); if (gest) gest.idle = true;
     return pick;
