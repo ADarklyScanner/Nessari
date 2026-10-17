@@ -284,9 +284,10 @@ function faceExtras(cats, { blinkL, blinkR, jaw, smile }) {
   jawLog.push([Date.now(), jaw]); while (jawLog.length && Date.now() - jawLog[0][0] > 40000) jawLog.shift();
   // A blown kiss: lips pushed out and held, with the mouth still. Talking ("you", "who", "no"), eating or drinking push
   // the lips out too, so nothing counts while his mouth has been moving in the last two seconds (Oct 17: she said he
-  // blew her a kiss when he hadn't).
+  // blew her a kiss when he hadn't; he was most likely blowing his nose). Blowing your nose also puffs the cheeks and
+  // screws up the eyes, so neither may be showing.
   const jawStill = () => !V.mouthMoving && !jawLog.some(([t, v]) => Date.now() - t < 2000 && v > 0.2);   // (only looked at when the lips are out)
-  holdFor("kiss", pucker > 0.7 && jaw < 0.2 && smile < 0.3 && jawStill(), 700, 6000, () => V.emit("kiss"));
+  holdFor("kiss", pucker > 0.7 && jaw < 0.2 && smile < 0.3 && puff < 0.3 && squint < 0.4 && blinkL < 0.5 && blinkR < 0.5 && jawStill(), 700, 6000, () => V.emit("kiss"));
   if (V.mouthMoving) V.mouthMovedAt = now();
   V.faceDetail = { winking: blinkL > 0.6 !== blinkR > 0.6, pucker: pucker > 0.6, browsUp: browsUp > 0.6, jawOpen: jaw > 0.6 };
 }
