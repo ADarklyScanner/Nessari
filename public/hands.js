@@ -80,6 +80,7 @@
     lead: null,
     // a gesture she makes on her own (not asked for): passes through her composure first
     auto(name) {
+      try { window.Behaviors?.did?.("hands:" + name); } catch {}
       if (composed() && name in COMPOSED) { if (LOOK[name]) try { window.Face?.gesture?.(LOOK[name]); } catch {} return COMPOSED[name] ? H.gesture(COMPOSED[name]) : 0; }
       return H.gesture(name);
     },

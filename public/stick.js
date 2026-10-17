@@ -1864,6 +1864,7 @@
     }
     lately.push(pick); while (lately.length > 12) lately.shift(); doneAt[pick] = performance.now();
     try { window.Hobbies?.onPastime?.(pick); } catch {}
+    try { window.Behaviors?.did?.("figure:" + pick); } catch {}                   // (so she knows what she just did: mind.js)
     if (ACTS[pick].play) { startPlay(ACTS[pick].play); return pick; }
     S.gesture(pick); if (gest) gest.idle = true;
     return pick;
@@ -2564,6 +2565,7 @@
       wake(700);
     } else run(on);
     try { logEvent("auto", { detail: (look === "stick" ? "light mode: stick figure" : face ? "her avatar: her full face" : "avatar: its own body, in colour") + (why ? " (" + why + ")" : "") }); } catch {}
+    try { window.Behaviors?.did?.("look:" + (look === "stick" ? "stick figure" : face ? "just your face" : "your colour figure"), why); } catch {}
     return look === "stick" ? "You're a stick figure now: a white figure on a black screen, much less work for the phone. Everything else about you is the same."
       : face ? "Your face is back." : "You're in your own body now, in colour.";
   };

@@ -252,6 +252,8 @@ _Updated: 2026-10-15_
 - **Greets you** : waves when you come in, by name if she knows you; a wary look for strangers
 - **Morning rundown** : once, when she first sees you in the morning
 - **Remembers the conversation** : after a quiet spell she writes down what it was about and what you told her
+- **Knows what she said herself** : every line she says on her own (reflexes like "Bye, then.", alarms, tarot, car remarks, trader news, notifications she read out) goes into her chat, with why she said it
+- **Knows what she did herself** : her pastimes, face effects, hands, look changes, camera switches and car tricks go to her brain (`Mind.doings`), so "what was that animation?" gets an answer
 - **Weather and calendar** : umbrella, shiver, sunglasses; witch's hat in late October, Santa hat, party hat; a sandwich at noon
 - **Gestures from words** : a salute for "aye aye", a clap for "bravo", thumbs down for "nope"
 - **Keeping cool** `public/selfcare.js` : slows her senses when hot or low on battery; stick figure above 42°C

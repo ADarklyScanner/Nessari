@@ -1542,7 +1542,7 @@
     if (vig) endVig();
     vig = { name, d, t0: nowMs(), o }; vSince[name] = nowMs(); vLast = [name, ...vLast.filter(n => n !== name)].slice(0, 30);
     lastActivity = nowMs();
-    try { window.Behaviors?.log?.push({ t: Date.now(), name: "pastime:" + name, detail: "" }); } catch {}
+    try { window.Behaviors?.did?.("pastime:" + name, o.card || ""); } catch {}
     return d.dur;
   }
   function endVig() {
@@ -1983,7 +1983,7 @@
     },
     setNightDim(v) { nightDim = clamp(v, 0, 0.7); },
     setIdleDim(v) { idleDim = clamp(v, 0, 0.8); },                  // nobody around: dim the screen (saves battery and the display)
-    effect(name, seconds = 6) { fx = { name, until: nowMs() + Math.min(seconds, 60) * 1000 }; lastActivity = nowMs(); },
+    effect(name, seconds = 6) { fx = { name, until: nowMs() + Math.min(seconds, 60) * 1000 }; lastActivity = nowMs(); try { window.Behaviors?.did?.("effect:" + name); } catch {} },
     flash(on) { flashOn = !!on; },
     effects: ["disco", "rainbow", "dance", "dizzy", "heart_eyes", "shades", "laser_eyes", "glitch_storm", "sparkle", "strobe"],
     // something outside (the camera tracker) wants her to look at x,y in -1..1 (right / down positive)

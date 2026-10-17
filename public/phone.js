@@ -127,7 +127,9 @@
     if (!say.length) return;
     for (const n of say) lastSaid[n.app] = t;
     const text = say.length > 3 ? `${say.length} new notifications: ${tally(say)}.` : say.map(line).join(" … ");
-    transcriptLine("bot", text);                           // (said, and shown, but not put in the conversation her brain is sent)
+    // (shown and said in full; her chat keeps only which apps they came from, so what's in his messages isn't sent on
+    // with every turn, but she knows she read them out)
+    transcriptLine("bot", text, { keep: false }); window.keepOwnLine?.(`I read out ${say.length === 1 ? "a new notification" : say.length + " new notifications"} (${tally(say)}).`, "his phone got notifications and you read them out on your own");
     try { await speak(text); window.lastSpokeAt = now(); window.Manners?.note(); } catch {}
   }
   setInterval(() => { announce().catch(() => {}); }, 40000);

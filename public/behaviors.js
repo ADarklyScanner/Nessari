@@ -22,7 +22,10 @@
   const cool = {}; const ready = (k, ms) => { if (now() - (cool[k] || -1e9) < ms) return false; cool[k] = now(); return true; };
 
   const B = window.Behaviors = { log: [], enabled: true };
+  // What she does with her face, figure, hands and camera, by herself. mind.js tells her brain the latest of these
+  // (Mind.doings), so she can talk about what she just did. Other parts of her note theirs with Behaviors.did.
   function did(name, detail = "") { B.log.push({ t: Date.now(), name, detail }); if (B.log.length > 60) B.log.shift(); }
+  B.did = did;
   // Look somewhere and keep the camera tracker from immediately pulling her eyes back.
   function look(x, y, ms = 900, opts = {}) {
     if (window.Mind?.glance) Mind.glance(x, y, ms); else Face.lookAt(x, y, ms);

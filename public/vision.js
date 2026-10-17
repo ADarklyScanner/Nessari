@@ -442,7 +442,7 @@ V.on("kiss", () => { Face.effect("heart_eyes", 2.5); Face.prim?.hold({ blush: 1,
 V.on("brows_up", () => { Face.prim?.hold({ browAsym: 0.8, browY: -0.4 }, 1400); window.Mind?.event("face", "he raised his eyebrows at you", { source: "SAW", salience: 0.25 }); });
 V.on("yawn", () => {                                       // yawns are contagious
   window.Mind?.event("face", "he yawned", { source: "SAW", salience: 0.3 });
-  setTimeout(() => { if (!talking) { Face.prim?.yawn(2.6); window.Behaviors?.log.push({ t: Date.now(), name: "caught-a-yawn", detail: "" }); } }, 900 + Math.random() * 1200);
+  setTimeout(() => { if (!talking) { Face.prim?.yawn(2.6); window.Behaviors?.did?.("caught-a-yawn", "he yawned and you yawned too"); } }, 900 + Math.random() * 1200);
   if (window.Mind) Mind.S.arousal = Math.max(0, Mind.S.arousal - 0.1);
   if (Math.random() < 0.3) react("yawn", "he yawned (you caught it and yawned too)", 20);
 });

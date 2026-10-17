@@ -38,10 +38,10 @@
     },
     "robot.notifications": async () => ({ notifications: await Phone.readNotes() }),
     "robot.location": async () => { const l = (await api("/api/hw/extra?what=location")).result; if (!l || l.latitude == null) throw new Error("the phone didn't give a location"); return { latitude: l.latitude, longitude: l.longitude, accuracyMetres: l.accuracy ?? null }; },
-    "robot.say": async p => { const t = txt(p.text, 500); if (!t) throw new Error("nothing to say"); transcriptLine("bot", t); await speak(t); window.lastSpokeAt = Date.now(); return { said: t }; },
+    "robot.say": async p => { const t = txt(p.text, 500); if (!t) throw new Error("nothing to say"); transcriptLine("bot", t, { why: "Darkly's agent asked you to say this" }); await speak(t); window.lastSpokeAt = Date.now(); return { said: t }; },
     "robot.ask": async p => {
       const qn = txt(p.question, 300); if (!qn) throw new Error("no question");
-      transcriptLine("bot", qn); await speak(qn); window.lastSpokeAt = Date.now();
+      transcriptLine("bot", qn, { why: "Darkly's agent asked you to ask him this" }); await speak(qn); window.lastSpokeAt = Date.now();
       const answer = await hear(30000);
       return answer === null ? { answered: false, note: "He didn't answer within half a minute." } : { answered: true, answer };
     },
@@ -147,7 +147,7 @@
       for (let i = 0; i < 40 && (talking || busy); i++) await sleep(1500);      // (not "while she's listening": when she always listens, that's always)
       const line = window.Agent.plain ? Agent.plain(text) : text;
       try { window.Stick?.news?.(text); } catch {}          // (a good day gets a cheer, a bad one a facepalm)
-      transcriptLine("bot", line); logEvent("said", { text: line, brain: "none (Darkly's trader)" });
+      transcriptLine("bot", line, { why: "news from Darkly's trader came in and you passed it on" }); logEvent("said", { text: line, brain: "none (Darkly's trader)" });
       await speak(line); window.lastSpokeAt = Date.now(); window.Manners?.note();
     } catch (e) { try { logEvent("error", { where: "darkly", detail: "couldn't say the trader's news: " + e.message }); } catch {} }
   }
@@ -341,7 +341,7 @@
     if (!reply) return;
     if (!(mine && /^Nothing new with Darkly/.test(reply))) keep(mine ? "a check-in" : r.label, reply);
     const line = (mine ? "" : "Darkly: ") + reply;
-    transcriptLine("bot", line);
+    transcriptLine("bot", line, { why: "an answer came back from Darkly's agent and you passed it on" });
     const from = mine ? "none (her books, on his schedule)" : "none (Darkly, on his schedule)";
     if (night || window.Watch?.on || (mine && /^Nothing new with Darkly/.test(reply)) || (window.Manners && !Manners.ok("report"))) { logEvent("auto", { detail: "his scheduled report, shown and not said: " + line.slice(0, 200) }); return; }   // (on the screen and in her reports either way)
     logEvent("said", { text: line.slice(0, 300), brain: from });
