@@ -228,7 +228,7 @@
     try { cam.dec?.close(); } catch {}
     cam.dec = new VideoDecoder({
       output: f => { if (cv.width !== f.displayWidth) { cv.width = f.displayWidth; cv.height = f.displayHeight; drawRuler(); }
-        cx.drawImage(f, 0, 0); if (cam.frames % (C.exploring || C.bubbleLooking() ? 3 : 6) === 0) look(f); if (yaw.on) try { yawFrame(f); } catch {} f.close(); cam.lastAt = Date.now(); if (!cam.frames++) { viewNote(); paint(); drawRuler(); note("car camera showing"); }
+        cx.drawImage(f, 0, 0); if (cam.frames % (C.exploring || C.bubbleLooking() ? 3 : 6) === 0) look(f); if (yaw.on) try { yawFrame(f); } catch {} if ((seek.on || race.on) && cam.frames % 3 === 0) C.seekFrame(f); f.close(); cam.lastAt = Date.now(); if (!cam.frames++) { viewNote(); paint(); drawRuler(); note("car camera showing"); }
         if (!live.since) { live.since = cam.lastAt; live.late = false; }
         live.ever = true; if (live.down) { live.down = false; over.classList.remove("down"); over.querySelector("#carLost").hidden = true; note("the car is back"); } },
       error: () => { cam.dec = null; if (++cam.fails === 3) { viewNote(); note("car camera: this phone couldn't decode it"); } }
@@ -695,8 +695,13 @@
     for (let t = 0.95; t > 0.04; t -= 0.05) if (speedAt(t, gear, max) <= v) return Math.round(t * 100) / 100; return 0; };
   // how far ahead (cm from the nose) the nearest thing is, as far as it can tell. Careful when unsure: no fresh
   // picture, the floor not learned yet (the first few seconds of driving) or too dark to judge.
-  C.clearAhead = () => { const now = Date.now();
-    if (!cam.frames || now - cam.lastAt > 500 || now - (flo.at || 0) > 700) return 15;
+  // (the car's picture stutters: a gap under 1.2 s keeps the last reading, so a hiccup doesn't brake it; a longer
+  //  freeze slows it as if something were 15 cm ahead until the picture comes back)
+  const clear = { cm: 15, at: 0 };
+  C.clearAhead = (now = Date.now()) => {
+    if (!cam.frames || now - cam.lastAt > 500 || now - (flo.at || 0) > 700) return clear.at && now - clear.at < 1200 && now - cam.lastAt < 1200 ? clear.cm : 15;
+    clear.cm = clearNow(); clear.at = now; return clear.cm; };
+  const clearNow = () => {
     if (C.ahead(cam)) return 8;
     if (flo.hits && cam.floorCm) return Math.max(0, cam.floorCm - FLOOR.nose);
     if (cam.floorClear) return Infinity;
@@ -704,7 +709,7 @@
   // something seen on the floor ahead (cm from the nose), or null
   C.obstacle = () => flo.hits && cam.floorCm && Date.now() - (flo.at || 0) < 700 ? Math.max(0, cam.floorCm - FLOOR.nose) : null;
   const bub = { v: 0, at: 0, until: 0, slowed: 0, braked: 0, panics: 0, held: 0, saidAt: 0 };
-  C.bubbleLooking = () => !!cfg.bubble && (C.moving || tricking === "goto");
+  C.bubbleLooking = () => !!cfg.bubble && (C.moving || tricking === "goto" || tricking === "seek");
   // the command to send instead of a forward one (hand driving): capped, a brake, or a stop. est: its speed now,
   // eased toward what it was last told (it takes a moment to get going, and coasts down)
   const bubbleBody = (b, now = Date.now(), cm = C.clearAhead()) => {
@@ -1427,6 +1432,155 @@
     if ((window.lastSpokeAt || 0) <= before && idle()) { note("explore: her brain said nothing about the trip, so the ready-made line"); line(fallback); }
   };
   C.exploring = false;
+  // ---- seeking and following (Darkly, Oct 22): her eyes pick a target in the picture, a few times a second, and she
+  //      steers to it at a walking pace, with the speed bubble and the corner limit:
+  //      laser: the brightest spot of strong red, green or blue (his laser pointers); she follows it on the floor and
+  //        waits when it's close or gone (up to 20 s).
+  //      tape: a line of tape on the floor (a colour, or anything unlike the floor), 15 to 30 cm ahead; "between":
+  //        the middle of the lines on either side, for a track.
+  //      bright / dark: the brightest or darkest part of the room; she drives that way until she gets there.
+  //      wall: along a wall on one side, about a hand's width off, turning away at corners.
+  //      One small picture (96x54) about 8 times a second, only while one of these runs. ----
+  const SEEK = { w: 96, h: 54, R: 44 };      // (R: its tightest turn, cm, from the turning test)
+  const seek = { on: false, mode: null, color: null, side: 1, res: null, cv: null, cx: null, lastX: null, gap: null };
+  C.seekState = seek;
+  // which tape or laser colour a pixel is (or ""): by hue and how strong the colour is
+  C.colorOf = (r, g, b) => { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = mx ? (mx - mn) / mx : 0;
+    if (mx < 50) return "black"; if (sat < 0.2) return mx > 190 ? "white" : "";
+    if (sat < 0.35 || mx < 70) return "";
+    let h = mx === r ? 60 * (((g - b) / (mx - mn)) % 6) : mx === g ? 60 * ((b - r) / (mx - mn) + 2) : 60 * ((r - g) / (mx - mn) + 4); if (h < 0) h += 360;
+    return h < 20 || h >= 330 ? "red" : h < 40 ? "orange" : h < 72 ? "yellow" : h < 165 ? "green" : h < 260 ? "blue" : "purple"; };
+  // a laser dot's colour: very bright, and that colour well above the others (the middle of the dot can wash out white,
+  // so a bright pixel with the colour still leading counts)
+  const laserHit = (c, r, g, b) => c === "red" ? r > 170 && r > g * 1.5 && r > b * 1.5 : c === "green" ? g > 170 && g > r * 1.3 && g > b * 1.15 : b > 170 && b > r * 1.3 && b > g * 1.1;
+  // steering to a point on the floor (cm right, cm ahead), by pure pursuit: the arc through it
+  C.steerTo = (x, d) => { const L2 = x * x + d * d; return L2 ? Math.max(-1, Math.min(1, 2 * x * SEEK.R / L2)) : 0; };
+  // steering toward something at an angle (degrees right)
+  const steerAt = deg => Math.max(-1, Math.min(1, deg / 20));
+  // what to do from one small picture d (w x h, rgba): { found, s, t, arrived, ... }
+  C.seekLook = (d, w, h, mode = seek.mode, color = seek.color) => {
+    const px = (x, y) => (y * w + x) * 4;
+    if (mode === "laser") { let n = 0, sx = 0, sy = 0;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = px(x, y); if (laserHit(color, d[i], d[i + 1], d[i + 2])) { n++; sx += x; sy += y; } }
+      if (!n || n > w * h * 0.04) return { found: false, n };
+      const cx = (sx / n + 0.5) * 1, cy = (sy / n + 0.5) * 1, p = C.floorFrom(cx, cy, w, h);
+      if (p && p.d < 300) return { found: true, s: C.steerTo(p.x, Math.max(1, p.d)), t: 0.6, arrived: p.d < 15, cm: Math.round(p.d), n };
+      return { found: true, s: steerAt(C.lensAngle(cx, cy, w, h)), t: 0.6, arrived: false, n }; }
+    if (mode === "bright" || mode === "dark") { const cols = 11, L = new Array(cols).fill(0), y0 = Math.floor(h * 0.1), y1 = Math.floor(h * 0.85);
+      for (let y = y0; y < y1; y++) for (let x = 0; x < w; x++) { const i = px(x, y); L[Math.min(cols - 1, Math.floor(x * cols / w))] += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; }
+      const per = (y1 - y0) * w / cols, sm = L.map((v, i) => ((L[i - 1] ?? v) + v * 2 + (L[i + 1] ?? v)) / 4 / per);
+      // (the brightest or darkest; of several about as bright, the one nearest straight ahead)
+      const ext = mode === "bright" ? Math.max(...sm) : Math.min(...sm); let best = 0, bd = 99;
+      for (let i = 0; i < cols; i++) if (Math.abs(sm[i] - ext) <= 3 && Math.abs(i - (cols - 1) / 2) < bd) { bd = Math.abs(i - (cols - 1) / 2); best = i; }
+      const all = sm.reduce((a, b) => a + b, 0) / cols, cx = (best + 0.5) * w / cols;
+      return { found: true, s: steerAt(C.lensAngle(cx, h * 0.5, w, h)), t: 0.6, arrived: mode === "dark" ? all < 22 : false, lum: Math.round(sm[best]), all: Math.round(all) }; }
+    if (mode === "tape" || mode === "between") { const pts = [];
+      for (const cm of [15, 22, 30]) { const y = Math.round(C.floorAt(0, cm, w, h)[1]); if (y < 0 || y >= h) continue;
+        // (tape: the colour asked for, or anything far from the row's usual colour)
+        let med = null; if (!color) { med = [0, 1, 2].map(c => { const v = []; for (let x = 0; x < w; x += 2) v.push(d[px(x, y) + c]); v.sort((a, b) => a - b); return v[v.length >> 1]; }); }
+        const hit = x => { const i = px(x, y); return color ? C.colorOf(d[i], d[i + 1], d[i + 2]) === color : Math.abs(d[i] - med[0]) + Math.abs(d[i + 1] - med[1]) + Math.abs(d[i + 2] - med[2]) > 120; };
+        const runs = []; let a = -1; for (let x = 0; x <= w; x++) { const on = x < w && hit(x); if (on && a < 0) a = x; if (!on && a >= 0) { if (x - a >= 1 && x - a <= w * 0.3) runs.push((a + x - 1) / 2); a = -1; } }
+        if (!runs.length) continue;
+        const fl = r => C.floorFrom(r, y + 0.5, w, h); let target = null;
+        if (mode === "tape") { const want = seek.lastX ?? 0; let bx = null, be = 1e9; for (const r of runs) { const p = fl(r); if (p && Math.abs(p.x - want) < be) { be = Math.abs(p.x - want); bx = p; } } target = bx; }
+        else { const ps = runs.map(fl).filter(Boolean), L = ps.filter(p => p.x < 0).sort((p, q) => q.x - p.x)[0], R = ps.filter(p => p.x >= 0).sort((p, q) => p.x - q.x)[0];
+          if (L && R) { seek.gap = R.x - L.x; target = { x: (L.x + R.x) / 2, d: (L.d + R.d) / 2 }; }
+          else if (L || R) { const g = seek.gap || 30, p = L || R; target = { x: p.x + (L ? g / 2 : -g / 2), d: p.d }; } }
+        if (target) pts.push(target); }
+      if (!pts.length) return { found: false };
+      const far = pts[pts.length - 1]; if (mode === "tape") seek.lastX = far.x * 0.7;
+      return { found: true, s: C.steerTo(far.x, far.d), t: 0.55, arrived: false, rows: pts.length, x: Math.round(far.x) }; }
+    return { found: false };
+  };
+  function seekFrame(f) {
+    if (!seek.cv) { seek.cv = document.createElement("canvas"); seek.cv.width = SEEK.w; seek.cv.height = SEEK.h; seek.cx = seek.cv.getContext("2d", { willReadFrequently: true }); }
+    const x = seek.cx; x.save(); if (cfg.flip) { x.translate(SEEK.w, SEEK.h); x.rotate(Math.PI); } x.drawImage(f, 0, 0, SEEK.w, SEEK.h); x.restore();
+    const d = x.getImageData(0, 0, SEEK.w, SEEK.h).data;
+    if (seek.on && seek.mode !== "wall") seek.res = { ...C.seekLook(d, SEEK.w, SEEK.h), at: Date.now() };
+    if (race.on && C.startLine(d, SEEK.w, SEEK.h)) C.raceCross();
+  }
+  C.seekFrame = f => { if ((seek.on && seek.mode !== "wall") || race.on) try { seekFrame(f); } catch {} };
+  // along a wall: keeps the wall's half of the picture busier than the other by about a third (near things sweep
+  // past faster): too little and it eases toward the wall, too much and it eases away
+  C.wallSteer = (l, r, side) => { const near = side > 0 ? r : l, far = side > 0 ? l : r, sum = near + far; if (sum < 2 * STILL) return side * 0.25;
+    const err = (near - far) / sum - 0.33; return Math.max(-0.6, Math.min(0.6, side * -1.5 * err)); };
+  const SEEK_SAY = {
+    laser: { start: "Show me the dot.", lost: "I lost the dot.", done: "That was fun." },
+    tape: { start: "Following the tape.", lost: "I lost the line.", done: "End of the line." },
+    between: { start: "Staying between the lines.", lost: "I can't see the lines any more.", done: "Lap done." },
+    bright: { start: "Looking for the light.", lost: "", done: "This is as bright as I can get." },
+    dark: { start: "Going to hide.", lost: "", done: "Found a dark spot. You can't see me." },
+    wall: { start: "Following the wall.", lost: "", done: "Done following the wall." } };
+  const seekRun = (mode, color = null, side = 1, secs = 60) => {
+    if (tricking || !over) return false;
+    circleOff(); C.show(true); tricking = "seek"; Object.assign(seek, { on: true, mode, color, side, res: null, lastX: null });
+    const started = Date.now(), mt = mtk(), stopped = () => C.stoppedAt >= started || mt !== mtk() || !C.driving;
+    const label = `seek ${mode}${color ? " " + color : ""}${mode === "wall" ? side > 0 ? " right" : " left" : ""}`; let why = "", ticks = 0, seen = 0, lostSince = 0, turns = 0;
+    (async () => {
+      if (!(await camReady())) { why = "no picture"; return; }
+      line(SEEK_SAY[mode].start);
+      while (!stopped() && Date.now() - started < secs * 1000) {
+        ticks++; let r;
+        if (mode === "wall") r = { found: true, s: C.wallSteer(cam.left, cam.right, side), t: 0.6 };
+        else r = seek.res && Date.now() - seek.res.at < 700 ? seek.res : null;
+        if (race.on && race.who === "her" && mode === "between" && race.n >= race.lapsWanted) { why = "laps done"; break; }
+        if (!r || !r.found) { if (race.on && !lostSince) race.lost++; await post("stop"); lostSince ||= Date.now(); if (Date.now() - lostSince > (mode === "laser" ? 20000 : 3000)) { why = "lost"; break; } await pause(150); continue; }
+        lostSince = 0; seen++;
+        if (r.arrived) { await post("stop"); if (mode === "laser") { await pause(200); continue; } why = "arrived"; break; }
+        let t = race.on && race.who === "her" && mode === "between" ? raceRec().t : r.t; const ahead = C.ahead(cam);
+        if (mode === "tape" || mode === "between") { if (ahead === "wall") t = 0; }       // (the tape itself isn't in the way)
+        else if (cfg.bubble) t = Math.min(t, C.bubbleCap(C.clearAhead()));
+        if (t <= 0) { await post("stop");
+          if (mode === "wall") { turns++; await drive(0.6, -side, 800, stopped); continue; }
+          why = mode === "bright" || mode === "dark" ? "arrived" : "blocked"; break; }
+        if (cfg.corner && Math.abs(r.s) >= 0.8) t = Math.min(t, CORNER);
+        await post("drive", { t, s: Math.round(r.s * 100) / 100, ms: 400 }); await pause(150);
+      }
+    })().catch(() => {}).finally(async () => {
+      tricking = null; seek.on = false; await post("stop"); const raced = race.on && race.who === "her"; if (raced) race.on = false;
+      note(`${label}: ${why || "time up"} (${seen} of ${ticks} looks found it${mode === "wall" ? `, ${turns} corners` : ""})`);
+      if (why === "no picture") return line("I can't get the car's picture right now.");
+      const say = SEEK_SAY[mode]; if (why === "laps done") return line(`${race.n} laps done. ${C.raceWords()}`);
+      line(why === "lost" ? say.lost : why === "blocked" ? "Something's in the way, so I stopped." : say.done);
+    });
+    return true;
+  };
+  C.seekRun = seekRun;
+  // ---- racing on a tape track (Darkly, Oct 22: "take turns racing Nessari around it for the better time, if it can
+  //      keep learning"): a start line of tape across the track; each time the car crosses it a lap is timed, his when
+  //      he drives, hers when she does ("your turn"). She drives between the lines at a speed she learns: a clean lap
+  //      (never lost the lines) and she goes 5% faster next time, a lap where she lost them and she backs off 10%.
+  //      Best times and her speed are kept in data/car-speed.json. ----
+  const race = { on: false, start: null, lane: null, who: "you", lastCross: 0, laps: [], lapsWanted: 3, lost: 0, n: 0 };
+  C.raceState = race;
+  const raceRec = () => (speeds.race ||= { t: 0.55, best: { you: null, her: null }, laps: [] });
+  // the start line: tape across most of the row just ahead (the colour asked for, or anything unlike the floor that
+  // spans half the picture; a lane line is never that wide)
+  C.startLine = (d, w, h, color = race.start) => { for (const cm of [14, 18]) { const y = Math.round(C.floorAt(0, cm, w, h)[1]); if (y < 0 || y >= h) continue;
+      const x0 = Math.floor(w * 0.15), x1 = Math.ceil(w * 0.85), i0 = (y * w) * 4; let med = null, n = 0;
+      if (!color) med = [0, 1, 2].map(c => { const v = []; for (let x = 0; x < w; x += 2) v.push(d[i0 + x * 4 + c]); v.sort((a, b) => a - b); return v[v.length >> 1]; });
+      for (let x = x0; x < x1; x++) { const i = i0 + x * 4; if (color ? C.colorOf(d[i], d[i + 1], d[i + 2]) === color : Math.abs(d[i] - med[0]) + Math.abs(d[i + 1] - med[1]) + Math.abs(d[i + 2] - med[2]) > 120) n++; }
+      if (n > (x1 - x0) * 0.5) return true; }
+    return false; };
+  // a crossing: the first starts the clock, each after (3 s or more later) ends a lap
+  C.raceCross = (now = Date.now()) => { if (now - race.lastCross < 3000) return null;
+    const was = race.lastCross; race.lastCross = now; if (!was) { line(race.who === "her" ? "Go!" : "Clock's running."); return 0; }
+    const s = Math.round((now - was) / 100) / 10, rec = raceRec(), who = race.who, best = rec.best[who] == null || s < rec.best[who];
+    race.n++; rec.laps = [...rec.laps, { who, s, at: new Date(now).toISOString(), clean: who === "her" ? race.lost < 3 : null, t: who === "her" ? rec.t : null }].slice(-30);
+    if (best) rec.best[who] = s;
+    if (who === "her") { const was2 = rec.t; rec.t = Math.round(Math.max(0.45, Math.min(1, race.lost < 3 ? rec.t + 0.05 : rec.t - 0.1)) * 100) / 100;
+      note(`race: my lap ${race.n} in ${s} s at ${Math.round(was2 * 100)}%${race.lost >= 3 ? ` (lost the lines ${race.lost} times)` : ""}; next lap at ${Math.round(rec.t * 100)}%`); race.lost = 0; }
+    else note(`race: his lap ${race.n} in ${s} s`);
+    saveSpeeds();
+    const other = rec.best[who === "her" ? "you" : "her"];
+    line(`${who === "her" ? "My" : "Your"} lap ${race.n}: ${s} seconds.${best ? ` ${who === "her" ? "My" : "Your"} best!` : ""}${best && other != null ? s < other ? ` Beats ${who === "her" ? "yours" : "mine"} by ${Math.round((other - s) * 10) / 10}.` : ` ${who === "her" ? "You're" : "I'm"} still ahead by ${Math.round((s - other) * 10) / 10}.` : ""}`);
+    return s; };
+  C.raceOn = (who = "you") => { race.on = true; race.who = who; race.lastCross = 0; race.n = 0; race.lost = 0; note(`race mode on (${who})${race.start ? `, ${race.start} start line` : ""}${race.lane ? `, ${race.lane} lines` : ""}`); };
+  C.raceOff = () => { race.on = false; };
+  C.raceWords = () => { const rec = raceRec(), b = rec.best;
+    return b.you == null && b.her == null ? "No laps yet." : `Your best lap is ${b.you ?? "not set yet"}${b.you != null ? " seconds" : ""}, mine is ${b.her ?? "not set yet"}${b.her != null ? " seconds" : ""}.${b.you != null && b.her != null ? b.you < b.her ? " You're winning." : b.her < b.you ? " I'm winning." : " Tied." : ""} I drive at ${Math.round(rec.t * 100)}% now.`; };
+  // her laps: between the lines at her learned speed, until she's done the laps asked for
+  C.raceHer = (laps = 3) => { if (tricking || !over) return false; race.lapsWanted = laps; C.raceOn("her"); return seekRun("between", race.lane, 1, 30 + laps * 60); };
   C.fakeSight = (motion, l, r, at = Date.now()) => { cam.frames++; cam.lastAt = at; cam.motion = motion; if (l != null) { cam.left = l; cam.right = r; } };   // (tests: a picture changing this much)
   // steering away from the busier half of the picture (left and right change, of 255): nothing while the two are about
   // even or the picture is barely moving; smoothed so one jumpy picture doesn't swerve it
@@ -1688,6 +1842,26 @@
         note(`go to a spot when asked: ${Math.round(ahead)} cm ahead, ${Math.round(right)} cm right`);
         return C.goTo(right, ahead) ? "On my way. I'll stop and look as I go." : "The car's already busy.";
       } }
+    // seeking and following: "follow the red laser", "follow the tape", "follow the blue line", "stay between the lines",
+    // "find the brightest spot", "go to the light", "find the darkest spot", "car, hide", "follow the wall on the left"
+    { const COL = "(red|orange|yellow|green|blue|purple|white|black)", go = async (mode, color, side, ok) => { const no = await needCar(); if (no) return no;
+        note(`${mode}${color ? " " + color : ""} when asked`); return C.seekRun(mode, color, side) ? ok : "The car's already busy."; };
+      if ((m = s.match(/^(?:car,? )?(?:follow|chase) (?:the |my )?(?:(red|green|blue) )?laser(?: dot| pointer)?$/))) return go("laser", m[1] || "red", 1, "Okay.");
+      if ((m = s.match(new RegExp(`^(?:car,? )?(?:follow|drive along|go along) (?:the )?(?:${COL} )?(?:tape|line)(?: on the floor)?$`)))) return go("tape", m[1] || null, 1, "Okay.");
+      if ((m = s.match(new RegExp(`^(?:car,? )?(?:stay|drive|keep|go) (?:in )?between (?:the )?(?:${COL} )?(?:lines|tape|tapes|tape lines)$|^(?:car,? )?(?:drive|follow|do) (?:the )?track$`)))) return go("between", m[1] || null, 1, "Okay.");
+      if (/^(?:car,? )?(?:find|go to|look for|drive to) (?:the )?(?:brightest (?:spot|area|place|part)(?: in the room)?|light)$/.test(s)) return go("bright", null, 1, "Okay.");
+      if (/^(?:car,? )?(?:find|go to|look for|drive to) (?:the )?darkest (?:spot|area|place|part)(?: in the room)?$|^car,? (?:go )?hide$|^hide the car$/.test(s)) return go("dark", null, 1, "Okay.");
+      // racing: "race mode" / "time my laps" (his laps), "your turn" / "race the track" / "do 5 laps" (hers), "the start line
+      // is red", "the lines are blue", "best times", "race mode off"
+      if ((m = s.match(new RegExp(`^(?:the )?start(?:ing)? line is ${COL}$|^(?:the )?(?:track |lane )?lines are ${COL}$`)))) {
+        if (m[1]) race.start = m[1]; else race.lane = m[2]; return m[1] ? `Okay, the start line is ${m[1]}.` : `Okay, the lines are ${m[2]}.`; }
+      if (/^(?:car,? )?(?:race mode(?: on)?|start (?:a |the )?race|time my laps?|my turn)$/.test(s)) { const no = await needCar(); if (no) return no; C.raceOn("you"); return "Race mode on. Cross the start line to start the clock."; }
+      if (/^(?:car,? )?(?:race mode off|stop (?:the )?race|stop timing)$/.test(s)) { C.raceOff(); return `Race over. ${C.raceWords()}`; }
+      if (/^(?:car,? )?(?:best (?:lap )?times|who'?s winning|what are the (?:lap )?times|lap times)$/.test(s)) return C.raceWords();
+      if ((m = s.match(/^(?:car,? |nessari,? )?(?:your turn|race (?:the|around the|round the) track|do (\d|one|two|three|four|five|ten) laps?)$/))) {
+        const no = await needCar(); if (no) return no; const n = { one: 1, two: 2, three: 3, four: 4, five: 5, ten: 10 }[m[1]] || parseInt(m[1]) || 3;
+        note(`race: my turn, ${n} laps`); return C.raceHer(Math.min(10, n)) ? `My turn. ${n} laps.` : "The car's already busy."; }
+      if ((m = s.match(/^(?:car,? )?(?:follow|hug) (?:the |a )?wall(?: on (?:the |your )?(left|right))?$/))) return go("wall", null, m[1] === "left" ? -1 : 1, "Okay."); }
     // (these need "car" in them: on their own, "turn around" and "come back" belong to her stick figure's tricks)
     if (/^car,? (?:turn|spin) around$|^(?:turn|spin) the car around$|^car,? face the other way$/.test(s)) {
       const no = await needCar(); if (no) return no;
@@ -1757,7 +1931,7 @@
       return C.answered ? `The car is connected. Speed ${C.gear} of 3.` : C.wifi ? "I'm on the car's Wi-Fi, but it isn't answering. Is it switched on? If mobile data is on, turn it off." : "No. Join the phone to the car's Wi-Fi, WL_FPV_CAR, and turn mobile data off.";
     }
     if (/^(?:what can (?:the|your) car do|car (?:help|commands|tricks)|how do i (?:drive|use) the car)$/.test(s))
-      return "Say: drive the car forward for two seconds, go to a spot 1 meter ahead and 50 cm left, car come back, car turn around, car back, car left, car right, spin the car, car faster or slower, speed bubble on or off, kick start on or off, stuck stop, corner limit, side nudge, straight hold, reverse limit or auto trim on or off, stop the car. Tap the floor in the picture twice and I drive there. Tricks: car dance, figure eight, victory lap, let the car pick, and car tag. Say explore and I drive it around by its camera. Face it at the two plates on the wall and say learn your speed, and I'll measure how fast it goes; or point it along the tiles and say tile speed test, and turning test. Then: go forward two tiles, turn left a quarter turn. Or hold the stick in Body, or use a controller: R2 forward, L2 back, left stick steers.";
+      return "Say: drive the car forward for two seconds, go to a spot 1 meter ahead and 50 cm left, car come back, car turn around, car back, car left, car right, spin the car, car faster or slower, speed bubble on or off, kick start on or off, stuck stop, corner limit, side nudge, straight hold, reverse limit or auto trim on or off, stop the car. Tap the floor in the picture twice and I drive there. Follow the red laser, follow the tape, stay between the lines, find the light, car hide, follow the wall. On a track: race mode (your laps), your turn (mine), best times. Tricks: car dance, figure eight, victory lap, let the car pick, and car tag. Say explore and I drive it around by its camera. Face it at the two plates on the wall and say learn your speed, and I'll measure how fast it goes; or point it along the tiles and say tile speed test, and turning test. Then: go forward two tiles, turn left a quarter turn. Or hold the stick in Body, or use a controller: R2 forward, L2 back, left stick steers.";
     if ((m = s.match(/^(?:car )?(faster|slower|speed up|slow down)(?: (?:the )?car)?$/)) || (m = s.match(/^(?:set )?(?:the )?car(?:'s)? (?:to )?speed (?:to )?(1|2|3|one|two|three)$/))) {
       const g = NUM[m[1]] || parseInt(m[1]) || (/faster|up/.test(m[1]) ? C.gear + 1 : C.gear - 1);
       await C.setGear(g);

@@ -462,6 +462,74 @@ test("reverse limit and auto trim words", async () => {
   assert.match(await say("autotrim on"), /Auto trim on\./); assert.equal(win.Car.cfg.autotrim, 1);
 });
 
+test("seeking: colours, laser dot, brightest side, tape lines", () => {
+  const C = win.Car, w = 96, h = 54;
+  assert.equal(C.colorOf(220, 30, 30), "red"); assert.equal(C.colorOf(30, 200, 40), "green"); assert.equal(C.colorOf(30, 60, 220), "blue");
+  assert.equal(C.colorOf(230, 210, 40), "yellow"); assert.equal(C.colorOf(240, 240, 235), "white"); assert.equal(C.colorOf(20, 22, 25), "black"); assert.equal(C.colorOf(120, 115, 110), "");
+  const pic = (fill = [90, 90, 95]) => { const d = new Uint8ClampedArray(w * h * 4); for (let i = 0; i < w * h; i++) { d.set(fill, i * 4); d[i * 4 + 3] = 255; } return d; };
+  const put = (d, x, y, c) => { if (x >= 0 && x < w && y >= 0 && y < h) d.set(c, (y * w + x) * 4); };
+  // a red dot on the floor 40 cm ahead and 15 cm right: steer right, not there yet; 10 cm ahead: there
+  let d = pic(), [x, y] = C.floorAt(15, 40, w, h).map(Math.round); for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) put(d, x + i, y + j, [255, 60, 50]);
+  let r = C.seekLook(d, w, h, "laser", "red"); assert.ok(r.found && r.s > 0.1 && !r.arrived, JSON.stringify(r));
+  assert.equal(C.seekLook(d, w, h, "laser", "green").found, false, "no green dot");
+  d = pic(); [x, y] = C.floorAt(0, 10, w, h).map(Math.round); put(d, x, y, [255, 40, 40]); put(d, x + 1, y, [255, 40, 40]);
+  assert.ok(C.seekLook(d, w, h, "laser", "red").arrived, "the dot's right in front: there");
+  // the left of the room brighter: steer left; darker: steer right
+  d = pic(); for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < 20; xx++) put(d, xx, yy, [230, 230, 230]);
+  assert.ok(C.seekLook(d, w, h, "bright").s < -0.3); assert.ok(C.seekLook(d, w, h, "dark").s > -0.1, "dark: not toward the bright side");
+  // a blue tape line on the floor 10 cm left of the middle: follow it left; two lines 30 cm apart: aim between them
+  const line = (d, xc, c) => { for (let cm = 12; cm <= 34; cm += 0.5) for (const dx of [-1.2, 0, 1.2]) { const p = C.floorAt(xc + dx, cm, w, h).map(Math.round); put(d, p[0], p[1], c); } };
+  C.seekState.lastX = null; d = pic(); line(d, -10, [30, 60, 220]);
+  r = C.seekLook(d, w, h, "tape", "blue"); assert.ok(r.found && r.s < -0.1 && Math.abs(r.x + 10) < 4, JSON.stringify(r));
+  C.seekState.lastX = null; r = C.seekLook(d, w, h, "tape", null); assert.ok(r.found && Math.abs(r.x + 10) < 4, "any tape unlike the floor: " + JSON.stringify(r));
+  d = pic(); line(d, -10, [30, 60, 220]); line(d, 20, [30, 60, 220]); C.seekState.gap = null;
+  r = C.seekLook(d, w, h, "between", "blue"); assert.ok(r.found && r.s > 0.02 && Math.abs(r.x - 5) < 4, JSON.stringify(r));
+  assert.equal(C.seekLook(pic(), w, h, "tape", "blue").found, false, "no tape");
+  assert.ok(C.steerTo(10, 30) > 0 && C.steerTo(-10, 30) < 0 && C.steerTo(0, 30) === 0);
+  assert.ok(C.wallSteer(5, 7, 1) > 0, "wall on the right too far off: toward it"); assert.ok(C.wallSteer(2, 30, 1) < 0, "too close: away");
+});
+
+test("speed bubble: a short picture hiccup keeps the last reading, a long freeze slows it", () => {
+  const C = win.Car, now = Date.now(); C.fakeSight(9, 1, 1, now);
+  const first = C.clearAhead(now); C.fakeSight(9, 1, 1, now - 800);
+  assert.equal(C.clearAhead(now), first === 15 ? 15 : first, "0.8 s without a picture: same as before");
+  C.fakeSight(9, 1, 1, now - 2000); assert.equal(C.clearAhead(now), 15, "2 s frozen: careful");
+});
+
+test("seeking words", async () => {
+  car.answered = false; car.wifi = false;
+  for (const s of ["follow the red laser", "chase the laser", "follow the green laser dot", "follow the tape", "follow the blue line", "stay between the lines", "drive the track", "find the brightest spot", "go to the light", "find the darkest spot", "car, hide", "follow the wall on the left", "hug the wall"]) assert.match(await say(s), /can't reach the car/, s);
+  car.answered = true; car.wifi = true;
+});
+
+test("racing: the start line, lap times, best laps, and her speed learned lap by lap", async () => {
+  const C = win.Car, w = 96, h = 54, d = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) { d.set([90, 90, 95], i * 4); d[i * 4 + 3] = 255; }
+  assert.equal(C.startLine(d, w, h, "red"), false);
+  for (let cm = 13; cm <= 19; cm += 0.25) for (let x = -40; x <= 40; x += 0.5) { const p = C.floorAt(x, cm, w, h).map(Math.round); if (p[0] >= 0 && p[0] < w && p[1] >= 0 && p[1] < h) d.set([230, 40, 40], (p[1] * w + p[0]) * 4); }
+  assert.equal(C.startLine(d, w, h, "red"), true, "red tape across the track");
+  assert.equal(C.startLine(d, w, h, null), true, "any tape across the track");
+  assert.equal(C.startLine(d, w, h, "blue"), false);
+  const st = C.raceState, t0 = Date.now() + 1e6; C.raceOn("you");
+  assert.equal(C.raceCross(t0), 0, "the first crossing starts the clock");
+  assert.equal(C.raceCross(t0 + 1000), null, "too soon: the same crossing");
+  assert.equal(C.raceCross(t0 + 12400), 12.4, "a 12.4 s lap");
+  C.raceOn("her"); C.raceCross(t0 + 20000);
+  st.lost = 0; const s1 = C.raceCross(t0 + 31000); assert.equal(s1, 11);
+  assert.match(C.raceWords(), /I'm winning/);
+  st.lost = 5; C.raceCross(t0 + 45000); assert.match(C.raceWords(), /I drive at \d+%/);
+  C.raceOff();
+});
+
+test("racing words", async () => {
+  assert.match(await say("the start line is red"), /start line is red/); assert.equal(win.Car.raceState.start, "red");
+  assert.match(await say("the lines are blue"), /lines are blue/); assert.equal(win.Car.raceState.lane, "blue");
+  assert.match(await say("best times"), /best lap|No laps/);
+  car.answered = false; car.wifi = false;
+  for (const s of ["race mode", "time my laps", "your turn", "race the track", "do 5 laps"]) assert.match(await say(s), /can't reach the car/, s);
+  car.answered = true; car.wifi = true; win.Car.raceState.start = win.Car.raceState.lane = null;
+});
+
 test("tile words", async () => {
   car.answered = false; car.wifi = false;
   for (const s of ["tile speed test", "learn your speed on the tiles", "go forward two tiles", "drive one square back", "go back three squares"]) assert.match(await say(s), /can't reach the car/, s);
