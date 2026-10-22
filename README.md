@@ -654,7 +654,12 @@ his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild.
    floor has little of stop counting as floor (a sock or wall close to the tiles' colour), and that picture is kept
    in `data/car-misses.json` (the last 12); `robot-send ~/robot/data/car-misses.json` sends them to Claude. Floor
    colours are learned 3 seconds late, and not at all from the seconds before a bump, so the thing it's heading for
-   isn't learned as floor on the way in.
+   isn't learned as floor on the way in. The car's own blue lights on the floor right in front are left out, a scene
+   far darker than the floor she learned (under a bed) is "too dark to judge" rather than something there, something
+   has to show in two looks running before she turns, and one missed bump forgets 40 colours at most. Once she knows
+   the floor, looks taken while she turned are still learned from, minus the rows that look unlike floor, so new light
+   gets learned bit by bit. Each turn for the floor keeps its picture, with what didn't pass for floor tinted pink, in
+   `data/car-blocks.json` (the last 8, one per 10 s); `robot-send ~/robot/data/car-blocks.json` sends them.
    **The floor ruler** (from his tape-measure photos, Oct 22): the camera sits 4.5 cm behind the car's front and about
    3.8 cm up; a mark on the floor d cm from the camera shows at 48.3% + 321% / d of the picture's height down. The drive
    screen draws it: lines at 5, 10, 20, 30 and 50 cm and 1 m in front of the nose, each a tile (30 cm) wide, with a dotted line straight ahead for lining the car up (Ruler, in

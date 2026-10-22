@@ -223,6 +223,35 @@ test("a missed bump teaches what isn't floor", () => {
   C.floorLearn(d, w, h, pal, no); assert.ok(C.floorCheck(d, w, h, pal, false, no).rows >= 3, "and isn't learned back");
 });
 
+test("the car's own blue glow isn't something on the floor, and learning stays careful", () => {
+  const C = win.Car, w = 160, h = 90, d = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4;
+    const c = y < 42 ? [209, 185, 95] : ((Math.floor(x / 20) + Math.floor(y / 6)) % 2 ? [126, 126, 118] : [175, 168, 150]); d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; }
+  const pal = new Map(), no = new Set();
+  for (let k = 0; k < 5; k++) C.floorLearn(d, w, h, pal);
+  const lit = C.floorCheck(d, w, h, pal, false, no).lum;
+  // its lights: blue blotches in the bottom rows, in the middle
+  for (let y = 75; y < h; y++) for (let x = 55; x < 105; x++) { const i = (y * w + x) * 4; d[i] = 40; d[i + 1] = 60; d[i + 2] = 200; }
+  const g = C.floorCheck(d, w, h, pal, false, no);
+  assert.equal(g.rows, 0, `glow rows: ${g.rows}`); assert.ok(g.pct >= 97, `${g.pct}%`);
+  const before = pal.size; C.floorLearn(d, w, h, pal, no, true); assert.equal(pal.size, before, "the glow isn't learned as floor");
+  // a dark shoe right under the nose isn't learned once the floor is known
+  const rowAt = cm => 0.483 * h + 3.214 * h / cm;
+  for (let y = Math.round(rowAt(14)); y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; d[i] = 40; d[i + 1] = 38; d[i + 2] = 35; }
+  C.floorLearn(d, w, h, pal, no, true); assert.ok(!pal.has(((40 >> 4) << 8) | ((38 >> 4) << 4) | (35 >> 4)), "careful learning skips it");
+  // a dim scene says how bright it is, so the floor check can stand aside
+  for (let i = 0; i < d.length; i += 4) { d[i] >>= 2; d[i + 1] >>= 2; d[i + 2] >>= 2; }
+  assert.ok(C.floorCheck(d, w, h, pal, false, no).lum < lit * 0.55, "darker than the floor it knows");
+});
+
+test("one missed bump forgets 40 colours at most", () => {
+  const C = win.Car, w = 160, h = 90, d = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < d.length; i += 4) { d[i] = 150; d[i + 1] = 140; d[i + 2] = 120; d[i + 3] = 255; }
+  const pal = new Map(), no = new Set(); for (let k = 0; k < 5; k++) C.floorLearn(d, w, h, pal);
+  for (let y = 45; y < h; y++) for (let x = 48; x < 112; x++) { const i = (y * w + x) * 4; d[i] = ((x >> 2) * 40) & 255; d[i + 1] = ((y >> 2) * 60) & 255; d[i + 2] = Math.min(d[i], d[i + 1]); }
+  assert.equal(C.floorForget(d, w, h, pal, no), 40);
+});
+
 test("tile lines: how far off the next one is, and how far it drove", () => {
   const C = win.Car, w = 640, h = 360, T = 30.5;
   // the car's view of a checkerboard floor, the camera `at` cm past a line (the tiles' rows run across the picture)
