@@ -299,6 +299,7 @@ test("the packet table: aims a full-lock turn by whole packets", () => {
   assert.equal(C.pkFor(true, 10).n, 3, "10 degrees: 3 packets (about 11)");
   assert.equal(C.pkFor(true, 22).n, 4, "22 degrees: 4 packets (about 21)");
   assert.equal(C.pkFor(true, 40).n, 5, "past the table: the biggest step");
+  assert.equal(C.pkFor(true, 40, 4).n, 4, "big turns: no bigger than 4 packets");
   for (let i = 0; i < 3; i++) C.pkLearn(true, 175, 15.5);         // (it learns 4 packets turn 15.5 here)
   assert.equal(C.pkDeg(true, 4), 15.5); assert.equal(C.pkFor(true, 15).n, 4);
   assert.equal(C.pkFor(false, 15).n, 3, "backing up keeps its own table");

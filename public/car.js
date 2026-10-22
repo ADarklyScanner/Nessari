@@ -948,7 +948,7 @@
   C.pkLearn = (fwd, ms, deg) => { const n = Math.round((ms + 25) / 50); if (n < 1 || n > 8 || !(deg > 0) || deg > 60) return;
     const t = ((speeds[C.gear] ||= {}).turn ||= {}), d = ((t.pk ||= {})[fwd ? "fwd" : "back"] ||= {}); d[n] = [...(d[n] || []), Math.round(deg * 10) / 10].slice(-7); };
   // the pulse (whole packets) whose usual turn is nearest deg degrees: { n, ms, deg }
-  C.pkFor = (fwd, deg) => { let best = null; for (let n = 2; n <= 8; n++) { const d = C.pkDeg(fwd, n); if (d == null) continue; const e = Math.abs(d - Math.abs(deg)); if (!best || e < best.e) best = { n, ms: n * 50 - 25, deg: d, e }; } return best; };
+  C.pkFor = (fwd, deg, most = 8) => { let best = null; for (let n = 2; n <= most; n++) { const d = C.pkDeg(fwd, n); if (d == null) continue; const e = Math.abs(d - Math.abs(deg)); if (!best || e < best.e) best = { n, ms: n * 50 - 25, deg: d, e }; } return best; };
   // the circle by counting steps: the same small turn again and again, parked and looked at after each, until the view
   // matches the first still picture. Then the steps' readings add up to exactly 360 degrees, which gives the compass
   // scale with no lens guesswork (the other thread's idea). A match counts only if the next step matches the first
@@ -972,22 +972,29 @@
     return null;
   };
   // turns deg degrees (plus right) in parked steps, forward and back by turns so it stays put, each step looked at
-  // parked. Steps come from the packet table: the biggest (5 packets, about 29 degrees) while more than that is left,
-  // then the one nearest what's left (the other thread's plan, Oct 22: within about 2.5 degrees). It stops when what's
-  // left is under half the smallest step. Says how far off it ended (degrees) and the last parked look, or null if it
-  // lost the room.
+  // parked. Steps come from the packet table: 4 packets (about 20 degrees) while more than that is left, then the one
+  // nearest what's left (the other thread's plan, Oct 22: within about 2.5 degrees). It stops when what's left is under
+  // half the smallest step. Says how far off it ended (degrees), the last parked look and how many steps it had to
+  // count as their usual turn, or null if it lost the room.
+  // (Oct 22 13:44: with 5-packet steps (about 30 degrees) the full circle lost the room after its third step and the
+  //  car ended facing the wrong way. 4-packet steps are the size the stepped circle closed with. A look that can't be
+  //  read is tried again, and up to 3 steps a turn are counted as what the table says, like the circle does. A turn
+  //  far off what the table says isn't added to it: it's more likely a look that matched the wrong place.)
   const turnParked = async (deg, stopped, from = null) => {
-    let prev = from || await lookParked(null); if (!prev) return null; let done = 0, fwd = true;
+    let prev = from || await lookParked(null); if (!prev) return null; let done = 0, fwd = true, guessed = 0;
     for (let i = 0; i < 40 && !stopped(); i++) {
       const left = deg - done; if (Math.abs(left) < Math.max(1.5, (C.pkDeg(fwd, 2) || 5) / 2)) break;
-      const side = left > 0 ? 1 : -1, p = C.pkFor(fwd, Math.min(Math.abs(left), C.pkDeg(fwd, 5) || 29));
+      const side = left > 0 ? 1 : -1, p = C.pkFor(fwd, Math.min(Math.abs(left), C.pkDeg(fwd, 4) || 20), 4);
       await pulse(fwd, side, p.ms, stopped);
-      const r = await lookParked(prev.row, side * p.deg * stepsPerDeg()); if (!r) return null;
-      const turned = r.px / stepsPerDeg(); if (side * turned > 0) C.pkLearn(fwd, p.ms, side * turned); fwd = !fwd;
+      let r = await lookParked(prev.row, side * p.deg * stepsPerDeg());
+      if (!r && !stopped()) { await pause(1500); r = await lookParked(prev.row, side * p.deg * stepsPerDeg()); }
+      if (!r) { if (guessed >= 3 || stopped()) return null; const still = await lookParked(null); if (!still) return null;
+        guessed++; done += side * p.deg; prev = still; fwd = !fwd; continue; }
+      const turned = r.px / stepsPerDeg(), t = side * turned; if (t > 0.5 * p.deg && t < 1.8 * p.deg) C.pkLearn(fwd, p.ms, t); fwd = !fwd;
       done += turned; prev = r;
     }
     saveSpeeds();
-    return { off: Math.round((done - deg) * 10) / 10, last: prev };
+    return { off: Math.round((done - deg) * 10) / 10, last: prev, guessed };
   };
   // turns to face the way a still picture faced (within about 25 degrees of it), parked
   const faceView = async (ref, stopped, guessDeg = 0) => { const now = await lookParked(ref, guessDeg * stepsPerDeg()) || (guessDeg ? await lookParked(ref) : null); if (!now) return null; const off = now.px / stepsPerDeg();
@@ -1083,7 +1090,7 @@
       if (!(await reface())) { why = `lost sight of the room: ${lookWhy}`; return; }
       let start = await lookParked(null); const c = await turnParked(360, stopped, start); if (stopped()) return;
       const cv = c ? await lookParked(start.row) : null; checks.circle = { off: c?.off, view: cv ? Math.round(cv.px / stepsPerDeg() * 10) / 10 : null };
-      note(`ladder: rung 3, a full circle in parked steps: the steps add up to ${c ? c.off + "° off 360" : "? (lost the room)"}; the start picture says ${checks.circle.view ?? "?"}° off`);
+      note(`ladder: rung 3, a full circle in parked steps: the steps add up to ${c ? c.off + "° off 360" + (c.guessed ? ` (${c.guessed} step${c.guessed > 1 ? "s" : ""} counted as the usual turn)` : "") : `? (lost the room: ${lookWhy})`}; the start picture says ${checks.circle.view ?? "?"}° off`);
       if (!c || stopped()) return;
       if (!(await reface())) { why = `lost sight of the room: ${lookWhy}`; return; }
       start = await lookParked(null); const legMs = msFor(91, 0.7, gear);
