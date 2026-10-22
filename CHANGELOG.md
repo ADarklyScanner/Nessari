@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.62 · Smaller steps for big turns
+**Fixed**
+- My aimed turns are now off by 1.7 degrees on average with the wheel all the way over. But my full circle at 13:44 used my biggest step (about 30 degrees), lost sight of the room after the third one, and I ended facing the wrong way. Big turns now use the step my stepped circle closed with (about 20 degrees). A look I can't read is tried again, and up to 3 steps a turn are counted as their usual turn instead of stopping. A turn far off what my table says isn't added to the table.
+
 ## 2026-10-22 · v1.61 · Turns by a table of steps
 **Changed**
 - With the measured lens my circle closed on the first try (13:23, compass scale 1.02, so the lens was right) and the whole turning test ran to the end for the first time: a full circle in parked steps came out 1.3 degrees off.
