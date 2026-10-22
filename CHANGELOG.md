@@ -2,6 +2,15 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.66 · Smart driving helpers
+**New**
+- Four helpers while you drive me by hand, each with its own switch ("stuck stop off", "corner limit on", and so on):
+  - Stuck stop: if you're giving me throttle but my picture hasn't moved for a second, I stop pushing until you let go or go the other way. That saves my motor and battery against a wall.
+  - Corner limit: with the wheel all the way over I ease off to 75%, so I don't slide wide.
+  - Side nudge: going straight forward, if something close is sweeping past one side, I steer a little away from it.
+  - Straight hold: with the stick in the straight window, I watch the room and keep my heading when a tile edge knocks me crooked.
+- Tap to go: tap a spot on the floor in my picture twice, quickly, and I drive there (between 8 cm and 3 m). Touching the stick takes over.
+
 ## 2026-10-22 · v1.65 · Kick start
 **New**
 - A slow speed from a stop used to just sit there (30% at speed 2 never got going). Now, like a fan, I give the motor a moment at full (about a tenth of a second) and then drop to the speed asked for, from a stop or when switching between forward and back. "Kick start off" turns it off; "kick start on" brings it back.

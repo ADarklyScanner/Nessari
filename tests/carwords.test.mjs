@@ -414,6 +414,35 @@ test("kick start words", async () => {
   assert.match(await say("car, turn on the kickstart"), /Kick start on/); assert.equal(win.Car.cfg.kick, 1);
 });
 
+test("smart hand driving: corner limit, side nudge, stuck stop", () => {
+  const C = win.Car, a = C.assist; C.assistReset(); C.cfg.hold = 0;
+  let now = Date.now() + 100000;
+  assert.equal(a({ t: 1, s: 1, ms: 700 }, now, false).t, 0.75, "full lock: eased to 75%");
+  assert.equal(a({ t: 1, s: 0.3, ms: 700 }, now, false).t, 1, "a gentle turn: full speed");
+  C.assistReset(); C.fakeSight(9, 2, 14, now); a({ t: 0.8, s: 0, ms: 700 }, now, false);
+  now += 800; C.fakeSight(9, 2, 14, now); const b = a({ t: 0.8, s: 0, ms: 700 }, now, false);
+  assert.ok(b.s < 0 && b.s > -0.5, `something close on the right: steers a little left (${b.s})`);
+  C.assistReset(); now += 5000; C.fakeSight(9, 5, 5, now); a({ t: 0.8, s: 0, ms: 700 }, now, false);
+  now += 1300; C.fakeSight(0.5, 0.2, 0.3, now); assert.ok(!a({ t: 0.8, s: 0, ms: 700 }, now, false).stop, "still for a moment: keeps going");
+  now += 1100; C.fakeSight(0.5, 0.2, 0.3, now); assert.ok(a({ t: 0.8, s: 0, ms: 700 }, now, false).stop, "still for a second: stops pushing");
+  assert.ok(a({ t: 0.8, s: 0, ms: 700 }, now + 200, false).stop, "and stays stopped that way");
+  assert.ok(!a({ t: -0.8, s: 0, ms: 700 }, now + 300, false).stop, "the other way goes");
+  C.assistReset(); C.cfg.hold = 1;
+});
+
+test("tap to go: a point in the picture back to the floor", () => {
+  const C = win.Car, W = 1280, H = 720;
+  for (const [x, d] of [[0, 30], [-20, 50], [25, 100], [10, 12]]) { const [px, py] = C.floorAt(x, d, W, H), p = C.floorFrom(px, py, W, H);
+    assert.ok(Math.abs(p.x - x) < 0.1 && Math.abs(p.d - d) < 0.1, `${x},${d} -> ${JSON.stringify(p)}`); }
+  assert.equal(C.floorFrom(W / 2, H * 0.3, W, H), null, "above the horizon: not floor");
+});
+
+test("smart driving words", async () => {
+  for (const [w, k] of [["stuck stop", "stuck"], ["corner limit", "corner"], ["side nudge", "nudge"], ["straight hold", "hold"]]) {
+    assert.match(await say(`${w} off`), / off\./); assert.equal(win.Car.cfg[k], 0, w);
+    assert.match(await say(`turn on the ${w}`), / on\./); assert.equal(win.Car.cfg[k], 1, w); }
+});
+
 test("tile words", async () => {
   car.answered = false; car.wifi = false;
   for (const s of ["tile speed test", "learn your speed on the tiles", "go forward two tiles", "drive one square back", "go back three squares"]) assert.match(await say(s), /can't reach the car/, s);
