@@ -2,6 +2,16 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.68 · Following, seeking and racing
+**New**
+- "Follow the red laser" (or green or blue): I chase the dot on the floor, and wait when it's close or gone.
+- "Follow the tape" (or "follow the blue line"): I drive along a line of tape. "Stay between the lines": I keep to the middle of a tape track.
+- "Find the light" / "find the brightest spot", and "car, hide" / "find the darkest spot".
+- "Follow the wall on the left" (or right): I keep about a hand's width from a wall and turn away at corners.
+- Racing: put a strip of tape across the track as the start line ("the start line is red", "the lines are blue"). "Race mode" times your laps; "your turn" (or "do 5 laps") and I race it myself. After a clean lap I go 5% faster next time; if I lose the lines, I back off. "Best times" tells you who's winning.
+**Changed**
+- A short stutter in my picture (under 1.2 s) no longer makes the speed bubble slow me down; a longer freeze still does.
+
 ## 2026-10-22 · v1.67 · Helpers when I drive myself, reverse limit, auto trim
 **New**
 - When I explore, I now use the speed bubble and the corner limit too, as when you drive me (I already steered away from close things and backed out when stuck). Going to a spot (and tap to go) also stops if I'm stuck.
