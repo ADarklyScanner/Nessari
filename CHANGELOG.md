@@ -2,6 +2,13 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.42 · I learn my speed on the tiles, and rest more while you drive
+**New**
+- Your idea (Oct 22): point my car along the tiles and say "tile speed test". I drive one, two and three tiles at each throttle, forward and back, and measure where I ended up by the nearest tile line in the car's picture. That shows how fast I go once I'm going, and how long I take to get going.
+- Then "go forward two tiles" or "go back one square" drives that far, and I check the lines and tell you if I was more than 6 cm off.
+**Changed**
+- While the drive screen is open, my figure, pastimes, fidgets, dancing to music, naming sounds, auto photos and tilt remarks rest, and I don't speak up on my own. I still hear you, answer, ring reminders and look after the phone's heat.
+
 ## 2026-10-22 · v1.41 · I learn from the bumps I didn't see coming
 **Fixed**
 - On my first floor trips (Oct 22) I missed a wall, a sock and a sagging bit of wall liner: you said they looked like the tiles. After a bump nothing saw coming, the colours I took for floor just before it, the ones the floor has only a little of, stop counting as floor.

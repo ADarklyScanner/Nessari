@@ -654,7 +654,14 @@ his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild.
    floor has little of stop counting as floor (a sock or wall close to the tiles' colour), and that picture is kept
    in `data/car-misses.json` (the last 12); `robot-send ~/robot/data/car-misses.json` sends them to Claude. Floor
    colours are learned 3 seconds late, and not at all from the seconds before a bump, so the thing it's heading for
-   isn't learned as floor on the way in. One speed run is enough: the car keeps its speed until the battery is nearly flat, then
+   isn't learned as floor on the way in.
+   **Speed on the tiles:** point the car straight along the floor tiles with about a metre clear and say "tile speed
+   test" (or "learn your speed on the tiles"). Parked, the line where one tile meets the next shows in the picture, and
+   its row says how far off it is; which colour is on its near side says which line of each pair it is. At 30, 50, 70
+   and 100% she drives one, two and three tiles (30.5 cm each) forward and back and measures where she ended up, so she
+   learns how fast the car goes once going and how long it takes to get going. Then "go forward two tiles" or "go back
+   one square" drives that far, and she checks the lines after and says if she was more than 6 cm off.
+   One speed run is enough: the car keeps its speed until the battery is nearly flat, then
    drops to a crawl and shuts off within seconds.
    When it can't run, the trip note in her log says why ("places: off (...)").
 4. **Car eyes:** "what does the car see" (or "what's in front of the car", "look through the car") hands the car's
@@ -671,6 +678,10 @@ it's repeated. Light on the phone: the car is sent nothing unless it's moving, a
 screen is open. Her server joins the car's video pieces into frames and passes them on untouched; the page decodes them
 with the phone's hardware decoder, and her face and her own camera rest while the drive screen is open. If the phone
 can't decode it, the screen says so and the controls still work.
+While the drive screen is open everything else that only shows on her screen or looks through her own camera rests
+too: her face and figure, her pastimes and fidgets, dancing to music, naming sounds, auto photos, and her remarks on
+being tilted. She still hears you, answers, speaks, rings reminders and looks after the phone's heat, but she doesn't
+speak up on her own until it's closed.
 
 ## How she keeps cool
 Heat is the limit on this phone, so everything that costs processor is paced. One signal, "is she free?", gates every brain call she starts herself (read-aheads, her notes, speaking up): not while she's answering, talking, looking something up, hearing a sentence, or already thinking, and never above 42°C. Her own hearing counts as thinking. The offline brain's standing notes are kept byte-stable (the body description is fixed; the current look and new notes ride along in her senses) so it reuses what it has read instead of re-reading 45 seconds' worth. Her face wakes only at its own frame rate and slows when nobody is there; the camera, tracker, sound classifier and figure pastimes slow with the phone and with absence; polling of her server slows to once a minute when nobody is about. Above 42°C she drops to the stick figure and stays there until below 40.
