@@ -2,6 +2,13 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.69 · A gentler bubble when you drive
+**Fixed**
+- When you drive, the speed bubble now steps in only for something it's sure of: seen in two looks running, within 25 cm, or a wall right in front. Glare on the shiny tiles, a floor I haven't learned yet, or a dark patch no longer slow you down. When I drive myself (going to a spot, following, racing), it stays as careful as before.
+- Easing off the stick at speed no longer brakes. Your test log had me braking "for something Infinity cm ahead" every time you let off; now I only brake when the bubble is what's holding me back.
+- "Go forward 1 meter then right 20 cm" works now. The pieces of a spot can come in any order, joined by "and", "then" or a comma.
+- robot-send now shows the hand drives where the bubble or the helpers stepped in, with their counts.
+
 ## 2026-10-22 · v1.68 · Following, seeking and racing
 **New**
 - "Follow the red laser" (or green or blue): I chase the dot on the floor, and wait when it's close or gone.

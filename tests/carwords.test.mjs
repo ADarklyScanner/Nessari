@@ -530,6 +530,23 @@ test("racing words", async () => {
   car.answered = true; car.wifi = true; win.Car.raceState.start = win.Car.raceState.lane = null;
 });
 
+test("speed bubble: easing off the stick in the open coasts, it doesn't brake", () => {
+  const C = win.Car, st = C.bubbleState, was = C.max; C.max = false; st.until = 0; st.at = 0;
+  let t = Date.now() + 5e6; for (let i = 0; i < 20; i++) { t += 120; C.bubbleBody({ t: 1, s: 0, ms: 700 }, t, Infinity); }
+  const b = C.bubbleBody({ t: 0.3, s: 0, ms: 700 }, t += 120, Infinity); assert.equal(b.t, 0.3, "he let off: just the lower throttle");
+  C.max = was;
+});
+
+test("going-to words in any order", () => {
+  const C = win.Car, g = s => JSON.parse(JSON.stringify(C.spotWords(s)));
+  assert.deepEqual(g("go forward 1 meter then right 20 cm"), { ahead: 100, right: 20 });
+  assert.deepEqual(g("go to a spot 1 meter ahead and 50 cm left"), { ahead: 100, right: -50 });
+  assert.deepEqual(g("drive 2 feet forward, 1 foot to the right"), { ahead: 60.96, right: 30.48 });
+  assert.deepEqual(g("go 50 cm ahead"), { ahead: 50, right: 0 });
+  assert.deepEqual(g("move ahead 30 cm and left 10 cm"), { ahead: 30, right: -10 });
+  assert.equal(g("go forward two tiles"), null); assert.equal(g("drive the car forward for two seconds"), null); assert.equal(g("go 50 cm left"), null);
+});
+
 test("tile words", async () => {
   car.answered = false; car.wifi = false;
   for (const s of ["tile speed test", "learn your speed on the tiles", "go forward two tiles", "drive one square back", "go back three squares"]) assert.match(await say(s), /can't reach the car/, s);

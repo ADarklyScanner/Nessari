@@ -365,6 +365,9 @@ if [ -n "$CAR" ] && grep -q '"where":"car"' "$LOG" 2>/dev/null || echo "$CAR" | 
   #  the last few shown; the tile speed test has its own list)
   CN=$(grep -h '"where":"car"' "$LOG" 2>/dev/null)
   echo "$CN" | grep -v 'driven by hand for\|something on the floor about\|"tile speed:' | tail -50 | sed 's/.*"t":"\([^"]*\)".*"detail":"\(.*\)"}$/     \1 \2/; s/\\"/"/g' | cut -c1-600
+  # (hand drives that the speed bubble or the helpers stepped in on: the last few, with their counts)
+  HD=$(echo "$CN" | grep 'driven by hand for' | grep 'speed bubble\|helpers' | tail -6)
+  [ -n "$HD" ] && { echo "    hand drives the speed bubble or helpers stepped in on, most recent last:"; echo "$HD" | sed 's/.*"t":"\([^"]*\)".*"detail":"\(.*\)"}$/     \1 \2/; s/\\"/"/g' | cut -c1-600; }
   FT=$(echo "$CN" | tail -300 | grep -c 'something on the floor about')
   if [ "$FT" -gt 0 ]; then echo "    turns for something on the floor, in her last 300 car notes: $FT; the last 8:"
     echo "$CN" | grep 'something on the floor about' | tail -8 | sed 's/.*"t":"\([^"]*\)".*"detail":"\(.*\)"}$/     \1 \2/; s/\\"/"/g' | cut -c1-200; fi

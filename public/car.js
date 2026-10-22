@@ -697,10 +697,16 @@
   // picture, the floor not learned yet (the first few seconds of driving) or too dark to judge.
   // (the car's picture stutters: a gap under 1.2 s keeps the last reading, so a hiccup doesn't brake it; a longer
   //  freeze slows it as if something were 15 cm ahead until the picture comes back)
-  const clear = { cm: 15, at: 0 };
-  C.clearAhead = (now = Date.now()) => {
-    if (!cam.frames || now - cam.lastAt > 500 || now - (flo.at || 0) > 700) return clear.at && now - clear.at < 1200 && now - cam.lastAt < 1200 ? clear.cm : 15;
-    clear.cm = clearNow(); clear.at = now; return clear.cm; };
+  // hand: when he drives (Oct 22: "too sensitive to be fun with the shiny floor"), only something it's sure of and
+  // close counts: seen in two looks running, within 25 cm, or a wall right in front. Not knowing the floor yet, too
+  // dark to judge or glare on the tiles leave his speed alone. When she drives herself it stays careful.
+  const clear = { cm: 15, at: 0 }, HAND_NEAR = 25;
+  C.clearAhead = (now = Date.now(), hand = false) => {
+    if (!cam.frames || now - cam.lastAt > 500 || now - (flo.at || 0) > 700) return clear.at && now - clear.at < 1200 && now - cam.lastAt < 1200 ? clear.cm : hand && now - cam.lastAt < 2000 ? Infinity : 15;
+    clear.at = now;
+    if (hand) { const w = C.ahead(cam) === "wall", cm = cam.floorBlocked && cam.floorCm ? Math.max(0, cam.floorCm - FLOOR.nose) : Infinity;
+      return clear.cm = w ? 8 : cm <= HAND_NEAR ? cm : Infinity; }
+    return clear.cm = clearNow(); };
   const clearNow = () => {
     if (C.ahead(cam)) return 8;
     if (flo.hits && cam.floorCm) return Math.max(0, cam.floorCm - FLOOR.nose);
@@ -712,11 +718,13 @@
   C.bubbleLooking = () => !!cfg.bubble && (C.moving || tricking === "goto" || tricking === "seek");
   // the command to send instead of a forward one (hand driving): capped, a brake, or a stop. est: its speed now,
   // eased toward what it was last told (it takes a moment to get going, and coasts down)
-  const bubbleBody = (b, now = Date.now(), cm = C.clearAhead()) => {
+  const bubbleBody = (b, now = Date.now(), cm = C.clearAhead(now, true)) => {
     if (now < bub.until) return null;                                      // (still braking)
     const dt = bub.at ? Math.min(1, (now - bub.at) / 1000) : 1, v0 = bub.at && now - bub.at < 1500 ? bub.v : 0;
     const cap = C.bubbleCap(cm), t = Math.min(b.t, cap), want = speedAt(t), vmax = C.bubbleSpeed(cm);
-    if (v0 > 20 && v0 - Math.min(want, vmax) > 15) {
+    // (brakes only when the bubble is what's holding it back: easing off the stick himself just coasts, Oct 22's log
+    //  had it braking "for something Infinity cm ahead" each time he let off)
+    if (cap < b.t && v0 > 20 && v0 - want > 15) {
       const panic = cm <= BUB.near + 5 || v0 - vmax > 30, ms = Math.round(Math.max(80, Math.min(350, 1000 * (v0 - want) / BUB.brake)));
       bub.until = now + ms; bub.v = want; bub.at = now; if (panic) bub.panics++; else bub.braked++;
       if (now - bub.saidAt > 3000) { bub.saidAt = now; note(`speed bubble: ${panic ? "panic stop" : "braked"} from about ${Math.round(v0)} cm/s, something about ${Math.round(cm)} cm ahead`); }
@@ -1312,6 +1320,18 @@
     return true;
   };
   C.goTo = (right, ahead) => goRun("go to a spot", () => C.spotFrom(right, ahead), null);
+  // a spot in words: how far ahead and to the side, the pieces in any order, joined by and / then / commas; null if
+  // anything else is in the sentence
+  C.spotWords = (s, NUM = "(\\d+(?:\\.\\d+)?|a|an|one|two|three|four|five|six|half a)", UNIT = "(cm|centimet(?:er|re)s?|m|met(?:er|re)s?|feet|foot|ft|inch(?:es)?|in)") => {
+    let m = s.match(/^(?:car,? )?(?:go|drive|move)(?: the car)?(?: to)?(?: a| the)?(?: spot| point)?\b(.*)$/); if (!m) return null; let rest = " " + m[1].replace(/,/g, " ") + " ";
+    const n = w => ({ a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, "half a": 0.5 })[w] ?? parseFloat(w);
+    const cm = (v, u) => Math.min(500, n(v) * (/^(?:m|met)/.test(u) ? 100 : /^(?:f|ft)/.test(u) ? 30.48 : /^in/.test(u) ? 2.54 : 1));
+    let ahead = null, right = 0, x;
+    if ((x = rest.match(new RegExp(` ${NUM} ${UNIT} (?:ahead|forwards?|in front) `))) || (x = rest.match(new RegExp(` (?:ahead|forwards?) ${NUM} ${UNIT} `)))) { ahead = cm(x[1], x[2]); rest = rest.replace(x[0], " "); }
+    if ((x = rest.match(new RegExp(` ${NUM} ${UNIT} (?:to the )?(left|right) `)))) { right = cm(x[1], x[2]) * (x[3] === "left" ? -1 : 1); rest = rest.replace(x[0], " "); }
+    else if ((x = rest.match(new RegExp(` (?:to the )?(left|right) ${NUM} ${UNIT} `)))) { right = cm(x[2], x[3]) * (x[1] === "left" ? -1 : 1); rest = rest.replace(x[0], " "); }
+    if (ahead == null || rest.replace(/\b(?:and|then|go|turn|move|drive)\b/g, "").trim()) return null;
+    return { ahead, right }; };
   C.goHome = () => goRun("back to the start", () => ({ x: 0, y: 0 }), 0);
   C.tileSpeed = () => {
     if (tricking || !over) return false;
@@ -1833,12 +1853,11 @@
     // going to a spot: "go to a spot 1 meter ahead and 50 cm left", "drive 2 feet forward and 1 foot right"; "turn around";
     // "come back to the start"; "start here" (this spot becomes the start)
     { const NUM = "(\\d+(?:\\.\\d+)?|a|an|one|two|three|four|five|six|half a)", UNIT = "(cm|centimet(?:er|re)s?|m|met(?:er|re)s?|feet|foot|ft|inch(?:es)?|in)";
-      const re = new RegExp(`^(?:car,? )?(?:go|drive|move)(?: the car)?(?: to)?(?: a| the)?(?: spot| point)? ${NUM} ${UNIT} (?:ahead|forward|forwards|in front)(?: and ${NUM} ${UNIT} (?:to the )?(left|right))?$`);
-      if ((m = s.match(re))) {
+      // (the pieces in any order: "1 meter ahead and 50 cm left", "forward 1 meter then right 20 cm", "1 m forward, 20 cm to the right")
+      const G = C.spotWords(s, NUM, UNIT);
+      if (G) {
         const no = await needCar(); if (no) return no;
-        const n = w => ({ a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, "half a": 0.5 })[w] ?? parseFloat(w);
-        const cm = (v, u) => n(v) * (/^(?:m|met)/.test(u) ? 100 : /^(?:f|ft)/.test(u) ? 30.48 : /^in/.test(u) ? 2.54 : 1);
-        const ahead = Math.min(500, cm(m[1], m[2])), right = m[3] ? Math.min(500, cm(m[3], m[4])) * (m[5] === "left" ? -1 : 1) : 0;
+        const { ahead, right } = G;
         note(`go to a spot when asked: ${Math.round(ahead)} cm ahead, ${Math.round(right)} cm right`);
         return C.goTo(right, ahead) ? "On my way. I'll stop and look as I go." : "The car's already busy.";
       } }
