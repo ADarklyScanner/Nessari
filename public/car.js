@@ -1121,10 +1121,51 @@
     (async () => {
       if (!(await camReady())) return line("I can't get the car's picture right now.");
       const r = await turnParked(deg, stopped); if (!r) return line("I can't make out enough of the room to turn by.");
+      if (Date.now() - pos.at > 10 * 60000) C.posReset(); pos.h = wrap(pos.h + deg + r.off); pos.at = Date.now();
       note(`turned ${deg}° in parked steps: ended ${r.off}° off`);
     })().catch(() => {}).finally(async () => { tricking = null; yawStop(); await post("stop"); });
     return true;
   };
+  // ---- where she is, and going to a spot (Darkly, Oct 22: turning is close enough, on to smart control; the roadmap's
+  //      step 2). She keeps a running position: x cm to the right of where she started, y cm ahead of it, and h, which
+  //      way she faces (degrees, plus right of the way she first faced). Turns are measured parked by the room
+  //      compass; straight runs come from the speed table, in legs of at most 50 cm with the compass holding the
+  //      heading, and a parked look after each leg to catch any drift. (Parked turns rock forward and back by turns,
+  //      so they're counted as not moving her.) A new start is taken when she's been still for 10 minutes. ----
+  const pos = { x: 0, y: 0, h: 0, at: 0 };
+  C.pos = () => ({ x: Math.round(pos.x), y: Math.round(pos.y), h: Math.round(pos.h) });
+  C.posReset = () => Object.assign(pos, { x: 0, y: 0, h: 0, at: Date.now() });
+  const wrap = d => ((d % 360) + 540) % 360 - 180;
+  // a spot right cm to the right and ahead cm in front of her as she faces now, in start terms
+  C.spotFrom = (right, ahead, p = pos) => { const r = p.h * Math.PI / 180; return { x: p.x + right * Math.cos(r) + ahead * Math.sin(r), y: p.y - right * Math.sin(r) + ahead * Math.cos(r) }; };
+  // how to get there from p: turn this many degrees, then drive this many cm
+  C.legTo = (x, y, p = pos) => { const dx = x - p.x, dy = y - p.y, cm = Math.hypot(dx, dy); return { turn: cm < 1 ? 0 : wrap(Math.atan2(dx, dy) * 180 / Math.PI - p.h), cm }; };
+  const goRun = (label, target, faceAfter) => {
+    if (tricking || !over) return false;
+    if (Date.now() - pos.at > 10 * 60000) C.posReset();
+    const tgt = target(); circleOff(); C.show(true); tricking = "goto"; const started = Date.now(), mt = mtk(); yawStart();
+    const stopped = () => C.stoppedAt >= started || mt !== mtk() || !C.driving; let why = "";
+    (async () => {
+      if (!(await camReady())) { why = "no picture"; return line("I can't get the car's picture right now."); }
+      for (let leg = 0; leg < 12 && !stopped(); leg++) {
+        const g = C.legTo(tgt.x, tgt.y); if (g.cm < 8) break;
+        if (Math.abs(g.turn) > 6) { const r = await turnParked(g.turn, stopped); if (!r) { why = `lost the room turning: ${lookWhy}`; break; } pos.h = wrap(pos.h + g.turn + r.off); pos.at = Date.now(); continue; }
+        const cm = Math.min(50, g.cm), before = await lookParked(null);
+        await drive(0.7, 0, msFor(cm, 0.7), stopped, true); await pause(300); if (stopped()) break;
+        const after = before ? await lookParked(before.row) : null, drift = after ? after.px / stepsPerDeg() : 0;
+        pos.h = wrap(pos.h + drift / 2); const r = pos.h * Math.PI / 180; pos.x += cm * Math.sin(r); pos.y += cm * Math.cos(r); pos.h = wrap(pos.h + drift / 2); pos.at = Date.now();
+      }
+      if (!why && faceAfter != null && !stopped()) { const t = wrap(faceAfter - pos.h); if (Math.abs(t) > 6) { const r = await turnParked(t, stopped); if (r) pos.h = wrap(pos.h + t + r.off); } }
+    })().catch(() => {}).finally(async () => {
+      tricking = null; yawStop(); await post("stop"); const left = C.legTo(tgt.x, tgt.y);
+      note(`${label}: aimed for ${Math.round(tgt.x)} cm right, ${Math.round(tgt.y)} cm ahead of the start; she thinks she's at ${C.pos().x}, ${C.pos().y}, facing ${C.pos().h}° (${Math.round(left.cm)} cm short)${why ? `; stopped: ${why}` : ""}`);
+      if (why === "no picture") return;
+      line(why ? "I lost track of the room on the way, so I stopped." : `I'm there, as far as I can tell${left.cm >= 8 ? `, about ${Math.round(left.cm)} cm short` : ""}. How close am I?`);
+    });
+    return true;
+  };
+  C.goTo = (right, ahead) => goRun("go to a spot", () => C.spotFrom(right, ahead), null);
+  C.goHome = () => goRun("back to the start", () => ({ x: 0, y: 0 }), 0);
   C.tileSpeed = () => {
     if (tricking || !over) return false;
     circleOff(); C.show(true); tricking = "tiles"; const started = Date.now(), mt = mtk(), gear = C.gear;
@@ -1490,6 +1531,31 @@
       const dir = m[1] || m[4] || m[5], amt = m[2] ? Math.min(360, +m[2]) : (m[3] || m[6]) === "half" ? 180 : 90;
       return C.turnBy(dir === "left" ? -amt : amt) ? "Okay." : "The car's already busy.";
     }
+    // going to a spot: "go to a spot 1 meter ahead and 50 cm left", "drive 2 feet forward and 1 foot right"; "turn around";
+    // "come back to the start"; "start here" (this spot becomes the start)
+    { const NUM = "(\\d+(?:\\.\\d+)?|a|an|one|two|three|four|five|six|half a)", UNIT = "(cm|centimet(?:er|re)s?|m|met(?:er|re)s?|feet|foot|ft|inch(?:es)?|in)";
+      const re = new RegExp(`^(?:car,? )?(?:go|drive|move)(?: the car)?(?: to)?(?: a| the)?(?: spot| point)? ${NUM} ${UNIT} (?:ahead|forward|forwards|in front)(?: and ${NUM} ${UNIT} (?:to the )?(left|right))?$`);
+      if ((m = s.match(re))) {
+        const no = await needCar(); if (no) return no;
+        const n = w => ({ a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, "half a": 0.5 })[w] ?? parseFloat(w);
+        const cm = (v, u) => n(v) * (/^(?:m|met)/.test(u) ? 100 : /^(?:f|ft)/.test(u) ? 30.48 : /^in/.test(u) ? 2.54 : 1);
+        const ahead = Math.min(500, cm(m[1], m[2])), right = m[3] ? Math.min(500, cm(m[3], m[4])) * (m[5] === "left" ? -1 : 1) : 0;
+        note(`go to a spot when asked: ${Math.round(ahead)} cm ahead, ${Math.round(right)} cm right`);
+        return C.goTo(right, ahead) ? "On my way. I'll stop and look as I go." : "The car's already busy.";
+      } }
+    // (these need "car" in them: on their own, "turn around" and "come back" belong to her stick figure's tricks)
+    if (/^car,? (?:turn|spin) around$|^(?:turn|spin) the car around$|^car,? face the other way$/.test(s)) {
+      const no = await needCar(); if (no) return no;
+      return C.turnBy(180) ? "Okay." : "The car's already busy.";
+    }
+    if (/^car,? (?:come back|go back|drive back|return|go home)(?: to (?:the start|where you started|your start|start))?$|^(?:bring|drive|take) the car back(?: to (?:the start|where it started))?$|^(?:car,? )?go back to (?:the start|where you started)$/.test(s)) {
+      const no = await needCar(); if (no) return no;
+      note("back to the start when asked");
+      return C.goHome() ? "Heading back to where I started." : "The car's already busy.";
+    }
+    if (/^car,? (?:start here|this is (?:the start|home))$|^(?:car,? )?remember this spot as (?:the )?(?:car'?s )?start$/.test(s)) {
+      C.posReset(); return "Okay, this is my starting spot.";
+    }
     if (/^(?:car,? )?(?:learn|measure|test|check) (?:your |its |the car'?s |the )?speed (?:on|by|with) the (?:tiles|squares|floor)$|^(?:tile|square|floor) speed test$|^(?:do|run) (?:a |the )?(?:tile|square|floor) (?:speed )?test$/.test(s)) {
       const no = await needCar(); if (no) return no;
       note("tile speed test when asked");
@@ -1534,7 +1600,7 @@
       return C.answered ? `The car is connected. Speed ${C.gear} of 3.` : C.wifi ? "I'm on the car's Wi-Fi, but it isn't answering. Is it switched on? If mobile data is on, turn it off." : "No. Join the phone to the car's Wi-Fi, WL_FPV_CAR, and turn mobile data off.";
     }
     if (/^(?:what can (?:the|your) car do|car (?:help|commands|tricks)|how do i (?:drive|use) the car)$/.test(s))
-      return "Say: drive the car forward for two seconds, car back, car left, car right, spin the car, car faster or slower, stop the car. Tricks: car dance, figure eight, victory lap, let the car pick, and car tag. Say explore and I drive it around by its camera. Face it at the two plates on the wall and say learn your speed, and I'll measure how fast it goes; or point it along the tiles and say tile speed test, and turning test. Then: go forward two tiles, turn left a quarter turn. Or hold the stick in Body, or use a controller: R2 forward, L2 back, left stick steers.";
+      return "Say: drive the car forward for two seconds, go to a spot 1 meter ahead and 50 cm left, car come back, car turn around, car back, car left, car right, spin the car, car faster or slower, stop the car. Tricks: car dance, figure eight, victory lap, let the car pick, and car tag. Say explore and I drive it around by its camera. Face it at the two plates on the wall and say learn your speed, and I'll measure how fast it goes; or point it along the tiles and say tile speed test, and turning test. Then: go forward two tiles, turn left a quarter turn. Or hold the stick in Body, or use a controller: R2 forward, L2 back, left stick steers.";
     if ((m = s.match(/^(?:car )?(faster|slower|speed up|slow down)(?: (?:the )?car)?$/)) || (m = s.match(/^(?:set )?(?:the )?car(?:'s)? (?:to )?speed (?:to )?(1|2|3|one|two|three)$/))) {
       const g = NUM[m[1]] || parseInt(m[1]) || (/faster|up/.test(m[1]) ? C.gear + 1 : C.gear - 1);
       await C.setGear(g);

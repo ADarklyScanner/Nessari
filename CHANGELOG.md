@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.63 · Going to a spot
+**New**
+- I keep track of where I am while I drive the car: how far right and ahead of where I started, and which way I face. Say "go to a spot 1 meter ahead and 50 cm left" (or feet and inches) and I turn toward it, drive there in short straight legs, and stop and look after each one. "Car come back" takes me back to the start, facing the way I began. "Car turn around" does a half turn. "Car, start here" makes this spot the start.
+
 ## 2026-10-22 · v1.62 · Smaller steps for big turns
 **Fixed**
 - My aimed turns are now off by 1.7 degrees on average with the wheel all the way over. But my full circle at 13:44 used my biggest step (about 30 degrees), lost sight of the room after the third one, and I ended facing the wrong way. Big turns now use the step my stepped circle closed with (about 20 degrees). A look I can't read is tried again, and up to 3 steps a turn are counted as their usual turn instead of stopping. A turn far off what my table says isn't added to the table.
