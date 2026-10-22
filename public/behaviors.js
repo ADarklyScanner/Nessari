@@ -42,7 +42,7 @@
   // ---------------- inner state → how the eyes move ----------------
   let lastSleep = false, lookingSince = 0, lastFace = null, faceGoneAt = 0, earsUp = false;
   function tone() {
-    if (!B.enabled || !window.Face?.prim) return;
+    if (!B.enabled || !window.Face?.prim || window.Car?.driving) return;   // (the drive screen covers her face: no eye moves or fidgets)
     const s = S(), st = P().state();
     const sleeping = asleep();
     if (sleeping) { P().saccades(0.3, 0.3); P().wander(0.3, 0.3); }

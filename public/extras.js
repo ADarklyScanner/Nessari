@@ -636,7 +636,7 @@
   // =============================== automatic photos (off unless he turns it on) ===============================
   let lastAuto = 0;
   E.autoPhoto = why => {
-    if (typeof settings === "undefined" || !settings.autoPhoto || Date.now() - lastAuto < 10 * 60000 || typeof takePhoto !== "function") return;
+    if (typeof settings === "undefined" || !settings.autoPhoto || Date.now() - lastAuto < 10 * 60000 || typeof takePhoto !== "function" || window.Car?.driving) return;
     lastAuto = Date.now(); takePhoto("auto " + why).then(r => typeof logEvent === "function" && logEvent("auto", { detail: "auto photo (" + why + "): " + r })).catch(() => {});
   };
   const hookAuto = () => { const v = V(); if (!v?.on || v._auto) return; v._auto = true;

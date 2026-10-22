@@ -222,3 +222,27 @@ test("a missed bump teaches what isn't floor", () => {
   assert.ok(s.rows >= 3, `seen now: ${s.rows} rows`);
   C.floorLearn(d, w, h, pal, no); assert.ok(C.floorCheck(d, w, h, pal, false, no).rows >= 3, "and isn't learned back");
 });
+
+test("tile lines: how far off the next one is, and how far it drove", () => {
+  const C = win.Car, w = 640, h = 360, T = 30.5;
+  // the car's view of a checkerboard floor, the camera `at` cm past a line (the tiles' rows run across the picture)
+  const view = at => { const d = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; let c = [209, 185, 95];
+      if (y > 0.471 * h + 1) { const Z = 2.83 * h / (y - 0.471 * h), X = (x - w / 2) * Z / (0.435 * w) + T / 2 + 3;
+        c = (Math.floor((Z + at) / T) + Math.floor(X / T)) % 2 ? [126, 126, 118] : [175, 168, 150]; }
+      d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; }
+    return C.floorLines(d, w, h); };
+  const a = view(10), b = view(47);                            // the next line is 20.5 cm off; then it drives 37 cm
+  assert.ok(Math.abs(a.lines[0].cm - 20.5) <= 1.5, `first line ${a.lines[0].cm} cm`);
+  assert.ok(Math.abs(a.gap - T) <= 4, `tiles ${a.gap} cm apart`);
+  assert.ok(Math.abs(C.tileMoved(a.lines[0], b.lines[0], 30) - 37) <= 2, "drove about 37 cm");
+  assert.ok(Math.abs(C.tileMoved(b.lines[0], a.lines[0], -40) + 37) <= 2, "and back");
+  const f = C.fitRuns([{ ms: 900, cm: 30.5 }, { ms: 1580, cm: 61 }, { ms: 2260, cm: 91.5 }]);
+  assert.ok(Math.abs(f.v - 45) <= 2 && Math.abs(f.lag - 220) <= 30, JSON.stringify(f));
+});
+
+test("tile words", async () => {
+  car.answered = false; car.wifi = false;
+  for (const s of ["tile speed test", "learn your speed on the tiles", "go forward two tiles", "drive one square back", "go back three squares"]) assert.match(await say(s), /can't reach the car/, s);
+  car.answered = true; car.wifi = true;
+});

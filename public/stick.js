@@ -2464,7 +2464,7 @@
   let joltAt = 0, joltN = 0, ringAt = 0, wasHeard = false, drawnFlash = false, overlayOn = 0;
   function frame() {
     const t = performance.now();
-    if (document.hidden || window.Dark?.on) return next(1500);   // nobody can see her: draw nothing
+    if (document.hidden || window.Dark?.on || window.Car?.driving) return next(1500);   // nobody can see her (dark, or the drive screen is open): draw nothing
     sense(t);
     const falling = fl.from !== fl.to;
     if (gest && gest.idle && (st.talking || st.thinking)) endGest();      // she drops what she was doing when there's something to say

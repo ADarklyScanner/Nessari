@@ -73,6 +73,7 @@
     document.body.appendChild(fx); return fx;
   }
   H.drawSigil = (points, charge = true) => new Promise(resolve => {
+    if (window.Car?.driving) return resolve();               // (the drive screen is open: nobody would see it)
     const cv = fxCanvas(), dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, Hh = innerHeight;
     cv.width = W * dpr; cv.height = Hh * dpr; const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0);
     const R = Math.min(W, Hh) * 0.3, cx = W / 2, cy = Hh * 0.33, t0 = performance.now(), TRACE = 2600, CHARGE = charge ? 2200 : 0, HOLD = 1200, FADE = 900;

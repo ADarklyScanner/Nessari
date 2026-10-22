@@ -567,7 +567,7 @@
   // more a moment after a lean begins (to say so), and every two seconds as a fallback.
   const leanOf = () => { const n = Math.hypot(grav.x, grav.y, grav.z) || 1, gx = grav.x / n, gy = grav.y / n; return pose !== "flat" && gy > 0.5 && Math.abs(gx) > 0.35 && Math.abs(gx) < 0.75 ? -Math.sign(gx) : 0; };
   function poseCheck() {
-    if (typeof pose === "undefined" || typeof grav === "undefined" || !grav) return;
+    if (typeof pose === "undefined" || typeof grav === "undefined" || !grav || window.Car?.driving) return;   // (driving, the phone is in his hands: tilts are steering, not her)
     const upside = pose === "upside_down";
     if (upside && !poseState.upside) { Face.effect("dizzy", 3); react("upside", "you're being held upside down", 1); }
     poseState.upside = upside; poseState.lastPose = pose;
@@ -609,7 +609,7 @@
   setInterval(() => {
     if (typeof lastTalk === "undefined" || typeof mood === "undefined") return;
     const h = new Date().getHours();
-    if (Date.now() - lastTalk < 8 * 60000 || h < 8 || h >= 23 || busy || Date.now() - ignoredAt < 10 * 60000) return;
+    if (Date.now() - lastTalk < 8 * 60000 || h < 8 || h >= 23 || busy || Date.now() - ignoredAt < 10 * 60000 || window.Car?.driving) return;
     const M = window.Mind;
     if (M ? !M.isSleeping() && M.presenceScore() >= 1 && M.S.boredom > 0.5 : mood === "calm") {
       ignoredAt = Date.now(); if (!M) setMood("bored");
