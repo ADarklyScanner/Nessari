@@ -18,7 +18,17 @@
   // (until when the wheels may still be turning: a drive lasts its ms, then it coasts a moment. The room compass only
   //  carries a turn on through looks it can't read while they are)
   let wheelsUntil = 0;
-  const post = (p, b) => { if (p === "drive" && b?.t) wheelsUntil = Date.now() + (b.ms || 300) + 250; else if (p === "stop") wheelsUntil = Math.min(wheelsUntil, Date.now() + 250);
+  // kick start (Darkly, Oct 22: "that's how fans work"): a motor needs more push to start turning than to keep going,
+  // so a slow throttle from a stop (30% at speed 2 just sat there) gets a moment at full first, then drops to what was
+  // asked. Also when it changes between forward and back. Full throttle (and anything from 70%) needs none.
+  const KICK = 120; let rollDir = 0, rollUntil = 0;
+  C.needsKick = (t, now = Date.now()) => !!t && Math.abs(t) < 0.7 && (now > rollUntil || Math.sign(t) !== rollDir);
+  const post = (p, b) => { const now = Date.now();
+    if (p === "drive" && b?.t) { wheelsUntil = now + (b.ms || 300) + 250;
+      const kick = cfg.kick && C.needsKick(b.t, now); rollDir = Math.sign(b.t); rollUntil = now + (b.ms || 300) + 100;
+      if (kick) return send("drive", { ...b, t: Math.sign(b.t), ms: KICK }).then(() => pause(KICK)).then(() => send(p, b)); }
+    else if (p === "stop") { wheelsUntil = Math.min(wheelsUntil, now + 250); rollUntil = Math.min(rollUntil, now + 150); }
+    else if (p === "drive") rollUntil = Math.min(rollUntil, now + 150);
     return send(p, b); };
   const send = (p, b) => fetch("/api/car/" + p, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b || {}) }).then(r => r.json()).catch(() => null);
   // what the car did goes in her log as "where":"car", so robot-doctor (and robot-send) can show it
@@ -33,7 +43,7 @@
 
   // ---- the drive screen's settings, remembered on this phone ----
   const GEARS = [0, 25, 51, 76];                         // (as car.js: speed 1-3 of 127; MAX is all 127)
-  const DEF = { tg: 3, ssr: 0.4, boost: 32, orbit: 0.35, trim: 0, fit: "contain", zoom: 1, bright: 1, flip: 0, ruler: 1, bubble: 1 };
+  const DEF = { tg: 3, ssr: 0.4, boost: 32, orbit: 0.35, trim: 0, fit: "contain", zoom: 1, bright: 1, flip: 0, ruler: 1, bubble: 1, kick: 1 };
   const cfg = C.cfg = { ...DEF };
   try { Object.assign(cfg, JSON.parse(localStorage.getItem("nessariCarDrive") || "{}")); } catch {}
   const saveCfg = () => { try { localStorage.setItem("nessariCarDrive", JSON.stringify(cfg)); } catch {} };
@@ -1613,6 +1623,10 @@
       note("back to the start when asked");
       return C.goHome() ? "Heading back to where I started." : "The car's already busy.";
     }
+    if ((m = s.match(/^(?:car,? )?(?:turn |switch )?(?:the )?kick ?start (on|off)$|^(?:car,? )?(?:turn |switch )(on|off) (?:the )?kick ?start$/))) {
+      cfg.kick = (m[1] || m[2]) === "on" ? 1 : 0; saveCfg(); note(`kick start ${cfg.kick ? "on" : "off"} when asked`);
+      return cfg.kick ? "Kick start on. Slow speeds get a push to get going." : "Kick start off.";
+    }
     if ((m = s.match(/^(?:car,? )?(?:turn |switch )?(?:the )?(?:speed )?bubble (on|off)$|^(?:car,? )?(?:turn |switch )(on|off) (?:the )?(?:speed )?bubble$/))) {
       cfg.bubble = (m[1] || m[2]) === "on" ? 1 : 0; saveCfg(); note(`speed bubble ${cfg.bubble ? "on" : "off"} when asked`);
       return cfg.bubble ? "Speed bubble on. I'll slow down near things." : "Speed bubble off. Careful, I won't slow down for anything.";
@@ -1664,7 +1678,7 @@
       return C.answered ? `The car is connected. Speed ${C.gear} of 3.` : C.wifi ? "I'm on the car's Wi-Fi, but it isn't answering. Is it switched on? If mobile data is on, turn it off." : "No. Join the phone to the car's Wi-Fi, WL_FPV_CAR, and turn mobile data off.";
     }
     if (/^(?:what can (?:the|your) car do|car (?:help|commands|tricks)|how do i (?:drive|use) the car)$/.test(s))
-      return "Say: drive the car forward for two seconds, go to a spot 1 meter ahead and 50 cm left, car come back, car turn around, car back, car left, car right, spin the car, car faster or slower, speed bubble on or off, stop the car. Tricks: car dance, figure eight, victory lap, let the car pick, and car tag. Say explore and I drive it around by its camera. Face it at the two plates on the wall and say learn your speed, and I'll measure how fast it goes; or point it along the tiles and say tile speed test, and turning test. Then: go forward two tiles, turn left a quarter turn. Or hold the stick in Body, or use a controller: R2 forward, L2 back, left stick steers.";
+      return "Say: drive the car forward for two seconds, go to a spot 1 meter ahead and 50 cm left, car come back, car turn around, car back, car left, car right, spin the car, car faster or slower, speed bubble on or off, kick start on or off, stop the car. Tricks: car dance, figure eight, victory lap, let the car pick, and car tag. Say explore and I drive it around by its camera. Face it at the two plates on the wall and say learn your speed, and I'll measure how fast it goes; or point it along the tiles and say tile speed test, and turning test. Then: go forward two tiles, turn left a quarter turn. Or hold the stick in Body, or use a controller: R2 forward, L2 back, left stick steers.";
     if ((m = s.match(/^(?:car )?(faster|slower|speed up|slow down)(?: (?:the )?car)?$/)) || (m = s.match(/^(?:set )?(?:the )?car(?:'s)? (?:to )?speed (?:to )?(1|2|3|one|two|three)$/))) {
       const g = NUM[m[1]] || parseInt(m[1]) || (/faster|up/.test(m[1]) ? C.gear + 1 : C.gear - 1);
       await C.setGear(g);

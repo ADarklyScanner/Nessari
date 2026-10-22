@@ -400,6 +400,20 @@ test("speed bubble words", async () => {
   assert.match(await say("car, turn on the speed bubble"), /bubble on/); assert.equal(win.Car.cfg.bubble, 1);
 });
 
+test("kick start: a slow throttle from a stop, or a change of direction, gets a push first", () => {
+  const C = win.Car, now = Date.now() + 60000;
+  assert.equal(C.needsKick(0.3, now), true, "slow, from a stop");
+  assert.equal(C.needsKick(1, now), false, "full throttle needs none");
+  assert.equal(C.needsKick(0.7, now), false);
+  assert.equal(C.needsKick(0, now), false);
+  assert.equal(C.needsKick(-0.4, now), true, "slow back, from a stop");
+});
+
+test("kick start words", async () => {
+  assert.match(await say("kick start off"), /Kick start off/); assert.equal(win.Car.cfg.kick, 0);
+  assert.match(await say("car, turn on the kickstart"), /Kick start on/); assert.equal(win.Car.cfg.kick, 1);
+});
+
 test("tile words", async () => {
   car.answered = false; car.wifi = false;
   for (const s of ["tile speed test", "learn your speed on the tiles", "go forward two tiles", "drive one square back", "go back three squares"]) assert.match(await say(s), /can't reach the car/, s);
