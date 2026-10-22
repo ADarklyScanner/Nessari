@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.39 · I recognise spots more easily
+**Fixed**
+- Even at the looser line from v1.36, my place memory knew only 1 spot again per trip (Oct 22, two trips round the same room). My closest match to a known spot sat at 0.64 in the middle and reached 0.75 and 0.88 at best, so 0.75 was still above nearly every look. A view now counts as the same spot from 0.68. My trip notes also give the quarter and three-quarter marks, so the line can be set from the spread.
+
 ## 2026-10-22 · v1.38 · My check-up shows whole car notes
 **Fixed**
 - Before, my check-up cut each car note at 200 letters, so the end of each explore note (how close my place matches came, and what I saw coming) never reached Claude. Now they're kept up to 600.
