@@ -270,7 +270,7 @@ test("tile lines: how far off the next one is, and how far it drove", () => {
   assert.ok(Math.abs(f.v - 45) <= 2 && Math.abs(f.lag - 220) <= 30, JSON.stringify(f));
 });
 
-test("the room as a compass: how far the car turned", () => {
+test("the room as a compass: how far the car turned", async () => {
   const C = win.Car, w = 320, h = 180, f = 0.48 * w; let seed = 11;
   const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
   // a room all round: random furniture edges at headings 0-360, each a block of some brightness
@@ -294,10 +294,20 @@ test("the room as a compass: how far the car turned", () => {
   C.yawFeed.start(); for (let d = 0; d <= 40; d += 8) C.yawFeed.step(view(d)); const before = C.yawFeed.deg();
   for (let i = 0; i < 60; i++) C.yawFeed.step(null, false); const drift = C.yawFeed.deg() - before; C.yawFeed.stop();
   assert.ok(Math.abs(drift) < 50, `facing a wall it drifted ${drift.toFixed(0)}°`);
-  // going round at 50 degrees a second for 11 s, a look every 100 ms, with the compass counting 1.6 times too many:
-  // one circle is 7.2 s, and 576 degrees were counted in it
-  const rec = []; for (let t = 0; t <= 11000; t += 100) { const r = view(t * 0.05); if (r) rec.push({ t, deg: t * 0.05 * 1.6, row: r }); }
-  const p = C.spinPeriod(rec); assert.ok(p && Math.abs(p.ms - 7200) <= 150 && Math.abs(p.deg / 360 - 1.6) < 0.05, JSON.stringify(p && { ms: p.ms, deg: p.deg, score: p.score }));
+  // parked: two still pictures 20 degrees apart read 20 degrees, whole row against whole row
+  const pk = C.parkedTurn(view(0), view(20)); assert.ok(pk.ok && Math.abs(pk.px / pxdeg - 20) <= 1, `parked 20°: ${JSON.stringify(pk)}`);
+  // the circle by counting steps: 13 degrees a step, each step read parked; it should come round at 360
+  let head = 0; const circ = await C.circleBySteps(view(0), async () => { const before = view(head); head += 13; const after = view(head), m = C.parkedTurn(before, after, 45); return m.ok ? { row: after, px: m.px } : null; }, () => false);
+  assert.ok(circ && Math.abs(circ.px / pxdeg - 360) <= 6, `stepped circle: ${JSON.stringify(circ)} (${circ && (circ.px / pxdeg).toFixed(1)}°)`);
+  // the lens, from two still pictures 12 degrees apart, from a camera seeing less than the floor ruler thinks (0.7)
+  { let sd = 5; const rr = () => (sd = (sd * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, many = [];
+    for (let i = 0; i < 220; i++) many.push({ at: rr() * 360, wide: 2 + rr() * 8, v: 40 + rr() * 180, top: 0.05 + rr() * 0.3 });
+    const img = (head, fl) => { const d = new Uint8ClampedArray(w * h * 4);
+      for (let x = 0; x < w; x++) { const ang = head + Math.atan((x - w / 2) / (fl * w)) * 180 / Math.PI;
+        for (let y = 0; y < h; y++) { let v = 120; if (y < 0.48 * h) for (const t of many) { const dd = ((ang - t.at) % 360 + 540) % 360 - 180; if (Math.abs(dd) < t.wide / 2 && y > t.top * h) v = t.v; }
+          const i = (y * w + x) * 4; d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = 255; } }
+      return { d, w, h }; };
+    const L = C.bestLens(img(0, 0.7), img(12, 0.7)); assert.ok(L && Math.abs(L.lens - 0.7) <= 0.08, `lens: ${JSON.stringify(L)}`); }
 });
 
 test("turning words", async () => {

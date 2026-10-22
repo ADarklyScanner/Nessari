@@ -678,15 +678,15 @@ his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild.
    slid a way). Turning slides both halves the same way; driving forward spreads them apart, so the turn is their
    average, and a look is skipped when they disagree, match poorly, or match nearly as well a few steps off (blinds,
    shelves). It only runs while something needs it. On the tile drives she holds the heading she started with and
-   turns back when knocked more than 3 degrees off. "Turning test", with about a metre of room all round: first 11
-   seconds going round at 70% with the wheel all the way over (the time after which every view comes round again is one
-   full circle, which checks the compass's scale and gives the full-lock turn rate), then building up: at 70 and 100% throttle, wheel all the way and half
-   over, each side, turns of 10, 20 and 30 degrees, each aimed from the ones before and backed out with the same pulse
-   (which should bring her back to 0); then two checks: a full circle by the compass, and there and back (half turn,
-   91 cm, half turn, 91 cm), each judged by comparing her view with the one she kept at the start;
-   degrees a second and the delay go in `data/car-speed.json`. "Turn left 45 degrees", "turn right a quarter turn",
-   "do a half turn left" turn by watching the room, forward then back with the wheel the other way so she stays put,
-   stopping a little early for the coast.
+   turns back when knocked more than 3 degrees off. "Turning test", with about a metre of room all round, measures every turn parked: after
+   each move she waits for the car to settle, takes five looks and compares them straight with the still picture from
+   before (counting while moving over-counted). First a circle by counting steps: the same short full-lock pulse,
+   forward and back by turns, until the view matches the first still picture; the steps then add up to exactly 360
+   degrees, which sets the compass scale and how far a pulse turns her. Then building up: 5, 10, 15 and 20 degrees at
+   full throttle, wheel all the way and half over, each side, each aimed from the ones before and backed out with the
+   same pulse; then a full circle in parked steps and there and back (half turn, 91 cm, half turn, 91 cm), each judged
+   by the still picture from the start; what she learns goes in `data/car-speed.json`. "Turn left 45 degrees", "turn
+   right a quarter turn", "do a half turn left" turn the same way, in parked steps of at most 15 degrees.
    One speed run is enough: the car keeps its speed until the battery is nearly flat, then
    drops to a crawl and shuts off within seconds.
    When it can't run, the trip note in her log says why ("places: off (...)").
