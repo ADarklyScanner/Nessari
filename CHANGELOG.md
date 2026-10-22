@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.61 · Turns by a table of steps
+**Changed**
+- With the measured lens my circle closed on the first try (13:23, compass scale 1.02, so the lens was right) and the whole turning test ran to the end for the first time: a full circle in parked steps came out 1.3 degrees off.
+- My aimed turns missed because I aimed by a straight-line rule, and my turns aren't a straight line: 2 command steps turn me about 6 degrees, 3 about 11, 4 about 21, 5 about 28. I now aim from a table of what each number of steps actually turned, forward and back separately, and every turn I look at adds to it. Bigger turns use the biggest step until less is left, then the step nearest what's left.
+
 ## 2026-10-22 · v1.60 · My camera's lens, measured
 **Changed**
 - Darkly photographed a chart on the wall from 10, 20, 30, 40 and 50 cm with a tape on the floor. From those, my camera's lens is measured: it sees about 117 degrees across and bends straight lines into curves, squeezing things near the sides. Before, I treated it as a straight lens of about 99 degrees, which is why the circles kept disagreeing about it.

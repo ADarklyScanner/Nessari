@@ -939,6 +939,16 @@
   // ms for a pulse to turn deg degrees, from the fit the stepped circle learned (or k = 1.3 degrees a cm at full lock)
   const pulseMs = (fwd, deg) => { const t = speeds[C.gear]?.turn?.step, f = t?.packets ? t[fwd ? "fwd" : "back"] : null, v = f?.v || 200, lag = f?.lag ?? 60;   // (until it has its own fit: Oct 22, 140 ms turned it about 7 degrees and 215 ms about 16)
     return packets(Math.max(lag + 10, Math.min(1500, lag + Math.abs(deg) / v * 1000))); };
+  // how far one pulse of n whole packets turns it at full lock, forward or back: a table, not a line (the other thread's
+  // fit of the Oct 22 12:38 run: 2 packets about 5 degrees, 3 about 11, 4 about 21, 5 about 28 to 31, each side alike
+  // within a degree; the steering still speeds up through the first packets, so no straight line fits). It starts from
+  // those and every parked look at a full-lock pulse adds to it (the last 7 of each, the middle one counts).
+  const PK0 = { 2: 5.5, 3: 11, 4: 20.7, 5: 29 };
+  C.pkDeg = (fwd, n) => { const a = speeds[C.gear]?.turn?.pk?.[fwd ? "fwd" : "back"]?.[n]; if (a?.length) { const b = [...a].sort((x, y) => x - y); return b[b.length >> 1]; } return PK0[n] ?? null; };
+  C.pkLearn = (fwd, ms, deg) => { const n = Math.round((ms + 25) / 50); if (n < 1 || n > 8 || !(deg > 0) || deg > 60) return;
+    const t = ((speeds[C.gear] ||= {}).turn ||= {}), d = ((t.pk ||= {})[fwd ? "fwd" : "back"] ||= {}); d[n] = [...(d[n] || []), Math.round(deg * 10) / 10].slice(-7); };
+  // the pulse (whole packets) whose usual turn is nearest deg degrees: { n, ms, deg }
+  C.pkFor = (fwd, deg) => { let best = null; for (let n = 2; n <= 8; n++) { const d = C.pkDeg(fwd, n); if (d == null) continue; const e = Math.abs(d - Math.abs(deg)); if (!best || e < best.e) best = { n, ms: n * 50 - 25, deg: d, e }; } return best; };
   // the circle by counting steps: the same small turn again and again, parked and looked at after each, until the view
   // matches the first still picture. Then the steps' readings add up to exactly 360 degrees, which gives the compass
   // scale with no lens guesswork (the other thread's idea). A match counts only if the next step matches the first
@@ -961,17 +971,22 @@
     }
     return null;
   };
-  // turns deg degrees (plus right) in parked steps of at most 15, forward and back by turns so it stays put, each step
-  // looked at parked. Says how far off it ended (degrees) and the last parked look, or null if it lost the room.
+  // turns deg degrees (plus right) in parked steps, forward and back by turns so it stays put, each step looked at
+  // parked. Steps come from the packet table: the biggest (5 packets, about 29 degrees) while more than that is left,
+  // then the one nearest what's left (the other thread's plan, Oct 22: within about 2.5 degrees). It stops when what's
+  // left is under half the smallest step. Says how far off it ended (degrees) and the last parked look, or null if it
+  // lost the room.
   const turnParked = async (deg, stopped, from = null) => {
     let prev = from || await lookParked(null); if (!prev) return null; let done = 0, fwd = true;
     for (let i = 0; i < 40 && !stopped(); i++) {
-      const left = deg - done; if (Math.abs(left) < 1.5) break;
-      const side = left > 0 ? 1 : -1, stepDeg = Math.min(15, Math.abs(left)) * (Math.abs(left) > 15 ? 1 : 0.9);   // (a tenth short on the last one: it coasts)
-      await pulse(fwd, side, pulseMs(fwd, stepDeg), stopped); fwd = !fwd;
-      const r = await lookParked(prev.row, side * stepDeg * stepsPerDeg()); if (!r) return null;
-      done += r.px / stepsPerDeg(); prev = r;
+      const left = deg - done; if (Math.abs(left) < Math.max(1.5, (C.pkDeg(fwd, 2) || 5) / 2)) break;
+      const side = left > 0 ? 1 : -1, p = C.pkFor(fwd, Math.min(Math.abs(left), C.pkDeg(fwd, 5) || 29));
+      await pulse(fwd, side, p.ms, stopped);
+      const r = await lookParked(prev.row, side * p.deg * stepsPerDeg()); if (!r) return null;
+      const turned = r.px / stepsPerDeg(); if (side * turned > 0) C.pkLearn(fwd, p.ms, side * turned); fwd = !fwd;
+      done += turned; prev = r;
     }
+    saveSpeeds();
     return { off: Math.round((done - deg) * 10) / 10, last: prev };
   };
   // turns to face the way a still picture faced (within about 25 degrees of it), parked
@@ -1047,13 +1062,15 @@
           if (stopped() || why) break;
           // (from the circle's pulse fit until two of its own turns at different lengths give a better one; Oct 22 a single
           //  turn's fit assumed a 150 ms start and the next pulse turned 3 times too far)
-          const own = f.length > 1 && new Set(f.map(p => p.ms)).size > 1 ? C.fitRuns(f) : null, v = own?.v || (fitF?.v || 120) * sp, lag = own?.lag ?? fitF?.lag ?? pulseLag(true), ms = packets(Math.max(lag + 10, Math.min(1500, lag + aim / v * 1000)));
+          // (full lock aims from the packet table; half over keeps the fit, though it isn't steady: 4 packets turned 13 to 30 degrees)
+          const own = f.length > 1 && new Set(f.map(p => p.ms)).size > 1 ? C.fitRuns(f) : null, v = own?.v || (fitF?.v || 120) * sp, lag = own?.lag ?? fitF?.lag ?? pulseLag(true), ms = sp === 1 ? C.pkFor(true, aim).ms : packets(Math.max(lag + 10, Math.min(1500, lag + aim / v * 1000)));
           const before = await lookParked(null); if (!before) { why = `lost sight of the room: ${lookWhy}`; break; }
           await drive(1, side * sp, ms, stopped); runs++;
           const after = await lookParked(before.row, side * aim * stepsPerDeg()); if (!after) { why = `lost sight of the room: ${lookWhy}`; break; }
-          const turned = side * after.px / stepsPerDeg(); f.push({ ms, cm: Math.max(0, turned) }); if (f.length > 1) aims.push({ key, aim, off: turned - aim });
+          const turned = side * after.px / stepsPerDeg(); f.push({ ms, cm: Math.max(0, turned) }); if (sp === 1) C.pkLearn(true, ms, turned); if (f.length > 1) aims.push({ key, aim, off: turned - aim });
           await drive(-1, side * sp, ms, stopped); runs++;
           const back = await lookParked(before.row, 0), backTo = back ? Math.round(side * back.px / stepsPerDeg() * 10) / 10 : null;
+          if (sp === 1 && backTo != null) C.pkLearn(false, ms, turned - backTo);
           note(`ladder: rung 1, throttle 100%, wheel ${Math.round(sp * 100)}% ${side > 0 ? "R" : "L"}, aimed ${aim}°, ${ms} ms (~${Math.round((C.speedOf(1) || 55) * Math.max(0, ms - lag) / 1000)} cm): turned ${Math.round(turned * 10) / 10}°, back to ${backTo ?? "?"}°; parked looks, match ${after.score.toFixed(2)}`);
           if (backTo == null || Math.abs(backTo) > 10) { if (!(await reface(backTo == null ? 0 : side * backTo))) { why = `lost sight of the room: ${lookWhy}`; break; } }
         }
@@ -1080,6 +1097,8 @@
       tricking = null; yawStop(); await post("stop");
       const avg = a => a.length ? Math.round(a.reduce((s2, x) => s2 + Math.abs(x.off), 0) / a.length * 10) / 10 : null, by = {};
       for (const x of aims) (by[x.key] ||= []).push(x);
+      const pkLine = fwd => [2, 3, 4, 5, 6].map(n => { const a = speeds[gear]?.turn?.pk?.[fwd ? "fwd" : "back"]?.[n]; return a?.length ? `${n}: ${C.pkDeg(fwd, n)}° (${a.length})` : null; }).filter(Boolean).join(", ") || "nothing yet";
+      note(`ladder: packet table at full lock, the middle of the last 7 turns: forward ${pkLine(true)}; back ${pkLine(false)}`); saveSpeeds();
       note(`ladder: rung 1, how close the aimed turns got: ${Object.keys(by).map(k => `${k}%: off by ${avg(by[k])}° on average (${by[k].map(x => `${x.aim}→${x.off > 0 ? "+" : ""}${Math.round(x.off * 10) / 10}`).join(", ")})`).join("; ") || "none aimed"}; ${runs} moves${refaced ? `; ${refaced} time${refaced > 1 ? "s" : ""} it couldn't find the start view and started again from where it faced` : ""}${why ? "; ended early: " + why : ""}; ${yawWords()}`);
       if (why && why !== "no picture" && why !== "can't read the room" && why !== "couldn't close the circle") line("I lost track of the room partway, so that's all I got.");
       else if (!why) { const all = avg(aims), c = checks.circle?.view, b = checks.back;

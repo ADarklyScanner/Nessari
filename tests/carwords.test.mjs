@@ -294,6 +294,17 @@ test("the lens, from his chart photos (Oct 22)", () => {
   const across = 320 / C.pxdeg(); assert.ok(across > 112 && across < 122, `${across.toFixed(0)}° across`);
 });
 
+test("the packet table: aims a full-lock turn by whole packets", () => {
+  const C = win.Car;
+  assert.equal(C.pkFor(true, 10).n, 3, "10 degrees: 3 packets (about 11)");
+  assert.equal(C.pkFor(true, 22).n, 4, "22 degrees: 4 packets (about 21)");
+  assert.equal(C.pkFor(true, 40).n, 5, "past the table: the biggest step");
+  for (let i = 0; i < 3; i++) C.pkLearn(true, 175, 15.5);         // (it learns 4 packets turn 15.5 here)
+  assert.equal(C.pkDeg(true, 4), 15.5); assert.equal(C.pkFor(true, 15).n, 4);
+  assert.equal(C.pkFor(false, 15).n, 3, "backing up keeps its own table");
+  C.pkLearn(true, 175, -3); C.pkLearn(true, 175, 90); assert.equal(C.pkDeg(true, 4), 15.5, "nonsense turns aren't kept");
+});
+
 test("the room as a compass: how far the car turned", async () => {
   const C = win.Car, w = 320, h = 180; let seed = 11;
   // (each column looks the way the lens from his chart photos says: wider than a straight lens, squeezed at the sides)
