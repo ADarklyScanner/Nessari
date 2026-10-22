@@ -655,6 +655,10 @@ his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild.
    in `data/car-misses.json` (the last 12); `robot-send ~/robot/data/car-misses.json` sends them to Claude. Floor
    colours are learned 3 seconds late, and not at all from the seconds before a bump, so the thing it's heading for
    isn't learned as floor on the way in.
+   **The floor ruler** (from his tape-measure photos, Oct 22): the camera sits 4.5 cm behind the car's front and about
+   3.8 cm up; a mark on the floor d cm from the camera shows at 48.3% + 321% / d of the picture's height down. The drive
+   screen draws it: lines at 5, 10, 20, 30 and 50 cm and 1 m in front of the nose, each a tile (30 cm) wide (Ruler, in
+   the drive screen's settings, on by default). Right to a centimetre or two while the car sits flat.
    **Speed on the tiles:** point the car straight along the floor tiles with about a metre clear and say "tile speed
    test" (or "learn your speed on the tiles"). Parked, the line where one tile meets the next shows in the picture, and
    its row says how far off it is; which colour is on its near side says which line of each pair it is. At 30, 50, 70

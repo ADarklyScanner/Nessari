@@ -202,7 +202,7 @@ test("the floor just ahead: clear, or something on it", () => {
   assert.equal(C.floorCheck(d, w, h, pal).rows, 0, "nothing learned yet: no judgement");
   const r = C.floorCheck(d, w, h, pal, false);
   assert.equal(r.rows, 0); assert.ok(r.pct >= 97, `clear: ${r.pct}%`);
-  const rowAt = cm => 0.471 * h + 2.83 * h / cm;               // a dark shoe 22 to 35 cm ahead, in the middle
+  const rowAt = cm => 0.483 * h + 3.214 * h / cm;               // a dark shoe 22 to 35 cm ahead, in the middle
   for (let y = Math.round(rowAt(35)); y < Math.round(rowAt(22)); y++) for (let x = 70; x < 95; x++) { const i = (y * w + x) * 4; d[i] = 40; d[i + 1] = 38; d[i + 2] = 35; }
   const s = C.floorCheck(d, w, h, pal, false);
   assert.ok(s.rows >= 3, `blocked rows: ${s.rows}`); assert.ok(s.cm >= 18 && s.cm <= 28, `${s.cm} cm`);
@@ -214,7 +214,7 @@ test("a missed bump teaches what isn't floor", () => {
     const c = y < 42 ? [209, 185, 95] : ((Math.floor(x / 20) + Math.floor(y / 6)) % 2 ? [126, 126, 118] : [175, 168, 150]); d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; }
   const pal = new Map(), no = new Set();
   for (let k = 0; k < 5; k++) C.floorLearn(d, w, h, pal);
-  const rowAt = cm => 0.471 * h + 2.83 * h / cm;               // a sock nearly the light tile's colour, 15 to 30 cm ahead
+  const rowAt = cm => 0.483 * h + 3.214 * h / cm;               // a sock nearly the light tile's colour, 15 to 30 cm ahead
   for (let y = Math.round(rowAt(30)); y < Math.round(rowAt(15)); y++) for (let x = 65; x < 100; x++) { const i = (y * w + x) * 4; d[i] = 188; d[i + 1] = 182; d[i + 2] = 165; }
   assert.equal(C.floorCheck(d, w, h, pal, false, no).rows, 0, "the sock passes for floor at first");
   assert.ok(C.floorForget(d, w, h, pal, no) >= 1, "its colour stops counting as floor");
@@ -228,7 +228,7 @@ test("tile lines: how far off the next one is, and how far it drove", () => {
   // the car's view of a checkerboard floor, the camera `at` cm past a line (the tiles' rows run across the picture)
   const view = at => { const d = new Uint8ClampedArray(w * h * 4);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; let c = [209, 185, 95];
-      if (y > 0.471 * h + 1) { const Z = 2.83 * h / (y - 0.471 * h), X = (x - w / 2) * Z / (0.435 * w) + T / 2 + 3;
+      if (y > 0.483 * h + 1) { const Z = 3.214 * h / (y - 0.483 * h), X = (x - w / 2) * Z / (0.435 * w) + T / 2 + 3;
         c = (Math.floor((Z + at) / T) + Math.floor(X / T)) % 2 ? [126, 126, 118] : [175, 168, 150]; }
       d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; }
     return C.floorLines(d, w, h); };

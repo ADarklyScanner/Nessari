@@ -28,7 +28,7 @@
 
   // ---- the drive screen's settings, remembered on this phone ----
   const GEARS = [0, 25, 51, 76];                         // (as car.js: speed 1-3 of 127; MAX is all 127)
-  const DEF = { tg: 3, ssr: 0.4, boost: 32, orbit: 0.35, trim: 0, fit: "contain", zoom: 1, bright: 1, flip: 0 };
+  const DEF = { tg: 3, ssr: 0.4, boost: 32, orbit: 0.35, trim: 0, fit: "contain", zoom: 1, bright: 1, flip: 0, ruler: 1 };
   const cfg = C.cfg = { ...DEF };
   try { Object.assign(cfg, JSON.parse(localStorage.getItem("nessariCarDrive") || "{}")); } catch {}
   const saveCfg = () => { try { localStorage.setItem("nessariCarDrive", JSON.stringify(cfg)); } catch {} };
@@ -205,8 +205,8 @@
     const cx = cv.getContext("2d");
     try { cam.dec?.close(); } catch {}
     cam.dec = new VideoDecoder({
-      output: f => { if (cv.width !== f.displayWidth) { cv.width = f.displayWidth; cv.height = f.displayHeight; }
-        cx.drawImage(f, 0, 0); if (cam.frames % (C.exploring ? 3 : 6) === 0) look(f); f.close(); cam.lastAt = Date.now(); if (!cam.frames++) { viewNote(); paint(); note("car camera showing"); }
+      output: f => { if (cv.width !== f.displayWidth) { cv.width = f.displayWidth; cv.height = f.displayHeight; drawRuler(); }
+        cx.drawImage(f, 0, 0); if (cam.frames % (C.exploring ? 3 : 6) === 0) look(f); f.close(); cam.lastAt = Date.now(); if (!cam.frames++) { viewNote(); paint(); drawRuler(); note("car camera showing"); }
         if (!live.since) { live.since = cam.lastAt; live.late = false; }
         live.ever = true; if (live.down) { live.down = false; over.classList.remove("down"); over.querySelector("#carLost").hidden = true; note("the car is back"); } },
       error: () => { cam.dec = null; if (++cam.fails === 3) { viewNote(); note("car camera: this phone couldn't decode it"); } }
@@ -369,6 +369,28 @@
     cv.classList.toggle("fill", cfg.fit === "fill");
     cv.style.transform = `scale(${cfg.zoom}) rotate(${cfg.flip ? 180 : 0}deg)`;
     cv.style.filter = `brightness(${cfg.bright}) contrast(${1 + (cfg.bright - 1) * 0.25})`;
+    drawRuler();
+  }
+  // the ruler on the drive screen (Darkly, Oct 22): lines across the floor at 5, 10, 20, 30 and 50 cm and 1 m in front
+  // of the car's nose, as wide as a tile (30 cm), drawn over the picture by the same floor ruler the checks use. Right
+  // while the car sits flat on the floor. Drawn once per picture size or setting, not per frame.
+  function drawRuler() {
+    const sv = over?.querySelector("#carRuler"), cv = over?.querySelector("#carView"); if (!sv || !cv) return;
+    const W = cv.width, H = cv.height, off = !cfg.ruler || !cam.frames || W < 50; sv.style.display = off ? "none" : "block";   // (style, not hidden: an svg has no hidden switch)
+    if (off) return;
+    const key = [W, H, cfg.fit, cfg.zoom].join(); sv.style.transform = `scale(${cfg.zoom})`; if (sv.dataset.k === key) return; sv.dataset.k = key;
+    sv.setAttribute("viewBox", `0 0 ${W} ${H}`); sv.setAttribute("preserveAspectRatio", cfg.fit === "fill" ? "xMidYMid slice" : "xMidYMid meet");
+    const f = FLOOR.lens * W, fs = Math.round(H * 0.026); let g = "", prev = null;
+    for (const d of [5, 10, 20, 30, 50, 100]) {
+      const z = d + FLOOR.nose, y = (FLOOR.yh + FLOOR.k / z) * H; if (y > H - 2) continue;
+      const half = 15 * f / z, x0 = Math.max(0, W / 2 - half), x1 = Math.min(W, W / 2 + half);   // (kept inside the picture)
+      g += `<line x1="${x0.toFixed(1)}" y1="${y.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y.toFixed(1)}"/>`;
+      if (prev && !prev[3] && half < W / 2) g += `<line x1="${prev[0].toFixed(1)}" y1="${prev[2].toFixed(1)}" x2="${x0.toFixed(1)}" y2="${y.toFixed(1)}" class="side"/><line x1="${prev[1].toFixed(1)}" y1="${prev[2].toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y.toFixed(1)}" class="side"/>`;
+      const lx = Math.min(x1 + fs * 0.4, W - fs * 3.2), ly = lx < x1 ? y - fs * 0.4 : y + fs * 0.35;
+      g += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}">${d < 100 ? d + " cm" : "1 m"}</text>`;
+      prev = [x0, x1, y, half >= W / 2];
+    }
+    sv.innerHTML = `<g stroke="#fff" stroke-width="1" vector-effect="non-scaling-stroke" stroke-opacity=".6" font-size="${fs}" fill="#fff" fill-opacity=".85" paint-order="stroke" style="font-family:system-ui,sans-serif">${g}</g>`;
   }
   function paintSheet() {
     const sh = over?.querySelector("#carSheet"); if (!sh) return;
@@ -415,7 +437,7 @@
   //      matches none of them is something on the floor. Clear: she goes a little faster. Something there: she turns
   //      before she gets to it. Far-off floor is left alone: the shiny tiles mirror the room there. One 160x90
   //      picture, about 8 times a second, only while she explores. ----
-  const FLOOR = { yh: 0.471, k: 2.83, w: 160, h: 90 };  // (horizon at 47% of the picture's height; camera height times the lens's reach, per picture height, in cm; from his photos: the wall at 95 cm by the floor and by the plates)
+  const FLOOR = { yh: 0.483, k: 3.214, nose: 4.5, lens: 0.48, w: 160, h: 90 };  // (horizon at 48% of the picture's height; lens: its reach as a share of the width, from the tape marks; camera height times the lens's reach, per picture height, in cm, from the camera; the camera sits 4.5 cm behind the front. From his tape-measure photos, Oct 22: 12 marks from 6 to 38 cm, within 2 px)
   const flo = { cv: null, cx: null, pal: new Map(), no: new Set(), learned: 0, ring: [], misses: null };
   // d: RGBA w x h; pal: the floor's colours so far (learned from here unless learn is false); no: colours a missed bump
   // showed aren't floor. Says how much of the next foot looks like floor, how many rows of it are mostly something
@@ -809,7 +831,7 @@
           await post("drive", { t: go, s: Math.max(-1, Math.min(1, s + veer)), ms: HOLD }); await pause(200); cm += C.speedOf(go) / 5;
           if (Date.now() - legStart > 700) { veer = C.veer(cam.left, cam.right, veer); if (Math.abs(veer) > 0.5 && !veered++) note(`explore: something close on the ${veer < 0 ? "right" : "left"}, veering away`);
             const what = C.ahead(cam) || (cam.floorBlocked ? "floor" : "");
-            if (what) { warned++; note(what === "wall" ? `explore: wall ahead (detail ${cam.detail.toFixed(1)}, was ${cam.detailAvg.toFixed(1)}); turning before I hit it` : what === "floor" ? `explore: something on the floor about ${cam.floorCm} cm ahead; turning before I hit it` : `explore: going dark (brightness ${Math.round(cam.bright)}, was ${Math.round(cam.brightAvg)}); backing out before I get wedged`);
+            if (what) { warned++; note(what === "wall" ? `explore: wall ahead (detail ${cam.detail.toFixed(1)}, was ${cam.detailAvg.toFixed(1)}); turning before I hit it` : what === "floor" ? `explore: something on the floor about ${Math.max(1, Math.round(cam.floorCm - FLOOR.nose))} cm ahead; turning before I hit it` : `explore: going dark (brightness ${Math.round(cam.bright)}, was ${Math.round(cam.brightAvg)}); backing out before I get wedged`);
               if (what === "dark" && Math.random() < 0.5) line(pickOne(["Too dark under there.", "Nope, not going under that."]));
               await step(-0.6, 0, what === "dark" ? 900 : 400); cam.detailAvg = cam.brightAvg = null; await step(0.6, pickOne([-1, 1]), 700); break; } }
           if (Date.now() - legStart < 700) continue;     // (it takes a moment to get going)
