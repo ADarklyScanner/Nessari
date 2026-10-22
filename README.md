@@ -643,7 +643,8 @@ his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild.
    is, so she can tell how far off the wall it is. She backs up for room, then drives short bursts forward and back
    at 30, 50, 70 and full throttle, measuring each one parked between bursts, and stops short of the wall. The table
    (centimetres a second per throttle, per speed 1 2 3) goes in `data/car-speed.json`, and each explore trip's note
-   then says about how far it drove. Redo it when the battery is low: the car slows down.
+   then says about how far it drove. Once is enough: the car keeps its speed until the battery is nearly flat, then
+   drops to a crawl and shuts off within seconds.
    When it can't run, the trip note in her log says why ("places: off (...)").
 4. **Car eyes:** "what does the car see" (or "what's in front of the car", "look through the car") hands the car's
    picture to her brain to describe; "car, look around" turns it a little four times and shows her the four views in

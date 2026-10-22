@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.38 · My check-up shows whole car notes
+**Fixed**
+- Before, my check-up cut each car note at 200 letters, so the end of each explore note (how close my place matches came, and what I saw coming) never reached Claude. Now they're kept up to 600.
+- I said to learn my speed again when the battery is low. You said it isn't needed (Oct 22): the car keeps full speed until it's nearly flat, then crawls and shuts off within seconds. One speed run is enough.
+
 ## 2026-10-22 · v1.37 · I can learn how fast the car goes
 **New**
 - Park the car facing the two blank plates low on the wall and say "learn your speed". The plates look further apart the closer I get, so I can tell how far the car is from the wall (on your photo from 63 cm I read 63). I back up for room, then drive short bursts forward and back at 30, 50, 70 and full throttle, measuring each one while parked, and I stop short of the wall. I keep how many centimetres a second each throttle gives, for each speed (1 2 3), and my explore notes then say about how far the car drove. Redo it when the battery is low, since the car slows down.
