@@ -1,0 +1,62 @@
+
+[1m== 1/5 Getting her newest version (robot-update) ==[0m
+From https://github.com/ADarklyScanner/Nessari
+ * branch            main       -> FETCH_HEAD
+HEAD is now at 884eb22 v1.50: turning test stops and looks before trusting a turn (#48)
+== Copying robot to /data/data/com.termux/files/home/robot ==
+== Vision engine (about 55 MB, one time) ==
+== Hearing engine (sounds like knocks, dogs, alarms, music; about 20 MB) ==
+== Memory by meaning (finds notes that mean the same thing in different words; about 10 MB) ==
+Vision ready. Reload her face (or run robot-stop; robot).
+Hearing engine already installed.
+Hearing model already downloaded: ggml-base.en-q5_1.bin
+Offline hearing is installed. Restart her: robot-stop; robot
+
+Done. Commands:
+  robot             start her (brain + face)
+  robot-stop        shut her down
+  robot-update      get the newest version from GitHub and restart her
+  robot-doctor      check everything and say what's wrong (including: can she work with no internet?)
+  robot-controls    are her phone controls (open apps, tap) on right now?
+  robot-hearing-setup  install offline hearing (once, needs internet)
+  robot-go          after any change: update, her app if it changed, dedicate, restart, check-up, all in order (one command)
+  robot-app         install her own Android app, so she doesn't need Chrome (once; again after an update that says so)
+  robot-voice       use the voice adapter you trained for her offline brain (training/README.md); robot-voice off takes it off
+  robot-speed       find out what is slowing her offline brain (times it several ways; about 4 minutes)
+  robot-piper       her natural voice: installs it and downloads voices (once, about 320 MB)
+  robot-tune        find the fastest setting for the offline brain on this phone (once, about 3 minutes)
+  robot-brain-build build the offline brain for this phone's own processor and keep it if it's faster (once, 20-30 minutes)
+  robot-dedicate    give the whole phone to the robot (turns off other apps)
+  robot-undedicate  undo that
+
+Put offline brain models (.gguf) in ~/models. She picks the biggest one that fits in free RAM.
+Server stopped.
+Her brain and hearing inside her app stop by themselves within a minute.
+Offline brain: inside her own app.
+Offline hearing: inside her own app.
+She's up. Face: http://127.0.0.1:3000
+
+[1m== 2/5 Her app is already 1.9: no robot-app needed ==[0m
+
+[1m== 3/5 Giving the phone to her (robot-dedicate) ==[0m
+Connected to her own phone controls: no pairing needed.
+== Letting her reconnect to her own phone controls by herself ==
+  ok: she can turn Wireless debugging on herself
+  ok: fixed local control port is on
+  ok: her controls stay up when Wi-Fi or the hotspot drops
+  (this phone clears the fixed port on a restart: after one she needs Wi-Fi or the hotspot for a moment to get it back)
+== Stopping Android from killing her brain ==
+== Screen and speed ==
+== Turning off what isn't hers (frees RAM, CPU and battery) ==
+
+Done. Turned off 0 apps (90 were already off from before). Free RAM now: 1467 MB.
+Her own app, Termux, Chrome, Settings, Files, Gallery, Camera, the Play Store, Play services and the home screen were left on.
+Restart her with: robot-stop && robot   (she re-picks the biggest brain that fits)
+
+[1m== 4/5 Restarting her ==[0m
+Server stopped.
+Her brain and hearing inside her app stop by themselves within a minute.
+Offline brain: inside her own app.
+Offline hearing: inside her own app.
+She's up. Face: http://127.0.0.1:3000
+  waiting for her ready (her brain is up)
