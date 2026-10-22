@@ -270,6 +270,30 @@ test("tile lines: how far off the next one is, and how far it drove", () => {
   assert.ok(Math.abs(f.v - 45) <= 2 && Math.abs(f.lag - 220) <= 30, JSON.stringify(f));
 });
 
+test("which way the floor's lines run: how crooked the car is", () => {
+  const C = win.Car, w = 320, h = 180, T = 30.5; let seed = 7;
+  // the car turned psi degrees right on a checkerboard, or in a grey lane between two black strips (his hallway)
+  const view = (psi, lane) => { const d = new Uint8ClampedArray(w * h * 4), r = psi * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; let c = [209, 185, 95];
+      if (y > 0.483 * h + 1) { const Z = 3.214 * h / (y - 0.483 * h), X = (x - w / 2) * Z / (0.48 * w);
+        const Xw = X * cs + Z * sn + 7, Zw = -X * sn + Z * cs + 4;
+        c = lane ? (Math.abs(Math.abs(Xw) - T / 2) < 2 ? [30, 30, 30] : Math.abs(Xw) < T / 2 ? [126, 126, 130] : [175, 168, 150])
+          : (Math.floor(Zw / T) + Math.floor(Xw / T)) % 2 ? [126, 126, 118] : [175, 168, 150]; }
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff; const nz = (seed % 51) - 25;   // (the tiles' speckle)
+      d[i] = c[0] + nz; d[i + 1] = c[1] + nz; d[i + 2] = c[2] + nz; d[i + 3] = 255; }
+    return C.tileAngle(d, w, h); };
+  for (const psi of [0, 4, -7, 15, -25, 38]) for (const lane of [false, true]) {
+    const a = view(psi, lane); assert.ok(a && a.sure > 0.35, `${psi}° ${lane ? "lane" : "tiles"}: sure ${a?.sure}`);
+    assert.ok(Math.abs(a.deg - psi) <= 2, `${psi}° ${lane ? "lane" : "tiles"}: read ${a.deg}°`); }
+  const plain = new Uint8ClampedArray(w * h * 4).fill(150); assert.equal(C.tileAngle(plain, w, h), null, "no lines: no answer");
+});
+
+test("turning words", async () => {
+  car.answered = false; car.wifi = false;
+  for (const s of ["turning test", "learn how to turn", "learn your steering", "line up", "straighten up", "line up with the tiles", "turn left 45 degrees", "turn right a quarter turn", "do a half turn left"]) assert.match(await say(s), /can't reach the car/, s);
+  car.answered = true; car.wifi = true;
+});
+
 test("tile words", async () => {
   car.answered = false; car.wifi = false;
   for (const s of ["tile speed test", "learn your speed on the tiles", "go forward two tiles", "drive one square back", "go back three squares"]) assert.match(await say(s), /can't reach the car/, s);

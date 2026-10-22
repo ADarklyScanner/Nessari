@@ -710,10 +710,155 @@
     return null; };
   const msFor = (cm, t, gear = C.gear) => { const v = C.speedOf(t, gear) || 20, lag = speeds[gear]?.lag?.[t < 0 ? "back" : "fwd"]?.[Math.round(Math.abs(t) * 100)] ?? 150;
     return Math.round(Math.max(150, Math.min(6000, cm / v * 1000 + lag))); };
-  const straight = async (t, ms, stopped) => { const t0 = Date.now();
-    while (Date.now() - t0 < ms && !stopped()) { await post("drive", { t, s: 0, ms: Math.min(HOLD, Math.max(150, ms - (Date.now() - t0))) }); await pause(Math.min(150, Math.max(20, ms - (Date.now() - t0)))); }
-    await post("stop"); return Date.now() - t0; };
+  // drives at throttle t and steer s for ms. hold: keeps it lined up with the floor's lines on the way (Darkly, Oct
+  // 22: the tile edges sometimes knock it crooked), steering back by what the turning test learned; how it went is
+  // in held (the most it was off, in degrees, and its average steer)
+  let held = null;
+  const drive = async (t, s, ms, stopped, hold = false) => { const t0 = Date.now(); let st = s, worst = 0, sum = 0, n = 0;
+    while (Date.now() - t0 < ms && !stopped()) {
+      if (hold) { const a = angleNow(); if (a && a.sure > 0.35) { const err = wrap45(a.deg), r = C.turnRate(Math.abs(t), 1, err > 0 ? -1 : 1) || 60;
+        worst = Math.max(worst, Math.abs(err)); st = Math.max(-0.7, Math.min(0.7, -Math.sign(t) * err / (0.6 * r))); } else st *= 0.5; sum += st; n++; }
+      await post("drive", { t, s: Math.round(st * 100) / 100, ms: Math.min(HOLD, Math.max(150, ms - (Date.now() - t0))) }); await pause(Math.min(150, Math.max(20, ms - (Date.now() - t0)))); }
+    await post("stop"); if (hold) held = { worst: Math.round(worst * 10) / 10, steer: n ? Math.round(sum / n * 100) / 100 : 0 }; return Date.now() - t0; };
+  const straight = (t, ms, stopped, hold = true) => drive(t, 0, ms, stopped, hold);
+  const heldWords = () => held && held.worst ? ` (kept straight: off by up to ${held.worst}°, steering ${held.steer} on average)` : "";
   const saveSpeeds = () => fetch("/api/files", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: "car-speed.json", content: JSON.stringify(speeds) }) }).catch(() => {});
+  // ---- staying lined up, and learning to turn (Darkly's idea, Oct 22). The floor's lines (the tile edges, the black
+  //      strips between rows) seen from above all run one of two ways, a quarter turn apart, so which way they run in
+  //      the picture says how far the car is turned from them. Lined up, a short turn with the wheel over, then back
+  //      the same way, then lined up again, for each speed and steer, gives how many degrees a second each one turns. ----
+  const wrap45 = x => ((x + 45) % 90 + 90) % 90 - 45;
+  // d: RGBA w x h. The lines' direction against the car in degrees (plus: the car is turned right of them), to the
+  // nearest quarter turn, and how sure (0 to 1: how much of the edge in the next 30 cm agrees). The floor from 9 to
+  // 36 cm ahead and 15 cm each side is laid out as seen from above (the floor ruler), and its edges are read there.
+  C.tileAngle = (d, w, h) => {
+    const yh = FLOOR.yh * h, f = FLOOR.lens * w, st = 1.5, Z0 = 9, Z1 = 36, X = 15;
+    const nz = Math.floor((Z1 - Z0) / st) + 1, nx = Math.floor(2 * X / st) + 1, g = new Float32Array(nz * nx);
+    const p = (x, y) => { const i = (y * w + x) * 4; return d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; };
+    const L = (x, y) => { x = Math.max(0, Math.min(w - 1.001, x)); y = Math.max(0, Math.min(h - 1.001, y)); const x0 = x | 0, y0 = y | 0, a = x - x0, b = y - y0;
+      return (p(x0, y0) * (1 - a) + p(x0 + 1, y0) * a) * (1 - b) + (p(x0, y0 + 1) * (1 - a) + p(x0 + 1, y0 + 1) * a) * b; };
+    // (each cell is the average of 16 points across it: one pixel alone is mostly the tiles' speckle)
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { let v = 0;
+      for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) { const Z = Z0 + (j + (a - 1.5) / 4) * st; v += L(w / 2 + f * (-X + (i + (b - 1.5) / 4) * st) / Z, yh + FLOOR.k * h / Z); }
+      g[j * nx + i] = v / 16; }
+    const at = (j, i) => g[j * nx + i]; let sx = 0, sy = 0, sm = 0;
+    for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) {
+      const gx = at(j - 1, i + 1) + 2 * at(j, i + 1) + at(j + 1, i + 1) - at(j - 1, i - 1) - 2 * at(j, i - 1) - at(j + 1, i - 1);
+      const gz = at(j + 1, i - 1) + 2 * at(j + 1, i) + at(j + 1, i + 1) - at(j - 1, i - 1) - 2 * at(j - 1, i) - at(j - 1, i + 1);
+      const m = gx * gx + gz * gz; if (m < 2000) continue;
+      const a = 4 * Math.atan2(gz, gx); sx += m * Math.cos(a); sy += m * Math.sin(a); sm += m; }
+    if (!sm) return null;
+    return { deg: Math.round(Math.atan2(sy, sx) / 4 * 1800 / Math.PI) / 10, sure: Math.round(Math.hypot(sx, sy) / sm * 100) / 100 };
+  };
+  const angCv = {};
+  const angleNow = () => { try { const v = over?.querySelector("#carView"); if (!v || !cam.frames || !v.width) return null;
+    const w = 320, h = Math.round(320 * v.height / v.width);
+    if (!angCv.c || angCv.c.height !== h) { angCv.c = document.createElement("canvas"); angCv.c.width = w; angCv.c.height = h; angCv.x = angCv.c.getContext("2d", { willReadFrequently: true }); }
+    const x = angCv.x; x.save(); if (cfg.flip) { x.translate(w, h); x.rotate(Math.PI); } x.drawImage(v, 0, 0, w, h); x.restore();
+    return C.fakeAngle ? C.fakeAngle() : C.tileAngle(x.getImageData(0, 0, w, h).data, w, h); } catch { return null; } };
+  // parked: a moment to settle, then three looks; the middle one of those that are sure
+  const angleSpot = async () => { await pause(600); const got = [];
+    for (let i = 0; i < 3; i++) { const a = angleNow(); if (a && a.sure > 0.35) got.push(a.deg); await pause(120); }
+    if (got.length < 2) return null; got.sort((a, b) => a - b); return got[got.length >> 1]; };
+  // degrees a second it turns at throttle t (0 to 1, forward) with the wheel at sp (0 to 1) to one side (1 right, -1
+  // left), from the turning test (the nearest steer and throttle it tried); 0 if never
+  C.turnRate = (t, sp, side, gear = C.gear) => {
+    const tab = speeds[gear]?.turn; if (!tab) return 0; let best = null, bd = 9;
+    for (const k of Object.keys(tab)) { if (k === "at") continue; const [a, b] = k.split("/").map(n => +n / 100), e = tab[k][side > 0 ? "R" : "L"] || tab[k][side > 0 ? "L" : "R"];
+      if (!e?.v) continue; const dd = Math.abs(a - t) + Math.abs(b - sp) * 2; if (dd < bd) { bd = dd; best = e.v * Math.min(1, sp / b); } }
+    return best || 0;
+  };
+  // lines itself up with the floor's lines (target: degrees from them): a nudge forward with the wheel one way, then
+  // back with it the other way (both turn it the same way, and it ends about where it started), until it's within 1.5
+  // degrees. Says how far off it is at the end, or null if it can't see the lines.
+  const lineUp = async (stopped, target = 0) => {
+    let err = null;
+    for (let k = 0; k < 8 && !stopped(); k++) {
+      const a = await angleSpot(); if (a == null) return null;
+      err = wrap45(a - target); if (Math.abs(err) < 1.5) break;
+      const side = err > 0 ? -1 : 1, r = C.turnRate(0.5, 1, side) || 60, lag = speeds[C.gear]?.lag?.fwd?.[50] ?? 150;
+      const ms = Math.round(Math.max(120, Math.min(700, Math.abs(err) / 2 / r * 1000 + lag)));
+      await drive(0.5, side, ms, stopped); await pause(150); await drive(-0.5, -side, ms, stopped);
+    }
+    return err == null ? null : Math.round(err * 10) / 10;
+  };
+  C.lineUp = () => {
+    if (tricking || !over) return false;
+    circleOff(); C.show(true); tricking = "lineup"; const started = Date.now(), mt = mtk();
+    const stopped = () => C.stoppedAt >= started || mt !== mtk() || !C.driving;
+    (async () => {
+      if (!(await camReady())) return line("I can't get the car's picture right now.");
+      const before = await angleSpot(); if (before == null) return line("I can't make out the lines on the floor from here.");
+      const after = await lineUp(stopped);
+      note(`line up: was ${before}° off the floor's lines, now ${after ?? "?"}°`);
+      if (after != null && Math.abs(after) < 2) line(Math.abs(before) < 1.5 ? "I'm already straight." : "Lined up."); else line("I couldn't quite get straight.");
+    })().catch(() => {}).finally(async () => { tricking = null; await post("stop"); });
+    return true;
+  };
+  // the turning test: lined up, at each throttle and steer and to each side, a turn of about 20 then about 45 degrees,
+  // measured by the lines; back the same way (that turn is measured too), and lined up again. 45 is as far as one
+  // look can tell apart (the lines repeat every quarter turn), so the second turn is judged by the first.
+  C.turnTest = () => {
+    if (tricking || !over) return false;
+    circleOff(); C.show(true); tricking = "turns"; const started = Date.now(), mt = mtk(), gear = C.gear;
+    const stopped = () => C.stoppedAt >= started || mt !== mtk() || !C.driving;
+    const res = {}; let why = "", runs = 0, misses = 0;
+    (async () => {
+      if (!(await camReady())) { why = "no picture"; return line("I can't get the car's picture right now."); }
+      if (await lineUp(stopped) == null) { why = "no lines in view"; return line("I can't make out the lines on the floor. Point me along the tiles, with room to turn around me, and ask again."); }
+      line("Learning how I turn. Give me about half a metre of room all round.");
+      for (const t of [0.5, 0.7, 1]) for (const sp of [0.5, 1]) {
+        const key = `${Math.round(t * 100)}/${Math.round(sp * 100)}`;
+        for (const side of [1, -1]) {
+          const f = [], b = [];
+          for (const aim of [20, 45]) {
+            if (stopped() || why) break;
+            const est = C.fitRuns(f), v0 = est?.v || C.turnRate(t, sp, side) || 60 * sp, lag = est?.lag ?? 150;
+            const ms = Math.round(Math.max(150, Math.min(2500, aim / v0 * 1000 + lag)));
+            const a = await angleSpot(); if (a == null) { why = "lost the lines"; break; }
+            const took = await drive(t, side * sp, ms, stopped), c = await angleSpot(); runs++; if (stopped()) break;
+            if (c == null) { misses++; if (await lineUp(stopped) == null) { why = "lost the lines"; break; } continue; }
+            const want = side * v0 * Math.max(0, took - lag) / 1000, raw = wrap45(c - a), turned = (raw + 90 * Math.round((want - raw) / 90)) * side;
+            f.push({ ms: took, cm: Math.max(0, turned) });
+            const back = await drive(-t, side * sp, took, stopped), e = await angleSpot(); runs++; if (stopped()) break;
+            let turnedBack = null; if (e != null) { const rb = wrap45(e - c), wb = -side * turned; turnedBack = (rb + 90 * Math.round((wb - rb) / 90)) * -side; b.push({ ms: back, cm: Math.max(0, turnedBack) }); } else misses++;
+            note(`turns: throttle ${Math.round(t * 100)}%, wheel ${Math.round(sp * 100)}% ${side > 0 ? "right" : "left"}, ${took} ms: turned ${Math.round(turned)}°, and back the same way ${turnedBack == null ? "?" : Math.round(turnedBack) + "°"}`);
+            if (await lineUp(stopped) == null) { why = "lost the lines"; break; }
+          }
+          const ff = C.fitRuns(f), bb = C.fitRuns(b), S = side > 0 ? "R" : "L";
+          if (ff || bb) { res[key] ||= {}; if (ff) res[key][S] = ff; if (bb) res[key]["back" + S] = bb; }
+          if (stopped() || why) break;
+        }
+        if (res[key]) { speeds[gear] ||= {}; speeds[gear].turn = { ...speeds[gear].turn, [key]: { ...speeds[gear].turn?.[key], ...res[key] }, at: Date.now() }; saveSpeeds(); }
+        if (stopped() || why) break;
+      }
+    })().catch(() => {}).finally(async () => {
+      tricking = null; await post("stop");
+      const keys = Object.keys(res), w = e => e ? `${e.v}°/s after ${e.lag} ms` : "-";
+      note(`turns: speed ${gear}: ${keys.map(k => `throttle/wheel ${k}%: right ${w(res[k].R)}, left ${w(res[k].L)}, back right ${w(res[k].backR)}, back left ${w(res[k].backL)}`).join("; ") || "nothing learned"}; ${runs} turns, ${misses} without clear lines after${why ? "; ended early: " + why : ""}`);
+      if (!keys.length) { if (why === "lost the lines") line("I lost the lines before I learned anything. Line me up along the tiles and try again."); return; }
+      const top = res[keys.at(-1)], r = top.R?.v, l = top.L?.v;
+      line(`Done. ${r || l ? `With the wheel all the way over at full throttle I turn about ${r ?? l} degrees a second${r && l && Math.abs(r - l) > 10 ? ` to the right and ${l} to the left` : ""}.` : ""} Now I can keep myself straight and turn by the degree.` + (why ? " I lost the lines partway, so that's all I got." : ""));
+    });
+    return true;
+  };
+  // a turn of deg degrees (plus right) by what the turning test learned; a whole quarter or half turn finishes lined
+  // up with the floor's lines
+  C.turnBy = deg => {
+    if (tricking || !over) return false;
+    circleOff(); C.show(true); tricking = "turn"; const started = Date.now(), mt = mtk(), gear = C.gear;
+    const stopped = () => C.stoppedAt >= started || mt !== mtk() || !C.driving;
+    (async () => {
+      const side = deg > 0 ? 1 : -1, e = speeds[gear]?.turn?.["50/100"]?.[side > 0 ? "R" : "L"], v = e?.v || C.turnRate(0.5, 1, side) || 60, lag = e?.lag ?? 150;
+      let left = Math.abs(deg);
+      // in steps of 60 degrees at most, forward then back (both turn it the same way), so it stays about where it was
+      for (let i = 0; left > 3 && i < 8 && !stopped(); i++) { const step = Math.min(60, left), ms = Math.round(step / v * 1000 + lag);
+        if (i % 2 === 0) await drive(0.5, side, ms, stopped); else await drive(-0.5, -side, ms, stopped); left -= step; await pause(150); }
+      if (!stopped() && Math.abs(deg) % 90 === 0 && cam.frames) { const off = await lineUp(stopped); note(`turned ${deg}°${off == null ? "" : `, lined up after (${off}° off)`}`); }
+      else note(`turned ${deg}° by the turning test (${v}°/s)`);
+    })().catch(() => {}).finally(async () => { tricking = null; await post("stop"); });
+    return true;
+  };
   C.tileSpeed = () => {
     if (tricking || !over) return false;
     circleOff(); C.show(true); tricking = "tiles"; const started = Date.now(), mt = mtk(), gear = C.gear;
@@ -721,6 +866,7 @@
     const res = {}, tile = speeds.tile || TILE; let why = "", runs = 0, misses = 0; const gaps = [];
     (async () => {
       if (!(await camReady())) { why = "no picture"; return line("I can't get the car's picture right now."); }
+      const off0 = await lineUp(stopped); if (off0 != null) note(`tile speed: lined up with the floor's lines first (${off0}° off)`);
       let at = await tileSpot();
       if (!at) { why = "no tile line in view"; return line("I can't make out the tile lines. Point me straight along the tiles with about a metre clear in front, and ask again."); }
       note(`tile speed: nearest tile line ${Math.round(at.cm)} cm ahead; learning at speed ${gear}`);
@@ -735,7 +881,7 @@
           if (!now) { misses++; at = await tileSpot(); if (!at) { why = "lost the tile lines"; break; } continue; }
           const moved = C.tileMoved(at, now, dir * 18, tile); gaps.push(...now.gaps);
           (dir > 0 ? f : b).push({ ms: took, cm: moved * dir > 0 ? Math.abs(moved) : 0 });
-          note(`tile speed: throttle ${pc}% ${dir > 0 ? "forward" : "back"}, a short ${took} ms: went ${moved * dir > 0 ? Math.round(Math.abs(moved)) : 0} cm`);
+          note(`tile speed: throttle ${pc}% ${dir > 0 ? "forward" : "back"}, a short ${took} ms: went ${moved * dir > 0 ? Math.round(Math.abs(moved)) : 0} cm${heldWords()}`);
           at = now;
         }
         for (const n of [1, 2, 3]) {
@@ -753,9 +899,11 @@
             const moved = C.tileMoved(at, now, dir * guess, tile), cm = Math.abs(moved);
             gaps.push(...now.gaps);
             (dir > 0 ? f : b).push({ ms: took, cm: moved * dir > 0 ? cm : 0 });
-            note(`tile speed: throttle ${pc}% ${dir > 0 ? "forward" : "back"}, aimed ${n} tile${n > 1 ? "s" : ""} (${Math.round(want)} cm) in ${took} ms: went ${moved * dir > 0 ? Math.round(cm) : 0} cm`);
+            note(`tile speed: throttle ${pc}% ${dir > 0 ? "forward" : "back"}, aimed ${n} tile${n > 1 ? "s" : ""} (${Math.round(want)} cm) in ${took} ms: went ${moved * dir > 0 ? Math.round(cm) : 0} cm${heldWords()}`);
             at = now;
           }
+          // knocked crooked on the way (the tile edges do it): line back up before the next run
+          const crook = await angleSpot(); if (crook != null && Math.abs(wrap45(crook)) > 3 && !stopped()) { const o = await lineUp(stopped); note(`tile speed: ${crook}° crooked, lined back up (${o ?? "?"}°)`); at = await tileSpot() || at; }
           if (stopped() || why) break;
         }
         const ff = C.fitRuns(f), bb = C.fitRuns(b);
@@ -783,12 +931,13 @@
     const stopped = () => C.stoppedAt >= started || mt !== mtk() || !C.driving;
     (async () => {
       if (!(await camReady())) return line("I can't get the car's picture right now.");
+      await lineUp(stopped);
       const a = await tileSpot(), dir = back ? -1 : 1, want = n * tile, ms = msFor(want, dir * t, gear);
       const took = await straight(dir * t, ms, stopped); if (stopped()) return;
       const b = a && await tileSpot();
       if (!a || !b) { note(`tiles: drove ${n} tile${n > 1 ? "s" : ""} ${back ? "back" : "forward"} for ${took} ms (couldn't check it by the lines)`); return; }
       const moved = Math.abs(C.tileMoved(a, b, dir * want, tile)), off = Math.round(moved - want);
-      note(`tiles: aimed ${n} tile${n > 1 ? "s" : ""} ${back ? "back" : "forward"} (${Math.round(want)} cm) in ${took} ms, went ${Math.round(moved)} cm (${off >= 0 ? "+" : ""}${off})`);
+      note(`tiles: aimed ${n} tile${n > 1 ? "s" : ""} ${back ? "back" : "forward"} (${Math.round(want)} cm) in ${took} ms, went ${Math.round(moved)} cm (${off >= 0 ? "+" : ""}${off})${heldWords()}`);
       if (Math.abs(off) > 6) line(off > 0 ? `I went about ${off} centimetres too far.` : `I came up about ${-off} centimetres short.`);
     })().catch(() => {}).finally(async () => { tricking = null; await post("stop"); });
     return true;
@@ -1066,6 +1215,20 @@
       note("learn speed when asked");
       return C.learnSpeed() ? "Let me find the two plates on the wall." : "The car's already busy.";
     }
+    if (/^(?:car,? )?(?:(?:turn|turning|steering) test|(?:do|run) (?:a |the )?(?:turn|turning|steering) test|learn (?:how (?:to|you) turn|(?:your |to )?(?:turning|steering|turns))|learn to (?:turn|steer))$/.test(s)) {
+      const no = await needCar(); if (no) return no;
+      note("turning test when asked");
+      return C.turnTest() ? "Let me line up with the floor first." : "The car's already busy.";
+    }
+    if (/^(?:car,? )?(?:line (?:yourself |it |the car )?up|straighten (?:yourself |it |the car )?(?:up|out)|get straight)(?: (?:with|on|along) the (?:tiles|lines|floor))?$/.test(s)) {
+      const no = await needCar(); if (no) return no;
+      return C.lineUp() ? "Okay." : "The car's already busy.";
+    }
+    if ((m = s.match(/^(?:car,? )?turn (?:the car )?(left|right) (\d{1,3}) degrees$|^(?:car,? )?(?:do |make )?(?:a )?(quarter|half) turn (?:to the )?(left|right)$|^(?:car,? )?turn (?:the car )?(left|right) (?:a )?(quarter|half)(?: turn)?$/))) {
+      const no = await needCar(); if (no) return no;
+      const dir = m[1] || m[4] || m[5], amt = m[2] ? Math.min(360, +m[2]) : (m[3] || m[6]) === "half" ? 180 : 90;
+      return C.turnBy(dir === "left" ? -amt : amt) ? "Okay." : "The car's already busy.";
+    }
     if (/^(?:car,? )?(?:learn|measure|test|check) (?:your |its |the car'?s |the )?speed (?:on|by|with) the (?:tiles|squares|floor)$|^(?:tile|square|floor) speed test$|^(?:do|run) (?:a |the )?(?:tile|square|floor) (?:speed )?test$/.test(s)) {
       const no = await needCar(); if (no) return no;
       note("tile speed test when asked");
@@ -1110,7 +1273,7 @@
       return C.answered ? `The car is connected. Speed ${C.gear} of 3.` : C.wifi ? "I'm on the car's Wi-Fi, but it isn't answering. Is it switched on? If mobile data is on, turn it off." : "No. Join the phone to the car's Wi-Fi, WL_FPV_CAR, and turn mobile data off.";
     }
     if (/^(?:what can (?:the|your) car do|car (?:help|commands|tricks)|how do i (?:drive|use) the car)$/.test(s))
-      return "Say: drive the car forward for two seconds, car back, car left, car right, spin the car, car faster or slower, stop the car. Tricks: car dance, figure eight, victory lap, let the car pick, and car tag. Say explore and I drive it around by its camera. Face it at the two plates on the wall and say learn your speed, and I'll measure how fast it goes; or point it along the tiles and say tile speed test. Then: go forward two tiles. Or hold the stick in Body, or use a controller: R2 forward, L2 back, left stick steers.";
+      return "Say: drive the car forward for two seconds, car back, car left, car right, spin the car, car faster or slower, stop the car. Tricks: car dance, figure eight, victory lap, let the car pick, and car tag. Say explore and I drive it around by its camera. Face it at the two plates on the wall and say learn your speed, and I'll measure how fast it goes; or point it along the tiles and say tile speed test, and turning test. Then: go forward two tiles, line up, turn left a quarter turn. Or hold the stick in Body, or use a controller: R2 forward, L2 back, left stick steers.";
     if ((m = s.match(/^(?:car )?(faster|slower|speed up|slow down)(?: (?:the )?car)?$/)) || (m = s.match(/^(?:set )?(?:the )?car(?:'s)? (?:to )?speed (?:to )?(1|2|3|one|two|three)$/))) {
       const g = NUM[m[1]] || parseInt(m[1]) || (/faster|up/.test(m[1]) ? C.gear + 1 : C.gear - 1);
       await C.setGear(g);

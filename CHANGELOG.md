@@ -2,6 +2,14 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.46 · I keep myself straight, and learn how I turn
+**New**
+- Your idea: the tile edges sometimes knock me crooked, so now I can see how crooked I am. The tile edges and the black strips all run one of two ways, so the way they run in my picture says how many degrees I'm turned from them.
+- On the tile drives I line up first, steer to stay lined up on the way, and line back up when I end up more than 3 degrees off.
+- "Line up" (or "straighten up"): I nudge forward with the wheel one way and back with it the other way, which turns me without going anywhere, until I'm within a degree and a half.
+- "Turning test": with half a metre of room all round, at 50, 70 and full throttle, with the wheel half and all the way over, to each side, I line up, turn about 20 and then about 45 degrees, back up the same way, and line up again. That's my turning map: degrees a second for each one, forward and backing up.
+- Then "turn left 45 degrees", "turn right a quarter turn" or "do a half turn left". A quarter or half turn finishes lined up with the floor.
+
 ## 2026-10-22 · v1.45 · My floor check turns less for nothing
 **Fixed**
 - On your last two trips I said the floor was clear only 1% and 16% of the time and turned every couple of seconds, often for "something 2 cm ahead" that wasn't there. Three reasons: my own blue lights glow on the floor right in front of me, and in a dim room or under the bed that glow fills the bottom of my picture; once I saw something, I stopped learning the floor, so in new light I saw something all the time; and one missed bump in the dark took 139 colours off my list of floor colours, real floor among them.

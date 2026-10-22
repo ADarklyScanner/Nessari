@@ -671,6 +671,17 @@ his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild.
    and 100% she drives one, two and three tiles (30.5 cm each) forward and back and measures where she ended up, so she
    learns how fast the car goes once going and how long it takes to get going. Then "go forward two tiles" or "go back
    one square" drives that far, and she checks the lines after and says if she was more than 6 cm off.
+   **Staying straight and turning (Darkly's idea, Oct 22):** the floor's lines (tile edges, the black strips between
+   rows) all run one of two ways, a quarter turn apart. She lays the floor 9 to 36 cm ahead out as seen from above
+   (the floor ruler) and reads which way its edges run, which says how many degrees the car is turned from them
+   (to the nearest quarter turn). On the tile drives she steers to stay lined up, lines up first, and lines back up
+   when the tile edges knock her more than 3 degrees crooked. "Line up" (or "straighten up") does it on its own: a
+   nudge forward with the wheel one way and back with it the other way turn her the same way, so she ends about where
+   she started. "Turning test", pointed along the tiles with about half a metre of room all round: at 50, 70 and 100%
+   throttle, with the wheel half and all the way over, to each side, she lines up, turns about 20 and then about 45
+   degrees, backs up the same way (measured too), and lines up again; that gives degrees a second and the delay
+   before it turns, kept in `data/car-speed.json`. Then "turn left 45 degrees", "turn right a quarter turn" or "do a
+   half turn left" turns by that, and a quarter or half turn finishes lined up with the floor.
    One speed run is enough: the car keeps its speed until the battery is nearly flat, then
    drops to a crawl and shuts off within seconds.
    When it can't run, the trip note in her log says why ("places: off (...)").
