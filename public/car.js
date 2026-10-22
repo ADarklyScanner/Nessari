@@ -43,7 +43,7 @@
 
   // ---- the drive screen's settings, remembered on this phone ----
   const GEARS = [0, 25, 51, 76];                         // (as car.js: speed 1-3 of 127; MAX is all 127)
-  const DEF = { tg: 3, ssr: 0.4, boost: 32, orbit: 0.35, trim: 0, fit: "contain", zoom: 1, bright: 1, flip: 0, ruler: 1, bubble: 1, kick: 1, stuck: 1, corner: 1, nudge: 1, hold: 1 };
+  const DEF = { tg: 3, ssr: 0.4, boost: 32, orbit: 0.35, trim: 0, fit: "contain", zoom: 1, bright: 1, flip: 0, ruler: 1, bubble: 1, kick: 1, stuck: 1, corner: 1, nudge: 1, hold: 1, reverse: 1, autotrim: 1 };
   const cfg = C.cfg = { ...DEF };
   try { Object.assign(cfg, JSON.parse(localStorage.getItem("nessariCarDrive") || "{}")); } catch {}
   const saveCfg = () => { try { localStorage.setItem("nessariCarDrive", JSON.stringify(cfg)); } catch {} };
@@ -72,7 +72,7 @@
       clearInterval(pump); pump = null; want = null; C.assistReset();
       if (last.t || last.s) { last = { t: 0, s: 0, at: now }; C.moving = false; post("stop");
         if (handAt) { const n = ast.n, b = (bub.slowed + bub.braked + bub.panics + bub.held ? `; speed bubble: slowed ${bub.slowed}, braked ${bub.braked}, panic stops ${bub.panics}, held back ${bub.held}` : "") +
-            (n.stuck + n.corner + n.nudge + n.hold ? `; helpers: stuck stops ${n.stuck}, corner eased ${n.corner}, nudged ${n.nudge}, held straight ${n.hold}` : "");
+            (n.stuck + n.corner + n.nudge + n.hold + n.reverse ? `; helpers: stuck stops ${n.stuck}, corner eased ${n.corner}, nudged ${n.nudge}, held straight ${n.hold}, reverse capped ${n.reverse}` : "");
           note(`driven by hand for ${((now - handAt) / 1000).toFixed(1)}s (${sends} sends, slowest answer ${slowest} ms${b})`); handAt = 0; } }
       return;
     }
@@ -730,12 +730,24 @@
   //        (explore's veer, half as strong).
   //      hold: with the stick in the straight window, the room compass keeps the heading it started with (the tile
   //        edges knock it crooked). The compass only runs while it's driven straight.
+  //      reverse: backing up is capped at 70% (it backs up faster than it goes forward, and can't see behind it).
+  //      auto trim: if straight hold keeps steering the same way, the car's own trim is moved 2 steps that way after
+  //        the drive (and back, the other way round from then on, if that made it worse).
   //      Counts go in the hand-driving log line. ----
-  const CORNER = 0.75;
-  const ast = { dir: 0, since: 0, veer: 0, holding: false, aim: null, stuckSince: 0, stuckDir: 0, n: { stuck: 0, corner: 0, nudge: 0, hold: 0 } };
+  const CORNER = 0.75, REVERSE = 0.7;
+  const ast = { dir: 0, since: 0, veer: 0, holding: false, aim: null, stuckSince: 0, stuckDir: 0, trimSum: 0, trimN: 0, lastAvg: null, n: { stuck: 0, corner: 0, nudge: 0, hold: 0, reverse: 0 } };
   C.assistState = ast;
   const holdOff = () => { if (ast.holding) { ast.holding = false; ast.aim = null; yawStop(); } };
-  C.assistReset = () => { holdOff(); ast.dir = 0; ast.stuckDir = 0; ast.stuckSince = 0; ast.veer = 0; };
+  C.assistReset = () => { holdOff(); ast.dir = 0; ast.stuckDir = 0; ast.stuckSince = 0; ast.veer = 0; autoTrim(); };
+  // after a drive: 2.5 s or more of straight hold steering one way on average moves the trim 2 steps that way
+  const autoTrim = () => { const n = ast.trimN, avg = n ? ast.trimSum / n : 0; ast.trimSum = 0; ast.trimN = 0;
+    if (!cfg.autotrim || n < 20) return null;
+    if (ast.lastAvg != null && Math.abs(avg) > Math.abs(ast.lastAvg) + 0.03 && Math.sign(avg) === Math.sign(ast.lastAvg)) {   // (worse after the last step: the trim runs the other way)
+      cfg.trimSign = -(cfg.trimSign || 1); C.setTrim(cfg.trim - 2 * ast.lastStep); note(`auto trim: the last step made it worse; trim back to ${cfg.trim}, and it runs the other way round`); ast.lastAvg = null; return 0; }
+    if (Math.abs(avg) < 0.08) { ast.lastAvg = null; return 0; }
+    const step = Math.sign(avg) * (cfg.trimSign || 1); ast.lastStep = step; ast.lastAvg = avg; C.setTrim(cfg.trim + 2 * step);
+    note(`auto trim: straight hold steered ${avg > 0 ? "right" : "left"} ${Math.abs(avg).toFixed(2)} on average; trim moved to ${cfg.trim}`); return step; };
+  C.autoTrim = autoTrim;
   const assist = (b, now = Date.now(), still = stopSent) => {
     const dir = Math.sign(b.t);
     if (dir !== ast.dir) { ast.dir = dir; ast.since = now; ast.stuckSince = 0; ast.veer = 0; holdOff(); }
@@ -746,13 +758,15 @@
         if (now - ast.stuckSince > 1000) { ast.stuckDir = dir; ast.n.stuck++; holdOff(); note(`stuck: pushing ${dir > 0 ? "forward" : "back"} but the picture hasn't moved for a second; stopped until the stick is let go or turned around`); return { stop: true }; } }
       else ast.stuckSince = 0; }
     if (cfg.corner && t > CORNER && Math.abs(s) >= 0.8) { t = CORNER; ast.n.corner++; }
+    if (cfg.reverse && t < -REVERSE) { t = -REVERSE; ast.n.reverse++; }
     if (cfg.nudge && t > 0.3 && Math.abs(s) < 0.15 && now - ast.since > 700) { ast.veer = C.veer(cam.left, cam.right, ast.veer); v = ast.veer * 0.5; if (Math.abs(v) > 0.1) ast.n.nudge++; else v = 0; }
     else ast.veer = 0;
     if (cfg.hold && t && s === 0 && !v && now - ast.since > 300) {
       if (!ast.holding) { ast.holding = true; ast.aim = null; yawStart(); }
       if (yaw.score >= 0.5 && now - yaw.at < 400) { if (ast.aim == null) ast.aim = yaw.deg;
         const err = yaw.deg - ast.aim, r = C.turnRate(Math.abs(t), 1, err > 0 ? -1 : 1) || 60;
-        if (Math.abs(err) > 1) { s = Math.max(-0.5, Math.min(0.5, -dir * err / (0.6 * r))); ast.n.hold++; } }
+        if (Math.abs(err) > 1) { s = Math.max(-0.5, Math.min(0.5, -dir * err / (0.6 * r))); ast.n.hold++; }
+        if (dir > 0) { ast.trimSum += s; ast.trimN++; } }
     } else holdOff();
     return { ...b, t, s: Math.round((s + v) * 100) / 100 };
   };
@@ -965,12 +979,14 @@
   // was off, in degrees, and its average steer)
   let held = null, cutOut = false, blockedAt = null, bubShare = 1;   // (blockedAt: the speed bubble stopped it, something that many cm ahead; bubShare: how much of the asked speed it allowed)
   const drive = async (t, s, ms, stopped, hold = false) => { const t0 = Date.now(); let st = s, worst = 0, sum = 0, n = 0; if (hold) yawStart(); const aim = yaw.deg;
-    cutOut = false; const bubOn = cfg.bubble && t > 0 && tricking === "goto"; let got = 0, meant = 0; blockedAt = null; if (bubOn) { bub.v = bub.at = bub.until = 0; }
+    cutOut = false; const bubOn = cfg.bubble && t > 0 && tricking === "goto", stuckOn = cfg.stuck && tricking === "goto"; let got = 0, meant = 0, stillSince = 0; blockedAt = null; if (bubOn) { bub.v = bub.at = bub.until = 0; }
     try { while (Date.now() - t0 < ms && !stopped()) {
       // (the car's picture cuts out now and then: never more than 0.3 s driving blind while the compass is needed)
       if (yaw.on && Date.now() - yaw.at > 300 && Date.now() - t0 > 300) { cutOut = true; break; }
       if (hold) { if (yaw.score >= 0.5 && Date.now() - yaw.at < 400) { const err = yaw.deg - aim, r = C.turnRate(Math.abs(t), 1, err > 0 ? -1 : 1) || 60;
         worst = Math.max(worst, Math.abs(err)); st = Math.max(-0.7, Math.min(0.7, -Math.sign(t) * err / (0.6 * r))); } else st *= 0.5; sum += st; n++; }
+      // (stuck: the picture hasn't moved for a second after it got going: something's in the way)
+      if (stuckOn && Date.now() - t0 > 1200 && Date.now() - cam.lastAt < 400) { if (cam.motion < STILL) { stillSince ||= Date.now(); if (Date.now() - stillSince > 1000) { blockedAt = 0; note("going to a spot: stuck, the picture stopped moving"); break; } } else stillSince = 0; }
       // (the speed bubble: slowed, or the leg ends here with a burst of reverse, or at once if it's already crawling)
       let tt = t; if (bubOn) { const cm = C.clearAhead(), bb = bubbleBody({ t, s: 0, ms: HOLD }, Date.now(), cm);
         if (!bb || bb.stop) { blockedAt = cm; break; } if (bb.t < 0) { await post("drive", bb); await pause(bb.ms); blockedAt = cm; break; }
@@ -1279,7 +1295,7 @@
         const went = blockedAt != null || bubShare < 0.99 ? cm * Math.min(1, took / ms) * bubShare : cm;
         const after = before ? await lookParked(before.row) : null, drift = after ? after.px / stepsPerDeg() : 0;
         pos.h = wrap(pos.h + drift / 2); const r = pos.h * Math.PI / 180; pos.x += went * Math.sin(r); pos.y += went * Math.cos(r); pos.h = wrap(pos.h + drift / 2); pos.at = Date.now();
-        if (blockedAt != null) { why = `something in the way about ${Math.round(blockedAt)} cm ahead`; break; }
+        if (blockedAt != null) { why = blockedAt ? `something in the way about ${Math.round(blockedAt)} cm ahead` : "something in the way (stuck)"; break; }
       }
       if (!why && faceAfter != null && !stopped()) { const t = wrap(faceAfter - pos.h); if (Math.abs(t) > 6) { const r = await turnParked(t, stopped); if (r) pos.h = wrap(pos.h + t + r.off); } }
     })().catch(() => {}).finally(async () => {
@@ -1468,7 +1484,9 @@
         let veer = 0;
         while (Date.now() < legEnd && !stopped() && !hand()) {
           const go = cam.floorClear ? 0.8 : 0.6; ticks++; if (cam.floorDim) dimTicks++; if (go > 0.6) { clearTicks++; clearAt = Date.now(); }    // (the next foot of floor is clear: a little faster)
-          await post("drive", { t: go, s: Math.max(-1, Math.min(1, s + veer)), ms: HOLD }); await pause(200); cm += C.speedOf(go) / 5;
+          // (the speed bubble and the corner limit, as when he drives it)
+          const steer = Math.max(-1, Math.min(1, s + veer)); let gt = go; if (cfg.bubble) gt = Math.min(gt, C.bubbleCap(C.clearAhead())); if (cfg.corner && Math.abs(steer) >= 0.8) gt = Math.min(gt, CORNER);
+          await post("drive", { t: gt, s: steer, ms: HOLD }); await pause(200); cm += C.speedOf(gt) / 5;
           if (Date.now() - legStart > 700) { veer = C.veer(cam.left, cam.right, veer); if (Math.abs(veer) > 0.5 && !veered++) note(`explore: something close on the ${veer < 0 ? "right" : "left"}, veering away`);
             const what = C.ahead(cam) || (cam.floorBlocked ? "floor" : "");
             if (what) { warned++; note(what === "wall" ? `explore: wall ahead (detail ${cam.detail.toFixed(1)}, was ${cam.detailAvg.toFixed(1)}); turning before I hit it` : what === "floor" ? `explore: something on the floor about ${Math.max(1, Math.round(cam.floorCm - FLOOR.nose))} cm ahead; turning before I hit it` : `explore: going dark (brightness ${Math.round(cam.bright)}, was ${Math.round(cam.brightAvg)}); backing out before I get wedged`);
@@ -1680,8 +1698,8 @@
       note("back to the start when asked");
       return C.goHome() ? "Heading back to where I started." : "The car's already busy.";
     }
-    if ((m = s.match(/^(?:car,? )?(?:turn |switch )?(?:the )?(stuck stop|corner limit|side nudge|straight hold) (on|off)$|^(?:car,? )?(?:turn |switch )(on|off) (?:the )?(stuck stop|corner limit|side nudge|straight hold)$/))) {
-      const name = m[1] || m[4], on = (m[2] || m[3]) === "on", key = { "stuck stop": "stuck", "corner limit": "corner", "side nudge": "nudge", "straight hold": "hold" }[name];
+    if ((m = s.match(/^(?:car,? )?(?:turn |switch )?(?:the )?(stuck stop|corner limit|side nudge|straight hold|reverse limit|auto ?trim) (on|off)$|^(?:car,? )?(?:turn |switch )(on|off) (?:the )?(stuck stop|corner limit|side nudge|straight hold|reverse limit|auto ?trim)$/))) {
+      const name = (m[1] || m[4]).replace("autotrim", "auto trim"), on = (m[2] || m[3]) === "on", key = { "stuck stop": "stuck", "corner limit": "corner", "side nudge": "nudge", "straight hold": "hold", "reverse limit": "reverse", "auto trim": "autotrim" }[name];
       cfg[key] = on ? 1 : 0; saveCfg(); note(`${name} ${on ? "on" : "off"} when asked`); return `${name[0].toUpperCase() + name.slice(1)} ${on ? "on" : "off"}.`;
     }
     if ((m = s.match(/^(?:car,? )?(?:turn |switch )?(?:the )?kick ?start (on|off)$|^(?:car,? )?(?:turn |switch )(on|off) (?:the )?kick ?start$/))) {
@@ -1739,7 +1757,7 @@
       return C.answered ? `The car is connected. Speed ${C.gear} of 3.` : C.wifi ? "I'm on the car's Wi-Fi, but it isn't answering. Is it switched on? If mobile data is on, turn it off." : "No. Join the phone to the car's Wi-Fi, WL_FPV_CAR, and turn mobile data off.";
     }
     if (/^(?:what can (?:the|your) car do|car (?:help|commands|tricks)|how do i (?:drive|use) the car)$/.test(s))
-      return "Say: drive the car forward for two seconds, go to a spot 1 meter ahead and 50 cm left, car come back, car turn around, car back, car left, car right, spin the car, car faster or slower, speed bubble on or off, kick start on or off, stuck stop, corner limit, side nudge or straight hold on or off, stop the car. Tap the floor in the picture twice and I drive there. Tricks: car dance, figure eight, victory lap, let the car pick, and car tag. Say explore and I drive it around by its camera. Face it at the two plates on the wall and say learn your speed, and I'll measure how fast it goes; or point it along the tiles and say tile speed test, and turning test. Then: go forward two tiles, turn left a quarter turn. Or hold the stick in Body, or use a controller: R2 forward, L2 back, left stick steers.";
+      return "Say: drive the car forward for two seconds, go to a spot 1 meter ahead and 50 cm left, car come back, car turn around, car back, car left, car right, spin the car, car faster or slower, speed bubble on or off, kick start on or off, stuck stop, corner limit, side nudge, straight hold, reverse limit or auto trim on or off, stop the car. Tap the floor in the picture twice and I drive there. Tricks: car dance, figure eight, victory lap, let the car pick, and car tag. Say explore and I drive it around by its camera. Face it at the two plates on the wall and say learn your speed, and I'll measure how fast it goes; or point it along the tiles and say tile speed test, and turning test. Then: go forward two tiles, turn left a quarter turn. Or hold the stick in Body, or use a controller: R2 forward, L2 back, left stick steers.";
     if ((m = s.match(/^(?:car )?(faster|slower|speed up|slow down)(?: (?:the )?car)?$/)) || (m = s.match(/^(?:set )?(?:the )?car(?:'s)? (?:to )?speed (?:to )?(1|2|3|one|two|three)$/))) {
       const g = NUM[m[1]] || parseInt(m[1]) || (/faster|up/.test(m[1]) ? C.gear + 1 : C.gear - 1);
       await C.setGear(g);
