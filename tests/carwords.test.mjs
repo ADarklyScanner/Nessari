@@ -223,6 +223,35 @@ test("a missed bump teaches what isn't floor", () => {
   C.floorLearn(d, w, h, pal, no); assert.ok(C.floorCheck(d, w, h, pal, false, no).rows >= 3, "and isn't learned back");
 });
 
+test("the car's own blue glow isn't something on the floor, and learning stays careful", () => {
+  const C = win.Car, w = 160, h = 90, d = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4;
+    const c = y < 42 ? [209, 185, 95] : ((Math.floor(x / 20) + Math.floor(y / 6)) % 2 ? [126, 126, 118] : [175, 168, 150]); d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; }
+  const pal = new Map(), no = new Set();
+  for (let k = 0; k < 5; k++) C.floorLearn(d, w, h, pal);
+  const lit = C.floorCheck(d, w, h, pal, false, no).lum;
+  // its lights: blue blotches in the bottom rows, in the middle
+  for (let y = 75; y < h; y++) for (let x = 55; x < 105; x++) { const i = (y * w + x) * 4; d[i] = 40; d[i + 1] = 60; d[i + 2] = 200; }
+  const g = C.floorCheck(d, w, h, pal, false, no);
+  assert.equal(g.rows, 0, `glow rows: ${g.rows}`); assert.ok(g.pct >= 97, `${g.pct}%`);
+  const before = pal.size; C.floorLearn(d, w, h, pal, no, true); assert.equal(pal.size, before, "the glow isn't learned as floor");
+  // a dark shoe right under the nose isn't learned once the floor is known
+  const rowAt = cm => 0.483 * h + 3.214 * h / cm;
+  for (let y = Math.round(rowAt(14)); y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; d[i] = 40; d[i + 1] = 38; d[i + 2] = 35; }
+  C.floorLearn(d, w, h, pal, no, true); assert.ok(!pal.has(((40 >> 4) << 8) | ((38 >> 4) << 4) | (35 >> 4)), "careful learning skips it");
+  // a dim scene says how bright it is, so the floor check can stand aside
+  for (let i = 0; i < d.length; i += 4) { d[i] >>= 2; d[i + 1] >>= 2; d[i + 2] >>= 2; }
+  assert.ok(C.floorCheck(d, w, h, pal, false, no).lum < lit * 0.55, "darker than the floor it knows");
+});
+
+test("one missed bump forgets 40 colours at most", () => {
+  const C = win.Car, w = 160, h = 90, d = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < d.length; i += 4) { d[i] = 150; d[i + 1] = 140; d[i + 2] = 120; d[i + 3] = 255; }
+  const pal = new Map(), no = new Set(); for (let k = 0; k < 5; k++) C.floorLearn(d, w, h, pal);
+  for (let y = 45; y < h; y++) for (let x = 48; x < 112; x++) { const i = (y * w + x) * 4; d[i] = ((x >> 2) * 40) & 255; d[i + 1] = ((y >> 2) * 60) & 255; d[i + 2] = Math.min(d[i], d[i + 1]); }
+  assert.equal(C.floorForget(d, w, h, pal, no), 40);
+});
+
 test("tile lines: how far off the next one is, and how far it drove", () => {
   const C = win.Car, w = 640, h = 360, T = 30.5;
   // the car's view of a checkerboard floor, the camera `at` cm past a line (the tiles' rows run across the picture)
@@ -239,6 +268,30 @@ test("tile lines: how far off the next one is, and how far it drove", () => {
   assert.ok(Math.abs(C.tileMoved(b.lines[0], a.lines[0], -40) + 37) <= 2, "and back");
   const f = C.fitRuns([{ ms: 900, cm: 30.5 }, { ms: 1580, cm: 61 }, { ms: 2260, cm: 91.5 }]);
   assert.ok(Math.abs(f.v - 45) <= 2 && Math.abs(f.lag - 220) <= 30, JSON.stringify(f));
+});
+
+test("which way the floor's lines run: how crooked the car is", () => {
+  const C = win.Car, w = 320, h = 180, T = 30.5; let seed = 7;
+  // the car turned psi degrees right on a checkerboard, or in a grey lane between two black strips (his hallway)
+  const view = (psi, lane) => { const d = new Uint8ClampedArray(w * h * 4), r = psi * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; let c = [209, 185, 95];
+      if (y > 0.483 * h + 1) { const Z = 3.214 * h / (y - 0.483 * h), X = (x - w / 2) * Z / (0.48 * w);
+        const Xw = X * cs + Z * sn + 7, Zw = -X * sn + Z * cs + 4;
+        c = lane ? (Math.abs(Math.abs(Xw) - T / 2) < 2 ? [30, 30, 30] : Math.abs(Xw) < T / 2 ? [126, 126, 130] : [175, 168, 150])
+          : (Math.floor(Zw / T) + Math.floor(Xw / T)) % 2 ? [126, 126, 118] : [175, 168, 150]; }
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff; const nz = (seed % 51) - 25;   // (the tiles' speckle)
+      d[i] = c[0] + nz; d[i + 1] = c[1] + nz; d[i + 2] = c[2] + nz; d[i + 3] = 255; }
+    return C.tileAngle(d, w, h); };
+  for (const psi of [0, 4, -7, 15, -25, 38]) for (const lane of [false, true]) {
+    const a = view(psi, lane); assert.ok(a && a.sure > 0.35, `${psi}° ${lane ? "lane" : "tiles"}: sure ${a?.sure}`);
+    assert.ok(Math.abs(a.deg - psi) <= 2, `${psi}° ${lane ? "lane" : "tiles"}: read ${a.deg}°`); }
+  const plain = new Uint8ClampedArray(w * h * 4).fill(150); assert.equal(C.tileAngle(plain, w, h), null, "no lines: no answer");
+});
+
+test("turning words", async () => {
+  car.answered = false; car.wifi = false;
+  for (const s of ["turning test", "learn how to turn", "learn your steering", "line up", "straighten up", "line up with the tiles", "turn left 45 degrees", "turn right a quarter turn", "do a half turn left"]) assert.match(await say(s), /can't reach the car/, s);
+  car.answered = true; car.wifi = true;
 });
 
 test("tile words", async () => {

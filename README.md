@@ -654,7 +654,12 @@ his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild.
    floor has little of stop counting as floor (a sock or wall close to the tiles' colour), and that picture is kept
    in `data/car-misses.json` (the last 12); `robot-send ~/robot/data/car-misses.json` sends them to Claude. Floor
    colours are learned 3 seconds late, and not at all from the seconds before a bump, so the thing it's heading for
-   isn't learned as floor on the way in.
+   isn't learned as floor on the way in. The car's own blue lights on the floor right in front are left out, a scene
+   far darker than the floor she learned (under a bed) is "too dark to judge" rather than something there, something
+   has to show in two looks running before she turns, and one missed bump forgets 40 colours at most. Once she knows
+   the floor, looks taken while she turned are still learned from, minus the rows that look unlike floor, so new light
+   gets learned bit by bit. Each turn for the floor keeps its picture, with what didn't pass for floor tinted pink, in
+   `data/car-blocks.json` (the last 8, one per 10 s); `robot-send ~/robot/data/car-blocks.json` sends them.
    **The floor ruler** (from his tape-measure photos, Oct 22): the camera sits 4.5 cm behind the car's front and about
    3.8 cm up; a mark on the floor d cm from the camera shows at 48.3% + 321% / d of the picture's height down. The drive
    screen draws it: lines at 5, 10, 20, 30 and 50 cm and 1 m in front of the nose, each a tile (30 cm) wide, with a dotted line straight ahead for lining the car up (Ruler, in
@@ -666,6 +671,17 @@ his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild.
    and 100% she drives one, two and three tiles (30.5 cm each) forward and back and measures where she ended up, so she
    learns how fast the car goes once going and how long it takes to get going. Then "go forward two tiles" or "go back
    one square" drives that far, and she checks the lines after and says if she was more than 6 cm off.
+   **Staying straight and turning (Darkly's idea, Oct 22):** the floor's lines (tile edges, the black strips between
+   rows) all run one of two ways, a quarter turn apart. She lays the floor 9 to 36 cm ahead out as seen from above
+   (the floor ruler) and reads which way its edges run, which says how many degrees the car is turned from them
+   (to the nearest quarter turn). On the tile drives she steers to stay lined up, lines up first, and lines back up
+   when the tile edges knock her more than 3 degrees crooked. "Line up" (or "straighten up") does it on its own: a
+   nudge forward with the wheel one way and back with it the other way turn her the same way, so she ends about where
+   she started. "Turning test", pointed along the tiles with about half a metre of room all round: at 50, 70 and 100%
+   throttle, with the wheel half and all the way over, to each side, she lines up, turns about 20 and then about 45
+   degrees, backs up the same way (measured too), and lines up again; that gives degrees a second and the delay
+   before it turns, kept in `data/car-speed.json`. Then "turn left 45 degrees", "turn right a quarter turn" or "do a
+   half turn left" turns by that, and a quarter or half turn finishes lined up with the floor.
    One speed run is enough: the car keeps its speed until the battery is nearly flat, then
    drops to a crawl and shuts off within seconds.
    When it can't run, the trip note in her log says why ("places: off (...)").

@@ -360,7 +360,15 @@ fi
 CAR=$(curl -s -m 3 http://127.0.0.1:3000/api/car/status 2>/dev/null)
 if [ -n "$CAR" ] && grep -q '"where":"car"' "$LOG" 2>/dev/null || echo "$CAR" | grep -q '"wifi":true'; then
   echo "  the toy car right now: $(echo "$CAR" | grep -q '"answered":true' && echo connected || (echo "$CAR" | grep -q '"wifi":true' && echo "on its Wi-Fi, not answering" || echo "not on its Wi-Fi"))"
-  grep -h '"where":"car"' "$LOG" 2>/dev/null | tail -70 | sed 's/.*"t":"\([^"]*\)".*"detail":"\(.*\)"}$/     \1 \2/; s/\\"/"/g' | cut -c1-600
+  # (turns for the floor and hand driving come in dozens and pushed everything else out, Oct 22: they're counted and
+  #  the last few shown; the tile speed test has its own list)
+  CN=$(grep -h '"where":"car"' "$LOG" 2>/dev/null)
+  echo "$CN" | grep -v 'driven by hand for\|something on the floor about\|"tile speed:' | tail -50 | sed 's/.*"t":"\([^"]*\)".*"detail":"\(.*\)"}$/     \1 \2/; s/\\"/"/g' | cut -c1-600
+  FT=$(echo "$CN" | tail -300 | grep -c 'something on the floor about')
+  if [ "$FT" -gt 0 ]; then echo "    turns for something on the floor, in her last 300 car notes: $FT; the last 8:"
+    echo "$CN" | grep 'something on the floor about' | tail -8 | sed 's/.*"t":"\([^"]*\)".*"detail":"\(.*\)"}$/     \1 \2/; s/\\"/"/g' | cut -c1-200; fi
+  if echo "$CN" | grep -q '"tile speed:'; then echo "    the tile speed test, most recent last:"
+    echo "$CN" | grep '"tile speed:' | tail -40 | sed 's/.*"t":"\([^"]*\)".*"detail":"\(.*\)"}$/     \1 \2/; s/\\"/"/g' | cut -c1-600; fi
 fi
 if grep -q '"kind":"heat"' "$LOG" 2>/dev/null; then
   echo "  what was using the processor, as her server measured it (of one core):"
