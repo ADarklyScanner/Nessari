@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.59 · The circle is done once
+**Changed**
+- Two circles have now agreed on how my camera sees (11:56 and 12:07), so the turning test skips the circle and goes straight to the aimed turns. At 12:15 two more circles each failed on a third unreadable look after 15 and 20 steps, and the aimed turns never got their turn. The circle comes back after a week, or until two circles agree.
+- When I do the circle, three unreadable looks can be counted as the usual turn instead of two.
+
 ## 2026-10-22 · v1.58 · Turns in whole packets
 **Fixed**
 - At 12:07 I closed the circle again (lens about 0.40 both times now), then couldn't find my starting view because I'd moved during the circle. Now if I can't find it, I take the way I'm facing as the new start and carry on.
