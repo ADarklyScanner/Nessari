@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.35 · robot-send can't get stuck on my check-up
+**Fixed**
+- Before, robot-send could sit at "Running her check-up..." forever (Oct 22): when the link to my phone controls had gone stale, a step that asks the phone for its settings waited for an answer that never came, and nothing showed on screen. Now each of those questions gets 15 seconds, the check-up shows on screen as it runs, and after 6 minutes at most whatever it found is sent anyway.
+
 ## 2026-10-17 · v1.34 · I know what my pastimes look like
 **Fixed**
 - Before, I knew the name of what I'd just done with Azazel ("azazel balance") but not what it looked like, so when you asked "did you just drop Azazel?" I said no (Oct 17). In that one I balance him on my head, wobble, catch him and put him down with a bump. Now each of my Azazel pastimes, and each little scene on my face, comes with a few words on what it looks like, and a question about dropping or Azazel counts as asking about me.

@@ -11,7 +11,11 @@ URL=$(git -C "$SRC" remote get-url origin 2>/dev/null)
 STAMP=$(date +%Y-%m-%d_%H-%M-%S)
 
 if [ -n "$1" ]; then IN="$1"; KIND=$(basename "$1" .log)
-else IN="$DIR/data/logs/robot-doctor.log"; KIND=robot-doctor; echo "Running her check-up..."; bash "$DIR/robot-doctor.sh" > "$IN" 2>&1; fi
+else IN="$DIR/data/logs/robot-doctor.log"; KIND=robot-doctor; echo "Running her check-up (a few minutes at most)..."
+  # shown as it goes, so a slow step is visible; and never more than 6 minutes: whatever it found by then is sent
+  timeout 360 bash "$DIR/robot-doctor.sh" 2>&1 | tee "$IN"
+  [ "${PIPESTATUS[0]}" = 124 ] && { echo "(the check-up took too long and was cut off here; sending what it found)" | tee -a "$IN"; }
+fi
 [ -s "$IN" ] || { echo "robot-send: $IN is empty or missing."; exit 1; }
 
 WORK=$(mktemp -d)

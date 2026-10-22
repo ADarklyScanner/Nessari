@@ -7,6 +7,9 @@ bad()  { echo -e "${R}✘ $1${N}"; [ -n "$2" ] && echo -e "   → $2"; PROBLEMS=
 warn() { echo -e "${Y}! $1${N}"; [ -n "$2" ] && echo -e "   → $2"; }
 mask() { local k="$1"; echo "${k:0:14}…${k: -4}"; }
 PROBLEMS=0
+# (a phone-controls link that has gone stale makes adb wait forever, and the whole check-up with it (Oct 22):
+# every adb call gets 15 seconds)
+adb() { local a; a=$(type -P adb) || return 127; timeout 15 "$a" "$@"; }
 DIR="$HOME/robot"
 echo "== Nessari check-up =="
 
@@ -260,7 +263,7 @@ if echo "$DK" | grep -q '"configured":true'; then
   curl -s -m 5 http://127.0.0.1:3000/api/darkly/books 2>/dev/null | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{const r=JSON.parse(d),now=Date.now(),age=t=>!t?"never":(m=>m<90?m+"m":m<2880?Math.round(m/60)+"h":Math.round(m/1440)+"d")(Math.round((now-t)/60000)),mb=b=>b>1048576?(b/1048576).toFixed(1)+" MB":Math.max(0,Math.round(b/1024))+" KB";if(r.error)return console.log("  her books: "+r.error);console.log("  her books: "+(r.on?"":"switched off; ")+(r.syncedAt?"brought up to date "+age(r.syncedAt)+" ago":"nothing copied yet")+"; "+r.files+" files, "+mb(r.bytes)+(r.lastError?"; last try failed: "+r.lastError:""));console.log("    "+Object.entries(r.sheets||{}).map(([k,v])=>k+" "+age(v.at)+(v.error?" (failed: "+v.error.slice(0,60)+")":"")).join(", "));const h=Object.entries(r.history||{}).filter(([k,v])=>v.at||v.skipped);if(h.length||r.historyError)console.log("    history: "+h.map(([k,v])=>k.replace("history-","")+" "+mb(v.bytes)+(v.of&&v.bytes<v.of?" of "+mb(v.of):"")+(v.skipped?" (skipped: "+v.skipped+")":"")).join(", ")+(r.historyError?" (failed: "+r.historyError.slice(0,80)+")":""));}catch{}})' 2>/dev/null
 else echo "  (Darkly Agent not linked; optional. Settings > Phone > Darkly Agent)"; fi
 echo "-- Heat --"
-BATT=$(termux-battery-status 2>/dev/null)
+BATT=$(timeout 6 termux-battery-status 2>/dev/null)
 BT=$(echo "$BATT" | grep -o '"temperature": *[0-9.]*' | grep -o '[0-9.]*$')
 # On the charger or not: the phone's power saving only bites off the charger, so her brain's speed depends on it.
 PLUG=$(echo "$BATT" | grep -o '"plugged": *"[A-Z_]*"' | grep -o '[A-Z_]*"$' | tr -d '"'); PCT=$(echo "$BATT" | grep -o '"percentage": *[0-9]*' | grep -o '[0-9]*$')
