@@ -321,7 +321,7 @@
   //      remembers which places led to which, and where she got stuck, so she turns away from known trap spots and from
   //      places she knows well, toward ones she doesn't. No floor plan: the car can't measure where it is. Kept in
   //      data/car-places.json between trips (the 120 that matter most). One look per leg, about every 3 seconds. ----
-  const SAME = 0.75, MAX_PLACES = 120;   // 0.82 till v1.35: the real car found 46 places and knew 1 again in 3 trips round one room
+  const SAME = 0.68, MAX_PLACES = 120;   // 0.82 till v1.35, 0.75 till v1.38: in 2 trips round one room (Oct 22) her closest matches sat at 0.64 in the middle, so she knew 1 spot a trip
   let places = [], placeSeq = 0, here = null, placesDirty = false;
   const toB64 = a => { let t = ""; const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); for (let i = 0; i < u.length; i++) t += String.fromCharCode(u[i]); return btoa(t); };
   const fromB64 = b => { const t = atob(b), a = new Int8Array(t.length); for (let i = 0; i < t.length; i++) a[i] = t.charCodeAt(i) << 24 >> 24; return a; };
@@ -649,10 +649,11 @@
       }
     })().catch(() => {}).finally(async () => {
       tricking = null; C.exploring = false; C.handUntil = 0; await post("stop");
+      const q = (a, f) => { const b = [...a].sort((x, y) => x - y); return b.length ? b[Math.floor((b.length - 1) * f)].toFixed(2) : "-"; };
       const mid = a => { const b = [...a].sort((x, y) => x - y); return b.length ? b[b.length >> 1].toFixed(2) : "-"; };
       const avg = seen.length ? (seen.reduce((a, b) => a + b, 0) / seen.length).toFixed(1) : "-";
       note(`explore: ${Math.round((Date.now() - started) / 1000)}s, ${bumps} bump${bumps === 1 ? "" : "s"}, picture change while moving ${avg} on average${cm ? `, about ${(cm / 100).toFixed(1)} m driven (by the speeds she learned; less if it was stuck)` : ""}${helped ? `, he took over ${times(helped)} (${Math.round(handMs / 1000)}s)` : ""}${blind ? ", ended: no picture" : ""}`
-        + (newPlaces + knownPlaces ? `; places: ${newPlaces} new, ${knownPlaces} known, ${dodged} trap spots avoided, ${places.length} remembered; veered from something close: ${veered ? "yes" : "no"}; walls or dark seen coming: ${warned}; looked around new spots: ${paused}; closest match to a known place: middle ${mid(scores)}, best ${scores.length ? Math.max(...scores).toFixed(2) : "-"} (counted as the same place from ${SAME})` : `; places: off (${window.Vision?.embedWhy || "no scene model"})`));
+        + (newPlaces + knownPlaces ? `; places: ${newPlaces} new, ${knownPlaces} known, ${dodged} trap spots avoided, ${places.length} remembered; veered from something close: ${veered ? "yes" : "no"}; walls or dark seen coming: ${warned}; looked around new spots: ${paused}; closest match to a known place: quarter ${q(scores, 0.25)}, middle ${mid(scores)}, three quarters ${q(scores, 0.75)}, best ${scores.length ? Math.max(...scores).toFixed(2) : "-"} (counted as the same place from ${SAME})` : `; places: off (${window.Vision?.embedWhy || "no scene model"})`));
       savePlaces();
       paint();
       const rec = { secs: Math.round((Date.now() - started) / 1000), bumps, hard, rescue, stopped: !rescue && !blind && C.stoppedAt >= started, newPlaces, dodged };
