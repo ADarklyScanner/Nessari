@@ -296,6 +296,13 @@ test("the room as a compass: how far the car turned", async () => {
   assert.ok(Math.abs(drift) < 50, `facing a wall it drifted ${drift.toFixed(0)}°`);
   // parked: two still pictures 20 degrees apart read 20 degrees, whole row against whole row
   const pk = C.parkedTurn(view(0), view(20)); assert.ok(pk.ok && Math.abs(pk.px / pxdeg - 20) <= 1, `parked 20°: ${JSON.stringify(pk)}`);
+  // look-alike things (Oct 22, two bottles along a wall): a room that repeats every 60 steps matches nearly as well a
+  // repeat off, so the whole-row match isn't clear, but searched near where the move should have left it, it reads true
+  { let sd = 3; const ns = () => ((sd = (sd * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff - 0.5) * 0.2;
+    const long = Array.from({ length: 400 }, (_, x) => Math.sin(2 * Math.PI * x / 60) + ns());
+    const A = Float32Array.from(long.slice(0, 320)), B = Float32Array.from(long.slice(35, 355));
+    const wide = C.parkedTurn(A, B), near = C.parkedNear(A, B, 30);
+    assert.ok(!wide.ok && near?.ok && Math.abs(near.px - 35) <= 1, `repeating room: wide ${JSON.stringify(wide)}, near ${JSON.stringify(near)}`); }
   // the circle by counting steps: 13 degrees a step, each step read parked; it should come round at 360
   let head = 0; const circ = await C.circleBySteps(view(0), async () => { const before = view(head); head += 13; const after = view(head), m = C.parkedTurn(before, after, 45); return m.ok ? { row: after, px: m.px } : null; }, () => false);
   assert.ok(circ && Math.abs(circ.px / pxdeg - 360) <= 6, `stepped circle: ${JSON.stringify(circ)} (${circ && (circ.px / pxdeg).toFixed(1)}°)`);

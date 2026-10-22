@@ -857,6 +857,13 @@
   C.parkedTurn = (a, b, guess = 0, span = 200) => { if (!a || !b) return null; const m = C.roomShift(a, b, guess, span, 0, b.length, 0.33);
     return { px: m.px, score: m.score, ok: m.score >= 0.6 && m.clear >= 0.05 }; };
   const stepsPerDeg = () => pxdeg() * (speeds.pxScale || 1);
+  // the same, but when the whole-row match can't be trusted, searched only near where the move should have left it
+  // (within 12 degrees, or the size of the move, either side). Oct 22: two look-alike bottles along his wall matched
+  // nearly as well one bottle off, so a still look was thrown out; and a basket close by moves differently from the
+  // room behind it as the car swings round, so a true match came out a little weaker there (0.57 against 0.6)
+  C.parkedNear = (a, b, guess = 0) => { const m = C.parkedTurn(a, b, guess); if (!m || m.ok) return m;
+    const n = C.roomShift(a, b, guess, Math.round(Math.max(12 * stepsPerDeg(), Math.abs(guess))), 0, b.length, 0.33);
+    return n.score >= 0.55 && n.clear >= 0.05 ? { px: n.px, score: n.score, ok: true, near: true } : m; };
   // the camera's lens, from two still pictures a small turn apart: laid out by angle with the right lens, the second
   // picture is the first one slid along and matches it closely; with the wrong lens it's stretched and matches worse
   // (on a made-up room, a 0.7 lens read through 0.48 matched 0.57; through 0.7, 0.96). The floor ruler said 0.48, but
@@ -876,7 +883,7 @@
       while (got.length < 5 && Date.now() - t0 < 4000) { await pause(70); if (yaw.lastAt > seen && yaw.lastAt === yaw.at) { seen = yaw.lastAt; got.push(yaw.last); } }
       if (!got.length) continue;
       if (!ref) return { row: got.at(-1), px: 0, score: 1 };
-      const r = got.map(row => ({ row, ...C.parkedTurn(ref, row, guess) })).filter(x => x.ok).sort((x, y) => x.px - y.px);
+      const r = got.map(row => ({ row, ...C.parkedNear(ref, row, guess) })).filter(x => x.ok).sort((x, y) => x.px - y.px);
       if (r.length < 3) continue;
       const mid = r[r.length >> 1], agree = r.filter(x => Math.abs(x.px - mid.px) <= stepsPerDeg());
       if (agree.length >= 3) return { row: mid.row, px: mid.px, score: mid.score };

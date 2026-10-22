@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.53 · Look-alike things and close things don't lose the room
+**Fixed**
+- From your pictures of where I lost track of the room: two bottles along the wall look alike, so a still look matched nearly as well one bottle over and I threw it out. A basket close by also shifts differently from the room behind it as I swing round, so true matches came out a bit weak. When the whole picture can't decide, I now search only near where the move should have left me.
+
 ## 2026-10-22 · v1.52 · Smaller steps for the stop-and-look test
 **Fixed**
 - Your first stop-and-look runs mostly stopped at the first step of the circle: the pulse was a third of a second at full lock, which turned me further than two pictures overlap, so I couldn't measure it. Steps now start at 150 ms (that turned me about 7 degrees) and grow a little at a time.
