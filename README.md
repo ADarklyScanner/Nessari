@@ -677,7 +677,7 @@ his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild.
    (to the nearest quarter turn). On the tile drives she steers to stay lined up, lines up first, and lines back up
    when the tile edges knock her more than 3 degrees crooked. "Line up" (or "straighten up") does it on its own: a
    nudge forward with the wheel one way and back with it the other way turn her the same way, so she ends about where
-   she started. "Turning test", pointed along the tiles with about half a metre of room all round: at 50, 70 and 100%
+   she started. "Turning test", pointed along the tiles with about half a metre of room all round: at 70 and 100%
    throttle, with the wheel half and all the way over, to each side, she lines up, turns about 20 and then about 45
    degrees, backs up the same way (measured too), and lines up again; that gives degrees a second and the delay
    before it turns, kept in `data/car-speed.json`. Then "turn left 45 degrees", "turn right a quarter turn" or "do a

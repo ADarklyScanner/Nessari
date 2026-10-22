@@ -776,9 +776,11 @@
     for (let k = 0; k < 8 && !stopped(); k++) {
       const a = await angleSpot(); if (a == null) return null;
       err = wrap45(a - target); if (Math.abs(err) < 1.5) break;
-      const side = err > 0 ? -1 : 1, r = C.turnRate(0.5, 1, side) || 60, lag = speeds[C.gear]?.lag?.fwd?.[50] ?? 150;
-      const ms = Math.round(Math.max(120, Math.min(700, Math.abs(err) / 2 / r * 1000 + lag)));
-      await drive(0.5, side, ms, stopped); await pause(150); await drive(-0.5, -side, ms, stopped);
+      // (at 70%: 50% takes about 0.7 s to get rolling forward but only 0.2 s back, so its nudges barely went forward
+      //  and crept backward; each nudge lasts at least the delay before it rolls, its own way)
+      const side = err > 0 ? -1 : 1, r = C.turnRate(0.7, 1, side) || 60, lf = speeds[C.gear]?.lag?.fwd?.[70] ?? 350, lb = speeds[C.gear]?.lag?.back?.[70] ?? 250;
+      const turn = Math.abs(err) / 2 / r * 1000;
+      await drive(0.7, side, Math.round(Math.min(1200, turn + lf)), stopped); await pause(150); await drive(-0.7, -side, Math.round(Math.min(1200, turn + lb)), stopped);
     }
     return err == null ? null : Math.round(err * 10) / 10;
   };
@@ -807,13 +809,13 @@
       if (!(await camReady())) { why = "no picture"; return line("I can't get the car's picture right now."); }
       if (await lineUp(stopped) == null) { why = "no lines in view"; return line("I can't make out the lines on the floor. Point me along the tiles, with room to turn around me, and ask again."); }
       line("Learning how I turn. Give me about half a metre of room all round.");
-      for (const t of [0.5, 0.7, 1]) for (const sp of [0.5, 1]) {
+      for (const t of [0.7, 1]) for (const sp of [0.5, 1]) {      // (not 50%: it needs about 0.7 s to get rolling, longer than a 20 degree turn takes)
         const key = `${Math.round(t * 100)}/${Math.round(sp * 100)}`;
         for (const side of [1, -1]) {
           const f = [], b = [];
           for (const aim of [20, 45]) {
             if (stopped() || why) break;
-            const est = C.fitRuns(f), v0 = est?.v || C.turnRate(t, sp, side) || 60 * sp, lag = est?.lag ?? 150;
+            const est = C.fitRuns(f), v0 = est?.v || C.turnRate(t, sp, side) || 60 * sp, lag = est?.lag ?? speeds[gear]?.lag?.fwd?.[Math.round(t * 100)] ?? 150;
             const ms = Math.round(Math.max(150, Math.min(2500, aim / v0 * 1000 + lag)));
             const a = await angleSpot(); if (a == null) { why = "lost the lines"; break; }
             const took = await drive(t, side * sp, ms, stopped), c = await angleSpot(); runs++; if (stopped()) break;
@@ -849,11 +851,11 @@
     circleOff(); C.show(true); tricking = "turn"; const started = Date.now(), mt = mtk(), gear = C.gear;
     const stopped = () => C.stoppedAt >= started || mt !== mtk() || !C.driving;
     (async () => {
-      const side = deg > 0 ? 1 : -1, e = speeds[gear]?.turn?.["50/100"]?.[side > 0 ? "R" : "L"], v = e?.v || C.turnRate(0.5, 1, side) || 60, lag = e?.lag ?? 150;
+      const side = deg > 0 ? 1 : -1, e = speeds[gear]?.turn?.["70/100"]?.[side > 0 ? "R" : "L"], v = e?.v || C.turnRate(0.7, 1, side) || 60, lag = e?.lag ?? speeds[gear]?.lag?.fwd?.[70] ?? 350;
       let left = Math.abs(deg);
       // in steps of 60 degrees at most, forward then back (both turn it the same way), so it stays about where it was
       for (let i = 0; left > 3 && i < 8 && !stopped(); i++) { const step = Math.min(60, left), ms = Math.round(step / v * 1000 + lag);
-        if (i % 2 === 0) await drive(0.5, side, ms, stopped); else await drive(-0.5, -side, ms, stopped); left -= step; await pause(150); }
+        if (i % 2 === 0) await drive(0.7, side, ms, stopped); else await drive(-0.7, -side, ms, stopped); left -= step; await pause(150); }
       if (!stopped() && Math.abs(deg) % 90 === 0 && cam.frames) { const off = await lineUp(stopped); note(`turned ${deg}°${off == null ? "" : `, lined up after (${off}° off)`}`); }
       else note(`turned ${deg}° by the turning test (${v}°/s)`);
     })().catch(() => {}).finally(async () => { tricking = null; await post("stop"); });

@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.47 · Lining up with nudges that actually move
+**Fixed**
+- Lining up and turning by degrees nudged at half throttle. Your tile test shows half throttle takes about 0.7 s to get rolling forward but only 0.2 s backing up, so the forward nudges barely moved, the back ones did, and I'd have turned half as much as planned while creeping backward. Now I nudge at 70%, and each nudge lasts at least as long as it takes to get rolling that way.
+- The turning test skips half throttle for the same reason (a 20 degree turn is over before it gets going), so it's 70% and full throttle, 16 turns.
+
 ## 2026-10-22 · v1.46 · I keep myself straight, and learn how I turn
 **New**
 - Your idea: the tile edges sometimes knock me crooked, so now I can see how crooked I am. The tile edges and the black strips all run one of two ways, so the way they run in my picture says how many degrees I'm turned from them.
