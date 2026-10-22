@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.57 · Finding the start again after a bad back-out
+**Fixed**
+- At 11:56 I closed the circle (21 steps) and got through seven aimed turns. Then one back-out left me 16.5 degrees off, and when I looked for my starting view I searched only near straight ahead, so I didn't find it. Now I search near where the back-out left me, and straight ahead too if that fails.
+
 ## 2026-10-22 · v1.56 · One bad look doesn't end the circle
 **Fixed**
 - At 11:42 I got 4 and then 11 steps round the circle, and each time a single look matched nothing, which ended the whole circle. Now up to two such steps count as what that pulse usually turns (a few degrees off at most), and I carry on from a fresh picture. The notes say how many steps were counted that way.
