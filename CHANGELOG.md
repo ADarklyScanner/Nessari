@@ -2,6 +2,20 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.53 · Look-alike things and close things don't lose the room
+**Fixed**
+- From your pictures of where I lost track of the room: two bottles along the wall look alike, so a still look matched nearly as well one bottle over and I threw it out. A basket close by also shifts differently from the room behind it as I swing round, so true matches came out a bit weak. When the whole picture can't decide, I now search only near where the move should have left me.
+
+## 2026-10-22 · v1.52 · Smaller steps for the stop-and-look test
+**Fixed**
+- Your first stop-and-look runs mostly stopped at the first step of the circle: the pulse was a third of a second at full lock, which turned me further than two pictures overlap, so I couldn't measure it. Steps now start at 150 ms (that turned me about 7 degrees) and grow a little at a time.
+- One run thought it was all the way round after about 150 degrees and set my compass scale to 0.43. Now a match only counts as the full circle near where one should be, and a scale outside 0.6 to 1.7 isn't kept.
+- The lens answer wandered from 0.4 to 1.2 from one pair of pictures to the next. I now keep every answer and use the middle one once I have five, instead of switching lens every run.
+
+## 2026-10-22 · v1.51 · robot-go stops running the phone out of memory
+**Fixed**
+- robot-go kept closing at step 4, just after "her brain is up": it asked my brain a test question while Termux was on the screen and my app was in the background, and Android closed Termux for the memory (03:14 and 03:16 tonight). When my brain runs inside my app, robot-go now skips that question, the same as the check-up already does.
+
 ## 2026-10-22 · v1.50 · I stop and look before I trust a turn
 **Changed**
 - You were right: counting while I move isn't accurate. The same full circle read 345, 981 and 1133 degrees. But the readings where I looked parked made sense (aimed 20, got 25, backed out to 4). So now every turn in the turning test is measured parked: I make the move, wait for the car to settle, take five looks, and compare them straight with the still picture from before. I only trust it if at least three looks agree within a degree.
