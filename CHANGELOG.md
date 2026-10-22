@@ -2,6 +2,12 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.41 · I learn from the bumps I didn't see coming
+**Fixed**
+- On my first floor trips (Oct 22) I missed a wall, a sock and a sagging bit of wall liner: you said they looked like the tiles. After a bump nothing saw coming, the colours I took for floor just before it, the ones the floor has only a little of, stop counting as floor.
+- I was learning the floor from right under the car's nose as I drove, so a sock I was heading for became floor on the way in. Now I learn each look 3 seconds late, and not at all from the seconds before a bump.
+- The picture from just before each missed bump goes in data/car-misses.json (the last 12), so Claude can see what I missed.
+
 ## 2026-10-22 · v1.40 · I watch the next foot of floor
 **New**
 - Your idea (Oct 22): my car's camera sits about 3.7 cm off the floor, so the bottom of its picture is the floor from 10 to 40 cm ahead, about the next tile. While I explore I learn what the floor looks like from right under the car's nose and check the next foot against it. When it's all floor I drive a little faster. When something there isn't floor, like a shoe or the baseboard, I turn before I reach it. I leave the far-off floor alone, because the shiny tiles mirror the room there.

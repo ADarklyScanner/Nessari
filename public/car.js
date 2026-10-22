@@ -416,30 +416,70 @@
   //      before she gets to it. Far-off floor is left alone: the shiny tiles mirror the room there. One 160x90
   //      picture, about 8 times a second, only while she explores. ----
   const FLOOR = { yh: 0.471, k: 2.83, w: 160, h: 90 };  // (horizon at 47% of the picture's height; camera height times the lens's reach, per picture height, in cm; from his photos: the wall at 95 cm by the floor and by the plates)
-  const flo = { cv: null, cx: null, pal: new Map(), learned: 0 };
-  // d: RGBA w x h; pal: the floor's colours so far (learned from here unless learn is false). Says how much of the
-  // next foot looks like floor, how many rows of it are mostly something else, and how far off the nearest one is.
-  C.floorCheck = (d, w, h, pal, learn = true) => {
-    const rowAt = cm => FLOOR.yh * h + FLOOR.k * h / cm, bin = i => ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4);
+  const flo = { cv: null, cx: null, pal: new Map(), no: new Set(), learned: 0, ring: [], misses: null };
+  // d: RGBA w x h; pal: the floor's colours so far (learned from here unless learn is false); no: colours a missed bump
+  // showed aren't floor. Says how much of the next foot looks like floor, how many rows of it are mostly something
+  // else, and how far off the nearest one is.
+  const fbin = (d, i) => ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4);
+  C.floorCheck = (d, w, h, pal, learn = true, no = null) => {
+    const rowAt = cm => FLOOR.yh * h + FLOOR.k * h / cm, bin = i => fbin(d, i);
     let tot = 0; for (const v of pal.values()) tot += v;
     const ok = new Set();
     for (const [k, c] of pal) if (c > tot * 0.001) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let e = -1; e <= 1; e++) ok.add(k + (a << 8) + (b << 4) + e);
+    if (no) for (const k of no) ok.delete(k);
     const y0 = Math.ceil(rowAt(40)), x0 = Math.floor(w * 0.3), x1 = Math.ceil(w * 0.7); let n = 0, bad = 0, rows = 0, near = 0;
     if (ok.size) for (let y = y0; y < h; y++) { let rb = 0, rn = 0;
       for (let x = x0; x < x1; x++) { rn++; if (!ok.has(bin((y * w + x) * 4))) rb++; }
       n += rn; bad += rb; if (rb / rn > 0.3) { rows++; near = y; } }
-    if (learn) { if (tot > 200000) for (const [k, c] of pal) { if (c < 4) pal.delete(k); else pal.set(k, c >> 1); }
-      for (let y = Math.floor(rowAt(15)); y < h; y++) for (let x = 0; x < w; x++) { const k = bin((y * w + x) * 4); pal.set(k, (pal.get(k) || 0) + 1); } }
+    if (learn) C.floorLearn(d, w, h, pal, no);
     return { pct: n ? Math.round(100 * (1 - bad / n)) : 0, rows, cm: near ? Math.round(FLOOR.k * h / (near - FLOOR.yh * h)) : 0 };
   };
+  // adds the strip right under the nose (15 cm in, to the bumper) to the floor's colours
+  C.floorLearn = (d, w, h, pal, no = null) => {
+    let tot = 0; for (const v of pal.values()) tot += v;
+    if (tot > 200000) for (const [k, c] of pal) { if (c < 4) pal.delete(k); else pal.set(k, c >> 1); }
+    for (let y = Math.floor(FLOOR.yh * h + FLOOR.k * h / 15); y < h; y++) for (let x = 0; x < w; x++) { const k = fbin(d, (y * w + x) * 4); if (!no?.has(k)) pal.set(k, (pal.get(k) || 0) + 1); }
+  };
+  // a bump the floor check missed (Darkly, Oct 22: a wall, a sock and a sagging wall liner, all close to the tiles'
+  // colours): the colours in the middle of the next foot just before it that the floor has only a little of (it
+  // took them for floor through a near match, or learned them from the thing itself) stop counting as floor
+  C.floorForget = (d, w, h, pal, no) => {
+    let tot = 0; for (const v of pal.values()) tot += v;
+    const y0 = Math.ceil(FLOOR.yh * h + FLOOR.k * h / 40), x0 = Math.floor(w * 0.3), x1 = Math.ceil(w * 0.7), seen = new Map(); let out = 0;
+    for (let y = y0; y < h; y++) for (let x = x0; x < x1; x++) { const k = fbin(d, (y * w + x) * 4); seen.set(k, (seen.get(k) || 0) + 1); }
+    for (const [k, c] of seen) if (c >= 3 && (pal.get(k) || 0) < tot * 0.01 && !no.has(k)) { no.add(k); pal.delete(k); out++; }
+    return out;
+  };
+  // Pictures are learned from 3 s late, and only if no bump came in between: a sock it's heading for doesn't become
+  // floor on the way in. The last 3 s are kept (12 small pictures, reused) so a missed bump can be looked back on.
+  const RING = 12, LATE = 3000;
   function floorFrame(f) {
     if (!flo.cv) { flo.cv = document.createElement("canvas"); flo.cv.width = FLOOR.w; flo.cv.height = FLOOR.h; flo.cx = flo.cv.getContext("2d", { willReadFrequently: true }); }
     const x = flo.cx; x.save(); if (cfg.flip) { x.translate(FLOOR.w, FLOOR.h); x.rotate(Math.PI); } x.drawImage(f, 0, 0, FLOOR.w, FLOOR.h); x.restore();
     // learns only while it's rolling freely with nothing in front, so a shoe it's pressed against doesn't become floor
-    const free = cam.motion > STILL && !cam.floorBlocked;
-    const r = C.floorCheck(x.getImageData(0, 0, FLOOR.w, FLOOR.h).data, FLOOR.w, FLOOR.h, flo.pal, free); if (free) flo.learned++;
+    const free = cam.motion > STILL && !cam.floorBlocked, d = x.getImageData(0, 0, FLOOR.w, FLOOR.h).data, now = Date.now();
+    for (const e of flo.ring) if (e.free && now - e.at > LATE) { C.floorLearn(e.d, FLOOR.w, FLOOR.h, flo.pal, flo.no); e.free = false; flo.learned++; }
+    const old = flo.ring.length >= RING ? flo.ring.shift() : null, e = old || { d: new Uint8ClampedArray(d.length) };
+    e.d.set(d); e.at = now; e.free = free; flo.ring.push(e);
+    const r = C.floorCheck(d, FLOOR.w, FLOOR.h, flo.pal, false, flo.no);
     const ready = flo.learned >= 20;                  // (a few seconds of floor first: one look alone can miss a tile colour)
     cam.floorClear = ready && r.rows <= 1 && r.pct >= 97; cam.floorBlocked = ready && r.rows >= 3; cam.floorCm = r.cm;
+  }
+  // after a missed bump: nothing from the last 3 s is learned, the picture from about 1.8 s before it stopped (it
+  // notices a bump once it's been still 0.8 s) teaches what isn't floor, and is kept in data/car-misses.json (the
+  // last 12, small) for Claude to look at
+  function floorMiss(why) {
+    const now = Date.now(); let pick = null;
+    for (const e of flo.ring) { e.free = false; if (!pick || Math.abs(now - 1800 - e.at) < Math.abs(now - 1800 - pick.at)) pick = e; }
+    if (!pick) return -1;
+    const out = C.floorForget(pick.d, FLOOR.w, FLOOR.h, flo.pal, flo.no);
+    try { const cv = document.createElement("canvas"); cv.width = FLOOR.w; cv.height = FLOOR.h; cv.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(pick.d), FLOOR.w, FLOOR.h), 0, 0);
+      const pic = cv.toDataURL("image/jpeg", 0.7), entry = { at: new Date(now).toISOString(), before: ((now - pick.at) / 1000).toFixed(1) + " s", why, forgot: out, pic };
+      (flo.misses ? Promise.resolve(flo.misses) : fetch("/api/files?path=car-misses.json").then(r => r.ok ? r.json() : null).then(j => { try { return JSON.parse(j?.content || "[]"); } catch { return []; } }).catch(() => []))
+        .then(list => { flo.misses = [...(Array.isArray(list) ? list : []), entry].slice(-12);
+          return fetch("/api/files", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: "car-misses.json", content: JSON.stringify(flo.misses) }) }); }).catch(() => {});
+    } catch {}
+    return out;
   }
   // the picture swinging about while nobody is driving: someone picked the car up
   let swingSince = 0, saidPutDown = 0;
@@ -612,7 +652,7 @@
       tiny.prev = null; cam.detailAvg = cam.brightAvg = null; cam.motion = 99;
       if (!stopped()) { note(`explore: he drove it for ${(took / 1000).toFixed(1)}s; taking back over`); if (helped === 1 || Math.random() < 0.3) line(pickOne(["Thanks. I've got it.", "Okay, my turn again.", "Got it from here."])); } };
     const stopped = () => C.stoppedAt >= started || mt !== mtk() || !C.driving;
-    let bumps = 0, hard = 0, blind = false, newPlaces = 0, knownPlaces = 0, dodged = 0, veered = 0, warned = 0, paused = 0; const seen = [], scores = []; here = null; let cm = 0, ticks = 0, clearTicks = 0, unseen = 0, unseenClear = 0, clearAt = 0; cam.floorClear = cam.floorBlocked = false;
+    let bumps = 0, hard = 0, blind = false, newPlaces = 0, knownPlaces = 0, dodged = 0, veered = 0, warned = 0, paused = 0; const seen = [], scores = []; here = null; let cm = 0, ticks = 0, clearTicks = 0, unseen = 0, unseenClear = 0, clearAt = 0; cam.floorClear = cam.floorBlocked = false; flo.ring = [];
     // drives for ms and says how much the picture changed at most once it got going (to tell freed from still stuck)
     const step = async (t, s, ms, oc) => { const t0 = Date.now(), until = t0 + ms; let peak = 0;
       while (Date.now() < until && !stopped() && !hand()) { await post("drive", oc ? { t, s, ms: HOLD, oc: true } : { t, s, ms: HOLD }); await pause(200); cm += C.speedOf(t) / 5;
@@ -663,7 +703,8 @@
           // a bump nothing saw coming (no wall, dark, veer or floor warning this leg) is counted, and whether the floor
           // looked clear just before, so the checks can be judged by how often they miss
           const missed = Math.abs(veer) <= 0.5, looked = Date.now() - clearAt < 2500; if (missed) { unseen++; if (looked) unseenClear++; }
-          bumps++; C.stuckHere(); note(`explore: bumped into something (picture change ${cam.motion.toFixed(1)})${missed ? looked ? "; nothing saw it coming, and the floor ahead looked clear" : "; nothing saw it coming" : ""}`);
+          let forgot = -1; if (missed) try { forgot = floorMiss(looked ? "floor looked clear" : "nothing saw it"); } catch {}
+          bumps++; C.stuckHere(); note(`explore: bumped into something (picture change ${cam.motion.toFixed(1)})${missed ? looked ? "; nothing saw it coming, and the floor ahead looked clear" : "; nothing saw it coming" : ""}${forgot > 0 ? `; ${forgot} colours from just before it no longer count as floor` : ""}${forgot >= 0 ? " (picture kept)" : ""}`);
           if (bumps === 1 || Math.random() < 0.3) line(pickOne(["Oof. Wall.", "Something's there.", "Bonk. Backing up.", "Nope, not that way."]));
           const away = pickOne([-1, 1]); let free = false, tries = 0;
           for (const [t, st, ms, oc] of ESCAPES(away)) {

@@ -650,7 +650,11 @@ his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild.
    Something there that isn't floor (a shoe, the baseboard): she turns before she reaches it. Far-off floor is left
    alone, because the shiny tiles mirror the room. Each trip note says how often the floor ahead was clear, and how
    many bumps nothing saw coming (and how many of those came with the floor looking clear), so the checks can be
-   judged by their misses. Once is enough: the car keeps its speed until the battery is nearly flat, then
+   judged by their misses. After a bump nothing saw coming, the colours in the next foot just before it that the
+   floor has little of stop counting as floor (a sock or wall close to the tiles' colour), and that picture is kept
+   in `data/car-misses.json` (the last 12); `robot-send ~/robot/data/car-misses.json` sends them to Claude. Floor
+   colours are learned 3 seconds late, and not at all from the seconds before a bump, so the thing it's heading for
+   isn't learned as floor on the way in. One speed run is enough: the car keeps its speed until the battery is nearly flat, then
    drops to a crawl and shuts off within seconds.
    When it can't run, the trip note in her log says why ("places: off (...)").
 4. **Car eyes:** "what does the car see" (or "what's in front of the car", "look through the car") hands the car's
