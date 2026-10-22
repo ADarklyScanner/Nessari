@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.40 · I watch the next foot of floor
+**New**
+- Your idea (Oct 22): my car's camera sits about 3.7 cm off the floor, so the bottom of its picture is the floor from 10 to 40 cm ahead, about the next tile. While I explore I learn what the floor looks like from right under the car's nose and check the next foot against it. When it's all floor I drive a little faster. When something there isn't floor, like a shoe or the baseboard, I turn before I reach it. I leave the far-off floor alone, because the shiny tiles mirror the room there.
+- Each trip note now says how often the floor ahead was clear, and how many bumps nothing saw coming, including how many came while the floor looked clear. That shows how often my checks miss.
+
 ## 2026-10-22 · v1.39 · I recognise spots more easily
 **Fixed**
 - Even at the looser line from v1.36, my place memory knew only 1 spot again per trip (Oct 22, two trips round the same room). My closest match to a known spot sat at 0.64 in the middle and reached 0.75 and 0.88 at best, so 0.75 was still above nearly every look. A view now counts as the same spot from 0.68. My trip notes also give the quarter and three-quarter marks, so the line can be set from the spread.
