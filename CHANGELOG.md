@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.64 · Speed bubble
+**New**
+- When you drive me forward, I watch the next foot of floor and only go as fast as I can still stop from. With 40 cm clear I can go full speed; closer to something I ease off, and inside 3 cm I won't go forward at all (reverse and turning still work). If something turns up while I'm going fast, I brake with a burst of reverse; if it's already right in front of me at speed, I stop at full reverse. The first few seconds of driving, while I learn what the floor looks like, and when it's too dark to judge, I keep to about 60%. "Speed bubble off" turns it off; "speed bubble on" brings it back. Going to a spot uses it too and stops short if something's in the way.
+
 ## 2026-10-22 · v1.63 · Going to a spot
 **New**
 - I keep track of where I am while I drive the car: how far right and ahead of where I started, and which way I face. Say "go to a spot 1 meter ahead and 50 cm left" (or feet and inches) and I turn toward it, drive there in short straight legs, and stop and look after each one. "Car come back" takes me back to the start, facing the way I began. "Car turn around" does a half turn. "Car, start here" makes this spot the start.
