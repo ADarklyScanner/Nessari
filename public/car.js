@@ -385,17 +385,21 @@
     if (off) return;
     const key = [W, H, cfg.fit, cfg.zoom].join(); sv.style.transform = `scale(${cfg.zoom})`; if (sv.dataset.k === key) return; sv.dataset.k = key;
     sv.setAttribute("viewBox", `0 0 ${W} ${H}`); sv.setAttribute("preserveAspectRatio", cfg.fit === "fill" ? "xMidYMid slice" : "xMidYMid meet");
-    const f = FLOOR.lens * W, fs = Math.round(H * 0.026); let g = "", prev = null;
+    // (bent the way the lens bends them (his chart photos, Oct 22): a straight line across the floor shows up curved
+    //  in the picture, so the ruler's lines are drawn curved too, and they lie along the tile lines)
+    const fs = Math.round(H * 0.026), P = (x, d) => C.floorAt(x, d, W, H), inside = p => p[0] >= 0 && p[0] <= W && p[1] <= H;
+    const poly = (pts, cls = "") => `<polyline${cls ? ` class="${cls}"` : ""} points="${pts.map(p => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ")}"/>`;
+    let g = "", prev = null;
     for (const d of [5, 10, 20, 30, 50, 100]) {
-      const z = d + FLOOR.nose, y = (FLOOR.yh + FLOOR.k / z) * H; if (y > H - 2) continue;
-      const half = 15 * f / z, x0 = Math.max(0, W / 2 - half), x1 = Math.min(W, W / 2 + half);   // (kept inside the picture)
-      g += `<line x1="${x0.toFixed(1)}" y1="${y.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y.toFixed(1)}"/>`;
-      if (prev && !prev[3] && half < W / 2) g += `<line x1="${prev[0].toFixed(1)}" y1="${prev[2].toFixed(1)}" x2="${x0.toFixed(1)}" y2="${y.toFixed(1)}" class="side"/><line x1="${prev[1].toFixed(1)}" y1="${prev[2].toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y.toFixed(1)}" class="side"/>`;
-      const lx = Math.min(x1 + fs * 0.4, W - fs * 3.2), ly = lx < x1 ? y - fs * 0.4 : y + fs * 0.35;
+      const pts = []; for (let i = 0; i <= 24; i++) { const p = P(-15 + i * 1.25, d); if (inside(p) && p[1] <= H - 2) pts.push(p); }
+      if (pts.length < 2) continue;
+      g += poly(pts);
+      if (prev != null) for (const sx of [-15, 15]) { const side = []; for (let i = 0; i <= 10; i++) { const p = P(sx, prev + (d - prev) * i / 10); if (inside(p)) side.push(p); } if (side.length > 1) g += poly(side, "side"); }
+      const e = pts[pts.length - 1], lx = Math.min(e[0] + fs * 0.4, W - fs * 3.2), ly = lx < e[0] ? e[1] - fs * 0.4 : e[1] + fs * 0.35;
       g += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}">${d < 100 ? d + " cm" : "1 m"}</text>`;
-      prev = [x0, x1, y, half >= W / 2];
+      prev = d;
     }
-    { const yTop = (FLOOR.yh + FLOOR.k / (100 + FLOOR.nose)) * H; g += `<line x1="${W / 2}" y1="${H}" x2="${W / 2}" y2="${yTop.toFixed(1)}" class="mid"/>`; }   // (straight ahead, from the nose out to 1 m: to line the car up)
+    { const yTop = P(0, 100)[1]; g += `<line x1="${W / 2}" y1="${H}" x2="${W / 2}" y2="${yTop.toFixed(1)}" class="mid"/>`; }   // (straight ahead, from the nose out to 1 m: to line the car up; the middle of the picture isn't bent)
     sv.innerHTML = `<g stroke="#fff" stroke-width="1" vector-effect="non-scaling-stroke" stroke-opacity=".6" font-size="${fs}" fill="#fff" fill-opacity=".85" paint-order="stroke" style="font-family:system-ui,sans-serif">${g}</g>`;
   }
   function paintSheet() {
@@ -444,6 +448,24 @@
   //      before she gets to it. Far-off floor is left alone: the shiny tiles mirror the room there. One 160x90
   //      picture, about 8 times a second, only while she explores. ----
   const FLOOR = { yh: 0.483, k: 3.214, nose: 4.5, lens: 0.48, w: 160, h: 90 };  // (horizon at 48% of the picture's height; lens: its reach as a share of the width, from the tape marks; camera height times the lens's reach, per picture height, in cm, from the camera; the camera sits 4.5 cm behind the front. From his tape-measure photos, Oct 22: 12 marks from 6 to 38 cm, within 2 px)
+  // ---- the lens (his chart photos, Oct 22 12:56: a letter sheet across the wall and a tape on the floor, the car 10,
+  //      20, 30, 40 and 50 cm off it). It bends: straight lines show up curved, bowing away from the middle, and things
+  //      near the sides are squeezed in. Unbent, the baseboard, the floor tape and the sheet's edges come out straight
+  //      to within 1 to 2 px, and the sheet's width at all five distances fits one straight lens to within 3 px.
+  //      f: the straight lens's reach as a share of the picture's width (the same 0.44 the wall plates and the circles
+  //      found); k: how much it bends (a point half a width out sits 0.71 of where a straight lens would put it);
+  //      cy: where the middle of the bend sits, as a share of the height (where the horizon is, so the camera looks
+  //      level); h: the camera's height off the floor and nose: how far it sits behind the front, in cm, fitted so
+  //      the floor ruler stays where the tape put it. Across the whole picture it sees about 117 degrees. ----
+  const LENS = { f: 0.443, k: -1.163, cy: 0.479, h: 4.22, nose: 4.4 };
+  // a point of a w x h picture (pixels) as a straight lens would have shown it, in picture widths from the middle
+  C.unbend = (x, y, w, h) => { const u = (x - w / 2) / w, v = (y - LENS.cy * h) / w, s = 1 + LENS.k * (u * u + v * v); return [u / s, v / s]; };
+  // and back: where a point a straight lens would put at (u, v) shows up in the picture (pixels)
+  C.bend = (u, v, w, h) => { const r = Math.hypot(u, v), k = LENS.k, s = r < 1e-9 ? 1 : (1 - Math.sqrt(1 - 4 * k * r * r)) / (2 * k * r * r); return [w / 2 + u * s * w, LENS.cy * h + v * s * w]; };
+  // how far round from straight ahead a picture point is (degrees, plus: right)
+  C.lensAngle = (x, y, w, h) => Math.atan(C.unbend(x, y, w, h)[0] / LENS.f) * 180 / Math.PI;
+  // where a spot on the floor shows up: x cm to the right of the middle, d cm in front of the nose
+  C.floorAt = (x, d, w, h) => { const z = Math.max(0.5, d + LENS.nose); return C.bend(LENS.f * x / z, LENS.f * LENS.h / z, w, h); };
   const flo = { cv: null, cx: null, pal: new Map(), no: new Set(), learned: 0, ring: [], misses: null, blocks: null, lum: 0, hits: 0, keptAt: 0, pending: null, mark: null };
   // d: RGBA w x h; pal: the floor's colours so far (learned from here unless learn is false); no: colours a missed bump
   // showed aren't floor. Says how much of the next foot looks like floor, how many rows of it are mostly something
@@ -570,7 +592,7 @@
   //      far each went: a table of centimetres a second per throttle, per speed (1 2 3), kept in data/car-speed.json.
   //      Pictures are only read while it's parked between bursts (plus a quick small one while it drives toward the
   //      wall, to stop short of it), so it costs the phone nothing the rest of the time. ----
-  const PLATE = { gap: 27.5, tall: 12.3 }, FOCAL = 0.435;   // (FOCAL: the lens's reach as a share of the picture's width, from the car's photo 63 cm off the wall)
+  const PLATE = { gap: 27.5, tall: 12.3 };   // (how far off they are comes from the lens, unbent: his chart photos, Oct 22; before that one straight-lens reach of 0.435 from the car's photo 63 cm off the wall)
   // finds the two plates in a picture (RGBA, w x h): the whitest pair of upright rectangles side by side, the right
   // size for each other. The wall is yellow in warm light and the plates are whiter, so it tries the whitest cut-off
   // first and lowers it until a pair turns up. Says how far off they are by their gap, and by their height as a check.
@@ -596,7 +618,8 @@
         const p = blobs[i], q = blobs[j], hh = (p.bh + q.bh) / 2, ww = (p.bw + q.bw) / 2, sep = Math.hypot(p.cx - q.cx, p.cy - q.cy);
         if (p.bh / q.bh < 0.7 || p.bh / q.bh > 1.43 || Math.abs(p.cy - q.cy) > 0.4 * hh) continue;
         const r = sep / hh; if (r < 1.4 || r > 3.4 || sep / ww < 2 || sep / ww > 5.5) continue;
-        const cm = FOCAL * w * PLATE.gap / sep, cmTall = FOCAL * w * PLATE.tall / hh;
+        const pu = C.unbend(p.cx, p.cy, w, h), qu = C.unbend(q.cx, q.cy, w, h), tu = (o, dy) => Math.abs(C.unbend(o.cx, o.cy - dy, w, h)[1] - C.unbend(o.cx, o.cy + dy, w, h)[1]);
+        const cm = LENS.f * PLATE.gap / Math.hypot(pu[0] - qu[0], pu[1] - qu[1]), cmTall = LENS.f * PLATE.tall / ((tu(p, p.bh / 2) + tu(q, q.bh / 2)) / 2);
         if (Math.abs(cm - cmTall) > 0.3 * cm || cm < 20 || cm > 250) continue;   // (further off than that they're a few dots: something else)
         const bad = Math.abs(r - PLATE.gap / PLATE.tall); if (!best || bad < best.bad) best = { bad, cm, cmTall, x: (p.cx + q.cx) / 2 / w };
       }
@@ -623,6 +646,9 @@
     // (once: the lens guessed from pairs of still pictures (v1.50-1.53) wandered from 0.4 to 1.2 and was wrong; back
     //  to the floor ruler's until a stepped circle measures it)
     if (!speeds.lensReset22) { for (const k of ["lens", "lensSeen", "pxScale", "pxScales"]) delete speeds[k]; speeds.lensReset22 = 1; fetch("/api/files", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: "car-speed.json", content: JSON.stringify(speeds) }) }).catch(() => {}); }
+    // (once: the lens is now measured from his chart photos (Oct 22) and stays put; the lens the circles worked out
+    //  and the compass scale read through the old straight-lens layout are dropped, so one circle measures it again)
+    if (!speeds.lensChart22) { for (const k of ["lens", "lensSeen", "lensNext", "circleLens", "pxScale", "pxScales"]) delete speeds[k]; speeds.lensChart22 = 1; saveSpeeds(); }
   }).catch(() => {});
   // centimetres a second at throttle t (minus is backing up) at the speed it's on, from what she measured; 0 if never
   C.speedOf = (t, gear = C.gear) => {
@@ -731,21 +757,29 @@
   //      everything above the floor slides sideways across the picture, about 2.7 pixels a degree (in a picture 320
   //      wide). Each picture is matched against a kept one (a fresh one is kept once it's slid a way), so small errors
   //      don't pile up frame by frame. Only runs while something needs it. ----
-  const YW = 320, pxdeg = (lens = speeds.lens || FLOOR.lens) => YW / (2 * Math.atan(1 / (2 * lens)) * 180 / Math.PI);   // (steps of the room row a degree: its width over the lens's angle of view, from the floor ruler)
+  // (the room row laid out by angle through the lens: for each of its steps, which column of a w x h picture looks
+  //  that way, along the middle of the rows it reads (26% down). Worked out once per picture size)
+  const rowMap = new Map(), roomMap = (w, h) => { const key = w + "x" + h; let m = rowMap.get(key); if (m) return m;
+    const ang = new Float64Array(w); for (let x = 0; x < w; x++) ang[x] = C.lensAngle(x + 0.5, h * 0.26, w, h);
+    const half = Math.min(-ang[0], ang[w - 1]), src = new Float32Array(w);
+    for (let k = 0, x = 0; k < w; k++) { const a = -half + (k + 0.5) * 2 * half / w; while (x < w - 2 && ang[x + 1] < a) x++; src[k] = x + (a - ang[x]) / (ang[x + 1] - ang[x]); }
+    m = { src, half }; rowMap.set(key, m); return m; };
+  const YW = 320, pxdeg = () => YW / (2 * roomMap(YW, 180).half);   // (steps of the room row a degree: its width over the angle it covers, from the chart photos)
+  C.pxdeg = pxdeg;
   const yaw = { on: 0, deg: 0, ref: null, refDeg: 0, shift: 0, v: 0, score: 0, at: 0, good: 0, bad: 0, cv: null, cx: null, stats: { frames: 0, good: 0, sum: 0, low: 0, unclear: 0, spread: 0, blank: 0, rekeys: 0, cuts: 0 } };
   // a picture's room as one row: how much edge each column has above the floor (8% to 44% down; the horizon is at
   // 48%, so the floor's reflections stay out), as the size of the change from one column to the next, which doesn't
   // care how bright the room is; scaled to compare fairly
-  C.roomRow = (d, w, h, lens = speeds.lens || FLOOR.lens) => {
+  C.roomRow = (d, w, h) => {
     const y0 = Math.floor(h * 0.08), y1 = Math.floor(h * 0.44), q = new Float32Array(w);
     for (let y = y0; y < y1; y++) { let prev = 0; for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, L = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; if (x) q[x] += Math.abs(L - prev); prev = L; } }
     q[0] = q[1];
     // (softened over a few columns: edges land a pixel or two apart from one picture to the next, and spikes that
     //  miss each other by a pixel don't match at all)
     const sm = new Float32Array(w); for (let x = 0; x < w; x++) { let t = 0, n = 0; for (let k = Math.max(0, x - 3); k <= Math.min(w - 1, x + 3); k++) { t += q[k]; n++; } sm[x] = t / n; }
-    // (laid out by angle rather than by pixel: through the lens, a turn moves things near the edges further across the
-    //  picture than things in the middle, but by angle everything moves the same)
-    const half = Math.atan(w / 2 / (lens * w)); for (let k = 0; k < w; k++) { const x = w / 2 + lens * w * Math.tan(-half + (k + 0.5) * 2 * half / w) - 0.5, x0 = Math.max(0, Math.min(w - 2, Math.floor(x))), t = Math.max(0, Math.min(1, x - x0)); q[k] = sm[x0] * (1 - t) + sm[x0 + 1] * t; }
+    // (laid out by angle rather than by pixel: this lens squeezes the sides, so a turn moves things near the edges less
+    //  far across the picture than things in the middle, but by angle everything moves the same)
+    const { src } = roomMap(w, h); for (let k = 0; k < w; k++) { const x = src[k], x0 = Math.max(0, Math.min(w - 2, Math.floor(x))), t = Math.max(0, Math.min(1, x - x0)); q[k] = sm[x0] * (1 - t) + sm[x0 + 1] * t; }
     let m = 0, v = 0; for (let x = 0; x < w; x++) m += q[x]; m /= w;
     for (let x = 0; x < w; x++) { q[x] -= m; v += q[x] * q[x]; }
     v = Math.sqrt(v / w); if (v < 1e-6 || m < (y1 - y0) * 1.5) return null;   // (a blank wall or the dark: nothing to go by)
@@ -957,11 +991,9 @@
     (async () => {
       if (!(await camReady())) { why = "no picture"; return line("I can't get the car's picture right now."); }
       line("Learning how I turn, a little at a time: I stop and look after every move. Give me about a metre of room all round.");
-      // (the lens: the floor ruler's to start with, then what the last stepped circles measured. Oct 22 11:09: with
-      //  0.725 the circle came out 0.632 of what the lens said, so the lens it saw by was 0.725 x 0.632 = 0.46, close to
-      //  the ruler's 0.48; the guess from pairs of still pictures (0.4 to 1.2) was dropped)
-      if (speeds.lensNext && Math.abs(speeds.lensNext - (speeds.lens || FLOOR.lens)) > 0.02) { speeds.lens = speeds.lensNext; delete speeds.pxScale; delete speeds.pxScales; saveSpeeds(); }
-      note(`ladder: seeing by lens ${speeds.lens || FLOOR.lens} (${speeds.lens ? `from the last ${speeds.circleLens?.length || 1} circle${speeds.circleLens?.length > 1 ? "s" : ""}` : "the floor ruler's"}), ${Math.round(2 * Math.atan(1 / (2 * (speeds.lens || FLOOR.lens))) * 180 / Math.PI)}° across`);
+      // (the lens from his chart photos, Oct 22: before that it was guessed as a straight lens, from the floor ruler, from
+      //  pairs of still pictures (0.4 to 1.2) and from the circles (0.40 to 0.48), and none of them fitted the whole width)
+      note(`ladder: seeing by the lens from the chart photos, ${Math.round(2 * roomMap(YW, 180).half)}° across, compass scale ${speeds.pxScale || "not measured yet"}`);
       let home = await lookParked(null);
       // (turns back to face the start; if the start view can't be found (Oct 22 12:07: after 20 circle steps the car had
       //  moved, and the view from the start matched 0.56), the way it faces now becomes the start and the test goes on)
@@ -977,8 +1009,8 @@
       //  4 about 23, so 200 degrees a second after 60 ms)
       const st0 = speeds[gear]?.turn?.step, pk = st0?.packets ? null : { v: 200, lag: 60 };
       let fitF = pk || st0?.fwd || null, fitB = pk || st0?.back || null;
-      const calibrated = (speeds.circleLens?.length || 0) >= 2 && speeds.pxScale && Date.now() - (speeds[gear]?.turn?.step?.at || 0) < 7 * 864e5;
-      if (calibrated) note(`ladder: circle skipped, already measured (lens ${speeds.lens || FLOOR.lens}, compass scale ${speeds.pxScale}); aimed turns start from the last pulse fit and then fit their own`);
+      const calibrated = speeds.pxScale && Date.now() - (speeds[gear]?.turn?.step?.at || 0) < 7 * 864e5;
+      if (calibrated) note(`ladder: circle skipped, already measured (compass scale ${speeds.pxScale}); aimed turns start from the last pulse fit and then fit their own`);
       else {
         const runsF = [], runsB = []; let prev = home, fwd = true;   // (Oct 22: 140 ms at full lock already turned it about 15 degrees)
         // (two fixed pulse lengths, each used forward and back, rather than one that changed every step: the other
@@ -997,17 +1029,15 @@
           (f ? runsF : runsB).push({ ms, cm: Math.max(0, r.px) });
           return r; }, stopped);
         if (stopped()) return;
-        if (!circle) { why = "couldn't close the circle"; note(`ladder: stepped circle: couldn't find the start again after ${runs} steps${lookWhy ? ` (last look: ${lookWhy})` : ""}${guessed ? `; ${guessed} step${guessed > 1 ? "s" : ""} counted as the usual turn` : ""}; ${yawWords()}`); return line("I couldn't find where I started after going round. Try somewhere with more to see."); }
+        // (no longer the end of the test: the lens is known from the chart photos, so the aimed turns go on at scale 1)
+        if (!circle) { note(`ladder: stepped circle: couldn't find the start again after ${runs} steps${lookWhy ? ` (last look: ${lookWhy})` : ""}${guessed ? `; ${guessed} step${guessed > 1 ? "s" : ""} counted as the usual turn` : ""}; going on by the chart lens; ${yawWords()}`); line("I couldn't find where I started after going round, so I'll aim by the lens from your chart photos."); } else {
         const scale = circle.px / 360 / pxdeg(), okScale = scale > 0.6 && scale < 1.7;
         const toDeg = r => ({ ms: r.ms, cm: r.cm * 360 / circle.px });
         fitF = C.fitRuns(runsF.map(toDeg)); fitB = C.fitRuns(runsB.map(toDeg));
-        if (okScale) { const last = [...(speeds.pxScales || []), scale].slice(-3); speeds.pxScales = last; speeds.pxScale = Math.round([...last].sort((x, y) => x - y)[last.length >> 1] * 1000) / 1000;
-          // (the lens this circle says, for the next run: this run's pictures were all read with the old one, so it keeps it)
-          const lc = Math.round((speeds.lens || FLOOR.lens) * scale * 1000) / 1000;
-          if (lc > 0.3 && lc < 0.9) { speeds.circleLens = [...(speeds.circleLens || []), lc].slice(-3); speeds.lensNext = [...speeds.circleLens].sort((x, y) => x - y)[speeds.circleLens.length >> 1]; } }
+        if (okScale) { const last = [...(speeds.pxScales || []), scale].slice(-3); speeds.pxScales = last; speeds.pxScale = Math.round([...last].sort((x, y) => x - y)[last.length >> 1] * 1000) / 1000; }
         ((speeds[gear] ||= {}).turn ||= {}).step = { at: Date.now(), fwd: fitF, back: fitB, packets: 1 }; saveSpeeds();
-        note(`ladder: stepped circle: ${runs} steps at full throttle, wheel all the way right, came round after ${circle.steps}+ steps = ${Math.round(circle.px)} compass steps a circle${guessed ? ` (${guessed} step${guessed > 1 ? "s" : ""} counted as the usual turn: ${guessWhy})` : ""}; compass scale ${Math.round(scale * 1000) / 1000}${okScale ? `, using ${speeds.pxScale}; the lens it saw by: ${Math.round((speeds.lens || FLOOR.lens) * scale * 1000) / 1000} (next run uses ${speeds.lensNext ?? "?"})` : ", which looks wrong, not kept"}; a pulse turns ${fitF ? fitF.v + "°/s after " + fitF.lag + " ms" : "?"} forward, ${fitB ? fitB.v + "°/s after " + fitB.lag + " ms" : "?"} back; ${yawWords()}`);
-        if (!okScale) { why = "the compass scale looked wrong"; return; }
+        note(`ladder: stepped circle: ${runs} steps at full throttle, wheel all the way right, came round after ${circle.steps}+ steps = ${Math.round(circle.px)} compass steps a circle${guessed ? ` (${guessed} step${guessed > 1 ? "s" : ""} counted as the usual turn: ${guessWhy})` : ""}; compass scale ${Math.round(scale * 1000) / 1000}${okScale ? `, using ${speeds.pxScale}` : ", which looks wrong, not kept; going on at scale 1"}; a pulse turns ${fitF ? fitF.v + "°/s after " + fitF.lag + " ms" : "?"} forward, ${fitB ? fitB.v + "°/s after " + fitB.lag + " ms" : "?"} back; ${yawWords()}`);
+        }
       }
       // 2. building up: open-loop pulses aimed from what's known, each looked at parked, backed out, looked at again
       if (!(await reface())) { why = `lost sight of the room: ${lookWhy}`; return; }

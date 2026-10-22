@@ -2,6 +2,14 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.60 · My camera's lens, measured
+**Changed**
+- Darkly photographed a chart on the wall from 10, 20, 30, 40 and 50 cm with a tape on the floor. From those, my camera's lens is measured: it sees about 117 degrees across and bends straight lines into curves, squeezing things near the sides. Before, I treated it as a straight lens of about 99 degrees, which is why the circles kept disagreeing about it.
+- My room compass now lays the picture out by the real angle through the lens, so a turn moves everything in the picture by the same amount and pictures before and after a turn should match better.
+- The ruler on the drive screen is drawn curved the same way the lens bends the floor, so its lines lie along the real tile lines.
+- How far I am from the wall plates now takes the bend into account.
+- The lens no longer changes from circle to circle. One circle measures the compass scale again; if it can't close, the aimed turns go on anyway.
+
 ## 2026-10-22 · v1.59 · The circle is done once
 **Changed**
 - Two circles have now agreed on how my camera sees (11:56 and 12:07), so the turning test skips the circle and goes straight to the aimed turns. At 12:15 two more circles each failed on a third unreadable look after 15 and 20 steps, and the aimed turns never got their turn. The circle comes back after a week, or until two circles agree.
