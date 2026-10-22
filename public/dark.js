@@ -271,7 +271,7 @@
   // A square picture of her face as it is now, kept per mood (the face isn't drawn while the screen is off).
   const shot = document.createElement("canvas"); shot.width = shot.height = 512;
   function snap() {
-    if (document.hidden || D.on) return;
+    if (document.hidden || D.on || window.Car?.driving) return;   // (driving, her face is paused: a picture of it would be a stale one)
     const c = document.getElementById("face"); if (!c || !c.width) return;
     const side = Math.min(c.width, c.height), g = shot.getContext("2d");
     g.fillStyle = "#000"; g.fillRect(0, 0, 512, 512);

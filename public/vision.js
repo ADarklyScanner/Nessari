@@ -143,6 +143,7 @@ function camPace(mode) {
   try { track.applyConstraints({ frameRate: { ideal: want } }).catch(() => {}); } catch {}
 }
 async function loop() {
+  if (window.Car?.driving) { V.mode = "off"; return; }   // the drive screen is open: her own camera is off and she doesn't look (the car's camera is car.js's)
   if (!engine || inFlight || !settings.vision || document.hidden) { if (!settings.vision || document.hidden) V.mode = "off"; return; }
   // Hot or low on battery: look less often. But not while someone is in front of her and the phone is merely warm:
   // on a phone that is warm all day, that made her lose his face between every look.
@@ -625,6 +626,7 @@ async function initAudio() {
   let lastSound = "", soundRun = 0, musicSince = 0, soundBusy = false, soundN = 0;
   setInterval(async () => {
     if (soundBusy || !engine?.audio || !settings.ears || document.hidden) return;
+    if (window.Car?.driving) { V.sounds = []; return; }   // the drive screen is open: no naming sounds (speech is hearing.js's, and goes on)
     const slow = window.Power?.slow || 1; if (slow > 1 && soundN++ % slow) return;        // hot, low or the brain at work: every slow-th second
     const s = Tricks.earsSamples?.(); if (!s) return;
     // A quiet room has nothing to name: this second's level against the room's learned background (hearing.js's
@@ -739,7 +741,7 @@ V.whatIsThis = async () => {
   return scored[0].s > 0.7 && (scored.length < 2 || scored[0].s - scored[1].s > 0.04) ? { name: scored[0].name, score: scored[0].s } : null;
 };
 setInterval(async () => {                                   // now and then, check whether the thing in front of her is one she was shown
-  if (!V.available || !settings.vision || document.hidden || !shown?.length || (window.Power?.slow || 1) > 1) return;
+  if (!V.available || !settings.vision || document.hidden || !shown?.length || (window.Power?.slow || 1) > 1 || window.Car?.driving) return;
   if (!(V.hand || V.objectsVisible().length)) { shownHit = { name: null, n: 0 }; return; }      // only when something's being held up or is in view
   const hit = await V.whatIsThis();
   if (!hit) { shownHit = { name: null, n: 0 }; return; }

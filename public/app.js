@@ -2854,6 +2854,7 @@ async function speakUp(prompt, note, topic = "idle", kind = "react") {
 
 function idleTick() {
   if (settings.auto === "off" || (settings.night && nightNow())) return;
+  if (window.Car?.driving) return;                                      // the drive screen is open: she answers, but thinks up nothing of her own
   if (Date.now() >= nextAuto && !Manners.ok("idle")) { scheduleAuto(); return; }   // (not now; and not the second she's allowed again, either)
   if (window.Power && Power.base >= 4) return;                          // the phone is hot: no thinking up things to say until it has cooled
   if (window.Watch?.on) return;                                         // watching the room: she keeps quiet
@@ -3086,7 +3087,7 @@ async function startTracking() {
 function stopTracking() { clearInterval(trackTimer); trackTimer = null; prevFrame = null; }
 let trackN = 0, trackFrameTime = -1;
 function trackTick() {
-  if (document.hidden || !camStream) return;
+  if (document.hidden || !camStream || window.Car?.driving) return;    // (driving: her own camera is for nothing but a photo he asks for)
   if (trackVid.srcObject !== camStream) { trackVid.srcObject = camStream; trackVid.play().catch(() => {}); prevFrame = null; return; }
   if (trackVid.readyState < 2) return;
   if (Date.now() < camSettleUntil) { prevFrame = null; return; }      // just opened: its picture is still finding its brightness

@@ -90,6 +90,7 @@
     } else A.pitch = null;
     // beat: only worth the effort while there's music about, and never from her own sound
     if (selfNoise) { flux = []; return; }
+    if (window.Car?.driving) { flux = []; if (A.beat) { A.beat = null; window.Face?.prim?.beat(null); kicksOn(false); } return; }   // (the drive screen covers her face: no dancing to the beat)
     onsets(block, rate);
     if (now() - lastBeatCalc > 1000 && (window.Power?.slow || 1) === 1) {
       lastBeatCalc = now();

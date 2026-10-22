@@ -416,30 +416,70 @@
   //      before she gets to it. Far-off floor is left alone: the shiny tiles mirror the room there. One 160x90
   //      picture, about 8 times a second, only while she explores. ----
   const FLOOR = { yh: 0.471, k: 2.83, w: 160, h: 90 };  // (horizon at 47% of the picture's height; camera height times the lens's reach, per picture height, in cm; from his photos: the wall at 95 cm by the floor and by the plates)
-  const flo = { cv: null, cx: null, pal: new Map(), learned: 0 };
-  // d: RGBA w x h; pal: the floor's colours so far (learned from here unless learn is false). Says how much of the
-  // next foot looks like floor, how many rows of it are mostly something else, and how far off the nearest one is.
-  C.floorCheck = (d, w, h, pal, learn = true) => {
-    const rowAt = cm => FLOOR.yh * h + FLOOR.k * h / cm, bin = i => ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4);
+  const flo = { cv: null, cx: null, pal: new Map(), no: new Set(), learned: 0, ring: [], misses: null };
+  // d: RGBA w x h; pal: the floor's colours so far (learned from here unless learn is false); no: colours a missed bump
+  // showed aren't floor. Says how much of the next foot looks like floor, how many rows of it are mostly something
+  // else, and how far off the nearest one is.
+  const fbin = (d, i) => ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4);
+  C.floorCheck = (d, w, h, pal, learn = true, no = null) => {
+    const rowAt = cm => FLOOR.yh * h + FLOOR.k * h / cm, bin = i => fbin(d, i);
     let tot = 0; for (const v of pal.values()) tot += v;
     const ok = new Set();
     for (const [k, c] of pal) if (c > tot * 0.001) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let e = -1; e <= 1; e++) ok.add(k + (a << 8) + (b << 4) + e);
+    if (no) for (const k of no) ok.delete(k);
     const y0 = Math.ceil(rowAt(40)), x0 = Math.floor(w * 0.3), x1 = Math.ceil(w * 0.7); let n = 0, bad = 0, rows = 0, near = 0;
     if (ok.size) for (let y = y0; y < h; y++) { let rb = 0, rn = 0;
       for (let x = x0; x < x1; x++) { rn++; if (!ok.has(bin((y * w + x) * 4))) rb++; }
       n += rn; bad += rb; if (rb / rn > 0.3) { rows++; near = y; } }
-    if (learn) { if (tot > 200000) for (const [k, c] of pal) { if (c < 4) pal.delete(k); else pal.set(k, c >> 1); }
-      for (let y = Math.floor(rowAt(15)); y < h; y++) for (let x = 0; x < w; x++) { const k = bin((y * w + x) * 4); pal.set(k, (pal.get(k) || 0) + 1); } }
+    if (learn) C.floorLearn(d, w, h, pal, no);
     return { pct: n ? Math.round(100 * (1 - bad / n)) : 0, rows, cm: near ? Math.round(FLOOR.k * h / (near - FLOOR.yh * h)) : 0 };
   };
+  // adds the strip right under the nose (15 cm in, to the bumper) to the floor's colours
+  C.floorLearn = (d, w, h, pal, no = null) => {
+    let tot = 0; for (const v of pal.values()) tot += v;
+    if (tot > 200000) for (const [k, c] of pal) { if (c < 4) pal.delete(k); else pal.set(k, c >> 1); }
+    for (let y = Math.floor(FLOOR.yh * h + FLOOR.k * h / 15); y < h; y++) for (let x = 0; x < w; x++) { const k = fbin(d, (y * w + x) * 4); if (!no?.has(k)) pal.set(k, (pal.get(k) || 0) + 1); }
+  };
+  // a bump the floor check missed (Darkly, Oct 22: a wall, a sock and a sagging wall liner, all close to the tiles'
+  // colours): the colours in the middle of the next foot just before it that the floor has only a little of (it
+  // took them for floor through a near match, or learned them from the thing itself) stop counting as floor
+  C.floorForget = (d, w, h, pal, no) => {
+    let tot = 0; for (const v of pal.values()) tot += v;
+    const y0 = Math.ceil(FLOOR.yh * h + FLOOR.k * h / 40), x0 = Math.floor(w * 0.3), x1 = Math.ceil(w * 0.7), seen = new Map(); let out = 0;
+    for (let y = y0; y < h; y++) for (let x = x0; x < x1; x++) { const k = fbin(d, (y * w + x) * 4); seen.set(k, (seen.get(k) || 0) + 1); }
+    for (const [k, c] of seen) if (c >= 3 && (pal.get(k) || 0) < tot * 0.01 && !no.has(k)) { no.add(k); pal.delete(k); out++; }
+    return out;
+  };
+  // Pictures are learned from 3 s late, and only if no bump came in between: a sock it's heading for doesn't become
+  // floor on the way in. The last 3 s are kept (12 small pictures, reused) so a missed bump can be looked back on.
+  const RING = 12, LATE = 3000;
   function floorFrame(f) {
     if (!flo.cv) { flo.cv = document.createElement("canvas"); flo.cv.width = FLOOR.w; flo.cv.height = FLOOR.h; flo.cx = flo.cv.getContext("2d", { willReadFrequently: true }); }
     const x = flo.cx; x.save(); if (cfg.flip) { x.translate(FLOOR.w, FLOOR.h); x.rotate(Math.PI); } x.drawImage(f, 0, 0, FLOOR.w, FLOOR.h); x.restore();
     // learns only while it's rolling freely with nothing in front, so a shoe it's pressed against doesn't become floor
-    const free = cam.motion > STILL && !cam.floorBlocked;
-    const r = C.floorCheck(x.getImageData(0, 0, FLOOR.w, FLOOR.h).data, FLOOR.w, FLOOR.h, flo.pal, free); if (free) flo.learned++;
+    const free = cam.motion > STILL && !cam.floorBlocked, d = x.getImageData(0, 0, FLOOR.w, FLOOR.h).data, now = Date.now();
+    for (const e of flo.ring) if (e.free && now - e.at > LATE) { C.floorLearn(e.d, FLOOR.w, FLOOR.h, flo.pal, flo.no); e.free = false; flo.learned++; }
+    const old = flo.ring.length >= RING ? flo.ring.shift() : null, e = old || { d: new Uint8ClampedArray(d.length) };
+    e.d.set(d); e.at = now; e.free = free; flo.ring.push(e);
+    const r = C.floorCheck(d, FLOOR.w, FLOOR.h, flo.pal, false, flo.no);
     const ready = flo.learned >= 20;                  // (a few seconds of floor first: one look alone can miss a tile colour)
     cam.floorClear = ready && r.rows <= 1 && r.pct >= 97; cam.floorBlocked = ready && r.rows >= 3; cam.floorCm = r.cm;
+  }
+  // after a missed bump: nothing from the last 3 s is learned, the picture from about 1.8 s before it stopped (it
+  // notices a bump once it's been still 0.8 s) teaches what isn't floor, and is kept in data/car-misses.json (the
+  // last 12, small) for Claude to look at
+  function floorMiss(why) {
+    const now = Date.now(); let pick = null;
+    for (const e of flo.ring) { e.free = false; if (!pick || Math.abs(now - 1800 - e.at) < Math.abs(now - 1800 - pick.at)) pick = e; }
+    if (!pick) return -1;
+    const out = C.floorForget(pick.d, FLOOR.w, FLOOR.h, flo.pal, flo.no);
+    try { const cv = document.createElement("canvas"); cv.width = FLOOR.w; cv.height = FLOOR.h; cv.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(pick.d), FLOOR.w, FLOOR.h), 0, 0);
+      const pic = cv.toDataURL("image/jpeg", 0.7), entry = { at: new Date(now).toISOString(), before: ((now - pick.at) / 1000).toFixed(1) + " s", why, forgot: out, pic };
+      (flo.misses ? Promise.resolve(flo.misses) : fetch("/api/files?path=car-misses.json").then(r => r.ok ? r.json() : null).then(j => { try { return JSON.parse(j?.content || "[]"); } catch { return []; } }).catch(() => []))
+        .then(list => { flo.misses = [...(Array.isArray(list) ? list : []), entry].slice(-12);
+          return fetch("/api/files", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: "car-misses.json", content: JSON.stringify(flo.misses) }) }); }).catch(() => {});
+    } catch {}
+    return out;
   }
   // the picture swinging about while nobody is driving: someone picked the car up
   let swingSince = 0, saidPutDown = 0;
@@ -553,6 +593,125 @@
     });
     return true;
   };
+  // ---- learning its speed on the tiles (Darkly's idea, Oct 22): the floor is square tiles in two colours, about 30.5
+  //      cm (12 in) a side. Parked, the line where one tile meets the next shows as a sharp change from one row of the
+  //      picture to the next, and its row says how far off it is (the same floor ruler as the floor check). Which colour
+  //      is on the near side of it says which line it is of each pair, so where the car stands is known to within two
+  //      tiles. She drives one, two and three tiles at each throttle, forward and back, and measures where she ended up:
+  //      the 1-2-3 runs split how long the car takes to get going from how fast it then goes. ----
+  const TILE = 30.5;
+  // d: RGBA w x h (parked, full size). The tile lines across the middle of the next half metre, nearest first:
+  // { cm, light } (light: the near side is the lighter tile), plus the gap between the two nearest when two show.
+  C.floorLines = (d, w, h) => {
+    const yh = FLOOR.yh * h, rowAt = cm => yh + FLOOR.k * h / cm, x0 = Math.floor(w * 0.42), x1 = Math.ceil(w * 0.58);
+    const L = (x, y) => { const i = (y * w + x) * 4; return d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; };
+    const row = y => { let s = 0; for (let x = x0; x < x1; x++) s += L(x, y); return s / (x1 - x0); };
+    const top = Math.ceil(rowAt(90)), k = Math.max(1, Math.round(h / 180)), g = new Float32Array(h), m = new Float32Array(h);
+    for (let y = top; y < h; y++) m[y] = row(y);
+    for (let y = top + k; y < h - k; y++) { let s = 0; for (let x = x0; x < x1; x++) s += Math.abs(L(x, y + k) - L(x, y - k)); g[y] = s / (x1 - x0); }
+    const v = [...g.slice(top + k, h - k)].sort((a, b) => a - b), med = v[v.length >> 1] || 0, out = [], r = 3 * k;
+    for (let y = h - 1 - k - 2 * r; y > top + k + r; y--) {
+      if (g[y] < Math.max(8, med * 3)) continue;
+      let peak = true; for (let j = -r; j <= r; j++) if (g[y + j] > g[y]) { peak = false; break; } if (!peak) continue;
+      let near = 0, far = 0; for (let j = r; j < 3 * r; j++) { near += m[Math.min(h - 1, y + j)]; far += m[y - j]; }
+      const cm = FLOOR.k * h / (y - yh); if (cm >= 6 && cm <= 60) out.push({ cm: Math.round(cm * 10) / 10, light: near > far });
+      y -= r;
+    }
+    return { lines: out, gap: out.length >= 2 ? Math.round((out[1].cm - out[0].cm) * 10) / 10 : 0 };
+  };
+  // how far it moved (cm, minus is back) between two parked looks at the nearest line, given a rough guess: the
+  // distance is only known to the nearest two tiles, so the guess picks which
+  C.tileMoved = (a, b, guess, tile = TILE) => {
+    let m = a.cm - b.cm + (a.light === b.light ? 0 : tile);
+    m -= Math.round((m - guess) / (2 * tile)) * 2 * tile;
+    return Math.round(m * 10) / 10;
+  };
+  // cm = v (cm/s) x (ms - lag): from runs of different lengths at one throttle, how fast it goes once going and how
+  // long it takes to get there
+  C.fitRuns = runs => {
+    const ok = runs.filter(p => p.cm > 0 && p.ms > 0);
+    if (!ok.length) return null;
+    if (ok.length === 1 || new Set(ok.map(p => Math.round(p.ms / 50))).size === 1) { const lag = 150, p = ok[0]; return { v: Math.round(p.cm / Math.max(100, p.ms - lag) * 1000), lag }; }
+    const n = ok.length, mx = ok.reduce((s, p) => s + p.ms, 0) / n, my = ok.reduce((s, p) => s + p.cm, 0) / n;
+    const sl = ok.reduce((s, p) => s + (p.ms - mx) * (p.cm - my), 0) / ok.reduce((s, p) => s + (p.ms - mx) ** 2, 0);
+    if (!(sl > 0)) return null;
+    return { v: Math.round(sl * 1000), lag: Math.round(Math.max(0, Math.min(800, mx - my / sl))) };
+  };
+  const linesNow = () => { try { const c = flat(); if (!c) return null; return C.floorLines(c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, c.width, c.height).data, c.width, c.height); } catch { return null; } };
+  // parked: a moment to settle, then three looks; the nearest line two of them agree on (within 2 cm)
+  const tileSpot = async () => { await pause(700); const got = [], gaps = [];
+    for (let i = 0; i < 3; i++) { const r = C.fakeLines ? C.fakeLines() : linesNow(); if (r?.lines.length) { got.push(r.lines[0]); if (r.gap) gaps.push(r.gap); } await pause(120); }
+    for (const a of got) { const agree = got.filter(b => Math.abs(b.cm - a.cm) <= 2 && b.light === a.light); if (agree.length >= 2) return { cm: agree.reduce((s, b) => s + b.cm, 0) / agree.length, light: a.light, gaps }; }
+    return null; };
+  const msFor = (cm, t, gear = C.gear) => { const v = C.speedOf(t, gear) || 20, lag = speeds[gear]?.lag?.[t < 0 ? "back" : "fwd"]?.[Math.round(Math.abs(t) * 100)] ?? 150;
+    return Math.round(Math.max(150, Math.min(6000, cm / v * 1000 + lag))); };
+  const straight = async (t, ms, stopped) => { const t0 = Date.now();
+    while (Date.now() - t0 < ms && !stopped()) { await post("drive", { t, s: 0, ms: Math.min(HOLD, Math.max(150, ms - (Date.now() - t0))) }); await pause(Math.min(150, Math.max(20, ms - (Date.now() - t0)))); }
+    await post("stop"); return Date.now() - t0; };
+  const saveSpeeds = () => fetch("/api/files", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: "car-speed.json", content: JSON.stringify(speeds) }) }).catch(() => {});
+  C.tileSpeed = () => {
+    if (tricking || !over) return false;
+    circleOff(); C.show(true); tricking = "tiles"; const started = Date.now(), mt = mtk(), gear = C.gear;
+    const stopped = () => C.stoppedAt >= started || mt !== mtk() || !C.driving;
+    const res = {}, tile = speeds.tile || TILE; let why = "", runs = 0, misses = 0; const gaps = [];
+    (async () => {
+      if (!(await camReady())) { why = "no picture"; return line("I can't get the car's picture right now."); }
+      let at = await tileSpot();
+      if (!at) { why = "no tile line in view"; return line("I can't make out the tile lines. Point me straight along the tiles with about a metre clear in front, and ask again."); }
+      note(`tile speed: nearest tile line ${Math.round(at.cm)} cm ahead; learning at speed ${gear}`);
+      line("Learning my speed on the tiles. Keep about a metre in front of me clear.");
+      for (const t of [0.3, 0.5, 0.7, 1]) {
+        const pc = Math.round(t * 100), f = [], b = [];
+        for (const n of [1, 2, 3]) {
+          for (const dir of [1, -1]) {
+            if (stopped()) break;
+            const tt = t * dir, want = n * tile, ms = msFor(want, tt, gear), took = await straight(tt, ms, stopped);
+            const now = await tileSpot(); runs++;
+            if (stopped()) break;
+            if (!now) { misses++; at = await tileSpot(); if (!at) { why = "lost the tile lines"; break; } continue; }
+            const moved = C.tileMoved(at, now, dir * want, tile), cm = Math.abs(moved);
+            gaps.push(...now.gaps);
+            (dir > 0 ? f : b).push({ ms: took, cm: moved * dir > 0 ? cm : 0 });
+            note(`tile speed: throttle ${pc}% ${dir > 0 ? "forward" : "back"}, aimed ${n} tile${n > 1 ? "s" : ""} (${Math.round(want)} cm) in ${took} ms: went ${moved * dir > 0 ? Math.round(cm) : 0} cm`);
+            at = now;
+          }
+          if (stopped() || why) break;
+        }
+        const ff = C.fitRuns(f), bb = C.fitRuns(b);
+        if (ff || bb) res[pc] = { fwd: ff, back: bb };
+        if (ff) { speeds[gear] ||= {}; (speeds[gear].fwd ||= {})[pc] = ff.v; ((speeds[gear].lag ||= {}).fwd ||= {})[pc] = ff.lag; }
+        if (bb) { speeds[gear] ||= {}; (speeds[gear].back ||= {})[pc] = bb.v; ((speeds[gear].lag ||= {}).back ||= {})[pc] = bb.lag; }
+        if (stopped() || why) break;
+      }
+    })().catch(() => {}).finally(async () => {
+      tricking = null; await post("stop");
+      const g = gaps.filter(x => x >= 24 && x <= 38).sort((a, b) => a - b), gap = g.length >= 3 ? g[g.length >> 1] : 0;
+      const keys = Object.keys(res);
+      if (keys.length) { speeds[gear].at = Date.now(); speeds[gear].tiles = { at: Date.now(), runs, misses }; saveSpeeds(); }
+      note(`tile speed: speed ${gear}: ${keys.map(k => `${k}%: forward ${res[k].fwd ? res[k].fwd.v + " cm/s after " + res[k].fwd.lag + " ms" : "-"}, back ${res[k].back ? res[k].back.v + " cm/s after " + res[k].back.lag + " ms" : "-"}`).join("; ") || "nothing learned"}; ${runs} runs, ${misses} without a clear line after${gap ? `; tile lines ${gap} cm apart in the picture (counting ${tile})` : ""}${why ? "; ended early: " + why : ""}`);
+      if (!keys.length) { if (why && why !== "no picture" && why !== "no tile line in view") line("I lost the tile lines before I learned anything. Straighten me up along the tiles and try again."); return; }
+      const hi = keys.at(-1), lo = keys[0];
+      line(`Done. At speed ${gear}, ${lo}% throttle takes me about ${res[lo].fwd?.v ?? "?"} centimetres a second` + (hi !== lo ? ` and full throttle about ${res[hi].fwd?.v ?? "?"}` : "") + `, once I get going. Now I can drive a set number of tiles.` + (why ? " I lost the lines partway, so that's all I got." : ""));
+    });
+    return true;
+  };
+  // drive straight a set distance by what she learned, then look at the tile lines to see how close she came
+  C.goTiles = (n, back = false, t = 0.5) => {
+    if (tricking || !over) return false;
+    circleOff(); C.show(true); tricking = "tiles"; const started = Date.now(), mt = mtk(), gear = C.gear, tile = speeds.tile || TILE;
+    const stopped = () => C.stoppedAt >= started || mt !== mtk() || !C.driving;
+    (async () => {
+      if (!(await camReady())) return line("I can't get the car's picture right now.");
+      const a = await tileSpot(), dir = back ? -1 : 1, want = n * tile, ms = msFor(want, dir * t, gear);
+      const took = await straight(dir * t, ms, stopped); if (stopped()) return;
+      const b = a && await tileSpot();
+      if (!a || !b) { note(`tiles: drove ${n} tile${n > 1 ? "s" : ""} ${back ? "back" : "forward"} for ${took} ms (couldn't check it by the lines)`); return; }
+      const moved = Math.abs(C.tileMoved(a, b, dir * want, tile)), off = Math.round(moved - want);
+      note(`tiles: aimed ${n} tile${n > 1 ? "s" : ""} ${back ? "back" : "forward"} (${Math.round(want)} cm) in ${took} ms, went ${Math.round(moved)} cm (${off >= 0 ? "+" : ""}${off})`);
+      if (Math.abs(off) > 6) line(off > 0 ? `I went about ${off} centimetres too far.` : `I came up about ${-off} centimetres short.`);
+    })().catch(() => {}).finally(async () => { tricking = null; await post("stop"); });
+    return true;
+  };
   // ---- her trip diary: one line per explore in data/car-trips.json (the last 30), so later she can talk about how
   //      the car's been doing when it comes up. Nothing is read or written while the car is driving. ----
   let trips = [];
@@ -612,7 +771,7 @@
       tiny.prev = null; cam.detailAvg = cam.brightAvg = null; cam.motion = 99;
       if (!stopped()) { note(`explore: he drove it for ${(took / 1000).toFixed(1)}s; taking back over`); if (helped === 1 || Math.random() < 0.3) line(pickOne(["Thanks. I've got it.", "Okay, my turn again.", "Got it from here."])); } };
     const stopped = () => C.stoppedAt >= started || mt !== mtk() || !C.driving;
-    let bumps = 0, hard = 0, blind = false, newPlaces = 0, knownPlaces = 0, dodged = 0, veered = 0, warned = 0, paused = 0; const seen = [], scores = []; here = null; let cm = 0, ticks = 0, clearTicks = 0, unseen = 0, unseenClear = 0, clearAt = 0; cam.floorClear = cam.floorBlocked = false;
+    let bumps = 0, hard = 0, blind = false, newPlaces = 0, knownPlaces = 0, dodged = 0, veered = 0, warned = 0, paused = 0; const seen = [], scores = []; here = null; let cm = 0, ticks = 0, clearTicks = 0, unseen = 0, unseenClear = 0, clearAt = 0; cam.floorClear = cam.floorBlocked = false; flo.ring = [];
     // drives for ms and says how much the picture changed at most once it got going (to tell freed from still stuck)
     const step = async (t, s, ms, oc) => { const t0 = Date.now(), until = t0 + ms; let peak = 0;
       while (Date.now() < until && !stopped() && !hand()) { await post("drive", oc ? { t, s, ms: HOLD, oc: true } : { t, s, ms: HOLD }); await pause(200); cm += C.speedOf(t) / 5;
@@ -663,7 +822,8 @@
           // a bump nothing saw coming (no wall, dark, veer or floor warning this leg) is counted, and whether the floor
           // looked clear just before, so the checks can be judged by how often they miss
           const missed = Math.abs(veer) <= 0.5, looked = Date.now() - clearAt < 2500; if (missed) { unseen++; if (looked) unseenClear++; }
-          bumps++; C.stuckHere(); note(`explore: bumped into something (picture change ${cam.motion.toFixed(1)})${missed ? looked ? "; nothing saw it coming, and the floor ahead looked clear" : "; nothing saw it coming" : ""}`);
+          let forgot = -1; if (missed) try { forgot = floorMiss(looked ? "floor looked clear" : "nothing saw it"); } catch {}
+          bumps++; C.stuckHere(); note(`explore: bumped into something (picture change ${cam.motion.toFixed(1)})${missed ? looked ? "; nothing saw it coming, and the floor ahead looked clear" : "; nothing saw it coming" : ""}${forgot > 0 ? `; ${forgot} colours from just before it no longer count as floor` : ""}${forgot >= 0 ? " (picture kept)" : ""}`);
           if (bumps === 1 || Math.random() < 0.3) line(pickOne(["Oof. Wall.", "Something's there.", "Bonk. Backing up.", "Nope, not that way."]));
           const away = pickOne([-1, 1]); let free = false, tries = 0;
           for (const [t, st, ms, oc] of ESCAPES(away)) {
@@ -825,6 +985,16 @@
       note("learn speed when asked");
       return C.learnSpeed() ? "Let me find the two plates on the wall." : "The car's already busy.";
     }
+    if (/^(?:car,? )?(?:learn|measure|test|check) (?:your |its |the car'?s |the )?speed (?:on|by|with) the (?:tiles|squares|floor)$|^(?:tile|square|floor) speed test$|^(?:do|run) (?:a |the )?(?:tile|square|floor) (?:speed )?test$/.test(s)) {
+      const no = await needCar(); if (no) return no;
+      note("tile speed test when asked");
+      return C.tileSpeed() ? "Let me find the tile lines." : "The car's already busy.";
+    }
+    if ((m = s.match(/^(?:car,? )?(?:go|drive|move)(?: the car)? (forward|ahead|back|backward|backwards) (one|two|three|four|five|a|an|1|2|3|4|5) (?:tiles?|squares?)$|^(?:car,? )?(?:go|drive|move)(?: the car)? (one|two|three|four|five|a|an|1|2|3|4|5) (?:tiles?|squares?)(?: (forward|ahead|back|backward|backwards))?$/))) {
+      const no = await needCar(); if (no) return no;
+      const w = m[2] || m[3], d = m[1] || m[4] || "forward", n = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 }[w] || parseInt(w);
+      return C.goTiles(n, /back/.test(d)) ? "Okay." : "The car's already busy.";
+    }
     if (C.driving && (m = s.match(/^(?:car,? )?this (?:is|spot is|place is) (?:the |my |our )?([a-z][a-z' ]{1,28})$/))) {
       const p = await C.namePlace(m[1].trim());
       return p ? `Got it. The car's at the ${p.name}. I'll know it when it sees it again.` : "I can't get a good look through the car right now.";
@@ -859,7 +1029,7 @@
       return C.answered ? `The car is connected. Speed ${C.gear} of 3.` : C.wifi ? "I'm on the car's Wi-Fi, but it isn't answering. Is it switched on? If mobile data is on, turn it off." : "No. Join the phone to the car's Wi-Fi, WL_FPV_CAR, and turn mobile data off.";
     }
     if (/^(?:what can (?:the|your) car do|car (?:help|commands|tricks)|how do i (?:drive|use) the car)$/.test(s))
-      return "Say: drive the car forward for two seconds, car back, car left, car right, spin the car, car faster or slower, stop the car. Tricks: car dance, figure eight, victory lap, let the car pick, and car tag. Say explore and I drive it around by its camera. Face it at the two plates on the wall and say learn your speed, and I'll measure how fast it goes. Or hold the stick in Body, or use a controller: R2 forward, L2 back, left stick steers.";
+      return "Say: drive the car forward for two seconds, car back, car left, car right, spin the car, car faster or slower, stop the car. Tricks: car dance, figure eight, victory lap, let the car pick, and car tag. Say explore and I drive it around by its camera. Face it at the two plates on the wall and say learn your speed, and I'll measure how fast it goes; or point it along the tiles and say tile speed test. Then: go forward two tiles. Or hold the stick in Body, or use a controller: R2 forward, L2 back, left stick steers.";
     if ((m = s.match(/^(?:car )?(faster|slower|speed up|slow down)(?: (?:the )?car)?$/)) || (m = s.match(/^(?:set )?(?:the )?car(?:'s)? (?:to )?speed (?:to )?(1|2|3|one|two|three)$/))) {
       const g = NUM[m[1]] || parseInt(m[1]) || (/faster|up/.test(m[1]) ? C.gear + 1 : C.gear - 1);
       await C.setGear(g);

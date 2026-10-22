@@ -207,7 +207,7 @@ _Updated: 2026-10-15_
 - **Tip-over stop** : motors stop if she falls over
 - **Move on her own** : a switch in Body (off)
 - **Toy car** `car.js`, `public/car.js` : drives the WL Tech FPV car over its own Wi-Fi (WL_FPV_CAR, no internet), from Darkly's controller remake (RC-Controller-wifi.app.rebuild.)
-  - **Drive screen** : the car's camera full screen (`/api/car/video`, decoded on the phone's hardware), with a stick (steers by angle: straight within 20°, gentle at first, full turn at 90°), speed 1 2 3, STOP, connection state and close on top; her face and camera rest while it's open; "let me drive the car", "car controls" or "watch through the car" opens it
+  - **Drive screen** : the car's camera full screen (`/api/car/video`, decoded on the phone's hardware), with a stick (steers by angle: straight within 20°, gentle at first, full turn at 90°), speed 1 2 3, STOP, connection state and close on top; her face and camera rest while it's open, and so do her figure, pastimes, fidgets, sound naming, auto photos, tilt remarks and speaking up on her own (talking to her, reminders and heat care carry on); "let me drive the car", "car controls" or "watch through the car" opens it
     - **Speed and turn** : speed 1 2 3, MAX (full range) once Full speed is unlocked (locks again each time the screen opens); turn 1 2 3
     - **Circle left / right** : drives round at the circle speed, full lock; any stick, STOP or ○ ends it
     - **Photo** : saves the car's picture to Pictures/Nessari
@@ -225,7 +225,9 @@ _Updated: 2026-10-15_
   - **Seeing it coming** : turns when a wall suddenly fills the view, backs out when it suddenly goes dark (under furniture); pauses to look around at new spots; says so when the car is picked up
   - **Place memory** `data/car-places.json` : each view matched to remembered places by her scene model; seeks new places, avoids known trap spots, remembers which led to which; "this is the kitchen" names a spot (drive screen open)
   - **Learn its speed** : "learn your speed" or "calibrate the car", parked facing the two wall plates: she measures how far off the wall it is by the plates' gap in the picture, drives bursts forward and back at 30/50/70/100% (stopping short of the wall) and keeps cm a second per throttle, per speed, in `data/car-speed.json`; explore trip notes then give the distance driven
-  - **Floor just ahead** : while exploring, the floor 10 to 40 cm in front is checked against floor colours learned under the car's nose: clear means 80% throttle instead of 60%, something on it means turn before reaching it; trip notes count bumps nothing saw coming
+  - **Tile speed test** : "tile speed test" or "learn your speed on the tiles", pointed along the tiles: drives 1, 2 and 3 tiles (30.5 cm) forward and back at 30/50/70/100%, measures each by the nearest tile line in the picture, keeps cm a second and the start-up delay per throttle in `data/car-speed.json`
+  - **Go N tiles** : "go forward two tiles", "go back one square" (1 to 5): drives that far by the learned speed, then checks the tile lines and says if it was more than 6 cm off
+  - **Floor just ahead** : while exploring, the floor 10 to 40 cm in front is checked against floor colours learned under the car's nose: clear means 80% throttle instead of 60%, something on it means turn before reaching it; trip notes count bumps nothing saw coming; after one, its colours stop counting as floor and the picture from just before goes in data/car-misses.json
   - **Trip diary** `data/car-trips.json` : the last 30 explore trips (length, bumps, hard escapes, rescues); the last five are added to her notes when he talks about the car
   - **Car tricks** : "car dance", "figure eight", "victory lap", "let the car pick" (spins and points), "car tag" (it runs for 30 s, say "got it")
   - **Plays on her own** : with the Body switch on: a trick when she's bored, a victory lap for your good news, it runs off when a timer rings
