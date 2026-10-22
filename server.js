@@ -292,6 +292,7 @@ function startBrain(why) {
 // Wait for the offline brain to be ready (it can take a while to load a big model).
 async function waitForBrain(maxMs = 120000, signal) {
   const t0 = Date.now();
+  if (host.wake()) log({ kind: "brain", detail: "woken from its rest for a question while the car is driven" });
   let st = await localState(0);
   if (st === "down") startBrain("needed now");
   while (st !== "ok" && Date.now() - t0 < maxMs && !signal?.aborted) {
@@ -1466,8 +1467,17 @@ const memAvailableMb = () => { try { const m = fs.readFileSync("/proc/meminfo", 
 // Android ended Termux twice in six minutes of driving on Oct 15 (21:00 and 21:06 Pacific) with no warning from the
 // 30-second look. So while she drives it is looked at every 10 seconds, and her voice goes at 900 MB, not 600.
 const driving = () => { try { return car.status().video === "live"; } catch { return false; } };
-let memTick = 0;
+// And while she drives, her offline brain rests (brainhost.js): after 20 seconds of the car's picture, until 10 seconds
+// after it stops. A question for it wakes it (waitForBrain). The car's own words don't need it.
+let memTick = 0, driveSince = 0, parkedSince = 0;
+const restTick = () => {
+  const d = driving(), t = Date.now();
+  if (d) { parkedSince = 0; driveSince ||= t; } else { driveSince = 0; parkedSince ||= t; }
+  const want = d ? t - driveSince >= 20000 : !(t - parkedSince >= 10000) && host.resting();
+  if (host.setRest(want)) log({ kind: "brain", detail: want ? "resting while the car is driven (gives Android about 1.2 GB back)" : "back from its rest: the car stopped" });
+};
 const memTimer = setInterval(async () => {
+  restTick();
   if (!driving() && ++memTick % 3) return;
   const mb = memAvailableMb(); if (mb == null || mb >= (driving() ? 900 : MEM_LOW_MB) || Date.now() - memLowAt < 20 * 60000) return;
   memLowAt = Date.now();
