@@ -373,6 +373,33 @@ test("going-to words", async () => {
   car.answered = true; car.wifi = true;
 });
 
+test("speed bubble: full speed with 40 cm clear, none inside 3 cm, brakes when something turns up", () => {
+  const C = win.Car, was = C.max; C.max = false;   // (speed 2: about 56 cm/s flat out in the test data)
+  assert.equal(C.bubbleSpeed(Infinity), Infinity);
+  assert.ok(C.bubbleSpeed(40) > 63, "40 cm clear: faster than its top speed");
+  assert.equal(C.bubbleSpeed(3), 0); assert.equal(C.bubbleSpeed(1), 0);
+  assert.ok(C.bubbleSpeed(10) < C.bubbleSpeed(20) && C.bubbleSpeed(20) < C.bubbleSpeed(30), "eases down as things get closer");
+  assert.equal(C.bubbleCap(40), 1); assert.equal(C.bubbleCap(2), 0);
+  const c20 = C.bubbleCap(20), c10 = C.bubbleCap(10); assert.ok(c20 > c10 && c10 > 0 && c20 < 1, `${c20} ${c10}`);
+  // (what it covers in the delay plus its braking fits before the close circle)
+  for (const cm of [8, 15, 25, 35]) { const v = C.bubbleSpeed(cm); assert.ok(Math.abs(v * 0.35 + v * v / 360 - (cm - 3)) < 0.01, `stops in time at ${cm} cm`); }
+  const st = C.bubbleState; st.until = 0; st.at = 0;
+  let t = 0; for (let i = 0; i < 20; i++) { t += 120; assert.equal(C.bubbleBody({ t: 1, s: 0, ms: 700 }, t, Infinity).t, 1); }
+  assert.ok(st.v > 50, "up to speed in the open");
+  let b = C.bubbleBody({ t: 1, s: 0, ms: 700 }, t += 120, 20); assert.equal(b.t, -1, "something at 20 cm at full speed: brakes"); assert.ok(!b.oc && b.ms >= 80, JSON.stringify(b));   // (a burst of reverse)
+  assert.equal(C.bubbleBody({ t: 1, s: 0, ms: 700 }, t + 10, 20), null, "nothing else while braking");
+  st.until = 0; st.v = 60; st.at = t;
+  b = C.bubbleBody({ t: 1, s: 0, ms: 700 }, t += 120, 5); assert.ok(b.t === -1 && b.oc === true, "something inside the close circle at full speed: full reverse");
+  st.until = 0; st.v = 0; st.at = t;
+  assert.ok(C.bubbleBody({ t: 1, s: 0, ms: 700 }, t += 120, 2).stop, "inside 3 cm: no forward");
+  C.max = was;
+});
+
+test("speed bubble words", async () => {
+  assert.match(await say("speed bubble off"), /bubble off/); assert.equal(win.Car.cfg.bubble, 0);
+  assert.match(await say("car, turn on the speed bubble"), /bubble on/); assert.equal(win.Car.cfg.bubble, 1);
+});
+
 test("tile words", async () => {
   car.answered = false; car.wifi = false;
   for (const s of ["tile speed test", "learn your speed on the tiles", "go forward two tiles", "drive one square back", "go back three squares"]) assert.match(await say(s), /can't reach the car/, s);
