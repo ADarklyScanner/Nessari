@@ -678,10 +678,12 @@ his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild.
    slid a way). Turning slides both halves the same way; driving forward spreads them apart, so the turn is their
    average, and a look is skipped when they disagree, match poorly, or match nearly as well a few steps off (blinds,
    shelves). It only runs while something needs it. On the tile drives she holds the heading she started with and
-   turns back when knocked more than 3 degrees off. "Turning test", with about a metre of room all round: first one
-   full circle at 70% with the wheel all the way over (where the room looks like the start again, it's exactly 360
-   degrees, which checks the compass's scale), then at 70 and 100% throttle, wheel half and all the way over, each
-   side: turns about 30 then 60 degrees, backs up the same way (measured too), and turns back to where she started;
+   turns back when knocked more than 3 degrees off. "Turning test", with about a metre of room all round: first 11
+   seconds going round at 70% with the wheel all the way over (the time after which every view comes round again is one
+   full circle, which checks the compass's scale and gives the full-lock turn rate), then building up: at 70 and 100% throttle, wheel all the way and half
+   over, each side, turns of 10, 20 and 30 degrees, each aimed from the ones before and backed out with the same pulse
+   (which should bring her back to 0); then two checks: a full circle by the compass, and there and back (half turn,
+   91 cm, half turn, 91 cm), each judged by comparing her view with the one she kept at the start;
    degrees a second and the delay go in `data/car-speed.json`. "Turn left 45 degrees", "turn right a quarter turn",
    "do a half turn left" turn by watching the room, forward then back with the wheel the other way so she stays put,
    stopping a little early for the coast.

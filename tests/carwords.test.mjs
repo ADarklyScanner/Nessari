@@ -290,6 +290,14 @@ test("the room as a compass: how far the car turned", () => {
   // a whole spin, 7 degrees between looks, with a few looks lost on the way: it should count about a full circle
   C.yawFeed.start(); for (let d = 0, i = 0; d <= 360; d += 7, i++) C.yawFeed.step(i % 11 === 5 ? null : view(d));
   const got = C.yawFeed.deg(); C.yawFeed.stop(); assert.ok(Math.abs(got - 357) <= 12, `a spin counted ${got.toFixed(0)}°`);
+  // stopped facing a plain wall straight after turning: it mustn't keep counting the turn
+  C.yawFeed.start(); for (let d = 0; d <= 40; d += 8) C.yawFeed.step(view(d)); const before = C.yawFeed.deg();
+  for (let i = 0; i < 60; i++) C.yawFeed.step(null, false); const drift = C.yawFeed.deg() - before; C.yawFeed.stop();
+  assert.ok(Math.abs(drift) < 50, `facing a wall it drifted ${drift.toFixed(0)}°`);
+  // going round at 50 degrees a second for 11 s, a look every 100 ms, with the compass counting 1.6 times too many:
+  // one circle is 7.2 s, and 576 degrees were counted in it
+  const rec = []; for (let t = 0; t <= 11000; t += 100) { const r = view(t * 0.05); if (r) rec.push({ t, deg: t * 0.05 * 1.6, row: r }); }
+  const p = C.spinPeriod(rec); assert.ok(p && Math.abs(p.ms - 7200) <= 150 && Math.abs(p.deg / 360 - 1.6) < 0.05, JSON.stringify(p && { ms: p.ms, deg: p.deg, score: p.score }));
 });
 
 test("turning words", async () => {

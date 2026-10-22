@@ -15,7 +15,12 @@
   "use strict";
   const mtk = () => { try { return motionToken; } catch { return 0; } };   // (app.js bumps it on every STOP)
   const C = window.Car = { wifi: false, answered: false, gear: 2, trim: 0, moving: false };
-  const post = (p, b) => fetch("/api/car/" + p, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b || {}) }).then(r => r.json()).catch(() => null);
+  // (until when the wheels may still be turning: a drive lasts its ms, then it coasts a moment. The room compass only
+  //  carries a turn on through looks it can't read while they are)
+  let wheelsUntil = 0;
+  const post = (p, b) => { if (p === "drive" && b?.t) wheelsUntil = Date.now() + (b.ms || 300) + 250; else if (p === "stop") wheelsUntil = Math.min(wheelsUntil, Date.now() + 250);
+    return send(p, b); };
+  const send = (p, b) => fetch("/api/car/" + p, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b || {}) }).then(r => r.json()).catch(() => null);
   // what the car did goes in her log as "where":"car", so robot-doctor (and robot-send) can show it
   const note = detail => { try { logEvent("auto", { where: "car", detail }); } catch {} };
   const take = s => { if (s) {
@@ -721,7 +726,7 @@
   //      wide). Each picture is matched against a kept one (a fresh one is kept once it's slid a way), so small errors
   //      don't pile up frame by frame. Only runs while something needs it. ----
   const YW = 320, PXDEG = YW / (2 * Math.atan(1 / (2 * FLOOR.lens)) * 180 / Math.PI);   // (steps of the room row a degree: its width over the lens's angle of view, from the floor ruler)
-  const yaw = { on: 0, deg: 0, ref: null, refDeg: 0, shift: 0, v: 0, score: 0, at: 0, good: 0, bad: 0, cv: null, cx: null, stats: { frames: 0, good: 0, sum: 0, low: 0, unclear: 0, spread: 0, blank: 0 } };
+  const yaw = { on: 0, deg: 0, ref: null, refDeg: 0, shift: 0, v: 0, score: 0, at: 0, good: 0, bad: 0, cv: null, cx: null, stats: { frames: 0, good: 0, sum: 0, low: 0, unclear: 0, spread: 0, blank: 0, rekeys: 0, cuts: 0 } };
   // a picture's room as one row: how much edge each column has above the floor (8% to 44% down; the horizon is at
   // 48%, so the floor's reflections stay out), as the size of the change from one column to the next, which doesn't
   // care how bright the room is; scaled to compare fairly
@@ -775,30 +780,38 @@
     yawStep(C.roomRow(x.getImageData(0, 0, w, Math.ceil(h * 0.45)).data, w, h));
   }
   function yawStep(row) {
-    const st = yaw.stats, k = PXDEG * (speeds.pxScale || 1); st.frames++; yaw.at = Date.now();
-    if (!row) { yaw.score = 0; st.blank++; if (yaw.ref) { yaw.shift += yaw.v; yaw.deg = yaw.refDeg + yaw.shift / k; yaw.bad++; } return; } yaw.last = row;
+    const st = yaw.stats, k = PXDEG * (speeds.pxScale || 1); st.frames++; if (yaw.at && Date.now() - yaw.at > 300 && st.frames > 1) st.cuts++; yaw.at = Date.now();
+    // (a look it can't read carries the turn on at the rate it was going, but only while the wheels are turning. Oct 22:
+    //  it carried on for as long as a plain wall filled the picture, so a stopped car facing a wall kept "turning")
+    if (Date.now() > wheelsUntil) yaw.v = 0;
+    if (!row) { yaw.score = 0; st.blank++; if (yaw.ref) { yaw.shift += yaw.v; yaw.deg = yaw.refDeg + yaw.shift / k; yaw.bad++; } return; } yaw.last = row; yaw.lastAt = yaw.at;
     if (!yaw.ref) { yaw.ref = row; yaw.refDeg = yaw.deg; yaw.shift = 0; yaw.v = 0; yaw.score = 1; return; }
     const sure = yaw.good > 1 && !yaw.bad, m = C.roomTurn(yaw.ref, row, yaw.shift + yaw.v, sure ? 30 : 75); yaw.score = m.ok ? m.score : 0;   // (wide search until it knows how fast it's turning)
     if (!m.ok) { st[m.score < 0.5 ? "low" : m.spreadBad ? "spread" : "unclear"]++;
       yaw.shift += yaw.v; yaw.deg = yaw.refDeg + yaw.shift / k;          // (carry on at the rate it was turning)
-      if (++yaw.bad > 4 || Math.abs(yaw.shift) > 60) { yaw.ref = row; yaw.refDeg = yaw.deg; yaw.shift = 0; yaw.bad = 0; yaw.v *= 0.5; }
+      if (++yaw.bad > 4 || Math.abs(yaw.shift) > 60) { yaw.ref = row; yaw.refDeg = yaw.deg; yaw.shift = 0; yaw.bad = 0; yaw.v *= 0.5; st.rekeys++; }
       return; }
     st.good++; st.sum += m.score;
     yaw.v = yaw.bad ? yaw.v : m.px - yaw.shift; yaw.bad = 0; yaw.good++; yaw.shift = m.px; yaw.deg = yaw.refDeg + m.px / k;
-    if (Math.abs(m.px) > 18) { yaw.ref = row; yaw.refDeg = yaw.deg; yaw.shift = 0; }   // (slid a way: keep this one instead)
+    // (slid most of the way out of the overlap a match needs: keep this one instead. Oct 22: it re-keyed every 18 steps,
+    //  about 5 degrees, and every re-key adds a little error; now a turn of up to about 15 degrees keeps one keyframe)
+    if (Math.abs(m.px) > 60) { yaw.ref = row; yaw.refDeg = yaw.deg; yaw.shift = 0; st.rekeys++; }
   }
-  C.yawFeed = { start: () => { yaw.on = 0; yawStart(); yaw.deg = 0; }, step: row => yawStep(row), deg: () => yaw.deg, stop: () => yawStop() };   // (for the tests)
-  const yawWords = () => { const s2 = yaw.stats; return `room compass: ${s2.frames} looks, ${s2.good} good${s2.good ? ` (match ${(s2.sum / s2.good).toFixed(2)})` : ""}, ${s2.low} poor, ${s2.unclear} unclear, ${s2.spread} halves disagreed, ${s2.blank} too plain`; };
-  const yawStart = () => { if (!yaw.on++) { yaw.ref = null; yaw.good = 0; yaw.bad = 0; yaw.v = 0; yaw.stats = { frames: 0, good: 0, sum: 0, low: 0, unclear: 0, spread: 0, blank: 0 }; } };
+  C.yawFeed = { start: () => { yaw.on = 0; yawStart(); yaw.deg = 0; }, step: (row, rolling = true) => { if (rolling) wheelsUntil = Date.now() + 1000; else wheelsUntil = 0; yawStep(row); }, deg: () => yaw.deg, stop: () => yawStop() };   // (for the tests)
+  const yawWords = () => { const s2 = yaw.stats; return `room compass: ${s2.frames} looks, ${s2.good} good${s2.good ? ` (match ${(s2.sum / s2.good).toFixed(2)})` : ""}, ${s2.low} poor, ${s2.unclear} unclear, ${s2.spread} halves disagreed, ${s2.blank} too plain, ${s2.rekeys} re-keys, ${s2.cuts} picture cut-outs`; };
+  const yawStart = () => { if (!yaw.on++) { yaw.ref = null; yaw.good = 0; yaw.bad = 0; yaw.v = 0; yaw.stats = { frames: 0, good: 0, sum: 0, low: 0, unclear: 0, spread: 0, blank: 0, rekeys: 0, cuts: 0 }; } };
   const yawStop = () => { yaw.on = Math.max(0, yaw.on - 1); };
   // waits for a fresh reading; true if the room can be read
-  const yawSettle = async (ms = 400) => { await pause(ms); const t0 = Date.now(); while (Date.now() - yaw.at > 300 && Date.now() - t0 < 1500) await pause(50); return yaw.score >= 0.5; };
+  const yawSettle = async (ms = 400) => { await pause(ms); const t0 = Date.now(); while (Date.now() - yaw.at > 300 && Date.now() - t0 < 4000) await pause(50); return Date.now() - yaw.at < 600 && yaw.score >= 0.5; };   // (the car's picture cuts out now and then: up to 4 s for a fresh one)
   // drives at throttle t and steer s for ms. hold: keeps the heading it started with (Darkly, Oct 22: the tile edges
   // sometimes knock it crooked), steering back by what the turning test learned; how it went is in held (the most it
   // was off, in degrees, and its average steer)
-  let held = null;
+  let held = null, cutOut = false;
   const drive = async (t, s, ms, stopped, hold = false) => { const t0 = Date.now(); let st = s, worst = 0, sum = 0, n = 0; if (hold) yawStart(); const aim = yaw.deg;
+    cutOut = false;
     try { while (Date.now() - t0 < ms && !stopped()) {
+      // (the car's picture cuts out now and then: never more than 0.3 s driving blind while the compass is needed)
+      if (yaw.on && Date.now() - yaw.at > 300 && Date.now() - t0 > 300) { cutOut = true; break; }
       if (hold) { if (yaw.score >= 0.5 && Date.now() - yaw.at < 400) { const err = yaw.deg - aim, r = C.turnRate(Math.abs(t), 1, err > 0 ? -1 : 1) || 60;
         worst = Math.max(worst, Math.abs(err)); st = Math.max(-0.7, Math.min(0.7, -Math.sign(t) * err / (0.6 * r))); } else st *= 0.5; sum += st; n++; }
       await post("drive", { t, s: Math.round(st * 100) / 100, ms: Math.min(HOLD, Math.max(150, ms - (Date.now() - t0))) }); await pause(Math.min(150, Math.max(20, ms - (Date.now() - t0)))); }
@@ -819,9 +832,13 @@
   // then back with it the other way (both turn it the same way, and it ends about where it started), until it's within
   // 2 degrees. At 70%: 50% takes about 0.7 s to get rolling forward but only 0.2 s back. Says how far off it ended.
   const faceTo = async (aim, stopped) => {
-    let err = null;
-    for (let k = 0; k < 8 && !stopped(); k++) {
-      if (!(await yawSettle(250))) return null;
+    let err = null, blind = 0;
+    for (let k = 0; k < 10 && !stopped(); k++) {
+      // (can't make out the room, facing a plain wall or too close to something (Oct 22, it gave up there): a short
+      //  nudge the way it was heading, up to three times, and look again)
+      if (!(await yawSettle(250))) { if (++blind > 3) return null; const side = err != null && err > 0 ? -1 : 1;
+        await drive(0.7, side, Math.round((speeds[C.gear]?.lag?.fwd?.[70] ?? 350) + 250), stopped); await pause(150);
+        await drive(-0.7, -side, Math.round((speeds[C.gear]?.lag?.back?.[70] ?? 250) + 250), stopped); continue; }
       err = yaw.deg - aim; if (Math.abs(err) < 2) break;
       const side = err > 0 ? -1 : 1, r = C.turnRate(0.7, 1, side) || 60, lf = speeds[C.gear]?.lag?.fwd?.[70] ?? 350, lb = speeds[C.gear]?.lag?.back?.[70] ?? 250;
       const turn = Math.min(60, Math.abs(err)) / 2 / r * 1000;
@@ -829,23 +846,41 @@
     }
     return err == null ? null : Math.round(err * 10) / 10;
   };
-  // one full circle, wheel all the way over at 70%: where the room looks the way it did at the start, it has turned
-  // exactly 360 degrees, which checks the compass's pixels-a-degree (the other thread's idea, Oct 22) and gives the
-  // full-lock turn rate. Says what it found, or null.
+  // which stretch of time a spin repeats after: the room seen at any moment comes round again one full circle later,
+  // so the time (and the degrees counted) that best brings every look back to the same view is one full circle. Comparing
+  // all of it, not just the start, keeps a hallway that looks alike both ways from passing for a circle (Oct 22: the
+  // start matched halfway round, and the compass scale went wrong). rec: looks in order, {t (ms), deg (counted), row}.
+  // The shortest stretch that matches within 0.05 of the best wins (two circles match too). Null if none.
+  C.spinPeriod = rec => {
+    const n = rec.length; if (n < 12) return null; const tEnd = rec[n - 1].t;
+    const at = L => { let sum = 0, cnt = 0, dsum = 0, j = 0;
+      for (let i = 0; i < n; i += 2) { const want = rec[i].t + L; if (want > tEnd) break;
+        while (j < n - 1 && rec[j + 1].t <= want) j++;
+        const q = j < n - 1 && rec[j + 1].t - want < want - rec[j].t ? j + 1 : j, d = rec[q].deg - rec[i].deg;
+        if (Math.abs(rec[q].t - want) > 150 || d < 150) continue;
+        sum += C.roomTurn(rec[i].row, rec[q].row, 0, 30).score; dsum += d; cnt++; }
+      return cnt >= 4 ? { ms: L, score: sum / cnt, deg: dsum / cnt, n: cnt } : null; };
+    const all = []; for (let L = 1000; L <= tEnd - 600; L += 100) { const r = at(L); if (r) all.push(r); }
+    if (!all.length) return null; const top = Math.max(...all.map(r => r.score));
+    let pick = all.find((r, i) => r.score >= top - 0.05 && (!all[i - 1] || all[i - 1].score <= r.score) && (!all[i + 1] || all[i + 1].score <= r.score)) || all.find(r => r.score === top);
+    for (let L = pick.ms - 75; L <= pick.ms + 75; L += 25) { const r = at(L); if (r && r.score > pick.score) pick = r; }
+    return pick;
+  };
+  // eleven seconds going round, wheel all the way over at 70%, keeping what it saw: how long one full circle takes,
+  // and how many degrees the compass counted in it, which checks the compass's pixels-a-degree (the other thread's
+  // idea, Oct 22) and gives the full-lock turn rate. Says what it found, or null.
   const spin = async stopped => {
     if (!(await yawSettle(300)) || !yaw.last) return null;
-    const start = yaw.last, d0 = yaw.deg, t0 = Date.now(); let best = null;
-    while (!stopped() && Date.now() - t0 < 12000) {
+    const d0 = yaw.deg, t0 = Date.now(), rec = []; let seen = 0;
+    while (!stopped() && Date.now() - t0 < 11000) {
       await post("drive", { t: 0.7, s: 1, ms: 300 }); await pause(60);
-      const turned = yaw.deg - d0;
-      if (turned > 270 && yaw.last) { const m = C.roomTurn(start, yaw.last, 0, 40);
-        if (m.ok && (!best || m.score > best.score)) best = { score: m.score, turned, px: m.px, ms: Date.now() - t0 };
-        if (best && (Date.now() - t0 - best.ms > 600 || turned > 460)) break; }
+      if (yaw.lastAt > seen && yaw.lastAt === yaw.at) { seen = yaw.lastAt; rec.push({ t: seen - t0, deg: yaw.deg - d0, row: yaw.last }); }
     }
     await post("stop");
-    if (!best || best.score < 0.6) return { turned: Math.round(yaw.deg - d0), ms: Date.now() - t0 };
-    const scale = speeds.pxScale || 1, truth = 360 + best.px / (PXDEG * scale), next = scale * best.turned / truth;
-    return { turned: Math.round(best.turned), truth: Math.round(truth), ms: best.ms, score: Math.round(best.score * 100) / 100, scale: Math.round(next * 1000) / 1000 };
+    const turned = Math.round(yaw.deg - d0), ms = Date.now() - t0, p = C.spinPeriod(rec);
+    if (!p || p.score < 0.6) return { turned, ms, looks: rec.length, best: p ? Math.round(p.score * 100) / 100 : 0 };
+    const scale = speeds.pxScale || 1, next = scale * p.deg / 360;   // (this spin's own estimate; what's kept is the middle one of the last three, so one bad spin can't throw it off)
+    return { turned, ms, circle: p.ms, counted: Math.round(p.deg), score: Math.round(p.score * 100) / 100, raw: next, scale: Math.round(next * 1000) / 1000 };
   };
   // the turning test: at each throttle and steer and to each side, a turn of about 30 then about 60 degrees, measured
   // by the room sliding past, then back up the same way (measured too), then back to the heading it started at
@@ -853,32 +888,40 @@
     if (tricking || !over) return false;
     circleOff(); C.show(true); tricking = "turns"; const started = Date.now(), mt = mtk(), gear = C.gear;
     const stopped = () => C.stoppedAt >= started || mt !== mtk() || !C.driving;
-    const res = {}; let why = "", runs = 0, misses = 0; yawStart();
+    const res = {}, aims = [], checks = {}; let why = "", runs = 0, misses = 0; yawStart();
     (async () => {
       if (!(await camReady())) { why = "no picture"; return line("I can't get the car's picture right now."); }
       if (!(await yawSettle(600))) { why = `can't read the room (match ${yaw.score.toFixed(2)})`; return line("I can't make out enough of the room to steer by. Point me where I can see furniture or walls, not under something, and ask again."); }
       line("Learning how I turn. Give me about a metre of room all round.");
       const sp0 = await spin(stopped);
-      if (sp0?.scale && sp0.scale > 0.6 && sp0.scale < 1.6) { speeds.pxScale = sp0.scale; ((speeds[gear] ||= {}).turn ||= {}).spin = { at: Date.now(), ms: sp0.ms, v: Math.round(360 / Math.max(0.3, (sp0.ms - (speeds[gear]?.lag?.fwd?.[70] ?? 300)) / 1000)) }; saveSpeeds(); }
-      note(`turns: one full circle at 70%, wheel all the way right: ${sp0 ? sp0.truth ? `the room matched the start after ${sp0.ms} ms, where I'd counted ${sp0.turned}° (match ${sp0.score}); compass scale now ${sp0.scale}` : `I counted ${sp0.turned}° in ${sp0.ms} ms but never saw the start again` : "couldn't read the room"}; ${yawWords()}`);
+      // (the scale can be well off 1: the lens's angle of view comes from the floor ruler, and a narrower lens than it
+      //  says makes the compass count too many degrees, about 1.6 times at a 60 degree lens)
+      const okScale = sp0?.scale > 0.4 && sp0.scale < 2.5;
+      if (okScale) { const last = [...(speeds.pxScales || []), sp0.raw].slice(-3); speeds.pxScales = last; speeds.pxScale = Math.round([...last].sort((x, y) => x - y)[last.length >> 1] * 1000) / 1000; ((speeds[gear] ||= {}).turn ||= {}).spin = { at: Date.now(), ms: sp0.circle, v: Math.round(360000 / sp0.circle) }; saveSpeeds(); }
+      note(`turns: going round at 70%, wheel all the way right, ${sp0 ? `${sp0.ms} ms: ` + (sp0.circle ? `one full circle takes ${sp0.circle} ms (${Math.round(360000 / sp0.circle)}°/s), where I'd counted ${sp0.counted}° (match ${sp0.score}); this spin says compass scale ${sp0.scale}${okScale ? ", using " + speeds.pxScale + " (middle of the last " + speeds.pxScales.length + ")" : ", which looks wrong, not kept"}` : `I counted ${sp0.turned}° but couldn't find where the room came round again (${sp0.looks} looks, best match ${sp0.best})`) : "couldn't read the room"}; ${yawWords()}`);
       if (stopped()) return;
+      // building up (Darkly, Oct 22; the steps from the other thread's test ladder): 10, 20 then 30 degrees at each
+      // throttle and wheel, each side, each aimed from how the ones before it went, then backed out with the same pulse
+      // (that should bring it back to 0, a check of the compass itself)
       await yawSettle(300); const home = yaw.deg;
-      for (const t of [0.7, 1]) for (const sp of [0.5, 1]) {      // (not 50%: it needs about 0.7 s to get rolling, longer than a short turn takes)
+      for (const t of [0.7, 1]) for (const sp of [1, 0.5]) {      // (not 50% throttle: it needs about 0.7 s to get rolling, longer than a short turn takes)
         const key = `${Math.round(t * 100)}/${Math.round(sp * 100)}`;
         for (const side of [1, -1]) {
           const f = [], b = [];
-          for (const aim of [30, 60]) {
+          for (const aim of [10, 20, 30]) {
             if (stopped() || why) break;
             const est = C.fitRuns(f), v0 = est?.v || C.turnRate(t, sp, side) || 60 * sp, lag = est?.lag ?? speeds[gear]?.lag?.fwd?.[Math.round(t * 100)] ?? 150;
             const ms = Math.round(Math.max(150, Math.min(2500, aim / v0 * 1000 + lag)));
             if (!(await yawSettle(250))) { misses++; continue; }
-            const a = yaw.deg, took = await drive(t, side * sp, ms, stopped); runs++; if (stopped()) break;
+            const s0 = { ...yaw.stats }, a = yaw.deg, took = await drive(t, side * sp, ms, stopped), cut1 = cutOut; runs++; if (stopped()) break;
             if (!(await yawSettle())) { misses++; if (await faceTo(home, stopped) == null) { why = "lost sight of the room"; break; } continue; }
-            const c = yaw.deg, turned = (c - a) * side; f.push({ ms: took, cm: Math.max(0, turned) });
-            const back = await drive(-t, side * sp, took, stopped); runs++; if (stopped()) break;
-            let turnedBack = null; if (await yawSettle()) { turnedBack = (yaw.deg - c) * -side; b.push({ ms: back, cm: Math.max(0, turnedBack) }); } else misses++;
-            note(`turns: throttle ${Math.round(t * 100)}%, wheel ${Math.round(sp * 100)}% ${side > 0 ? "right" : "left"}, ${took} ms: turned ${Math.round(turned)}°, and back the same way ${turnedBack == null ? "?" : Math.round(turnedBack) + "°"} (room match ${yaw.score.toFixed(2)})`);
-            if (await faceTo(home, stopped) == null) { why = "lost sight of the room"; break; }
+            const c = yaw.deg, turned = (c - a) * side; if (!cut1) f.push({ ms: took, cm: Math.max(0, turned) });
+            if (f.length > 1 && !cut1) aims.push({ key, aim, off: turned - aim });      // (the first of each is a guess; from the second on it's aimed)
+            const back = await drive(-t, side * sp, took, stopped), cut2 = cutOut; runs++; if (stopped()) break;
+            let backTo = null; if (await yawSettle()) { backTo = (yaw.deg - a) * side; if (!cut2) b.push({ ms: back, cm: Math.max(0, (c - yaw.deg) * side) }); } else misses++;
+            const cm = Math.round((C.speedOf(t, gear) || 30) * Math.max(0, took - (speeds[gear]?.lag?.fwd?.[Math.round(t * 100)] ?? 150)) / 1000);
+            note(`ladder: rung 1, throttle ${Math.round(t * 100)}%, wheel ${Math.round(sp * 100)}% ${side > 0 ? "R" : "L"}, aimed ${aim}°, ${took} ms (~${cm} cm): turned ${Math.round(turned * 10) / 10}°, back to ${backTo == null ? "?" : Math.round(backTo * 10) / 10 + "°"}; re-keys ${yaw.stats.rekeys - s0.rekeys}, cut-outs ${yaw.stats.cuts - s0.cuts}${cut1 || cut2 ? " (stopped short for one)" : ""}, match ${yaw.score.toFixed(2)}`);
+            if (Math.abs(yaw.deg - home) > 20 && await faceTo(home, stopped) == null) { why = "lost sight of the room"; break; }
           }
           const ff = C.fitRuns(f), bb = C.fitRuns(b), S = side > 0 ? "R" : "L";
           if (ff || bb) { res[key] ||= {}; if (ff) res[key][S] = ff; if (bb) res[key]["back" + S] = bb; }
@@ -887,34 +930,63 @@
         if (res[key]) { speeds[gear] ||= {}; speeds[gear].turn = { ...speeds[gear].turn, [key]: { ...speeds[gear].turn?.[key], ...res[key] }, at: Date.now() }; saveSpeeds(); }
         if (stopped() || why) break;
       }
+      if (stopped() || why || !Object.keys(res).length) return;
+      // then the checks: a full circle, and there and back (half turn, 3 feet, half turn, 3 feet): does it end facing
+      // the same way, in the same spot? The view it kept at the start says, not just the compass.
+      line("Now checking: a full circle, then there and back. I need about a metre clear behind me.");
+      await faceTo(home, stopped); await yawSettle(400); let start = yaw.last;
+      const offC = await turnInPlace(360, stopped); await yawSettle(500); checks.circle = { off: offC, view: viewFrom(start) };
+      note(`ladder: rung 3, a full circle by the room: the compass says ${offC ?? "?"}° off; the view says ${checks.circle.view?.ok ? checks.circle.view.deg + "° off (match " + checks.circle.view.match + ")" : "it couldn't tell (match " + (checks.circle.view?.match ?? 0) + ")"}`);
+      if (stopped()) return;
+      await faceTo(home, stopped); await yawSettle(400); start = yaw.last; const legMs = msFor(91, 0.7, gear);
+      const o1 = await turnInPlace(180, stopped); if (stopped() || o1 == null) return;
+      await straight(0.7, legMs, stopped); await pause(400); const h1 = held?.worst;
+      const o2 = await turnInPlace(180, stopped); if (stopped() || o2 == null) return;
+      await straight(0.7, legMs, stopped); await pause(400); const h2 = held?.worst; await yawSettle(500);
+      checks.back = { view: viewFrom(start), offs: [o1, o2] };
+      const v = checks.back.view;
+      note(`ladder: rung 4, there and back (half turn, 91 cm at 70% (${legMs} ms), half turn, 91 cm): half turns ended ${o1}° and ${o2}° off by the compass; driving it kept within ${h1 ?? "?"}° and ${h2 ?? "?"}°; at the end the view says ${v?.ok ? `${v.deg}° off where it started, spread ${v.spread} (0 = same spot; plus = nearer what it faced), match ${v.match}` : `it isn't where it started, or can't tell (match ${v?.match ?? 0})`}`);
     })().catch(() => {}).finally(async () => {
       tricking = null; yawStop(); await post("stop");
       const keys = Object.keys(res), w = e => e ? `${e.v}°/s after ${e.lag} ms` : "-";
       note(`turns: speed ${gear}: ${keys.map(k => `throttle/wheel ${k}%: right ${w(res[k].R)}, left ${w(res[k].L)}, back right ${w(res[k].backR)}, back left ${w(res[k].backL)}`).join("; ") || "nothing learned"}; ${runs} turns, ${misses} without a clear look after${why ? "; ended early: " + why : ""}; ${yawWords()}`);
       if (!keys.length) { if (why === "lost sight of the room") line("I lost track of the room before I learned anything. Try somewhere with more to see."); return; }
-      const top = res[keys.at(-1)], r = top.R?.v, l = top.L?.v;
-      line(`Done. ${r || l ? `With the wheel all the way over at full throttle I turn about ${r ?? l} degrees a second${r && l && Math.abs(r - l) > 10 ? ` to the right and ${l} to the left` : ""}.` : ""} Now I can keep myself straight and turn by the degree.` + (why ? " I lost track partway, so that's all I got." : ""));
+      const top = res[keys.at(-1)], r = top.R?.v, l = top.L?.v, avg = a => a.length ? Math.round(a.reduce((s2, x) => s2 + Math.abs(x.off), 0) / a.length * 10) / 10 : null;
+      const by = {}; for (const x of aims) (by[x.key] ||= []).push(x);
+      note(`ladder: rung 1, how close the aimed turns got: ${Object.keys(by).map(k => `${k}%: off by ${avg(by[k])}° on average (${by[k].map(x => `${x.aim}→${x.off > 0 ? "+" : ""}${Math.round(x.off)}`).join(", ")})`).join("; ") || "none aimed"}`);
+      const c = checks.circle?.view, b2 = checks.back?.view, all = avg(aims);
+      line(`Done. ${r || l ? `With the wheel all the way over at full throttle I turn about ${r ?? l} degrees a second${r && l && Math.abs(r - l) > 10 ? ` to the right and ${l} to the left` : ""}.` : ""}${all != null ? ` My aimed turns were off by about ${all} degrees.` : ""}${c?.ok ? ` The full circle ended ${Math.abs(c.deg)} degrees off.` : ""}${b2 ? b2.ok ? ` There and back, I ended ${Math.abs(b2.deg)} degrees off${Math.abs(b2.spread) < 2 ? ", about where I started" : ", not quite where I started"}.` : " There and back, I didn't end up where I started." : ""}` + (why ? " I lost track partway, so that's all I got." : ""));
     });
     return true;
   };
   // a turn of deg degrees (plus right), watching the room as it goes: forward with the wheel over, then back with it
-  // the other way (both turn it the same way, so it stays about where it was), stopping a little early for the coast
+  // the other way (both turn it the same way, so it stays about where it was), stopping a little early for the coast.
+  // Says how far off it ended by the compass, or null if it couldn't see the room.
+  const turnInPlace = async (deg, stopped, gear = C.gear) => {
+    if (!(await yawSettle(400))) return null;
+    const side = deg > 0 ? 1 : -1, aim = yaw.deg + deg, v = C.turnRate(0.7, 1, side) || 60;
+    for (let i = 0; i < 16 && !stopped(); i++) {
+      const left = (aim - yaw.deg) * side; if (left < 3) break;
+      const fwd = i % 2 === 0, t0 = Date.now(), y0 = yaw.deg, lag = speeds[gear]?.lag?.[fwd ? "fwd" : "back"]?.[70] ?? 300;
+      // one leg: up to 60 degrees, stopping when what's left is about what it coasts
+      while (!stopped() && Date.now() - t0 < 3000) { const rem = (aim - yaw.deg) * side, done = (yaw.deg - y0) * side;
+        if (rem < v * 0.12 || done > 60 || Date.now() - yaw.at > 500) break; await post("drive", { t: fwd ? 0.7 : -0.7, s: fwd ? side : -side, ms: 300 }); await pause(80); }
+      await post("stop"); if (Date.now() - t0 < lag + 100) await pause(lag + 100 - (Date.now() - t0)); await yawSettle(300);
+    }
+    return Math.round((yaw.deg - aim) * 10) / 10;
+  };
+  // how far the view now is from a view kept earlier: degrees turned (plus right), how well it matches (0 to 1), and how
+  // much it has spread out (plus: things look bigger, so it's nearer them; 0 is the same spot)
+  const viewFrom = start => { if (!start || !yaw.last) return null; const m = C.roomTurn(start, yaw.last, 0, 60), k = PXDEG * (speeds.pxScale || 1);
+    return { deg: Math.round(m.px / k * 10) / 10, match: Math.round(m.score * 100) / 100, spread: Math.round(m.spread * 10) / 10, ok: m.score >= 0.5 }; };
   C.turnBy = deg => {
     if (tricking || !over) return false;
-    circleOff(); C.show(true); tricking = "turn"; const started = Date.now(), mt = mtk(), gear = C.gear; yawStart();
+    circleOff(); C.show(true); tricking = "turn"; const started = Date.now(), mt = mtk(); yawStart();
     const stopped = () => C.stoppedAt >= started || mt !== mtk() || !C.driving;
     (async () => {
-      if (!(await camReady()) || !(await yawSettle(500))) return line("I can't make out enough of the room to turn by.");
-      const side = deg > 0 ? 1 : -1, aim = yaw.deg + deg, v = C.turnRate(0.7, 1, side) || 60;
-      for (let i = 0; i < 12 && !stopped(); i++) {
-        const left = (aim - yaw.deg) * side; if (left < 3) break;
-        const fwd = i % 2 === 0, t0 = Date.now(), y0 = yaw.deg, lag = speeds[gear]?.lag?.[fwd ? "fwd" : "back"]?.[70] ?? 300;
-        // one leg: up to 60 degrees, stopping when what's left is about what it coasts
-        while (!stopped() && Date.now() - t0 < 3000) { const rem = (aim - yaw.deg) * side, done = (yaw.deg - y0) * side;
-          if (rem < v * 0.12 || done > 60) break; await post("drive", { t: fwd ? 0.7 : -0.7, s: fwd ? side : -side, ms: 300 }); await pause(80); }
-        await post("stop"); if (Date.now() - t0 < lag + 100) await pause(lag + 100 - (Date.now() - t0)); await yawSettle(300);
-      }
-      note(`turned ${deg}° by the room: ended ${Math.round((yaw.deg - aim) * 10) / 10}° off`);
+      if (!(await camReady())) return line("I can't get the car's picture right now.");
+      const off = await turnInPlace(deg, stopped); if (off == null) return line("I can't make out enough of the room to turn by.");
+      note(`turned ${deg}° by the room: ended ${off}° off`);
     })().catch(() => {}).finally(async () => { tricking = null; yawStop(); await post("stop"); });
     return true;
   };
