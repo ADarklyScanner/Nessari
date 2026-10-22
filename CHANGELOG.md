@@ -10,6 +10,7 @@ Newest first. She reads this herself after an update.
 - "Turn left 45 degrees" and quarter and half turns now watch the room as they go and stop a little early for the coast, instead of going by timing.
 - On the tile drives I keep the heading I started with, and turn back when knocked more than 3 degrees off.
 **Fixed**
+- My speed table at speed 2 came from the Oct 22 tile run, which mixed up the lines at 70% and full throttle. I've put back the Oct 21 runs, refitted by the other thread: about 56 cm a second at full throttle, 41 at 70%, 20 at half.
 - My nudges to turn on the spot were at half throttle, which takes about 0.7 s to get rolling forward but only 0.2 s back, so they mostly crept backward. Now they're at 70% and last long enough to roll each way.
 
 ## 2026-10-22 · v1.46 · I keep myself straight, and learn how I turn

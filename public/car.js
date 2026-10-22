@@ -608,7 +608,12 @@
     for (let i = 0; i < 3; i++) { const p = plates(false); if (p) got.push(p.cm); await pause(120); }
     if (got.length < 2) return null; got.sort((a, b) => a - b); return got[got.length >> 1]; };
   let speeds = {};
-  fetch("/api/files?path=car-speed.json").then(r => r.ok ? r.json() : null).then(j => { try { const s = JSON.parse(j?.content || "{}"); if (s && typeof s === "object") speeds = s; } catch {} }).catch(() => {});
+  fetch("/api/files?path=car-speed.json").then(r => r.ok ? r.json() : null).then(j => { try { const s = JSON.parse(j?.content || "{}"); if (s && typeof s === "object") speeds = s; } catch {}
+    // (once: the Oct 22 07:10 tile run mixed up the lines at 70 and 100% and saved wrong speeds; these are the Oct 21
+    //  runs, refitted by the other Claude thread, speed 2. 30% stalls, so it's left out.)
+    if (!speeds.fixedOct22) { speeds[2] = { ...speeds[2], fwd: { 50: 20, 70: 41, 100: 56 }, back: { 50: 17, 70: 40, 100: 56 }, lag: { fwd: { 50: 736, 70: 358, 100: 159 }, back: { 50: 209, 70: 352, 100: 218 } } };
+      speeds.fixedOct22 = 1; fetch("/api/files", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: "car-speed.json", content: JSON.stringify(speeds) }) }).catch(() => {}); }
+  }).catch(() => {});
   // centimetres a second at throttle t (minus is backing up) at the speed it's on, from what she measured; 0 if never
   C.speedOf = (t, gear = C.gear) => {
     const tab = speeds[gear]?.[t < 0 ? "back" : "fwd"]; if (!tab) return 0;
