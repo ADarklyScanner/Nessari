@@ -2,6 +2,14 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.44 · My floor check works, and the tile test reads the right lines
+**Fixed**
+- My floor check never got going: it said the floor ahead was clear 0% of the time on both trips (Oct 22). I learn each look of the floor 3 seconds late, but I only kept about 2 seconds of looks, so nothing was ever learned. Now I keep one look every fifth of a second, which covers 3.6 seconds.
+- On the tile test my old speed table was far off at 70% (it said 14 cm a second; it's about 40). So for 2 and 3 tiles I picked the wrong pair of tile lines and logged 70 cm where I went about 130. Now each throttle starts with a short run each way, too short to mix up the lines, and the longer runs are judged by that and by each other. Your 100% runs were already right: about 55 cm a second, a sixth of a second to get going.
+- My check-up now shows the last 70 car notes instead of 45, so a whole tile test fits.
+**New**
+- Your idea: the ruler has a dotted line straight ahead, for lining the car up.
+
 ## 2026-10-22 · v1.43 · A ruler on the drive screen
 **New**
 - Your idea (Oct 22): the drive screen draws a ruler on the floor in front of the car, with lines at 5, 10, 20, 30 and 50 cm and 1 metre, each a tile wide. It's in the drive screen's settings, on to start with.

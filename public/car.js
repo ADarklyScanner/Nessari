@@ -390,6 +390,7 @@
       g += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}">${d < 100 ? d + " cm" : "1 m"}</text>`;
       prev = [x0, x1, y, half >= W / 2];
     }
+    { const yTop = (FLOOR.yh + FLOOR.k / (100 + FLOOR.nose)) * H; g += `<line x1="${W / 2}" y1="${H}" x2="${W / 2}" y2="${yTop.toFixed(1)}" class="mid"/>`; }   // (straight ahead, from the nose out to 1 m: to line the car up)
     sv.innerHTML = `<g stroke="#fff" stroke-width="1" vector-effect="non-scaling-stroke" stroke-opacity=".6" font-size="${fs}" fill="#fff" fill-opacity=".85" paint-order="stroke" style="font-family:system-ui,sans-serif">${g}</g>`;
   }
   function paintSheet() {
@@ -474,15 +475,17 @@
   };
   // Pictures are learned from 3 s late, and only if no bump came in between: a sock it's heading for doesn't become
   // floor on the way in. The last 3 s are kept (12 small pictures, reused) so a missed bump can be looked back on.
-  const RING = 12, LATE = 3000;
+  const RING = 20, LATE = 3000, GAP = 180;   // (one kept every 180 ms or more: 20 cover over 3.6 s, so each is learned before it drops off; v1.41 kept 12 at 8 a second, which never lasted 3 s, so nothing was learned and the floor never read clear)
   function floorFrame(f) {
     if (!flo.cv) { flo.cv = document.createElement("canvas"); flo.cv.width = FLOOR.w; flo.cv.height = FLOOR.h; flo.cx = flo.cv.getContext("2d", { willReadFrequently: true }); }
     const x = flo.cx; x.save(); if (cfg.flip) { x.translate(FLOOR.w, FLOOR.h); x.rotate(Math.PI); } x.drawImage(f, 0, 0, FLOOR.w, FLOOR.h); x.restore();
     // learns only while it's rolling freely with nothing in front, so a shoe it's pressed against doesn't become floor
     const free = cam.motion > STILL && !cam.floorBlocked, d = x.getImageData(0, 0, FLOOR.w, FLOOR.h).data, now = Date.now();
     for (const e of flo.ring) if (e.free && now - e.at > LATE) { C.floorLearn(e.d, FLOOR.w, FLOOR.h, flo.pal, flo.no); e.free = false; flo.learned++; }
-    const old = flo.ring.length >= RING ? flo.ring.shift() : null, e = old || { d: new Uint8ClampedArray(d.length) };
-    e.d.set(d); e.at = now; e.free = free; flo.ring.push(e);
+    if (!flo.ring.length || now - flo.ring.at(-1).at >= GAP) {
+      const old = flo.ring.length >= RING ? flo.ring.shift() : null, e = old || { d: new Uint8ClampedArray(d.length) };
+      if (old?.free) { C.floorLearn(old.d, FLOOR.w, FLOOR.h, flo.pal, flo.no); flo.learned++; }   // (dropping off unlearned: learn it now)
+      e.d.set(d); e.at = now; e.free = free; flo.ring.push(e); }
     const r = C.floorCheck(d, FLOOR.w, FLOOR.h, flo.pal, false, flo.no);
     const ready = flo.learned >= 20;                  // (a few seconds of floor first: one look alone can miss a tile colour)
     cam.floorClear = ready && r.rows <= 1 && r.pct >= 97; cam.floorBlocked = ready && r.rows >= 3; cam.floorCm = r.cm;
@@ -684,14 +687,30 @@
       line("Learning my speed on the tiles. Keep about a metre in front of me clear.");
       for (const t of [0.3, 0.5, 0.7, 1]) {
         const pc = Math.round(t * 100), f = [], b = [];
+        // first a short look-see each way (0.7 s): even flat out that's under 40 cm, too short to mistake one pair of
+        // lines for the next, so it gives a first speed to judge the longer runs by
+        for (const dir of [1, -1]) {
+          if (stopped() || why) break;
+          const took = await straight(t * dir, 700, stopped), now = await tileSpot(); runs++; if (stopped()) break;
+          if (!now) { misses++; at = await tileSpot(); if (!at) { why = "lost the tile lines"; break; } continue; }
+          const moved = C.tileMoved(at, now, dir * 18, tile); gaps.push(...now.gaps);
+          (dir > 0 ? f : b).push({ ms: took, cm: moved * dir > 0 ? Math.abs(moved) : 0 });
+          note(`tile speed: throttle ${pc}% ${dir > 0 ? "forward" : "back"}, a short ${took} ms: went ${moved * dir > 0 ? Math.round(Math.abs(moved)) : 0} cm`);
+          at = now;
+        }
         for (const n of [1, 2, 3]) {
+          if (why) break;
           for (const dir of [1, -1]) {
             if (stopped()) break;
-            const tt = t * dir, want = n * tile, ms = msFor(want, tt, gear), took = await straight(tt, ms, stopped);
+            // what this throttle's own runs so far say (the old speed table can be far off: Oct 22 it said 70% was
+            // half what it was, and the guess picked the wrong pair of lines for 2 and 3 tiles)
+            const tt = t * dir, want = n * tile, est = C.fitRuns(dir > 0 ? f : b);
+            const ms = est ? Math.round(Math.max(150, Math.min(6000, want / est.v * 1000 + est.lag))) : msFor(want, tt, gear), took = await straight(tt, ms, stopped);
+            const v0 = est?.v || C.speedOf(tt, gear), guess = v0 ? Math.max(0, took - (est?.lag ?? 150)) * v0 / 1000 : want;
             const now = await tileSpot(); runs++;
             if (stopped()) break;
             if (!now) { misses++; at = await tileSpot(); if (!at) { why = "lost the tile lines"; break; } continue; }
-            const moved = C.tileMoved(at, now, dir * want, tile), cm = Math.abs(moved);
+            const moved = C.tileMoved(at, now, dir * guess, tile), cm = Math.abs(moved);
             gaps.push(...now.gaps);
             (dir > 0 ? f : b).push({ ms: took, cm: moved * dir > 0 ? cm : 0 });
             note(`tile speed: throttle ${pc}% ${dir > 0 ? "forward" : "back"}, aimed ${n} tile${n > 1 ? "s" : ""} (${Math.round(want)} cm) in ${took} ms: went ${moved * dir > 0 ? Math.round(cm) : 0} cm`);

@@ -657,11 +657,12 @@ his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild.
    isn't learned as floor on the way in.
    **The floor ruler** (from his tape-measure photos, Oct 22): the camera sits 4.5 cm behind the car's front and about
    3.8 cm up; a mark on the floor d cm from the camera shows at 48.3% + 321% / d of the picture's height down. The drive
-   screen draws it: lines at 5, 10, 20, 30 and 50 cm and 1 m in front of the nose, each a tile (30 cm) wide (Ruler, in
+   screen draws it: lines at 5, 10, 20, 30 and 50 cm and 1 m in front of the nose, each a tile (30 cm) wide, with a dotted line straight ahead for lining the car up (Ruler, in
    the drive screen's settings, on by default). Right to a centimetre or two while the car sits flat.
    **Speed on the tiles:** point the car straight along the floor tiles with about a metre clear and say "tile speed
    test" (or "learn your speed on the tiles"). Parked, the line where one tile meets the next shows in the picture, and
-   its row says how far off it is; which colour is on its near side says which line of each pair it is. At 30, 50, 70
+   its row says how far off it is; which colour is on its near side says which line of each pair it is. Each throttle
+   starts with a short 0.7 s run each way (too short to mix up the lines) to judge the longer ones by. At 30, 50, 70
    and 100% she drives one, two and three tiles (30.5 cm each) forward and back and measures where she ended up, so she
    learns how fast the car goes once going and how long it takes to get going. Then "go forward two tiles" or "go back
    one square" drives that far, and she checks the lines after and says if she was more than 6 cm off.
