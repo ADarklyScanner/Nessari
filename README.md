@@ -638,6 +638,12 @@ his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild.
    the 120 that matter most). She turns away from places she knows well, toward new ones, and backs off from a place
    where she's been stuck at least twice before driving into it again. She remembers which place led to which. With
    the drive screen open, "this is the kitchen" names the car's spot. No floor plan: the car can't measure where it is.
+   **Learning its speed:** park the car facing the two blank cover plates low on the wall (12.3 cm tall, their middles
+   27.5 cm apart) and say "learn your speed" (or "calibrate the car"). The plates look further apart the closer the car
+   is, so she can tell how far off the wall it is. She backs up for room, then drives short bursts forward and back
+   at 30, 50, 70 and full throttle, measuring each one parked between bursts, and stops short of the wall. The table
+   (centimetres a second per throttle, per speed 1 2 3) goes in `data/car-speed.json`, and each explore trip's note
+   then says about how far it drove. Redo it when the battery is low: the car slows down.
    When it can't run, the trip note in her log says why ("places: off (...)").
 4. **Car eyes:** "what does the car see" (or "what's in front of the car", "look through the car") hands the car's
    picture to her brain to describe; "car, look around" turns it a little four times and shows her the four views in

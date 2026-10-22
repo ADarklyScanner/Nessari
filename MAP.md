@@ -224,6 +224,7 @@ _Updated: 2026-10-15_
   - **Veering** : while exploring, steers away from the half of the picture that changes much more (something close)
   - **Seeing it coming** : turns when a wall suddenly fills the view, backs out when it suddenly goes dark (under furniture); pauses to look around at new spots; says so when the car is picked up
   - **Place memory** `data/car-places.json` : each view matched to remembered places by her scene model; seeks new places, avoids known trap spots, remembers which led to which; "this is the kitchen" names a spot (drive screen open)
+  - **Learn its speed** : "learn your speed" or "calibrate the car", parked facing the two wall plates: she measures how far off the wall it is by the plates' gap in the picture, drives bursts forward and back at 30/50/70/100% (stopping short of the wall) and keeps cm a second per throttle, per speed, in `data/car-speed.json`; explore trip notes then give the distance driven
   - **Trip diary** `data/car-trips.json` : the last 30 explore trips (length, bumps, hard escapes, rescues); the last five are added to her notes when he talks about the car
   - **Car tricks** : "car dance", "figure eight", "victory lap", "let the car pick" (spins and points), "car tag" (it runs for 30 s, say "got it")
   - **Plays on her own** : with the Body switch on: a trick when she's bored, a victory lap for your good news, it runs off when a timer rings

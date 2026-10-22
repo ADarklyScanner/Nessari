@@ -168,3 +168,27 @@ test("the touch stick: a wide straight window, gentle turns at first, full turn 
   assert.ok(at(10, 1, true).t === -1 && at(10, 1, true).s === 0, "backwards straight too");
   assert.deepEqual({ ...at(0, 0.02) }, { t: 0, s: 0 }, "a touch in the middle: nothing");
 });
+
+test("the wall plates: found in a picture, and how far off they are", () => {
+  const C = win.Car, w = 640, h = 360, d = new Uint8ClampedArray(w * h * 4);
+  const paint = (x0, y0, x1, y1, [r, g, b]) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = (y * w + x) * 4; d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = 255; } };
+  paint(0, 0, w, 150, [209, 185, 95]);                  // the yellow wall
+  paint(0, 150, w, 190, [51, 44, 28]);                  // the dark baseboard
+  paint(0, 190, w, h, [126, 126, 118]);                 // the floor
+  paint(120, 200, 520, 215, [175, 168, 150]);           // a pale floor tile far off: wide and flat, not a plate
+  paint(245, 98, 275, 148, [222, 210, 160]);            // the two plates: 30 x 50, their middles 120 apart
+  paint(365, 98, 395, 148, [218, 206, 158]);
+  const p = C.findPlates(d, w, h);
+  assert.ok(p, "found them");
+  assert.ok(Math.abs(p.cm - 0.435 * 640 * 27.5 / 120) < 1.5, `${p.cm} cm`);
+  assert.ok(Math.abs(p.x - 0.5) < 0.02);
+  paint(365, 98, 395, 148, [209, 185, 95]);             // one covered up: no pair, no guess
+  assert.equal(C.findPlates(d, w, h), null);
+});
+
+test("learn your speed needs the car", async () => {
+  car.answered = false; car.wifi = false;
+  assert.match(await say("learn your speed"), /can't reach the car/);
+  assert.match(await say("calibrate the car"), /can't reach the car/);
+  car.answered = true; car.wifi = true;
+});
