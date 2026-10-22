@@ -2,6 +2,12 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.49 · I find a full circle by the whole view, not just the start
+**Fixed**
+- My compass counts now, but on your three turning tests the circle check went wrong: once it thought the start came back after 3 seconds (probably the hallway looking alike both ways), once after 7.6 seconds, and once never. Now I go round for 11 seconds keeping what I see, and find the time after which every view comes round again, not just the first one. That's one full circle, so it checks my compass and gives my full-lock turn rate. The compass scale can now go from 0.4 to 2.5: if my lens sees less than the floor ruler thinks, I count too many degrees, and that run looked like about 1.9 times too many.
+- A look I can't read (a plain wall) only carries a turn on while my wheels are turning. Before, a stopped car facing a wall kept "turning" in my head.
+- Turning back to where I started no longer gives up the moment I can't make out the room: I nudge a little and look again, up to three times. That's where the turning test kept stopping with "lost sight of the room".
+
 ## 2026-10-22 · v1.48 · My compass keeps up with a spin
 **Fixed**
 - On your turning test I counted 0 degrees for a whole circle. I was only looking at every sixth picture (about 4 a second), and in a spin the room moved further between looks than I searched, so nothing matched. Now I look at every picture while I need the compass, search wide until I know how fast I'm turning, then expect the room to keep sliding at that rate, and if a few looks fail I carry on at that rate instead of losing the turn. On a made-up room it counts a full circle to within a degree, even at 18 degrees between looks.
