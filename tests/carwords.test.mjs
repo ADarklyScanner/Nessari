@@ -180,7 +180,8 @@ test("the wall plates: found in a picture, and how far off they are", () => {
   paint(365, 98, 395, 148, [218, 206, 158]);
   const p = C.findPlates(d, w, h);
   assert.ok(p, "found them");
-  assert.ok(Math.abs(p.cm - 0.435 * 640 * 27.5 / 120) < 1.5, `${p.cm} cm`);
+  const u1 = C.unbend(260, 123, w, h), u2 = C.unbend(380, 123, w, h);   // (the plates' middles, unbent through the lens)
+  assert.ok(Math.abs(p.cm - 0.443 * 27.5 / Math.hypot(u2[0] - u1[0], u2[1] - u1[1])) < 1.5, `${p.cm} cm`);
   assert.ok(Math.abs(p.x - 0.5) < 0.02);
   paint(365, 98, 395, 148, [209, 185, 95]);             // one covered up: no pair, no guess
   assert.equal(C.findPlates(d, w, h), null);
@@ -270,18 +271,43 @@ test("tile lines: how far off the next one is, and how far it drove", () => {
   assert.ok(Math.abs(f.v - 45) <= 2 && Math.abs(f.lag - 220) <= 30, JSON.stringify(f));
 });
 
+test("the lens, from his chart photos (Oct 22)", () => {
+  const C = win.Car, W = 1280, H = 720;
+  // lines that are straight in the room (the baseboard's foot with the car 20 cm off the wall; the floor tape across
+  // at 40 cm) come out straight once unbent: within 2.5 px of a line, though they bow by 15 to 60 px in the picture
+  for (const pts of [[[10, 416], [90, 423], [160, 429], [240, 434], [1000, 431], [1090, 424], [1160, 419], [1270, 410]],
+                     [[80, 496], [230, 513], [390, 524], [550, 527], [790, 520], [950, 509], [1110, 491], [1270, 463]]]) {
+    const u = pts.map(([x, y]) => C.unbend(x, y, W, H).map(v => v * W)), n = u.length;
+    const mx = u.reduce((s, p) => s + p[0], 0) / n, my = u.reduce((s, p) => s + p[1], 0) / n;
+    let sxx = 0, sxy = 0; for (const [x, y] of u) { sxx += (x - mx) ** 2; sxy += (x - mx) * (y - my); }
+    const b = sxy / sxx, worst = Math.max(...u.map(([x, y]) => Math.abs(y - my - b * (x - mx)) / Math.hypot(1, b)));
+    assert.ok(worst < 2.5, `straight to within ${worst.toFixed(1)} px`);
+  }
+  // the sheet (27.9 cm wide) at five distances: its width, unbent, says how far off the wall the camera is
+  for (const [nose, l, r] of [[10.7, 129, 1129], [20.6, 314, 955], [29.6, 396, 875], [39.4, 450, 819], [50.6, 489, 784]]) {
+    const cm = 0.443 * 27.94 / (C.unbend(r, 375, W, H)[0] - C.unbend(l, 375, W, H)[0]);
+    assert.ok(Math.abs(cm - (nose + 2.3)) < 0.8, `car ${nose} cm off: camera read ${cm.toFixed(1)} cm off`);
+  }
+  // bend undoes unbend; the floor ruler stays where the tape put it down the middle; about 117 degrees across
+  const [x, y] = C.bend(...C.unbend(1100, 650, W, H), W, H); assert.ok(Math.abs(x - 1100) < 0.01 && Math.abs(y - 650) < 0.01);
+  for (const d of [6, 10, 20, 38]) { const got = C.floorAt(0, d, W, H)[1], old = (0.483 + 3.214 / (d + 4.5)) * H; assert.ok(Math.abs(got - old) < 2, `${d} cm: row ${got.toFixed(1)}, the tape's ${old.toFixed(1)}`); }
+  const across = 320 / C.pxdeg(); assert.ok(across > 112 && across < 122, `${across.toFixed(0)}° across`);
+});
+
 test("the room as a compass: how far the car turned", async () => {
-  const C = win.Car, w = 320, h = 180, f = 0.48 * w; let seed = 11;
+  const C = win.Car, w = 320, h = 180; let seed = 11;
+  // (each column looks the way the lens from his chart photos says: wider than a straight lens, squeezed at the sides)
+  const colAng = Array.from({ length: w }, (_, x) => C.lensAngle(x + 0.5, 0.26 * h, w, h));
   const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
   // a room all round: random furniture edges at headings 0-360, each a block of some brightness
   const things = []; for (let i = 0; i < 70; i++) things.push({ at: rnd() * 360, wide: 3 + rnd() * 12, v: 40 + rnd() * 180, top: 0.05 + rnd() * 0.3 });
   // the car facing `head` degrees (plus: right), moved `fwd` (things spread out from the middle by that factor)
   const view = (head, fwd = 1) => { const d = new Uint8ClampedArray(w * h * 4);
-    for (let x = 0; x < w; x++) { const ang = head + Math.atan((x - w / 2) / f / fwd) * 180 / Math.PI;
+    for (let x = 0; x < w; x++) { const ang = head + Math.atan(Math.tan(colAng[x] * Math.PI / 180) / fwd) * 180 / Math.PI;
       for (let y = 0; y < h; y++) { let v = 120; if (y < 0.48 * h) for (const t of things) { const dd = ((ang - t.at) % 360 + 540) % 360 - 180; if (Math.abs(dd) < t.wide / 2 && y > t.top * h) v = t.v; }
         const i = (y * w + x) * 4; seed = (seed * 1103515245 + 12345) & 0x7fffffff; const nz = (seed % 9) - 4; d[i] = v + nz; d[i + 1] = v + nz; d[i + 2] = v + nz; d[i + 3] = 255; } }
     return C.roomRow(d, w, h); };
-  const pxdeg = w / (2 * Math.atan(w / 2 / f) * 180 / Math.PI), a = view(0);
+  const pxdeg = C.pxdeg(), a = view(0);
   for (const turn of [3, -6, 10]) { const m = C.roomTurn(a, view(turn), 0, 45);
     assert.ok(m.ok, `${turn}°: ${JSON.stringify(m)}`); assert.ok(Math.abs(m.px / pxdeg - turn) <= 1, `${turn}°: read ${(m.px / pxdeg).toFixed(1)}°`); }
   const g = C.roomTurn(a, view(0, 1.15), 0, 45);                // driving straight ahead: spreads out, doesn't turn
