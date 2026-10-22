@@ -62,6 +62,9 @@ export function drive(t, s, ms = 500, gear, oc = false) {
   st.t = Math.max(-1, Math.min(1, Number(t) || 0)); st.s = Math.max(-1, Math.min(1, Number(s) || 0)); st.oc = oc === true;
   st.until = Date.now() + Math.max(50, Math.min(MAX_MS, Number(ms) || 500));
   if (!st.t && !st.s) { st.until = 0; st.idleAt = Date.now(); st.oc = false; }
+  // (a new command goes out at once and the 50 ms ticks start from it, so a pulse of n ticks is always n packets;
+  //  before, it waited up to 50 ms for the running tick, so the same pulse was sometimes a packet longer)
+  if (loop) { clearInterval(loop); loop = null; }
   run();
   return status();
 }
