@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.56 · One bad look doesn't end the circle
+**Fixed**
+- At 11:42 I got 4 and then 11 steps round the circle, and each time a single look matched nothing, which ended the whole circle. Now up to two such steps count as what that pulse usually turns (a few degrees off at most), and I carry on from a fresh picture. The notes say how many steps were counted that way.
+
 ## 2026-10-22 · v1.55 · Steadier circle steps
 **Fixed**
 - At 11:24 I stopped after two or three steps of the circle. Two Dr Pepper bottles side by side look alike, so a look could match one bottle over. When it's that close a tie, I now take the match nearest to where the move should have left me.
