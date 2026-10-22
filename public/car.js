@@ -937,7 +937,7 @@
     return { off: Math.round((done - deg) * 10) / 10, last: prev };
   };
   // turns to face the way a still picture faced (within about 25 degrees of it), parked
-  const faceView = async (ref, stopped) => { const now = await lookParked(ref); if (!now) return null; const off = now.px / stepsPerDeg();
+  const faceView = async (ref, stopped, guessDeg = 0) => { const now = await lookParked(ref, guessDeg * stepsPerDeg()) || (guessDeg ? await lookParked(ref) : null); if (!now) return null; const off = now.px / stepsPerDeg();
     if (Math.abs(off) < 1.5) return 0; const r = await turnParked(-off, stopped, now); return r ? r.off : null; };
   // the turning test (Darkly, Oct 22, and the other thread's test ladder): everything measured parked.
   //   1. the circle by counting steps: the compass scale and how far each pulse turns it
@@ -1006,7 +1006,7 @@
           await drive(-1, side * sp, ms, stopped); runs++;
           const back = await lookParked(before.row, 0), backTo = back ? Math.round(side * back.px / stepsPerDeg() * 10) / 10 : null;
           note(`ladder: rung 1, throttle 100%, wheel ${Math.round(sp * 100)}% ${side > 0 ? "R" : "L"}, aimed ${aim}°, ${ms} ms (~${Math.round((C.speedOf(1) || 55) * Math.max(0, ms - lag) / 1000)} cm): turned ${Math.round(turned * 10) / 10}°, back to ${backTo ?? "?"}°; parked looks, match ${after.score.toFixed(2)}`);
-          if (backTo == null || Math.abs(backTo) > 10) { if (await faceView(home.row, stopped) == null) { why = `lost sight of the room: ${lookWhy}`; break; } }
+          if (backTo == null || Math.abs(backTo) > 10) { if (await faceView(home.row, stopped, backTo == null ? 0 : side * backTo) == null) { why = `lost sight of the room: ${lookWhy}`; break; } }
         }
         const ff = C.fitRuns(f); if (ff) { const t2 = speeds[gear].turn; t2[key] = { ...t2[key], [side > 0 ? "R" : "L"]: ff }; t2.at = Date.now(); saveSpeeds(); }
         if (stopped() || why) break;
