@@ -200,10 +200,20 @@ function answer(r) {
     restartAskedAt = now(); apart = 0; lines.push("restart 1");
     say(`her brain was left in Android's "${r.groupBrain.replace(/^\//, "")}" group while her app is in "${r.groupApp.replace(/^\//, "")}"; starting it again so it gets her app's cores`, false);
   }
+  // Resting while the toy car is driven (Oct 22: Android ended Termux four times in 20 minutes of driving, for memory):
+  // her app lets the brain go (about 1.2 GB back) and keeps the mark, so Termux doesn't start one either.
+  if (resting() && !deps.busy()) { lines.push("run 0"); return lines.join("\n") + "\n"; }
   lines.push("run 1");
   for (const a of p.args) lines.push(`arg ${a}`);
   return lines.join("\n") + "\n";
 }
+
+// ---------------- resting while she drives the car ----------------
+// rest(true) while the car's picture is live; a question for the brain wakes it for 3 minutes (wake()).
+let rest = false, wokeUntil = 0;
+export const resting = () => rest && now() > wokeUntil;
+export function setRest(on) { const was = resting(); rest = !!on; if (!rest) wokeUntil = 0; return was !== resting(); }
+export function wake() { if (!resting()) return false; wokeUntil = now() + 3 * 60000; return true; }
 
 // ---------------- for the rest of her server ----------------
 const fresh = () => !!app && now() - app.at < 20000;

@@ -2,6 +2,16 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.70 · Bolder driving, lighter on the phone
+**Changed**
+- When you drive, the speed bubble never slows you down. It brakes only at the last moment, when something is inside my stopping distance (about 20 cm at full speed), and won't go forward with my nose almost touching something. So I can race around and barely miss things, and still stop for the cat.
+- Corner limit, side nudge, straight hold and the reverse limit start off now (turned off once on this phone). Stuck stop, kick start, auto trim and the bubble stay on. Each can be switched back on by name.
+- When I drive myself, the bubble's close circle is 2 cm instead of 3.
+- Following the laser no longer gives up when something is next to the dot; I wait for you to move it.
+**Fixed**
+- Android kept closing Termux while we drove, for memory. Now my offline brain rests after 20 seconds of driving and comes back 10 seconds after we stop, which gives the phone about 1.2 GB. If you ask me something that needs it while we drive, I wake it up.
+- I look at the car's picture a little less often while you drive by hand, to save the processor.
+
 ## 2026-10-22 · v1.69 · A gentler bubble when you drive
 **Fixed**
 - When you drive, the speed bubble now steps in only for something it's sure of: seen in two looks running, within 25 cm, or a wall right in front. Glare on the shiny tiles, a floor I haven't learned yet, or a dark patch no longer slow you down. When I drive myself (going to a spot, following, racing), it stays as careful as before.

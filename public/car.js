@@ -43,9 +43,11 @@
 
   // ---- the drive screen's settings, remembered on this phone ----
   const GEARS = [0, 25, 51, 76];                         // (as car.js: speed 1-3 of 127; MAX is all 127)
-  const DEF = { tg: 3, ssr: 0.4, boost: 32, orbit: 0.35, trim: 0, fit: "contain", zoom: 1, bright: 1, flip: 0, ruler: 1, bubble: 1, kick: 1, stuck: 1, corner: 1, nudge: 1, hold: 1, reverse: 1, autotrim: 1 };
+  const DEF = { tg: 3, ssr: 0.4, boost: 32, orbit: 0.35, trim: 0, fit: "contain", zoom: 1, bright: 1, flip: 0, ruler: 1, bubble: 1, kick: 1, stuck: 1, corner: 0, nudge: 0, hold: 0, reverse: 0, autotrim: 1, v: 2 };
   const cfg = C.cfg = { ...DEF };
-  try { Object.assign(cfg, JSON.parse(localStorage.getItem("nessariCarDrive") || "{}")); } catch {}
+  // (v 2, Oct 22: "turn it all down until the car isn't a cheap one": corner limit, side nudge, straight hold and the
+  //  reverse limit start off, once, on a phone that remembered them on; each can still be switched back on)
+  try { const was = JSON.parse(localStorage.getItem("nessariCarDrive") || "{}"); if (was.v !== 2) for (const k of ["corner", "nudge", "hold", "reverse", "v"]) delete was[k]; Object.assign(cfg, was); } catch {}
   const saveCfg = () => { try { localStorage.setItem("nessariCarDrive", JSON.stringify(cfg)); } catch {} };
   C.max = false; C.unlocked = false;                     // MAX speed, and the switch that allows it (never remembered)
   // a stick or controller position, as the drive screen's settings shape it: the turn gear scales the steering, and
@@ -228,7 +230,7 @@
     try { cam.dec?.close(); } catch {}
     cam.dec = new VideoDecoder({
       output: f => { if (cv.width !== f.displayWidth) { cv.width = f.displayWidth; cv.height = f.displayHeight; drawRuler(); }
-        cx.drawImage(f, 0, 0); if (cam.frames % (C.exploring || C.bubbleLooking() ? 3 : 6) === 0) look(f); if (yaw.on) try { yawFrame(f); } catch {} if ((seek.on || race.on) && cam.frames % 3 === 0) C.seekFrame(f); f.close(); cam.lastAt = Date.now(); if (!cam.frames++) { viewNote(); paint(); drawRuler(); note("car camera showing"); }
+        cx.drawImage(f, 0, 0); if (cam.frames % (C.exploring || tricking ? 3 : C.bubbleLooking() ? 4 : 6) === 0) look(f); if (yaw.on) try { yawFrame(f); } catch {} if ((seek.on || race.on) && cam.frames % 3 === 0) C.seekFrame(f); f.close(); cam.lastAt = Date.now(); if (!cam.frames++) { viewNote(); paint(); drawRuler(); note("car camera showing"); }
         if (!live.since) { live.since = cam.lastAt; live.late = false; }
         live.ever = true; if (live.down) { live.down = false; over.classList.remove("down"); over.querySelector("#carLost").hidden = true; note("the car is back"); } },
       error: () => { cam.dec = null; if (++cam.fails === 3) { viewNote(); note("car camera: this phone couldn't decode it"); } }
@@ -681,7 +683,12 @@
   //      before 3 cm: full when the next 40 cm are clear, easing down to not going forward inside 3 cm. Going faster
   //      than the bubble allows (something turned up close) brakes with a burst of reverse; at speed with something
   //      already inside the close circle, a panic stop at full reverse. Hand driving and going to a spot; not the tests. ----
-  const BUB = { near: 3, delay: 0.35, brake: 180, top: 60 };   // (cm; s; cm/s² from 60 cm/s to a stop in 10 cm; cm/s at speed 2 flat out if never measured)
+  const BUB = { near: 2, delay: 0.35, brake: 180, top: 60 };   // (cm; s; cm/s² from 60 cm/s to a stop in 10 cm; cm/s at speed 2 flat out if never measured)
+  // when he drives (Oct 22, second round: "I'd rather watch it race around and barely avoid things than its 5 cm then
+  // brake"): never slowed, only a last-moment brake when what's ahead is inside its stopping distance (picture delay
+  // taken as 0.25 s, a hard reverse burst), and no forward with the nose within 2 cm (the cat)
+  const HAND = { near: 1, delay: 0.25, brake: 220, nose: 2 };
+  C.handStop = v => HAND.near + v * HAND.delay + v * v / (2 * HAND.brake);
   // the fastest it may go (cm/s) with the nearest thing cm ahead of the nose: what it covers in the delay plus its
   // stopping distance has to fit before the close circle. Infinity: nothing seen.
   C.bubbleSpeed = cm => { if (!(cm < Infinity)) return Infinity; const d = cm - BUB.near; if (d <= 0) return 0;
@@ -700,9 +707,9 @@
   // hand: when he drives (Oct 22: "too sensitive to be fun with the shiny floor"), only something it's sure of and
   // close counts: seen in two looks running, within 25 cm, or a wall right in front. Not knowing the floor yet, too
   // dark to judge or glare on the tiles leave his speed alone. When she drives herself it stays careful.
-  const clear = { cm: 15, at: 0 }, HAND_NEAR = 25;
+  const clear = { cm: 15, at: 0 }, HAND_NEAR = 40;
   C.clearAhead = (now = Date.now(), hand = false) => {
-    if (!cam.frames || now - cam.lastAt > 500 || now - (flo.at || 0) > 700) return clear.at && now - clear.at < 1200 && now - cam.lastAt < 1200 ? clear.cm : hand && now - cam.lastAt < 2000 ? Infinity : 15;
+    if (!cam.frames || now - cam.lastAt > 500 || now - (flo.at || 0) > 700) return clear.at && now - clear.at < 1200 && now - cam.lastAt < 1200 ? clear.cm : hand && (!cam.frames || now - cam.lastAt < 2000) ? Infinity : 15;
     clear.at = now;
     if (hand) { const w = C.ahead(cam) === "wall", cm = cam.floorBlocked && cam.floorCm ? Math.max(0, cam.floorCm - FLOOR.nose) : Infinity;
       return clear.cm = w ? 8 : cm <= HAND_NEAR ? cm : Infinity; }
@@ -718,9 +725,18 @@
   C.bubbleLooking = () => !!cfg.bubble && (C.moving || tricking === "goto" || tricking === "seek");
   // the command to send instead of a forward one (hand driving): capped, a brake, or a stop. est: its speed now,
   // eased toward what it was last told (it takes a moment to get going, and coasts down)
-  const bubbleBody = (b, now = Date.now(), cm = C.clearAhead(now, true)) => {
+  const bubbleBody = (b, now = Date.now(), cm = C.clearAhead(now, true), hand = true) => {
     if (now < bub.until) return null;                                      // (still braking)
     const dt = bub.at ? Math.min(1, (now - bub.at) / 1000) : 1, v0 = bub.at && now - bub.at < 1500 ? bub.v : 0;
+    if (hand) { const want = speedAt(b.t);
+      if (cm <= HAND.nose) { bub.held++; bub.v = 0; bub.at = now; return { stop: true }; }
+      if (v0 > 20 && C.handStop(v0) >= cm) {
+        const panic = cm <= HAND.near + 4, ms = Math.round(Math.max(80, Math.min(300, 1000 * v0 / HAND.brake)));
+        bub.until = now + ms; bub.v = 0; bub.at = now; if (panic) bub.panics++; else bub.braked++;
+        if (now - bub.saidAt > 3000) { bub.saidAt = now; note(`speed bubble: ${panic ? "panic stop" : "braked"} from about ${Math.round(v0)} cm/s, something about ${Math.round(cm)} cm ahead`); }
+        return panic ? { t: -1, s: 0, ms, oc: true } : { t: -1, s: 0, ms }; }
+      bub.v = v0 + (want - v0) * Math.min(1, dt / (want > v0 ? 0.4 : 0.8)); bub.at = now;
+      return b; }
     const cap = C.bubbleCap(cm), t = Math.min(b.t, cap), want = speedAt(t), vmax = C.bubbleSpeed(cm);
     // (brakes only when the bubble is what's holding it back: easing off the stick himself just coasts, Oct 22's log
     //  had it braking "for something Infinity cm ahead" each time he let off)
@@ -1001,7 +1017,7 @@
       // (stuck: the picture hasn't moved for a second after it got going: something's in the way)
       if (stuckOn && Date.now() - t0 > 1200 && Date.now() - cam.lastAt < 400) { if (cam.motion < STILL) { stillSince ||= Date.now(); if (Date.now() - stillSince > 1000) { blockedAt = 0; note("going to a spot: stuck, the picture stopped moving"); break; } } else stillSince = 0; }
       // (the speed bubble: slowed, or the leg ends here with a burst of reverse, or at once if it's already crawling)
-      let tt = t; if (bubOn) { const cm = C.clearAhead(), bb = bubbleBody({ t, s: 0, ms: HOLD }, Date.now(), cm);
+      let tt = t; if (bubOn) { const cm = C.clearAhead(), bb = bubbleBody({ t, s: 0, ms: HOLD }, Date.now(), cm, false);
         if (!bb || bb.stop) { blockedAt = cm; break; } if (bb.t < 0) { await post("drive", bb); await pause(bb.ms); blockedAt = cm; break; }
         tt = bb.t; got += tt; meant += t; }
       await post("drive", { t: tt, s: Math.round(st * 100) / 100, ms: Math.min(HOLD, Math.max(150, ms - (Date.now() - t0))) }); await pause(Math.min(150, Math.max(20, ms - (Date.now() - t0)))); }
@@ -1552,6 +1568,7 @@
         else if (cfg.bubble) t = Math.min(t, C.bubbleCap(C.clearAhead()));
         if (t <= 0) { await post("stop");
           if (mode === "wall") { turns++; await drive(0.6, -side, 800, stopped); continue; }
+          if (mode === "laser") { await pause(200); continue; }       // (something by the dot: wait for him to move it, as when it's close)
           why = mode === "bright" || mode === "dark" ? "arrived" : "blocked"; break; }
         if (cfg.corner && Math.abs(r.s) >= 0.8) t = Math.min(t, CORNER);
         await post("drive", { t, s: Math.round(r.s * 100) / 100, ms: 400 }); await pause(150);

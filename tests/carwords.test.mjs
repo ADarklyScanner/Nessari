@@ -373,26 +373,42 @@ test("going-to words", async () => {
   car.answered = true; car.wifi = true;
 });
 
-test("speed bubble: full speed with 40 cm clear, none inside 3 cm, brakes when something turns up", () => {
+test("speed bubble: full speed with 40 cm clear, none inside 2 cm, brakes when something turns up (self-driving)", () => {
   const C = win.Car, was = C.max; C.max = false;   // (speed 2: about 56 cm/s flat out in the test data)
   assert.equal(C.bubbleSpeed(Infinity), Infinity);
   assert.ok(C.bubbleSpeed(40) > 63, "40 cm clear: faster than its top speed");
-  assert.equal(C.bubbleSpeed(3), 0); assert.equal(C.bubbleSpeed(1), 0);
+  assert.equal(C.bubbleSpeed(2), 0); assert.equal(C.bubbleSpeed(1), 0);
   assert.ok(C.bubbleSpeed(10) < C.bubbleSpeed(20) && C.bubbleSpeed(20) < C.bubbleSpeed(30), "eases down as things get closer");
-  assert.equal(C.bubbleCap(40), 1); assert.equal(C.bubbleCap(2), 0);
+  assert.equal(C.bubbleCap(40), 1); assert.equal(C.bubbleCap(1.5), 0);
   const c20 = C.bubbleCap(20), c10 = C.bubbleCap(10); assert.ok(c20 > c10 && c10 > 0 && c20 < 1, `${c20} ${c10}`);
   // (what it covers in the delay plus its braking fits before the close circle)
-  for (const cm of [8, 15, 25, 35]) { const v = C.bubbleSpeed(cm); assert.ok(Math.abs(v * 0.35 + v * v / 360 - (cm - 3)) < 0.01, `stops in time at ${cm} cm`); }
+  for (const cm of [8, 15, 25, 35]) { const v = C.bubbleSpeed(cm); assert.ok(Math.abs(v * 0.35 + v * v / 360 - (cm - 2)) < 0.01, `stops in time at ${cm} cm`); }
   const st = C.bubbleState; st.until = 0; st.at = 0;
+  let t = 0; for (let i = 0; i < 20; i++) { t += 120; assert.equal(C.bubbleBody({ t: 1, s: 0, ms: 700 }, t, Infinity, false).t, 1); }
+  assert.ok(st.v > 50, "up to speed in the open");
+  let b = C.bubbleBody({ t: 1, s: 0, ms: 700 }, t += 120, 20, false); assert.equal(b.t, -1, "something at 20 cm at full speed: brakes"); assert.ok(!b.oc && b.ms >= 80, JSON.stringify(b));   // (a burst of reverse)
+  assert.equal(C.bubbleBody({ t: 1, s: 0, ms: 700 }, t + 10, 20, false), null, "nothing else while braking");
+  st.until = 0; st.v = 60; st.at = t;
+  b = C.bubbleBody({ t: 1, s: 0, ms: 700 }, t += 120, 5, false); assert.ok(b.t === -1 && b.oc === true, "something inside the close circle at full speed: full reverse");
+  st.until = 0; st.v = 0; st.at = t;
+  assert.ok(C.bubbleBody({ t: 1, s: 0, ms: 700 }, t += 120, 1.5, false).stop, "inside 2 cm: no forward");
+  C.max = was;
+});
+
+test("speed bubble, hand driving: never slowed, only a last-moment brake, no forward at the nose", () => {
+  const C = win.Car, was = C.max, st = C.bubbleState; C.max = false; st.until = 0; st.at = 0;
   let t = 0; for (let i = 0; i < 20; i++) { t += 120; assert.equal(C.bubbleBody({ t: 1, s: 0, ms: 700 }, t, Infinity).t, 1); }
   assert.ok(st.v > 50, "up to speed in the open");
-  let b = C.bubbleBody({ t: 1, s: 0, ms: 700 }, t += 120, 20); assert.equal(b.t, -1, "something at 20 cm at full speed: brakes"); assert.ok(!b.oc && b.ms >= 80, JSON.stringify(b));   // (a burst of reverse)
-  assert.equal(C.bubbleBody({ t: 1, s: 0, ms: 700 }, t + 10, 20), null, "nothing else while braking");
-  st.until = 0; st.v = 60; st.at = t;
-  b = C.bubbleBody({ t: 1, s: 0, ms: 700 }, t += 120, 5); assert.ok(b.t === -1 && b.oc === true, "something inside the close circle at full speed: full reverse");
+  const v = st.v, stop = C.handStop(v); assert.ok(stop > 15 && stop < 25, `stops from ${Math.round(v)} cm/s in ${stop.toFixed(1)} cm`);
+  assert.equal(C.bubbleBody({ t: 1, s: 0, ms: 700 }, t += 120, 30).t, 1, "30 cm ahead at full speed: not slowed");
+  assert.equal(C.bubbleBody({ t: 0.6, s: 0, ms: 700 }, t += 120, 30).t, 0.6, "easing off: no brake");
+  st.v = v; st.at = t; let b = C.bubbleBody({ t: 1, s: 0, ms: 700 }, t += 120, 14); assert.ok(b.t === -1 && !b.oc, "inside its stopping distance: brakes " + JSON.stringify(b));
+  assert.equal(C.bubbleBody({ t: 1, s: 0, ms: 700 }, t + 10, 14), null, "nothing else while braking");
+  st.until = 0; st.v = 60; st.at = t; b = C.bubbleBody({ t: 1, s: 0, ms: 700 }, t += 120, 4); assert.ok(b.t === -1 && b.oc === true, "something right at the nose at full speed: full reverse");
   st.until = 0; st.v = 0; st.at = t;
-  assert.ok(C.bubbleBody({ t: 1, s: 0, ms: 700 }, t += 120, 2).stop, "inside 3 cm: no forward");
-  C.max = was;
+  assert.equal(C.bubbleBody({ t: 1, s: 0, ms: 700 }, t += 120, 6).t, 1, "slow, 6 cm away: creeps on");
+  assert.ok(C.bubbleBody({ t: 1, s: 0, ms: 700 }, t += 120, 1.5).stop, "nose within 2 cm: no forward");
+  st.until = 0; st.v = 0; st.at = 0; C.max = was;
 });
 
 test("speed bubble words", async () => {
@@ -415,7 +431,7 @@ test("kick start words", async () => {
 });
 
 test("smart hand driving: corner limit, side nudge, stuck stop", () => {
-  const C = win.Car, a = C.assist; C.assistReset(); C.cfg.hold = 0;
+  const C = win.Car, a = C.assist; C.assistReset(); Object.assign(C.cfg, { hold: 0, corner: 1, nudge: 1 });
   let now = Date.now() + 100000;
   assert.equal(a({ t: 1, s: 1, ms: 700 }, now, false).t, 0.75, "full lock: eased to 75%");
   assert.equal(a({ t: 1, s: 0.3, ms: 700 }, now, false).t, 1, "a gentle turn: full speed");
@@ -427,7 +443,12 @@ test("smart hand driving: corner limit, side nudge, stuck stop", () => {
   now += 1100; C.fakeSight(0.5, 0.2, 0.3, now); assert.ok(a({ t: 0.8, s: 0, ms: 700 }, now, false).stop, "still for a second: stops pushing");
   assert.ok(a({ t: 0.8, s: 0, ms: 700 }, now + 200, false).stop, "and stays stopped that way");
   assert.ok(!a({ t: -0.8, s: 0, ms: 700 }, now + 300, false).stop, "the other way goes");
-  C.assistReset(); C.cfg.hold = 1;
+  C.assistReset(); Object.assign(C.cfg, { corner: 0, nudge: 0 });
+});
+
+test("corner limit, side nudge, straight hold and the reverse limit start off", () => {
+  for (const k of ["corner", "nudge", "hold", "reverse"]) assert.equal(win.Car.cfg[k], 0, k);
+  assert.equal(win.Car.cfg.stuck, 1); assert.equal(win.Car.cfg.bubble, 1);
 });
 
 test("tap to go: a point in the picture back to the floor", () => {
@@ -444,8 +465,8 @@ test("smart driving words", async () => {
 });
 
 test("reverse limit and auto trim", () => {
-  const C = win.Car, a = C.assist, st = C.assistState; C.assistReset();
-  assert.equal(a({ t: -1, s: 0, ms: 700 }, Date.now() + 200000, false).t, -0.7, "backing up: capped at 70%");
+  const C = win.Car, a = C.assist, st = C.assistState; C.assistReset(); C.cfg.reverse = 1;
+  assert.equal(a({ t: -1, s: 0, ms: 700 }, Date.now() + 200000, false).t, -0.7, "backing up: capped at 70%"); C.cfg.reverse = 0;
   C.assistReset();
   const t0 = C.cfg.trim; st.lastAvg = null;
   st.trimSum = 0.2 * 30; st.trimN = 30; assert.equal(C.autoTrim(), 1); assert.equal(C.cfg.trim, t0 + 2, "kept steering right: trim 2 steps right");
