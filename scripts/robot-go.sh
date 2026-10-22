@@ -57,7 +57,13 @@ for i in $(seq 1 60); do                                   # up to three minutes
 done
 # Right after a restart the brain that says "up" can be the old one, about to stop (her app lets it go within a
 # minute), so the check-up's test question was cut off every time. Wait until a real question gets a real answer.
+# But not when her brain runs inside her own app: with Termux on the screen, a question makes the brain work hard
+# while her app is in the background, and Android closed Termux for the memory, robot-go and all (Oct 22, 03:14 and
+# 03:16, right here; the check-up already skips its question for the same reason).
+INAPP=$(curl -s -m 3 http://127.0.0.1:3000/api/brain/where 2>/dev/null | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{const w=JSON.parse(d);if(w.active&&w.state==="running"&&!/top-app/.test(w.appGroup||""))console.log(1)}catch{}})' 2>/dev/null)
+[ "$INAPP" = 1 ] && printf '  (her brain is inside her app: no test question with Termux on the screen, it could run the phone out of memory)\n' | tee -a "$LOG"
 for i in 1 2 3 4 5 6; do
+  [ "$INAPP" = 1 ] && break
   A=$(curl -s -m 60 -X POST -H "content-type: application/json" -d '{"test":true,"messages":[{"role":"user","content":"Say ok."}],"max_tokens":4}' http://127.0.0.1:3000/api/local 2>/dev/null)
   if echo "$A" | grep -q '"text"'; then printf '  her brain answers\n' | tee -a "$LOG"; break; fi
   [ "$i" = 6 ] && printf '  her brain still not answering; checking her anyway\n' | tee -a "$LOG"
