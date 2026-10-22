@@ -965,17 +965,21 @@
       const runsF = [], runsB = []; let prev = home, fwd = true;   // (Oct 22: 140 ms at full lock already turned it about 15 degrees)
       // (two fixed pulse lengths, each used forward and back, rather than one that changed every step: the other
       //  thread's review, Oct 22. Two lengths give a fit; the guess for each look is what that pulse turned before)
-      const PULSES = [140, 180], did = { 140: [], 180: [] }; let n = 0;
+      const PULSES = [140, 180], did = { 140: [], 180: [] }; let n = 0, guessed = 0, guessWhy = "";
       const circle = await C.circleBySteps(home.row, async () => {
         const f = fwd, ms = PULSES[(n++ >> 1) % 2]; await pulse(f, 1, ms, stopped); runs++; fwd = !fwd;
         const seen = did[ms], guess = seen.length ? [...seen].sort((x, y) => x - y)[seen.length >> 1] : (ms === 140 ? 12 : 22) * stepsPerDeg();
         let r = await lookParked(prev.row, guess);
         if (!r) { await pause(1500); r = await lookParked(prev.row, guess); }   // (once more, in case the picture was late)
+        // (still no match: Oct 22 11:42 two runs got 4 and 11 steps round and then one look matched nothing (best 0.48
+        //  and 0.66), which ended the circle. Up to two such steps are counted as what that pulse usually turns, a few
+        //  degrees' error at most, and it carries on from a fresh still picture)
+        if (!r && guessed < 2 && seen.length) { const still = await lookParked(null); if (still) { guessed++; guessWhy = lookWhy; r = { row: still.row, px: guess, score: 0 }; prev = r; return r; } }
         if (!r) return null; prev = r; seen.push(r.px);
         (f ? runsF : runsB).push({ ms, cm: Math.max(0, r.px) });
         return r; }, stopped);
       if (stopped()) return;
-      if (!circle) { why = "couldn't close the circle"; note(`ladder: stepped circle: couldn't find the start again after ${runs} steps${lookWhy ? ` (last look: ${lookWhy})` : ""}; ${yawWords()}`); return line("I couldn't find where I started after going round. Try somewhere with more to see."); }
+      if (!circle) { why = "couldn't close the circle"; note(`ladder: stepped circle: couldn't find the start again after ${runs} steps${lookWhy ? ` (last look: ${lookWhy})` : ""}${guessed ? `; ${guessed} step${guessed > 1 ? "s" : ""} counted as the usual turn` : ""}; ${yawWords()}`); return line("I couldn't find where I started after going round. Try somewhere with more to see."); }
       const scale = circle.px / 360 / pxdeg(), okScale = scale > 0.6 && scale < 1.7;
       const toDeg = r => ({ ms: r.ms, cm: r.cm * 360 / circle.px });
       const fitF = C.fitRuns(runsF.map(toDeg)), fitB = C.fitRuns(runsB.map(toDeg));
@@ -984,7 +988,7 @@
         const lc = Math.round((speeds.lens || FLOOR.lens) * scale * 1000) / 1000;
         if (lc > 0.3 && lc < 0.9) { speeds.circleLens = [...(speeds.circleLens || []), lc].slice(-3); speeds.lensNext = [...speeds.circleLens].sort((x, y) => x - y)[speeds.circleLens.length >> 1]; } }
       ((speeds[gear] ||= {}).turn ||= {}).step = { at: Date.now(), fwd: fitF, back: fitB }; saveSpeeds();
-      note(`ladder: stepped circle: ${runs} steps at full throttle, wheel all the way right, came round after ${circle.steps}+ steps = ${Math.round(circle.px)} compass steps a circle; compass scale ${Math.round(scale * 1000) / 1000}${okScale ? `, using ${speeds.pxScale}; the lens it saw by: ${Math.round((speeds.lens || FLOOR.lens) * scale * 1000) / 1000} (next run uses ${speeds.lensNext ?? "?"})` : ", which looks wrong, not kept"}; a pulse turns ${fitF ? fitF.v + "°/s after " + fitF.lag + " ms" : "?"} forward, ${fitB ? fitB.v + "°/s after " + fitB.lag + " ms" : "?"} back; ${yawWords()}`);
+      note(`ladder: stepped circle: ${runs} steps at full throttle, wheel all the way right, came round after ${circle.steps}+ steps = ${Math.round(circle.px)} compass steps a circle${guessed ? ` (${guessed} step${guessed > 1 ? "s" : ""} counted as the usual turn: ${guessWhy})` : ""}; compass scale ${Math.round(scale * 1000) / 1000}${okScale ? `, using ${speeds.pxScale}; the lens it saw by: ${Math.round((speeds.lens || FLOOR.lens) * scale * 1000) / 1000} (next run uses ${speeds.lensNext ?? "?"})` : ", which looks wrong, not kept"}; a pulse turns ${fitF ? fitF.v + "°/s after " + fitF.lag + " ms" : "?"} forward, ${fitB ? fitB.v + "°/s after " + fitB.lag + " ms" : "?"} back; ${yawWords()}`);
       if (!okScale) { why = "the compass scale looked wrong"; return; }
       // 2. building up: open-loop pulses aimed from what's known, each looked at parked, backed out, looked at again
       if (await faceView(home.row, stopped) == null) { why = `lost sight of the room: ${lookWhy}`; return; }
