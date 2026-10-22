@@ -421,6 +421,105 @@
   // (heading under a couch or bed). Both only count as a sudden change from the last few seconds, so a dim room or a
   // plain wall far off doesn't.
   C.ahead = c => c.detail < 8 && c.detail < c.detailAvg * 0.5 ? "wall" : c.bright < 40 && c.bright < c.brightAvg * 0.6 ? "dark" : "";
+  // ---- learning its speed: the two blank cover plates low on the wall (12.3 cm tall, their middles 27.5 cm apart,
+  //      measured Oct 22) look further apart the closer the car is, so their gap in the picture says how far off the
+  //      wall it is. Parked facing them, she drives short bursts forward and back at a few throttles and measures how
+  //      far each went: a table of centimetres a second per throttle, per speed (1 2 3), kept in data/car-speed.json.
+  //      Pictures are only read while it's parked between bursts (plus a quick small one while it drives toward the
+  //      wall, to stop short of it), so it costs the phone nothing the rest of the time. ----
+  const PLATE = { gap: 27.5, tall: 12.3 }, FOCAL = 0.435;   // (FOCAL: the lens's reach as a share of the picture's width, from the car's photo 63 cm off the wall)
+  // finds the two plates in a picture (RGBA, w x h): the whitest pair of upright rectangles side by side, the right
+  // size for each other. The wall is yellow in warm light and the plates are whiter, so it tries the whitest cut-off
+  // first and lowers it until a pair turns up. Says how far off they are by their gap, and by their height as a check.
+  C.findPlates = (d, w, h) => {
+    const n = w * h, sc = new Uint16Array(n), hist = new Uint32Array(766);
+    for (let i = 0; i < n; i++) { const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2]; const v = Math.min(r, g, b) * 2 + ((r + g + b) / 3 | 0); sc[i] = v; hist[v]++; }
+    const pct = p => { let k = 0; for (let v = 0; v < 766; v++) if ((k += hist[v]) >= n * p) return v; return 765; };
+    const mid = pct(0.5), top = pct(0.999), lab = new Int32Array(n), stack = new Int32Array(n);
+    for (let th = top - 4; th > mid + 15; th -= 12) {
+      lab.fill(0); const blobs = [];
+      for (let i = 0; i < n; i++) { if (lab[i] || sc[i] < th) continue;
+        const id = blobs.length + 1; let sp = 0, a = 0, sx = 0, sy = 0, x0 = w, x1 = 0, y0 = h, y1 = 0; stack[sp++] = i; lab[i] = id;
+        while (sp) { const j = stack[--sp], x = j % w, y = (j - x) / w; a++; sx += x; sy += y;
+          if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+          if (x > 0 && !lab[j - 1] && sc[j - 1] >= th) { lab[j - 1] = id; stack[sp++] = j - 1; }
+          if (x < w - 1 && !lab[j + 1] && sc[j + 1] >= th) { lab[j + 1] = id; stack[sp++] = j + 1; }
+          if (y > 0 && !lab[j - w] && sc[j - w] >= th) { lab[j - w] = id; stack[sp++] = j - w; }
+          if (y < h - 1 && !lab[j + w] && sc[j + w] >= th) { lab[j + w] = id; stack[sp++] = j + w; } }
+        const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+        if (a >= 8 && bh >= 4 && bh / bw >= 1 && bh / bw <= 2.6 && a / (bw * bh) >= 0.55 && bh < h / 2) blobs.push({ cx: sx / a, cy: sy / a, bw, bh }); }
+      let best = null;
+      for (let i = 0; i < blobs.length; i++) for (let j = i + 1; j < blobs.length; j++) {
+        const p = blobs[i], q = blobs[j], hh = (p.bh + q.bh) / 2, ww = (p.bw + q.bw) / 2, sep = Math.hypot(p.cx - q.cx, p.cy - q.cy);
+        if (p.bh / q.bh < 0.7 || p.bh / q.bh > 1.43 || Math.abs(p.cy - q.cy) > 0.4 * hh) continue;
+        const r = sep / hh; if (r < 1.4 || r > 3.4 || sep / ww < 2 || sep / ww > 5.5) continue;
+        const cm = FOCAL * w * PLATE.gap / sep, cmTall = FOCAL * w * PLATE.tall / hh;
+        if (Math.abs(cm - cmTall) > 0.3 * cm || cm < 20 || cm > 250) continue;   // (further off than that they're a few dots: something else)
+        const bad = Math.abs(r - PLATE.gap / PLATE.tall); if (!best || bad < best.bad) best = { bad, cm, cmTall, x: (p.cx + q.cx) / 2 / w };
+      }
+      if (best) return best;
+    }
+    return null;
+  };
+  const plates = (small) => { if (C.fakePlates) return C.fakePlates(small); try { const c = flat(); if (!c) return null; let cv = c;
+    if (small) { cv = document.createElement("canvas"); cv.width = 320; cv.height = Math.round(c.height * 320 / c.width); cv.getContext("2d").drawImage(c, 0, 0, cv.width, cv.height); }
+    return C.findPlates(cv.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height); } catch { return null; } };
+  // parked: a moment for the car to settle and the late picture to catch up, then the middle of three looks
+  const plateCm = async () => { await pause(700); const got = [];
+    for (let i = 0; i < 3; i++) { const p = plates(false); if (p) got.push(p.cm); await pause(120); }
+    if (got.length < 2) return null; got.sort((a, b) => a - b); return got[got.length >> 1]; };
+  let speeds = {};
+  fetch("/api/files?path=car-speed.json").then(r => r.ok ? r.json() : null).then(j => { try { const s = JSON.parse(j?.content || "{}"); if (s && typeof s === "object") speeds = s; } catch {} }).catch(() => {});
+  // centimetres a second at throttle t (minus is backing up) at the speed it's on, from what she measured; 0 if never
+  C.speedOf = (t, gear = C.gear) => {
+    const tab = speeds[gear]?.[t < 0 ? "back" : "fwd"]; if (!tab) return 0;
+    const pts = Object.entries(tab).map(([k, v]) => [+k / 100, v]).filter(p => p[1] > 0).sort((a, b) => a[0] - b[0]); if (!pts.length) return 0;
+    const a = Math.abs(t); if (a <= pts[0][0]) return pts[0][1] * a / pts[0][0];
+    for (let i = 1; i < pts.length; i++) if (a <= pts[i][0]) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; return y0 + (y1 - y0) * (a - x0) / (x1 - x0); }
+    return pts.at(-1)[1];
+  };
+  C.learnSpeed = () => {
+    if (tricking || !over) return false;
+    circleOff(); C.show(true); tricking = "speed"; const started = Date.now(), mt = mtk(), gear = C.gear;
+    const stopped = () => C.stoppedAt >= started || mt !== mtk() || !C.driving;
+    const fwd = {}, back = {}; let why = "";
+    // one burst: throttle t for ms, then stop. Toward the wall it keeps a quick eye on the plates and stops short.
+    const burst = async (t, ms) => { const t0 = Date.now();
+      while (Date.now() - t0 < ms && !stopped()) { await post("drive", { t, s: 0, ms: HOLD }); await pause(150);
+        if (t > 0) { const p = plates(true); if (p && p.cm < 35) break; } }
+      await post("stop"); return Date.now() - t0; };
+    (async () => {
+      if (!(await camReady())) { why = "no picture"; return line("I can't get the car's picture right now."); }
+      let z = await plateCm();
+      if (z == null) { why = "plates not in view"; return line("I can't see the two plates on the wall. Point me straight at them, a couple of tiles away, and ask again."); }
+      note(`speed: the plates are ${Math.round(z)} cm away; learning at speed ${gear}`);
+      line("Learning how fast I go. Keep the way in front of me clear.");
+      let guess = 0, prevT = 0.3;                        // cm a second at the last throttle, to keep the next burst short of the wall
+      for (const t of [0.3, 0.5, 0.7, 1]) {
+        // room to work: back up if it's close, come in if the plates are getting small
+        for (let k = 0; k < 4 && !stopped() && z != null && (z < 75 || z > 160); k++) { await burst(z < 75 ? -0.4 : 0.4, 400); z = await plateCm(); }
+        if (stopped() || z == null) break;
+        const room = z - 45, ms = Math.round(Math.max(250, Math.min(700, guess ? room / (guess * t / prevT * 1.3) * 1000 : 500)));
+        const a = z, took = await burst(t, ms), b = await plateCm(); if (b == null || stopped()) { z = b; break; }
+        const pc = Math.round(t * 100); fwd[pc] = Math.round((a - b) / took * 1000);
+        const took2 = await burst(-t, ms), c = await plateCm(); z = c; if (c == null) break;
+        back[pc] = Math.round((c - b) / took2 * 1000);
+        note(`speed: throttle ${Math.round(t * 100)}%: forward ${a - b > 0 ? Math.round(a - b) : 0} cm in ${took} ms (${fwd[pc]} cm/s), back ${Math.round(c - b)} cm in ${took2} ms (${back[pc]} cm/s)`);
+        guess = Math.max(fwd[pc], 10); prevT = t;
+      }
+      if (z == null && !stopped()) why = "lost sight of the plates";
+    })().catch(() => {}).finally(async () => {
+      tricking = null; await post("stop");
+      const n = Object.keys(fwd).length;
+      if (!n) { if (why === "lost sight of the plates") line("I lost sight of the plates before I learned anything. Straighten me up facing them and try again."); return; }
+      speeds[gear] = { at: Date.now(), fwd: { ...speeds[gear]?.fwd, ...fwd }, back: { ...speeds[gear]?.back, ...back } };   // (a run cut short keeps what an earlier one learned for the rest)
+      fetch("/api/files", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: "car-speed.json", content: JSON.stringify(speeds) }) }).catch(() => {});
+      const lo = Object.keys(fwd)[0], hi = Object.keys(fwd).at(-1);
+      note(`speed: learned at speed ${gear}: forward ${JSON.stringify(fwd)}, back ${JSON.stringify(back)} (cm a second, by throttle %)${why ? "; ended early: " + why : ""}`);
+      line(`Done. At speed ${gear}, a light touch takes me about ${fwd[lo]} centimetres a second` + (hi !== lo ? `, and full throttle about ${fwd[hi]}` : "") + (back[hi] != null ? `. Backing up at full throttle, about ${back[hi]}.` : ".") + (why ? " I lost sight of the plates partway, so that's all I got this time." : ""));
+    });
+    return true;
+  };
   // ---- her trip diary: one line per explore in data/car-trips.json (the last 30), so later she can talk about how
   //      the car's been doing when it comes up. Nothing is read or written while the car is driving. ----
   let trips = [];
@@ -480,10 +579,10 @@
       tiny.prev = null; cam.detailAvg = cam.brightAvg = null; cam.motion = 99;
       if (!stopped()) { note(`explore: he drove it for ${(took / 1000).toFixed(1)}s; taking back over`); if (helped === 1 || Math.random() < 0.3) line(pickOne(["Thanks. I've got it.", "Okay, my turn again.", "Got it from here."])); } };
     const stopped = () => C.stoppedAt >= started || mt !== mtk() || !C.driving;
-    let bumps = 0, hard = 0, blind = false, newPlaces = 0, knownPlaces = 0, dodged = 0, veered = 0, warned = 0, paused = 0; const seen = [], scores = []; here = null;
+    let bumps = 0, hard = 0, blind = false, newPlaces = 0, knownPlaces = 0, dodged = 0, veered = 0, warned = 0, paused = 0; const seen = [], scores = []; here = null; let cm = 0;
     // drives for ms and says how much the picture changed at most once it got going (to tell freed from still stuck)
     const step = async (t, s, ms, oc) => { const t0 = Date.now(), until = t0 + ms; let peak = 0;
-      while (Date.now() < until && !stopped() && !hand()) { await post("drive", oc ? { t, s, ms: HOLD, oc: true } : { t, s, ms: HOLD }); await pause(200);
+      while (Date.now() < until && !stopped() && !hand()) { await post("drive", oc ? { t, s, ms: HOLD, oc: true } : { t, s, ms: HOLD }); await pause(200); cm += C.speedOf(t) / 5;
         if (Date.now() - t0 > 400) peak = Math.max(peak, cam.motion); }
       return peak; };
     // stuck (under a shoe, wedged in a corner): each try is harder than the last; free as soon as the picture moves
@@ -514,7 +613,7 @@
         // picture that's changing much more has something close on that side: it veers away before it gets there.
         let veer = 0;
         while (Date.now() < legEnd && !stopped() && !hand()) {
-          await post("drive", { t: 0.6, s: Math.max(-1, Math.min(1, s + veer)), ms: HOLD }); await pause(200);
+          await post("drive", { t: 0.6, s: Math.max(-1, Math.min(1, s + veer)), ms: HOLD }); await pause(200); cm += C.speedOf(0.6) / 5;
           if (Date.now() - legStart > 700) { veer = C.veer(cam.left, cam.right, veer); if (Math.abs(veer) > 0.5 && !veered++) note(`explore: something close on the ${veer < 0 ? "right" : "left"}, veering away`);
             const what = C.ahead(cam);
             if (what) { warned++; note(what === "wall" ? `explore: wall ahead (detail ${cam.detail.toFixed(1)}, was ${cam.detailAvg.toFixed(1)}); turning before I hit it` : `explore: going dark (brightness ${Math.round(cam.bright)}, was ${Math.round(cam.brightAvg)}); backing out before I get wedged`);
@@ -552,7 +651,7 @@
       tricking = null; C.exploring = false; C.handUntil = 0; await post("stop");
       const mid = a => { const b = [...a].sort((x, y) => x - y); return b.length ? b[b.length >> 1].toFixed(2) : "-"; };
       const avg = seen.length ? (seen.reduce((a, b) => a + b, 0) / seen.length).toFixed(1) : "-";
-      note(`explore: ${Math.round((Date.now() - started) / 1000)}s, ${bumps} bump${bumps === 1 ? "" : "s"}, picture change while moving ${avg} on average${helped ? `, he took over ${times(helped)} (${Math.round(handMs / 1000)}s)` : ""}${blind ? ", ended: no picture" : ""}`
+      note(`explore: ${Math.round((Date.now() - started) / 1000)}s, ${bumps} bump${bumps === 1 ? "" : "s"}, picture change while moving ${avg} on average${cm ? `, about ${(cm / 100).toFixed(1)} m driven (by the speeds she learned; less if it was stuck)` : ""}${helped ? `, he took over ${times(helped)} (${Math.round(handMs / 1000)}s)` : ""}${blind ? ", ended: no picture" : ""}`
         + (newPlaces + knownPlaces ? `; places: ${newPlaces} new, ${knownPlaces} known, ${dodged} trap spots avoided, ${places.length} remembered; veered from something close: ${veered ? "yes" : "no"}; walls or dark seen coming: ${warned}; looked around new spots: ${paused}; closest match to a known place: middle ${mid(scores)}, best ${scores.length ? Math.max(...scores).toFixed(2) : "-"} (counted as the same place from ${SAME})` : `; places: off (${window.Vision?.embedWhy || "no scene model"})`));
       savePlaces();
       paint();
@@ -683,6 +782,11 @@
       note("explore when asked");
       return C.explore() ? (/find/.test(s) ? "I'll go looking. I can't tell a door from a wall yet, but I'll know when I hit one." : "Opening its camera.") : "The car's already busy.";
     }
+    if (/^(?:car,? )?(?:learn|measure|test|check|work out|figure out) (?:how fast (?:you|it|the car) (?:go(?:es)?|drives?)|(?:your |its |the car'?s |the |car )?speed)$|^calibrate(?: the car| your speed)?$/.test(s)) {
+      const no = await needCar(); if (no) return no;
+      note("learn speed when asked");
+      return C.learnSpeed() ? "Let me find the two plates on the wall." : "The car's already busy.";
+    }
     if (C.driving && (m = s.match(/^(?:car,? )?this (?:is|spot is|place is) (?:the |my |our )?([a-z][a-z' ]{1,28})$/))) {
       const p = await C.namePlace(m[1].trim());
       return p ? `Got it. The car's at the ${p.name}. I'll know it when it sees it again.` : "I can't get a good look through the car right now.";
@@ -717,7 +821,7 @@
       return C.answered ? `The car is connected. Speed ${C.gear} of 3.` : C.wifi ? "I'm on the car's Wi-Fi, but it isn't answering. Is it switched on? If mobile data is on, turn it off." : "No. Join the phone to the car's Wi-Fi, WL_FPV_CAR, and turn mobile data off.";
     }
     if (/^(?:what can (?:the|your) car do|car (?:help|commands|tricks)|how do i (?:drive|use) the car)$/.test(s))
-      return "Say: drive the car forward for two seconds, car back, car left, car right, spin the car, car faster or slower, stop the car. Tricks: car dance, figure eight, victory lap, let the car pick, and car tag. Say explore and I drive it around by its camera. Or hold the stick in Body, or use a controller: R2 forward, L2 back, left stick steers.";
+      return "Say: drive the car forward for two seconds, car back, car left, car right, spin the car, car faster or slower, stop the car. Tricks: car dance, figure eight, victory lap, let the car pick, and car tag. Say explore and I drive it around by its camera. Face it at the two plates on the wall and say learn your speed, and I'll measure how fast it goes. Or hold the stick in Body, or use a controller: R2 forward, L2 back, left stick steers.";
     if ((m = s.match(/^(?:car )?(faster|slower|speed up|slow down)(?: (?:the )?car)?$/)) || (m = s.match(/^(?:set )?(?:the )?car(?:'s)? (?:to )?speed (?:to )?(1|2|3|one|two|three)$/))) {
       const g = NUM[m[1]] || parseInt(m[1]) || (/faster|up/.test(m[1]) ? C.gear + 1 : C.gear - 1);
       await C.setGear(g);

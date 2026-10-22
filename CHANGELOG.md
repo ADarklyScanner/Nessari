@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.37 · I can learn how fast the car goes
+**New**
+- Park the car facing the two blank plates low on the wall and say "learn your speed". The plates look further apart the closer I get, so I can tell how far the car is from the wall (on your photo from 63 cm I read 63). I back up for room, then drive short bursts forward and back at 30, 50, 70 and full throttle, measuring each one while parked, and I stop short of the wall. I keep how many centimetres a second each throttle gives, for each speed (1 2 3), and my explore notes then say about how far the car drove. Redo it when the battery is low, since the car slows down.
+
 ## 2026-10-22 · v1.36 · I recognise spots I've driven past
 **Fixed**
 - Before, my place memory was too strict: in three trips round the same room on Oct 22 I counted 46 new spots and recognised only 1 again, so I never learned my trap spots or steered toward places I knew less. Now a view counts as the same spot at a likeness of 0.75 instead of 0.82, and each trip note says how close my best matches came, so the line can be tuned from real trips.
