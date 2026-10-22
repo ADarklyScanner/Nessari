@@ -406,7 +406,40 @@
       cam.brightAvg = cam.brightAvg == null ? cam.bright : cam.brightAvg * 0.9 + cam.bright * 0.1;
       tiny.prev = g;
       pickedUp();
+      if (C.exploring) try { floorFrame(f); } catch {}
     } catch {}
+  }
+  // ---- the floor just ahead (Darkly's idea, Oct 22): the camera sits about 3.7 cm off the floor, so the lower part
+  //      of the picture is the floor from 10 to 40 cm in front, about the next tile. Its colours are learned from the
+  //      strip right under the nose (floor, while it drives freely), so anything in the middle of the next foot that
+  //      matches none of them is something on the floor. Clear: she goes a little faster. Something there: she turns
+  //      before she gets to it. Far-off floor is left alone: the shiny tiles mirror the room there. One 160x90
+  //      picture, about 8 times a second, only while she explores. ----
+  const FLOOR = { yh: 0.471, k: 2.83, w: 160, h: 90 };  // (horizon at 47% of the picture's height; camera height times the lens's reach, per picture height, in cm; from his photos: the wall at 95 cm by the floor and by the plates)
+  const flo = { cv: null, cx: null, pal: new Map(), learned: 0 };
+  // d: RGBA w x h; pal: the floor's colours so far (learned from here unless learn is false). Says how much of the
+  // next foot looks like floor, how many rows of it are mostly something else, and how far off the nearest one is.
+  C.floorCheck = (d, w, h, pal, learn = true) => {
+    const rowAt = cm => FLOOR.yh * h + FLOOR.k * h / cm, bin = i => ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4);
+    let tot = 0; for (const v of pal.values()) tot += v;
+    const ok = new Set();
+    for (const [k, c] of pal) if (c > tot * 0.001) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let e = -1; e <= 1; e++) ok.add(k + (a << 8) + (b << 4) + e);
+    const y0 = Math.ceil(rowAt(40)), x0 = Math.floor(w * 0.3), x1 = Math.ceil(w * 0.7); let n = 0, bad = 0, rows = 0, near = 0;
+    if (ok.size) for (let y = y0; y < h; y++) { let rb = 0, rn = 0;
+      for (let x = x0; x < x1; x++) { rn++; if (!ok.has(bin((y * w + x) * 4))) rb++; }
+      n += rn; bad += rb; if (rb / rn > 0.3) { rows++; near = y; } }
+    if (learn) { if (tot > 200000) for (const [k, c] of pal) { if (c < 4) pal.delete(k); else pal.set(k, c >> 1); }
+      for (let y = Math.floor(rowAt(15)); y < h; y++) for (let x = 0; x < w; x++) { const k = bin((y * w + x) * 4); pal.set(k, (pal.get(k) || 0) + 1); } }
+    return { pct: n ? Math.round(100 * (1 - bad / n)) : 0, rows, cm: near ? Math.round(FLOOR.k * h / (near - FLOOR.yh * h)) : 0 };
+  };
+  function floorFrame(f) {
+    if (!flo.cv) { flo.cv = document.createElement("canvas"); flo.cv.width = FLOOR.w; flo.cv.height = FLOOR.h; flo.cx = flo.cv.getContext("2d", { willReadFrequently: true }); }
+    const x = flo.cx; x.save(); if (cfg.flip) { x.translate(FLOOR.w, FLOOR.h); x.rotate(Math.PI); } x.drawImage(f, 0, 0, FLOOR.w, FLOOR.h); x.restore();
+    // learns only while it's rolling freely with nothing in front, so a shoe it's pressed against doesn't become floor
+    const free = cam.motion > STILL && !cam.floorBlocked;
+    const r = C.floorCheck(x.getImageData(0, 0, FLOOR.w, FLOOR.h).data, FLOOR.w, FLOOR.h, flo.pal, free); if (free) flo.learned++;
+    const ready = flo.learned >= 20;                  // (a few seconds of floor first: one look alone can miss a tile colour)
+    cam.floorClear = ready && r.rows <= 1 && r.pct >= 97; cam.floorBlocked = ready && r.rows >= 3; cam.floorCm = r.cm;
   }
   // the picture swinging about while nobody is driving: someone picked the car up
   let swingSince = 0, saidPutDown = 0;
@@ -579,7 +612,7 @@
       tiny.prev = null; cam.detailAvg = cam.brightAvg = null; cam.motion = 99;
       if (!stopped()) { note(`explore: he drove it for ${(took / 1000).toFixed(1)}s; taking back over`); if (helped === 1 || Math.random() < 0.3) line(pickOne(["Thanks. I've got it.", "Okay, my turn again.", "Got it from here."])); } };
     const stopped = () => C.stoppedAt >= started || mt !== mtk() || !C.driving;
-    let bumps = 0, hard = 0, blind = false, newPlaces = 0, knownPlaces = 0, dodged = 0, veered = 0, warned = 0, paused = 0; const seen = [], scores = []; here = null; let cm = 0;
+    let bumps = 0, hard = 0, blind = false, newPlaces = 0, knownPlaces = 0, dodged = 0, veered = 0, warned = 0, paused = 0; const seen = [], scores = []; here = null; let cm = 0, ticks = 0, clearTicks = 0, unseen = 0, unseenClear = 0, clearAt = 0; cam.floorClear = cam.floorBlocked = false;
     // drives for ms and says how much the picture changed at most once it got going (to tell freed from still stuck)
     const step = async (t, s, ms, oc) => { const t0 = Date.now(), until = t0 + ms; let peak = 0;
       while (Date.now() < until && !stopped() && !hand()) { await post("drive", oc ? { t, s, ms: HOLD, oc: true } : { t, s, ms: HOLD }); await pause(200); cm += C.speedOf(t) / 5;
@@ -613,10 +646,11 @@
         // picture that's changing much more has something close on that side: it veers away before it gets there.
         let veer = 0;
         while (Date.now() < legEnd && !stopped() && !hand()) {
-          await post("drive", { t: 0.6, s: Math.max(-1, Math.min(1, s + veer)), ms: HOLD }); await pause(200); cm += C.speedOf(0.6) / 5;
+          const go = cam.floorClear ? 0.8 : 0.6; ticks++; if (go > 0.6) { clearTicks++; clearAt = Date.now(); }    // (the next foot of floor is clear: a little faster)
+          await post("drive", { t: go, s: Math.max(-1, Math.min(1, s + veer)), ms: HOLD }); await pause(200); cm += C.speedOf(go) / 5;
           if (Date.now() - legStart > 700) { veer = C.veer(cam.left, cam.right, veer); if (Math.abs(veer) > 0.5 && !veered++) note(`explore: something close on the ${veer < 0 ? "right" : "left"}, veering away`);
-            const what = C.ahead(cam);
-            if (what) { warned++; note(what === "wall" ? `explore: wall ahead (detail ${cam.detail.toFixed(1)}, was ${cam.detailAvg.toFixed(1)}); turning before I hit it` : `explore: going dark (brightness ${Math.round(cam.bright)}, was ${Math.round(cam.brightAvg)}); backing out before I get wedged`);
+            const what = C.ahead(cam) || (cam.floorBlocked ? "floor" : "");
+            if (what) { warned++; note(what === "wall" ? `explore: wall ahead (detail ${cam.detail.toFixed(1)}, was ${cam.detailAvg.toFixed(1)}); turning before I hit it` : what === "floor" ? `explore: something on the floor about ${cam.floorCm} cm ahead; turning before I hit it` : `explore: going dark (brightness ${Math.round(cam.bright)}, was ${Math.round(cam.brightAvg)}); backing out before I get wedged`);
               if (what === "dark" && Math.random() < 0.5) line(pickOne(["Too dark under there.", "Nope, not going under that."]));
               await step(-0.6, 0, what === "dark" ? 900 : 400); cam.detailAvg = cam.brightAvg = null; await step(0.6, pickOne([-1, 1]), 700); break; } }
           if (Date.now() - legStart < 700) continue;     // (it takes a moment to get going)
@@ -626,7 +660,10 @@
         if (stopped()) break;
         if (hand()) continue;
         if (hit) {
-          bumps++; C.stuckHere(); note(`explore: bumped into something (picture change ${cam.motion.toFixed(1)})`);
+          // a bump nothing saw coming (no wall, dark, veer or floor warning this leg) is counted, and whether the floor
+          // looked clear just before, so the checks can be judged by how often they miss
+          const missed = Math.abs(veer) <= 0.5, looked = Date.now() - clearAt < 2500; if (missed) { unseen++; if (looked) unseenClear++; }
+          bumps++; C.stuckHere(); note(`explore: bumped into something (picture change ${cam.motion.toFixed(1)})${missed ? looked ? "; nothing saw it coming, and the floor ahead looked clear" : "; nothing saw it coming" : ""}`);
           if (bumps === 1 || Math.random() < 0.3) line(pickOne(["Oof. Wall.", "Something's there.", "Bonk. Backing up.", "Nope, not that way."]));
           const away = pickOne([-1, 1]); let free = false, tries = 0;
           for (const [t, st, ms, oc] of ESCAPES(away)) {
@@ -653,7 +690,7 @@
       const mid = a => { const b = [...a].sort((x, y) => x - y); return b.length ? b[b.length >> 1].toFixed(2) : "-"; };
       const avg = seen.length ? (seen.reduce((a, b) => a + b, 0) / seen.length).toFixed(1) : "-";
       note(`explore: ${Math.round((Date.now() - started) / 1000)}s, ${bumps} bump${bumps === 1 ? "" : "s"}, picture change while moving ${avg} on average${cm ? `, about ${(cm / 100).toFixed(1)} m driven (by the speeds she learned; less if it was stuck)` : ""}${helped ? `, he took over ${times(helped)} (${Math.round(handMs / 1000)}s)` : ""}${blind ? ", ended: no picture" : ""}`
-        + (newPlaces + knownPlaces ? `; places: ${newPlaces} new, ${knownPlaces} known, ${dodged} trap spots avoided, ${places.length} remembered; veered from something close: ${veered ? "yes" : "no"}; walls or dark seen coming: ${warned}; looked around new spots: ${paused}; closest match to a known place: quarter ${q(scores, 0.25)}, middle ${mid(scores)}, three quarters ${q(scores, 0.75)}, best ${scores.length ? Math.max(...scores).toFixed(2) : "-"} (counted as the same place from ${SAME})` : `; places: off (${window.Vision?.embedWhy || "no scene model"})`));
+        + (newPlaces + knownPlaces ? `; places: ${newPlaces} new, ${knownPlaces} known, ${dodged} trap spots avoided, ${places.length} remembered; veered from something close: ${veered ? "yes" : "no"}; walls or dark seen coming: ${warned}; looked around new spots: ${paused}; floor ahead clear ${ticks ? Math.round(100 * clearTicks / ticks) : 0}% of the time; bumps nothing saw coming: ${unseen} (with the floor looking clear: ${unseenClear}); closest match to a known place: quarter ${q(scores, 0.25)}, middle ${mid(scores)}, three quarters ${q(scores, 0.75)}, best ${scores.length ? Math.max(...scores).toFixed(2) : "-"} (counted as the same place from ${SAME})` : `; places: off (${window.Vision?.embedWhy || "no scene model"})`));
       savePlaces();
       paint();
       const rec = { secs: Math.round((Date.now() - started) / 1000), bumps, hard, rescue, stopped: !rescue && !blind && C.stoppedAt >= started, newPlaces, dodged };

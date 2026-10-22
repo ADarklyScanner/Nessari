@@ -643,7 +643,14 @@ his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild.
    is, so she can tell how far off the wall it is. She backs up for room, then drives short bursts forward and back
    at 30, 50, 70 and full throttle, measuring each one parked between bursts, and stops short of the wall. The table
    (centimetres a second per throttle, per speed 1 2 3) goes in `data/car-speed.json`, and each explore trip's note
-   then says about how far it drove. Once is enough: the car keeps its speed until the battery is nearly flat, then
+   then says about how far it drove.
+   **The floor just ahead:** the camera sits about 3.7 cm off the floor, so the lower part of the picture is the floor
+   10 to 40 cm in front. While she explores she learns the floor's colours from the strip right under the car's nose,
+   and checks the middle of the next foot against them. All floor: she drives a little faster (80% instead of 60%).
+   Something there that isn't floor (a shoe, the baseboard): she turns before she reaches it. Far-off floor is left
+   alone, because the shiny tiles mirror the room. Each trip note says how often the floor ahead was clear, and how
+   many bumps nothing saw coming (and how many of those came with the floor looking clear), so the checks can be
+   judged by their misses. Once is enough: the car keeps its speed until the battery is nearly flat, then
    drops to a crawl and shuts off within seconds.
    When it can't run, the trip note in her log says why ("places: off (...)").
 4. **Car eyes:** "what does the car see" (or "what's in front of the car", "look through the car") hands the car's

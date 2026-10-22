@@ -192,3 +192,18 @@ test("learn your speed needs the car", async () => {
   assert.match(await say("calibrate the car"), /can't reach the car/);
   car.answered = true; car.wifi = true;
 });
+
+test("the floor just ahead: clear, or something on it", () => {
+  const C = win.Car, w = 160, h = 90, d = new Uint8ClampedArray(w * h * 4);
+  // a checkerboard of grey and white tiles below the horizon, yellow wall above
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4;
+    const c = y < 42 ? [209, 185, 95] : ((Math.floor(x / 20) + Math.floor(y / 6)) % 2 ? [126, 126, 118] : [175, 168, 150]); d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; }
+  const pal = new Map();
+  assert.equal(C.floorCheck(d, w, h, pal).rows, 0, "nothing learned yet: no judgement");
+  const r = C.floorCheck(d, w, h, pal, false);
+  assert.equal(r.rows, 0); assert.ok(r.pct >= 97, `clear: ${r.pct}%`);
+  const rowAt = cm => 0.471 * h + 2.83 * h / cm;               // a dark shoe 22 to 35 cm ahead, in the middle
+  for (let y = Math.round(rowAt(35)); y < Math.round(rowAt(22)); y++) for (let x = 70; x < 95; x++) { const i = (y * w + x) * 4; d[i] = 40; d[i + 1] = 38; d[i + 2] = 35; }
+  const s = C.floorCheck(d, w, h, pal, false);
+  assert.ok(s.rows >= 3, `blocked rows: ${s.rows}`); assert.ok(s.cm >= 18 && s.cm <= 28, `${s.cm} cm`);
+});
