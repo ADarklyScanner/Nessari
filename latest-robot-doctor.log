@@ -5,21 +5,21 @@
 -- Without internet --
 [32m✔[0m Offline brain is up inside her own app (no test question with Termux on the screen: Android could close her app for the memory, brain and all)
    model: Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf
-   where it runs: inside her own app. Right now, with Termux on the screen, Android has it in its "foreground-boost" group, cores 0-5,7
-     2026-10-22T02:38:31.676Z Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "foreground-boost"
-     2026-10-22T02:38:55.420Z Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "top-app"
-     2026-10-22T02:38:58.068Z Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "foreground-boost"
+   where it runs: inside her own app. Right now, with Termux on the screen, Android has it in its "foreground" group, cores 0-7
+     2026-10-22T02:51:33.380Z Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "top-app"
+     2026-10-22T02:54:20.679Z Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "foreground-boost"
+     2026-10-22T02:54:33.782Z Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "foreground"
    last tuning: 2026-10-06T18:41:52.855Z tuned inside her app: 4 threads to read (46.9/s), 3 to write (9.6/s); tried 2:30.3/6.9 3:39.7/9.6 4:46.9/9.2 5:35.2/7.9 6:35.6/6.3
    saved readings: 2 (473 MB, kept by her app): notes she has read before are put back instead of read again
    speed, measured just now with Termux on the screen: reads 45 and writes 9 tokens a second (a token is about three quarters of a word, measured earlier)
    threads (set by robot-tune): 3 to write, 4 to read
    program: built on this phone (robot-brain-build)
 [32m✔[0m Offline hearing is running (she understands speech with no internet)
-   where it runs: inside her own app. Right now, with Termux on the screen, Android has it in its "foreground-boost" group, cores 0-5,7
+   where it runs: inside her own app. Right now, with Termux on the screen, Android has it in its "foreground" group, cores 0-7
    nothing heard since it moved into her app yet. Say a sentence or two to her, then run robot-doctor again: this line then shows how long each took to turn into words.
   (Her phone voice goes through her app; the backup through Termux didn't answer and isn't needed. Her natural voice, if installed, is checked below.)
 [32m   She can work with no internet.[0m
-  Free memory: 1604 MB with her brain loaded (it holds about 2 GB). robot-dedicate has already been run, so this is what this phone has left.
+  Free memory: 1492 MB with her brain loaded (it holds about 2 GB). robot-dedicate has already been run, so this is what this phone has left.
 [32m✔[0m Termux:API works (sensors, flashlight, vibration)
    (If 'Error in termuxApiReceiver' pops up: Settings > Apps > Termux:API > Permissions: allow everything it asks for,
     Battery > Unrestricted, and 'Modify system settings' > Allow. Termux and Termux:API must both come from F-Droid.)
@@ -40,24 +40,25 @@
    → Make a new key in the Console and replace it in ~/.robot-key
 [32m✔[0m Claude key #2 sk-ant-usr-1ef…sAAA works
   (no Gemini key; optional)
-  (could not check the look-ups)
+  ! Look-ups: 24 of 25 work. Not working:
+      fact: fact: answered 403
 [32m✔[0m Darkly Agent: linked to referral-market-production.up.railway.app
-  her books: brought up to date 31h ago; 26 files, 70.6 MB; last try failed: Darkly Agent took too long to answer.
-    trading 31h (failed: Couldn't reach Darkly Agent (no internet, or the address is ), autotrader 31h (failed: Darkly Agent took too long to answer.), dat 31h (failed: Couldn't reach Darkly Agent (no internet, or the address is ), leads 32h, driver 32h, research 32h, performance 32h, summary 32h, backtests 32h, usage 32h
+  her books: brought up to date 32h ago; 26 files, 70.6 MB; last try failed: Darkly Agent took too long to answer.
+    trading 32h (failed: Couldn't reach Darkly Agent (no internet, or the address is ), autotrader 32h (failed: Darkly Agent took too long to answer.), dat 32h (failed: Couldn't reach Darkly Agent (no internet, or the address is ), leads 32h, driver 32h, research 32h, performance 32h, summary 32h, backtests 32h, usage 32h
     history: runs 31.9 MB, trades 173 KB of 173 KB, state 2.4 MB of 2.4 MB
 -- Heat --
-  battery temperature: 37.0°C (she eases off at 39, more at 42 and 45); on the charger, at 8%
-  right now, of one processor core: offline brain (inside her app, counted with her app below), offline hearing (inside her app too), her server 72%
-  the brain worked 0s of the last 4 min (0 read-aheads, 0 answers)
+  battery temperature: 39.0°C (she eases off at 39, more at 42 and 45); on the charger, at 13%
+  right now, of one processor core: offline brain (inside her app, counted with her app below), offline hearing (inside her app too), her server 1%
+  the brain worked 18s of the last 8 min (0 read-aheads, 1 answers)
   processor speed the phone allows right now: cores 0,1,2,3 at 76% of 1785 MHz; cores 4,5,6 at 62% of 2496 MHz; cores 7 at 61% of 2995 MHz
-[33m! The phone is warm (battery 37.0°C) and is holding its processor back[0m
+[33m! The phone is warm (battery 39.0°C) and is holding its processor back[0m
    → Samsung starts easing off before Android raises its own heat warning, and the figures above move as the phone warms and cools. (A power-saving setting looks different: every group held at one figure, about 70 to 76%, on a cold phone too.) The speed comes back when the phone cools: screen dark ("go dark"), off the charger for a while, out of a case, or a fan on it.
-  her server's last note on cores: inside her app, Android lets her brain use cores 0-5: 2 of this phone's 4 fast cores; its group is "foreground" (noted 2026-10-22T02:41:11.836Z)
+  her server's last note on cores: inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "foreground" (noted 2026-10-22T02:54:33.782Z)
   her eyes, most recent last:
-     2026-10-20T18:45:08.727Z camera opened at 480x640 at 15 a second
-     2026-10-22T02:36:22.445Z camera opened at 640x480 at 15 a second
-     2026-10-22T02:37:20.835Z camera opened at 480x640 at 15 a second
-     2026-10-22T02:40:41.235Z camera opened at 480x640 at 15 a second
+     2026-10-22T02:46:25.042Z resting her eyes: nobody about for 45s. Camera off, screen dimmed, a look every 38s at first, less often the longer nobody comes (the phone is hot)
+     2026-10-22T02:47:54.754Z camera opened at 480x640 at 15 a second
+     2026-10-22T02:51:32.224Z camera opened at 480x640 at 15 a second
+     2026-10-22T02:52:37.013Z resting her eyes: nobody about for 45s. Camera off, screen dimmed, a look every 38s at first, less often the longer nobody comes (the phone is hot)
   the toy car right now: not on its Wi-Fi
      2026-10-16T09:26:12.317Z explore: 63s, 4 bumps, picture change while moving 16.2 on average; places: off (scene model: didn't load)
      2026-10-16T09:26:19.022Z driven by hand for 3.6s (54 sends, slowest answer 35 ms)
@@ -122,19 +123,19 @@
   2026-10-14T06:13:52.969Z the phone is holding its processor to 76/75/72% of top speed with no heat warning, the battery saver off and the battery at 32.5°C: a power-saving setting of Samsung's is on (Settings, Battery, Power sav
 [32m✔[0m Her app: running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assi
 -- Saves --
-  nessari (on now): 54 lines said, 35 notes
+  nessari (on now): 55 lines said, 35 notes
   gus: 2 lines said, 0 notes
   robot: 18 lines said, 1 notes
   sparky: 54 lines said, 1 notes
 -- Her ears, most recent last --
-  {"t":"2026-10-22T02:36:20.472Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
-  {"t":"2026-10-22T02:37:22.558Z","kind":"auto","where":"ears","detail":"lent the microphone to the keyboard"}
-  {"t":"2026-10-22T02:37:25.792Z","kind":"heard","text":"Boo"}
-  {"t":"2026-10-22T02:37:30.640Z","kind":"auto","where":"ears","detail":"lent the microphone to the keyboard"}
-  {"t":"2026-10-22T02:37:31.378Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, the rest gave one)"}
-  {"t":"2026-10-22T02:38:58.044Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, 
   {"t":"2026-10-22T02:38:58.048Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
   {"t":"2026-10-22T02:40:42.353Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, the rest gave one)"}
+  {"t":"2026-10-22T02:46:28.837Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, 
+  {"t":"2026-10-22T02:46:28.840Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
+  {"t":"2026-10-22T02:47:58.780Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, 
+  {"t":"2026-10-22T02:47:58.789Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
+  {"t":"2026-10-22T02:48:16.160Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
+  {"t":"2026-10-22T02:48:16.168Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, 
 -- Her senses, most recent last --
   {"t":"2026-10-17T15:25:13.565Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, the rest gave one)"}
   {"t":"2026-10-17T15:42:03.010Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, the rest gave one)"}
@@ -159,8 +160,6 @@
   answers to him: 2; said without being asked: 2 (2 a reflex)
   speaks up on her own: normal; reacts to things: on; quiet hours: on
 -- Last errors she logged --
-  {"t":"2026-10-20T19:27:29.193Z","kind":"error","where":"darkly","detail":"Couldn't reach Darkly Agent (no internet, or the address is wrong)."}
-  {"t":"2026-10-20T19:29:03.316Z","kind":"error","where":"darkly","detail":"trader news: Couldn't reach Darkly Agent (no internet, or the address is wrong)."}
   {"t":"2026-10-22T02:37:27.208Z","kind":"error","where":"claude","key":1,"status":401,"detail":"{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"},\"request_id\":\"req_01
 
 [31m1 problem(s) above.[0m Fix the first one first; the rest are often caused by it.
