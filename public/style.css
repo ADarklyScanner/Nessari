@@ -277,6 +277,11 @@ button.primary{background:var(--purple);border-color:var(--purple);color:#fff;fo
 .cdStop{width:84px;height:84px;padding:0;border-radius:50%;background:#d0213d;border:3px solid rgba(255,255,255,.85);color:#fff;font-weight:700;letter-spacing:.5px;box-shadow:0 4px 16px rgba(0,0,0,.5)}
 body.car-driving #stopBtn{display:none}
 #carView.fill{object-fit:cover}
+#carRuler{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none}
+#carRuler line{vector-effect:non-scaling-stroke;stroke-width:1px}
+#carRuler .side{stroke-dasharray:4 5;stroke-opacity:.35}
+#carRuler text{stroke:#000;stroke-width:2px;stroke-opacity:.5;vector-effect:non-scaling-stroke}
+#carDrive.down #carRuler{display:none!important}
 #carDrive.down #carView{filter:grayscale(1) brightness(.45)!important}
 .cdLeft{display:inline-flex;align-items:center;gap:8px}
 .cdTime{padding:7px 11px;border-radius:999px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.12);font-size:.85rem;font-variant-numeric:tabular-nums}

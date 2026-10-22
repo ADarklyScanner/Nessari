@@ -2,6 +2,12 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.43 · A ruler on the drive screen
+**New**
+- Your idea (Oct 22): the drive screen draws a ruler on the floor in front of the car, with lines at 5, 10, 20, 30 and 50 cm and 1 metre, each a tile wide. It's in the drive screen's settings, on to start with.
+**Fixed**
+- Your tape-measure photos showed my floor ruler was off: the camera sits 4.5 cm behind the car's front, and things on the floor were about a fifth further away than I thought. Now 12 tape marks from 2 to 34 cm ahead line up within 2 pixels. My floor check, tile lines and "something on the floor about X cm ahead" all use it, and that distance is now from the car's front.
+
 ## 2026-10-22 · v1.42 · I learn my speed on the tiles, and rest more while you drive
 **New**
 - Your idea (Oct 22): point my car along the tiles and say "tile speed test". I drive one, two and three tiles at each throttle, forward and back, and measure where I ended up by the nearest tile line in the car's picture. That shows how fast I go once I'm going, and how long I take to get going.
