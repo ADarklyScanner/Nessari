@@ -2,6 +2,15 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.50 · I stop and look before I trust a turn
+**Changed**
+- You were right: counting while I move isn't accurate. The same full circle read 345, 981 and 1133 degrees. But the readings where I looked parked made sense (aimed 20, got 25, backed out to 4). So now every turn in the turning test is measured parked: I make the move, wait for the car to settle, take five looks, and compare them straight with the still picture from before. I only trust it if at least three looks agree within a degree.
+- The full circle is counted in steps: the same short full-throttle pulse again and again, forward and back by turns so I stay in place, looking after each one, until I see the first picture again. Those steps add up to exactly 360 degrees, so that sets my compass and how far each pulse turns me.
+- Then I build up: 5, 10, 15 and 20 degrees, wheel all the way and half over, both sides, each one aimed from the ones before and backed out again. Then a full circle and there and back, both judged by the picture I kept from the start. Full throttle for the short pulses now: at 70% the car takes a third of a second just to start moving.
+- "Turn left 45 degrees" and the like turn in parked steps of at most 15 degrees too.
+- Before that, I work out my camera's lens from still pictures a small turn apart (three times, keeping the middle answer). The floor ruler assumed a wide lens; if mine sees less, the pictures don't line up and every reading suffers. On made-up rooms this finds the lens to within about 7%.
+- The compass scale from the last spins (2.18) came from counting while moving, so it's back to 1 until the stepped circle measures it.
+
 ## 2026-10-22 · v1.49 · I find a full circle by the whole view, not just the start
 **Fixed**
 - My compass counts now, but on your three turning tests the circle check went wrong: once it thought the start came back after 3 seconds (probably the hallway looking alike both ways), once after 7.6 seconds, and once never. Now I go round for 11 seconds keeping what I see, and find the time after which every view comes round again, not just the first one. That's one full circle, so it checks my compass and gives my full-lock turn rate. The compass scale can now go from 0.4 to 2.5: if my lens sees less than the floor ruler thinks, I count too many degrees, and that run looked like about 1.9 times too many.
