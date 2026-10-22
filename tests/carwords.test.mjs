@@ -303,6 +303,12 @@ test("the room as a compass: how far the car turned", async () => {
     const A = Float32Array.from(long.slice(0, 320)), B = Float32Array.from(long.slice(35, 355));
     const wide = C.parkedTurn(A, B), near = C.parkedNear(A, B, 30);
     assert.ok(!wide.ok && near?.ok && Math.abs(near.px - 35) <= 1, `repeating room: wide ${JSON.stringify(wide)}, near ${JSON.stringify(near)}`); }
+  // two bottles side by side (Oct 22 11:24): repeats every 25 steps, so even near the guess it's a tie; the peak
+  // nearest where the move should have left it wins
+  { let sd = 7; const ns = () => ((sd = (sd * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff - 0.5) * 0.2;
+    const long = Array.from({ length: 400 }, (_, x) => Math.sin(2 * Math.PI * x / 25) + ns());
+    const A = Float32Array.from(long.slice(0, 320)), B = Float32Array.from(long.slice(35, 355)), near = C.parkedNear(A, B, 32);
+    assert.ok(near?.ok && Math.abs(near.px - 35) <= 1, `twins side by side: ${JSON.stringify(near)}`); }
   // the circle by counting steps: 13 degrees a step, each step read parked; it should come round at 360
   let head = 0; const circ = await C.circleBySteps(view(0), async () => { const before = view(head); head += 13; const after = view(head), m = C.parkedTurn(before, after, 45); return m.ok ? { row: after, px: m.px } : null; }, () => false);
   assert.ok(circ && Math.abs(circ.px / pxdeg - 360) <= 6, `stepped circle: ${JSON.stringify(circ)} (${circ && (circ.px / pxdeg).toFixed(1)}°)`);

@@ -2,6 +2,13 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.55 · Steadier circle steps
+**Fixed**
+- At 11:24 I stopped after two or three steps of the circle. Two Dr Pepper bottles side by side look alike, so a look could match one bottle over. When it's that close a tie, I now take the match nearest to where the move should have left me.
+- The circle now uses two fixed pulses (140 and 180 ms, each forward and back) instead of one that changed every step, and each look expects what that pulse turned before. If a look fails, I wait a moment and look again once, in case the picture was late.
+- The circle check allows a wider range now that the lens is back at the ruler's, and gives up after two and a half circles.
+- When the circle fails, the notes now say why the last look failed.
+
 ## 2026-10-22 · v1.54 · The lens comes from the circle
 **Fixed**
 - At 11:09 I made it all the way round for the first time (15 steps). That circle also showed my lens guess was wrong: I'd been reading the room through a 0.725 lens when the circle says it's about 0.46, close to the floor ruler's 0.48. A wrong lens stretches the picture unevenly, so after bigger turns my still looks stopped matching and I lost the room.

@@ -866,7 +866,14 @@
   // room behind it as the car swings round, so a true match came out a little weaker there (0.57 against 0.6)
   C.parkedNear = (a, b, guess = 0) => { const m = C.parkedTurn(a, b, guess); if (!m || m.ok) return m;
     const n = C.roomShift(a, b, guess, Math.round(Math.max(12 * stepsPerDeg(), Math.abs(guess))), 0, b.length, 0.33);
-    return n.score >= 0.55 && n.clear >= 0.05 ? { px: n.px, score: n.score, ok: true, near: true } : m; };
+    if (n.score >= 0.55 && n.clear >= 0.05) return { px: n.px, score: n.score, ok: true, near: true };
+    // (still two near-equal answers, like two bottles side by side (Oct 22 11:24): of the best few peaks within 8
+    //  degrees of where the move should have left it, the one nearest that)
+    const k = stepsPerDeg(), w = Math.round(8 * k), sc = [];
+    for (let s0 = Math.round(guess) - w - 1; s0 <= Math.round(guess) + w + 1; s0++) sc.push([s0, C.roomShift(a, b, s0, 0, 0, b.length, 0.33).score]);
+    const peaks = sc.filter((p, i) => i > 0 && i < sc.length - 1 && p[1] >= sc[i - 1][1] && p[1] >= sc[i + 1][1]), top = Math.max(0, ...peaks.map(p => p[1]));
+    const pick = peaks.filter(p => p[1] >= Math.max(0.75, top - 0.05)).sort((x, y) => Math.abs(x[0] - guess) - Math.abs(y[0] - guess))[0];
+    return pick ? { px: pick[0], score: pick[1], ok: true, near: "nearest" } : m; };
   // parked: waits for the car to stop rocking, then five looks over about half a second, each compared with the
   // picture from before (ref); the middle reading if at least three agree within a degree, else two more tries.
   // Without ref, just a still picture. Says { row, px, score } or null (no picture, or the looks don't agree).
@@ -908,9 +915,11 @@
         if (circ != null && Math.abs(circ - cand.px) < 3 * stepsPerDeg()) return { steps: i - 1, px: (circ + cand.px) / 2 };
         cand = null; }
       // (only near where a circle should be by the lens: Oct 22 it took a view about 150 degrees round for the start)
-      const full = 360 * pxdeg();
-      if (Math.abs(tot[i]) > 0.5 * full) { const c = C.parkedTurn(start, r.row, 0, 120); const circ = c?.ok ? tot[i] - c.px : null;
-        if (circ != null && Math.abs(circ) > 0.6 * full && Math.abs(circ) < 1.7 * full) cand = { px: circ }; }
+      // (Oct 22 11:24, the lens back at the ruler's 0.48: room left either side, since the real one may differ; and it
+      //  stops after two and a half circles' worth)
+      const full = 360 * pxdeg(); if (Math.abs(tot[i]) > 2.5 * full) return null;
+      if (Math.abs(tot[i]) > 0.4 * full) { const c = C.parkedTurn(start, r.row, 0, 120); const circ = c?.ok ? tot[i] - c.px : null;
+        if (circ != null && Math.abs(circ) > 0.5 * full && Math.abs(circ) < 2 * full) cand = { px: circ }; }
     }
     return null;
   };
@@ -953,16 +962,20 @@
       if (!home || !C.parkedTurn(home.row, home.row)?.ok) { why = "can't read the room"; return line("I can't make out enough of the room to steer by. Point me where I can see furniture or walls, not under something, and ask again."); }
       // 1. the stepped circle, full lock, aiming for about 60 compass steps a turn (17 degrees at scale 1); each pulse's length is adjusted from
       //    the last one forward or back, and kept with what it turned (in steps for now; degrees once it's closed)
-      const runsF = [], runsB = []; let msF = 150, msB = 150, prev = home, fwd = true;   // (Oct 22: 140 ms at full lock already turned it about 15 degrees)
+      const runsF = [], runsB = []; let prev = home, fwd = true;   // (Oct 22: 140 ms at full lock already turned it about 15 degrees)
+      // (two fixed pulse lengths, each used forward and back, rather than one that changed every step: the other
+      //  thread's review, Oct 22. Two lengths give a fit; the guess for each look is what that pulse turned before)
+      const PULSES = [140, 180], did = { 140: [], 180: [] }; let n = 0;
       const circle = await C.circleBySteps(home.row, async () => {
-        const ms = fwd ? msF : msB, f = fwd; await pulse(f, 1, ms, stopped); runs++; fwd = !fwd;
-        const r = await lookParked(prev.row, 60); if (!r) return null; prev = r;
+        const f = fwd, ms = PULSES[(n++ >> 1) % 2]; await pulse(f, 1, ms, stopped); runs++; fwd = !fwd;
+        const seen = did[ms], guess = seen.length ? [...seen].sort((x, y) => x - y)[seen.length >> 1] : (ms === 140 ? 12 : 22) * stepsPerDeg();
+        let r = await lookParked(prev.row, guess);
+        if (!r) { await pause(1500); r = await lookParked(prev.row, guess); }   // (once more, in case the picture was late)
+        if (!r) return null; prev = r; seen.push(r.px);
         (f ? runsF : runsB).push({ ms, cm: Math.max(0, r.px) });
-        const next = Math.max(90, Math.min(1200, ms * Math.max(0.6, Math.min(1.5, Math.sqrt(60 / Math.max(5, r.px))))));   // (a little at a time toward 60)
-        if (f) msF = next; else msB = next;
         return r; }, stopped);
       if (stopped()) return;
-      if (!circle) { why = "couldn't close the circle"; note(`ladder: stepped circle: couldn't find the start again after ${runs} steps; ${yawWords()}`); return line("I couldn't find where I started after going round. Try somewhere with more to see."); }
+      if (!circle) { why = "couldn't close the circle"; note(`ladder: stepped circle: couldn't find the start again after ${runs} steps${lookWhy ? ` (last look: ${lookWhy})` : ""}; ${yawWords()}`); return line("I couldn't find where I started after going round. Try somewhere with more to see."); }
       const scale = circle.px / 360 / pxdeg(), okScale = scale > 0.6 && scale < 1.7;
       const toDeg = r => ({ ms: r.ms, cm: r.cm * 360 / circle.px });
       const fitF = C.fitRuns(runsF.map(toDeg)), fitB = C.fitRuns(runsB.map(toDeg));
