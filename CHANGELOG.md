@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.65 · Kick start
+**New**
+- A slow speed from a stop used to just sit there (30% at speed 2 never got going). Now, like a fan, I give the motor a moment at full (about a tenth of a second) and then drop to the speed asked for, from a stop or when switching between forward and back. "Kick start off" turns it off; "kick start on" brings it back.
+
 ## 2026-10-22 · v1.64 · Speed bubble
 **New**
 - When you drive me forward, I watch the next foot of floor and only go as fast as I can still stop from. With 40 cm clear I can go full speed; closer to something I ease off, and inside 3 cm I won't go forward at all (reverse and turning still work). If something turns up while I'm going fast, I brake with a burst of reverse; if it's already right in front of me at speed, I stop at full reverse. The first few seconds of driving, while I learn what the floor looks like, and when it's too dark to judge, I keep to about 60%. "Speed bubble off" turns it off; "speed bubble on" brings it back. Going to a spot uses it too and stops short if something's in the way.

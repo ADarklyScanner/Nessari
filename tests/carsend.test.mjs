@@ -35,7 +35,7 @@ test("a held stick is sent on a steady beat, well inside how long each command l
   const { drives, worst, lastIsStop } = await hold(1500);
   assert.ok(drives.length >= 10, `${drives.length} sends in 1.5 s`);
   assert.ok(worst < 250, `longest gap ${worst} ms`);
-  assert.ok(drives.every(d => d[1].ms >= 600), "each command outlasts the gap");
+  assert.ok(drives.filter(d => !(Math.abs(d[1].t) === 1 && d[1].ms === 120)).every(d => d[1].ms >= 600), "each command outlasts the gap (but the kick start, followed at once by the real one)");
   assert.ok(lastIsStop, "letting go stops it");
 });
 
