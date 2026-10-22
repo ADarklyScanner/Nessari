@@ -287,6 +287,9 @@ test("the room as a compass: how far the car turned", () => {
   const g = C.roomTurn(a, view(0, 1.15), 0, 45);                // driving straight ahead: spreads out, doesn't turn
   assert.ok(Math.abs(g.px / pxdeg) <= 1.5, `straight read ${(g.px / pxdeg).toFixed(1)}°`);
   const blank = new Uint8ClampedArray(w * h * 4).fill(120); assert.equal(C.roomRow(blank, w, h), null, "a blank wall: nothing to go by");
+  // a whole spin, 7 degrees between looks, with a few looks lost on the way: it should count about a full circle
+  C.yawFeed.start(); for (let d = 0, i = 0; d <= 360; d += 7, i++) C.yawFeed.step(i % 11 === 5 ? null : view(d));
+  const got = C.yawFeed.deg(); C.yawFeed.stop(); assert.ok(Math.abs(got - 357) <= 12, `a spin counted ${got.toFixed(0)}°`);
 });
 
 test("turning words", async () => {
