@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.58 · Turns in whole packets
+**Changed**
+- The math thread worked out why my turns come in jumps. My phone tells the car what to do in packets 50 ms apart, so 118 and 137 ms were both 3 packets (about 13 degrees) and 155 to 163 ms were both 4 (about 23). My turns are now asked for as whole packets, so I can aim for 2 packets (about 5 degrees) when I want a small turn.
+- A new drive command now goes out at once instead of waiting up to 50 ms for the next packet, so the same pulse is always the same number of packets.
+
 ## 2026-10-22 · v1.57 · Finding the start again after a bad back-out
 **Fixed**
 - At 11:56 I closed the circle (21 steps) and got through seven aimed turns. Then one back-out left me 16.5 degrees off, and when I looked for my starting view I searched only near straight ahead, so I didn't find it. Now I search near where the back-out left me, and straight ahead too if that fails.

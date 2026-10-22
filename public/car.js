@@ -896,11 +896,15 @@
   // one pulse at full throttle with the wheel all the way over, forward (wheel to side) or back (wheel the other way):
   // both turn it toward side, and taking turns forward and back it stays about where it is. (Full throttle, not 70%:
   // the short pulses sat right on 70%'s third of a second before it moves, Oct 22.)
+  // (the phone tells the car what to do in packets 50 ms apart, the first one at once, so a pulse really lasts a
+  //  whole number of packets: the other thread's fit of Oct 22 11:56, about 9 degrees a packet at full lock, with 3
+  //  packets 13 degrees and 4 about 23. So pulses are asked for as n packets, 25 ms short of the next one)
+  const packets = ms => Math.max(1, Math.round((ms + 25) / 50)) * 50 - 25;
   const pulse = (fwd, side, ms, stopped) => drive(fwd ? 1 : -1, fwd ? side : -side, Math.round(ms), stopped);
   const pulseLag = fwd => speeds[C.gear]?.lag?.[fwd ? "fwd" : "back"]?.[100] ?? (fwd ? 160 : 220);
   // ms for a pulse to turn deg degrees, from the fit the stepped circle learned (or k = 1.3 degrees a cm at full lock)
   const pulseMs = (fwd, deg) => { const f = speeds[C.gear]?.turn?.step?.[fwd ? "fwd" : "back"], v = f?.v || 120, lag = f?.lag ?? 90;   // (until it has its own fit: Oct 22, 140 ms turned it about 7 degrees and 215 ms about 16)
-    return Math.max(lag + 20, Math.min(1500, lag + Math.abs(deg) / v * 1000)); };
+    return packets(Math.max(lag + 10, Math.min(1500, lag + Math.abs(deg) / v * 1000))); };
   // the circle by counting steps: the same small turn again and again, parked and looked at after each, until the view
   // matches the first still picture. Then the steps' readings add up to exactly 360 degrees, which gives the compass
   // scale with no lens guesswork (the other thread's idea). A match counts only if the next step matches the first
@@ -965,10 +969,10 @@
       const runsF = [], runsB = []; let prev = home, fwd = true;   // (Oct 22: 140 ms at full lock already turned it about 15 degrees)
       // (two fixed pulse lengths, each used forward and back, rather than one that changed every step: the other
       //  thread's review, Oct 22. Two lengths give a fit; the guess for each look is what that pulse turned before)
-      const PULSES = [140, 180], did = { 140: [], 180: [] }; let n = 0, guessed = 0, guessWhy = "";
+      const PULSES = [125, 175], did = { 125: [], 175: [] }; let n = 0, guessed = 0, guessWhy = "";
       const circle = await C.circleBySteps(home.row, async () => {
         const f = fwd, ms = PULSES[(n++ >> 1) % 2]; await pulse(f, 1, ms, stopped); runs++; fwd = !fwd;
-        const seen = did[ms], guess = seen.length ? [...seen].sort((x, y) => x - y)[seen.length >> 1] : (ms === 140 ? 12 : 22) * stepsPerDeg();
+        const seen = did[ms], guess = seen.length ? [...seen].sort((x, y) => x - y)[seen.length >> 1] : (ms === 125 ? 13 : 23) * stepsPerDeg();
         let r = await lookParked(prev.row, guess);
         if (!r) { await pause(1500); r = await lookParked(prev.row, guess); }   // (once more, in case the picture was late)
         // (still no match: Oct 22 11:42 two runs got 4 and 11 steps round and then one look matched nothing (best 0.48
@@ -998,7 +1002,7 @@
           if (stopped() || why) break;
           // (from the circle's pulse fit until two of its own turns at different lengths give a better one; Oct 22 a single
           //  turn's fit assumed a 150 ms start and the next pulse turned 3 times too far)
-          const own = f.length > 1 && new Set(f.map(p => Math.round(p.ms / 20))).size > 1 ? C.fitRuns(f) : null, v = own?.v || (fitF?.v || 120) * sp, lag = own?.lag ?? fitF?.lag ?? pulseLag(true), ms = Math.round(Math.max(lag + 10, Math.min(1500, lag + aim / v * 1000)));
+          const own = f.length > 1 && new Set(f.map(p => p.ms)).size > 1 ? C.fitRuns(f) : null, v = own?.v || (fitF?.v || 120) * sp, lag = own?.lag ?? fitF?.lag ?? pulseLag(true), ms = packets(Math.max(lag + 10, Math.min(1500, lag + aim / v * 1000)));
           const before = await lookParked(null); if (!before) { why = `lost sight of the room: ${lookWhy}`; break; }
           await drive(1, side * sp, ms, stopped); runs++;
           const after = await lookParked(before.row, side * aim * stepsPerDeg()); if (!after) { why = `lost sight of the room: ${lookWhy}`; break; }
