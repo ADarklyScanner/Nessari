@@ -43,7 +43,7 @@
 
   // ---- the drive screen's settings, remembered on this phone ----
   const GEARS = [0, 25, 51, 76];                         // (as car.js: speed 1-3 of 127; MAX is all 127)
-  const DEF = { tg: 3, ssr: 0.4, boost: 32, orbit: 0.35, trim: 0, fit: "contain", zoom: 1, bright: 1, flip: 0, ruler: 1, bubble: 1, kick: 1 };
+  const DEF = { tg: 3, ssr: 0.4, boost: 32, orbit: 0.35, trim: 0, fit: "contain", zoom: 1, bright: 1, flip: 0, ruler: 1, bubble: 1, kick: 1, stuck: 1, corner: 1, nudge: 1, hold: 1 };
   const cfg = C.cfg = { ...DEF };
   try { Object.assign(cfg, JSON.parse(localStorage.getItem("nessariCarDrive") || "{}")); } catch {}
   const saveCfg = () => { try { localStorage.setItem("nessariCarDrive", JSON.stringify(cfg)); } catch {} };
@@ -67,14 +67,16 @@
     // while she's exploring, his stick or controller takes the car for as long as he drives it; a moment after he
     // lets go she takes it back (explore waits on C.handUntil)
     if (C.exploring) C.handUntil = now + (t || s ? 1500 : 1000);
+    if (tricking === "goto" && (t || s)) C.stoppedAt = now;    // (the stick takes over from tap to go or going to a spot)
     if (!t && !s) {
-      clearInterval(pump); pump = null; want = null;
+      clearInterval(pump); pump = null; want = null; C.assistReset();
       if (last.t || last.s) { last = { t: 0, s: 0, at: now }; C.moving = false; post("stop");
-        if (handAt) { const b = bub.slowed + bub.braked + bub.panics + bub.held ? `; speed bubble: slowed ${bub.slowed}, braked ${bub.braked}, panic stops ${bub.panics}, held back ${bub.held}` : "";
+        if (handAt) { const n = ast.n, b = (bub.slowed + bub.braked + bub.panics + bub.held ? `; speed bubble: slowed ${bub.slowed}, braked ${bub.braked}, panic stops ${bub.panics}, held back ${bub.held}` : "") +
+            (n.stuck + n.corner + n.nudge + n.hold ? `; helpers: stuck stops ${n.stuck}, corner eased ${n.corner}, nudged ${n.nudge}, held straight ${n.hold}` : "");
           note(`driven by hand for ${((now - handAt) / 1000).toFixed(1)}s (${sends} sends, slowest answer ${slowest} ms${b})`); handAt = 0; } }
       return;
     }
-    if (!handAt) { handAt = now; sends = 0; slowest = 0; bub.slowed = bub.braked = bub.panics = bub.held = 0; }
+    if (!handAt) { handAt = now; sends = 0; slowest = 0; bub.slowed = bub.braked = bub.panics = bub.held = 0; for (const k in ast.n) ast.n[k] = 0; }
     want = raw ? { t, s, ms: HOLD } : { ...shape(t, s), ms: HOLD };
     C.moving = true;
     if ((t !== last.t || s !== last.s) && now - last.at >= 60) { last = { t, s, at: now }; push(); }
@@ -87,6 +89,7 @@
   function push() {
     if (!want || inflight >= 2) return;            // (never pile requests up behind a busy server)
     let body = want;
+    if (body.t) { body = assist(body); if (body.stop) { if (stopSent) return; stopSent = true; inflight++; post("stop").finally(() => inflight--); return; } }
     if (cfg.bubble && body.t > 0) { body = bubbleBody(body); if (!body) return; if (body.stop) { if (stopSent) return; stopSent = true; inflight++; post("stop").finally(() => inflight--); return; } }
     else if (body.t <= 0) bub.v = 0;
     stopSent = false; inflight++; sends++; const t0 = Date.now();
@@ -719,6 +722,59 @@
     if (t < b.t - 0.01) bub.slowed++;
     return t < b.t ? { ...b, t } : b; };
   C.bubbleBody = bubbleBody; C.bubbleState = bub;
+  // ---- smart hand driving (Darkly, Oct 22: "what other smart controls like the bubble"), each with its own switch:
+  //      stuck: throttle on but the picture hasn't moved for a second, it stops pushing (motor and battery) until the
+  //        stick is let go or turned the other way.
+  //      corner: at full lock the top speed is eased to 75%, so it doesn't slide wide.
+  //      nudge: going forward with the stick straight, something close sweeping past one side steers it a little away
+  //        (explore's veer, half as strong).
+  //      hold: with the stick in the straight window, the room compass keeps the heading it started with (the tile
+  //        edges knock it crooked). The compass only runs while it's driven straight.
+  //      Counts go in the hand-driving log line. ----
+  const CORNER = 0.75;
+  const ast = { dir: 0, since: 0, veer: 0, holding: false, aim: null, stuckSince: 0, stuckDir: 0, n: { stuck: 0, corner: 0, nudge: 0, hold: 0 } };
+  C.assistState = ast;
+  const holdOff = () => { if (ast.holding) { ast.holding = false; ast.aim = null; yawStop(); } };
+  C.assistReset = () => { holdOff(); ast.dir = 0; ast.stuckDir = 0; ast.stuckSince = 0; ast.veer = 0; };
+  const assist = (b, now = Date.now(), still = stopSent) => {
+    const dir = Math.sign(b.t);
+    if (dir !== ast.dir) { ast.dir = dir; ast.since = now; ast.stuckSince = 0; ast.veer = 0; holdOff(); }
+    if (ast.stuckDir) { if (dir === ast.stuckDir) return { stop: true }; ast.stuckDir = 0; }
+    let t = b.t, s = b.s, v = 0;
+    if (cfg.stuck && dir && !still && now - ast.since > 1200 && cam.frames && now - cam.lastAt < 400) {
+      if (cam.motion < STILL) { ast.stuckSince ||= now;
+        if (now - ast.stuckSince > 1000) { ast.stuckDir = dir; ast.n.stuck++; holdOff(); note(`stuck: pushing ${dir > 0 ? "forward" : "back"} but the picture hasn't moved for a second; stopped until the stick is let go or turned around`); return { stop: true }; } }
+      else ast.stuckSince = 0; }
+    if (cfg.corner && t > CORNER && Math.abs(s) >= 0.8) { t = CORNER; ast.n.corner++; }
+    if (cfg.nudge && t > 0.3 && Math.abs(s) < 0.15 && now - ast.since > 700) { ast.veer = C.veer(cam.left, cam.right, ast.veer); v = ast.veer * 0.5; if (Math.abs(v) > 0.1) ast.n.nudge++; else v = 0; }
+    else ast.veer = 0;
+    if (cfg.hold && t && s === 0 && !v && now - ast.since > 300) {
+      if (!ast.holding) { ast.holding = true; ast.aim = null; yawStart(); }
+      if (yaw.score >= 0.5 && now - yaw.at < 400) { if (ast.aim == null) ast.aim = yaw.deg;
+        const err = yaw.deg - ast.aim, r = C.turnRate(Math.abs(t), 1, err > 0 ? -1 : 1) || 60;
+        if (Math.abs(err) > 1) { s = Math.max(-0.5, Math.min(0.5, -dir * err / (0.6 * r))); ast.n.hold++; } }
+    } else holdOff();
+    return { ...b, t, s: Math.round((s + v) * 100) / 100 };
+  };
+  C.assist = assist;
+  // ---- tap to go (Oct 22): two quick taps on the floor in the picture and she drives there, by the measured lens and
+  //      going to a spot. Any stick or STOP takes over. ----
+  // where on the floor (cm right of the middle, cm ahead of the nose) a point in the picture is; null above the horizon
+  C.floorFrom = (px, py, w, h) => { const [u, v] = C.unbend(px, py, w, h); if (!(v > 0.004)) return null;
+    const z = LENS.f * LENS.h / v; return { x: u * z / LENS.f, d: z - LENS.nose }; };
+  // a tap on the screen, as a point in the picture (as drawn: contain or cover, and zoomed)
+  const tapPoint = (cv, cx, cy) => { const r = cv.getBoundingClientRect(), W = cv.width, H = cv.height; if (!W || !H) return null;
+    const k = (cfg.fit === "fill" ? Math.max : Math.min)(r.width / W, r.height / H);
+    return [(cx - r.left - (r.width - W * k) / 2) / k, (cy - r.top - (r.height - H * k) / 2) / k, W, H]; };
+  let lastTap = null;
+  C.tapGo = (px, py, w, h) => { const p = C.floorFrom(px, py, w, h); if (!p || p.d < 8 || p.d > 300 || Math.abs(p.x) > 300) return null;
+    note(`tap to go: ${Math.round(p.x)} cm right, ${Math.round(p.d)} cm ahead`); return C.goTo(p.x, p.d); };
+  function tapToGo(cv) {
+    cv.addEventListener("pointerup", e => { if (!C.driving || !cam.frames) return; const now = Date.now();
+      if (lastTap && now - lastTap.at < 400 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40) {
+        lastTap = null; const q = tapPoint(cv, e.clientX, e.clientY); const ok = q ? C.tapGo(...q) : null; if (ok === null) line("I can only go to a spot on the floor I can see, between 8 cm and 3 m away."); }
+      else lastTap = { at: now, x: e.clientX, y: e.clientY }; });
+  }
   C.learnSpeed = () => {
     if (tricking || !over) return false;
     circleOff(); C.show(true); tricking = "speed"; const started = Date.now(), mt = mtk(), gear = C.gear;
@@ -1355,7 +1411,7 @@
     if ((window.lastSpokeAt || 0) <= before && idle()) { note("explore: her brain said nothing about the trip, so the ready-made line"); line(fallback); }
   };
   C.exploring = false;
-  C.fakeSight = motion => { cam.frames++; cam.lastAt = Date.now(); cam.motion = motion; };   // (tests: a picture changing this much)
+  C.fakeSight = (motion, l, r, at = Date.now()) => { cam.frames++; cam.lastAt = at; cam.motion = motion; if (l != null) { cam.left = l; cam.right = r; } };   // (tests: a picture changing this much)
   // steering away from the busier half of the picture (left and right change, of 255): nothing while the two are about
   // even or the picture is barely moving; smoothed so one jumpy picture doesn't swerve it
   C.veer = (l, r, was = 0) => { l = l || 0; r = r || 0; const sum = l + r;
@@ -1497,6 +1553,7 @@
     note("drive screen " + (on ? "opened" : "closed"));
   };
   document.querySelectorAll(".carStick").forEach(stick);
+  { const cv = over?.querySelector("#carView"); if (cv) tapToGo(cv); }
   document.querySelectorAll("[data-gear]").forEach(b => b.onclick = () => { C.max = false; C.setGear(+b.dataset.gear); });
   if (over) {
     over.querySelector("#carStop").onclick = () => C.stop(); over.querySelector("#carHide").onclick = () => C.show(false);
@@ -1623,6 +1680,10 @@
       note("back to the start when asked");
       return C.goHome() ? "Heading back to where I started." : "The car's already busy.";
     }
+    if ((m = s.match(/^(?:car,? )?(?:turn |switch )?(?:the )?(stuck stop|corner limit|side nudge|straight hold) (on|off)$|^(?:car,? )?(?:turn |switch )(on|off) (?:the )?(stuck stop|corner limit|side nudge|straight hold)$/))) {
+      const name = m[1] || m[4], on = (m[2] || m[3]) === "on", key = { "stuck stop": "stuck", "corner limit": "corner", "side nudge": "nudge", "straight hold": "hold" }[name];
+      cfg[key] = on ? 1 : 0; saveCfg(); note(`${name} ${on ? "on" : "off"} when asked`); return `${name[0].toUpperCase() + name.slice(1)} ${on ? "on" : "off"}.`;
+    }
     if ((m = s.match(/^(?:car,? )?(?:turn |switch )?(?:the )?kick ?start (on|off)$|^(?:car,? )?(?:turn |switch )(on|off) (?:the )?kick ?start$/))) {
       cfg.kick = (m[1] || m[2]) === "on" ? 1 : 0; saveCfg(); note(`kick start ${cfg.kick ? "on" : "off"} when asked`);
       return cfg.kick ? "Kick start on. Slow speeds get a push to get going." : "Kick start off.";
@@ -1678,7 +1739,7 @@
       return C.answered ? `The car is connected. Speed ${C.gear} of 3.` : C.wifi ? "I'm on the car's Wi-Fi, but it isn't answering. Is it switched on? If mobile data is on, turn it off." : "No. Join the phone to the car's Wi-Fi, WL_FPV_CAR, and turn mobile data off.";
     }
     if (/^(?:what can (?:the|your) car do|car (?:help|commands|tricks)|how do i (?:drive|use) the car)$/.test(s))
-      return "Say: drive the car forward for two seconds, go to a spot 1 meter ahead and 50 cm left, car come back, car turn around, car back, car left, car right, spin the car, car faster or slower, speed bubble on or off, kick start on or off, stop the car. Tricks: car dance, figure eight, victory lap, let the car pick, and car tag. Say explore and I drive it around by its camera. Face it at the two plates on the wall and say learn your speed, and I'll measure how fast it goes; or point it along the tiles and say tile speed test, and turning test. Then: go forward two tiles, turn left a quarter turn. Or hold the stick in Body, or use a controller: R2 forward, L2 back, left stick steers.";
+      return "Say: drive the car forward for two seconds, go to a spot 1 meter ahead and 50 cm left, car come back, car turn around, car back, car left, car right, spin the car, car faster or slower, speed bubble on or off, kick start on or off, stuck stop, corner limit, side nudge or straight hold on or off, stop the car. Tap the floor in the picture twice and I drive there. Tricks: car dance, figure eight, victory lap, let the car pick, and car tag. Say explore and I drive it around by its camera. Face it at the two plates on the wall and say learn your speed, and I'll measure how fast it goes; or point it along the tiles and say tile speed test, and turning test. Then: go forward two tiles, turn left a quarter turn. Or hold the stick in Body, or use a controller: R2 forward, L2 back, left stick steers.";
     if ((m = s.match(/^(?:car )?(faster|slower|speed up|slow down)(?: (?:the )?car)?$/)) || (m = s.match(/^(?:set )?(?:the )?car(?:'s)? (?:to )?speed (?:to )?(1|2|3|one|two|three)$/))) {
       const g = NUM[m[1]] || parseInt(m[1]) || (/faster|up/.test(m[1]) ? C.gear + 1 : C.gear - 1);
       await C.setGear(g);
