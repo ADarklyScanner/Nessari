@@ -2,11 +2,15 @@
 
 Newest first. She reads this herself after an update.
 
-## 2026-10-22 · v1.47 · Lining up with nudges that actually move
+## 2026-10-22 · v1.47 · The room is my compass now
+**Changed**
+- Lining up by the floor's lines didn't work. Your line-ups ended further off than they started (4.7 degrees became 33), and the turning test never found the lines: down at 4 cm the shiny tiles mirror the room, and the reflections swamp the tile edges. So I've dropped "line up".
+- Now, when I turn, I watch the room slide sideways across my picture: the walls and furniture above the floor. That says how many degrees I've turned, anywhere with something to see, no floor lines needed. The other Claude thread checked the design and added good ideas: I match the left and right halves separately (driving forward spreads them apart, turning moves them together), and skip looks at repeating things like blinds.
+- "Turning test" starts with one full circle at 70%: when the room looks like it did at the start, I've turned exactly 360 degrees, which checks my compass. Then at 70% and full throttle, wheel half and all the way over, each side, I turn about 30 and 60 degrees, back up the same way, and turn back to where I started. Give me about a metre of room.
+- "Turn left 45 degrees" and quarter and half turns now watch the room as they go and stop a little early for the coast, instead of going by timing.
+- On the tile drives I keep the heading I started with, and turn back when knocked more than 3 degrees off.
 **Fixed**
-- Lining up and turning by degrees nudged at half throttle. Your tile test shows half throttle takes about 0.7 s to get rolling forward but only 0.2 s backing up, so the forward nudges barely moved, the back ones did, and I'd have turned half as much as planned while creeping backward. Now I nudge at 70%, and each nudge lasts at least as long as it takes to get rolling that way.
-- The turning test skips half throttle for the same reason (a 20 degree turn is over before it gets going), so it's 70% and full throttle, 16 turns.
-- On your first try I couldn't find the floor's lines at all. Close up, the shiny tiles mirror the room, and the reflections of the walls and door frames show as streaks that confuse me. Now each time I line up I keep what I looked at and what I read, in data/car-lines.json, so Claude can tune how I find the lines. The notes also say what each look read.
+- My nudges to turn on the spot were at half throttle, which takes about 0.7 s to get rolling forward but only 0.2 s back, so they mostly crept backward. Now they're at 70% and last long enough to roll each way.
 
 ## 2026-10-22 · v1.46 · I keep myself straight, and learn how I turn
 **New**
