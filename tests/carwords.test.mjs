@@ -358,6 +358,21 @@ test("turning words", async () => {
   car.answered = true; car.wifi = true;
 });
 
+test("where she is: a spot ahead and to the side, and the way back", () => {
+  const C = win.Car, near = (a, b) => Math.abs(a - b) < 0.01;
+  let g = C.legTo(-50, 100, { x: 0, y: 0, h: 0 }); assert.ok(near(g.turn, -26.57) && near(g.cm, 111.8), JSON.stringify(g));   // (1 m ahead, 50 cm left)
+  const p = { x: 0, y: 0, h: 90 }, sp = C.spotFrom(0, 100, p); assert.ok(near(sp.x, 100) && near(sp.y, 0), "facing right, 1 m ahead is to the start's right");
+  g = C.legTo(0, 0, { x: 0, y: 100, h: 0 }); assert.ok(near(Math.abs(g.turn), 180) && near(g.cm, 100), "back home from 1 m ahead: a half turn and 1 m");
+  g = C.legTo(0, 0, { x: 0, y: 0, h: 30 }); assert.equal(g.cm, 0, "already there");
+});
+
+test("going-to words", async () => {
+  car.answered = false; car.wifi = false;
+  for (const s of ["go to a spot 1 meter ahead and 50 cm left", "drive 2 feet forward and 1 foot right", "go 50 cm ahead", "car turn around", "car come back to the start", "car go home", "bring the car back"]) assert.match(await say(s), /can't reach the car/, s);
+  assert.match(await say("car, start here"), /starting spot/);
+  car.answered = true; car.wifi = true;
+});
+
 test("tile words", async () => {
   car.answered = false; car.wifi = false;
   for (const s of ["tile speed test", "learn your speed on the tiles", "go forward two tiles", "drive one square back", "go back three squares"]) assert.match(await say(s), /can't reach the car/, s);
