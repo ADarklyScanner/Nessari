@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.36 · I recognise spots I've driven past
+**Fixed**
+- Before, my place memory was too strict: in three trips round the same room on Oct 22 I counted 46 new spots and recognised only 1 again, so I never learned my trap spots or steered toward places I knew less. Now a view counts as the same spot at a likeness of 0.75 instead of 0.82, and each trip note says how close my best matches came, so the line can be tuned from real trips.
+
 ## 2026-10-22 · v1.35 · robot-send can't get stuck on my check-up
 **Fixed**
 - Before, robot-send could sit at "Running her check-up..." forever (Oct 22): when the link to my phone controls had gone stale, a step that asks the phone for its settings waited for an answer that never came, and nothing showed on screen. Now each of those questions gets 15 seconds, the check-up shows on screen as it runs, and after 6 minutes at most whatever it found is sent anyway.
