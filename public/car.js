@@ -757,9 +757,20 @@
     const x = angCv.x; x.save(); if (cfg.flip) { x.translate(w, h); x.rotate(Math.PI); } x.drawImage(v, 0, 0, w, h); x.restore();
     return C.fakeAngle ? C.fakeAngle() : C.tileAngle(x.getImageData(0, 0, w, h).data, w, h); } catch { return null; } };
   // parked: a moment to settle, then three looks; the middle one of those that are sure
-  const angleSpot = async () => { await pause(600); const got = [];
-    for (let i = 0; i < 3; i++) { const a = angleNow(); if (a && a.sure > 0.35) got.push(a.deg); await pause(120); }
-    if (got.length < 2) return null; got.sort((a, b) => a - b); return got[got.length >> 1]; };
+  // (Oct 22, his first turning test: it couldn't find the lines at all. Each first look of a line-up keeps its picture
+  //  and what was read, in data/car-lines.json (the last 8), so Claude can see what the floor looks like to it;
+  //  lastRead says what the looks read, for the notes)
+  let lastRead = "", keepLook = false, linesKept = null;
+  const angleSpot = async () => { await pause(600); const got = [], all = [];
+    for (let i = 0; i < 3; i++) { const a = angleNow(); all.push(a ? `${a.deg}° (sure ${a.sure})` : "nothing"); if (a && a.sure > 0.35) got.push(a.deg); await pause(120); }
+    lastRead = all.join(", ");
+    const out = got.length < 2 ? null : got.sort((a, b) => a - b)[got.length >> 1];
+    if (keepLook) { keepLook = false; try { const pic = flat()?.toDataURL("image/jpeg", 0.75);
+      if (pic) { const entry = { at: new Date().toISOString(), read: lastRead, result: out, flip: !!cfg.flip, pic };
+        (linesKept ? Promise.resolve(linesKept) : fetch("/api/files?path=car-lines.json").then(r => r.ok ? r.json() : null).then(j => { try { return JSON.parse(j?.content || "[]"); } catch { return []; } }).catch(() => []))
+          .then(list => { linesKept = [...(Array.isArray(list) ? list : []), entry].slice(-8);
+            return fetch("/api/files", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: "car-lines.json", content: JSON.stringify(linesKept) }) }); }).catch(() => {}); } } catch {} }
+    return out; };
   // degrees a second it turns at throttle t (0 to 1, forward) with the wheel at sp (0 to 1) to one side (1 right, -1
   // left), from the turning test (the nearest steer and throttle it tried); 0 if never
   C.turnRate = (t, sp, side, gear = C.gear) => {
@@ -772,7 +783,7 @@
   // back with it the other way (both turn it the same way, and it ends about where it started), until it's within 1.5
   // degrees. Says how far off it is at the end, or null if it can't see the lines.
   const lineUp = async (stopped, target = 0) => {
-    let err = null;
+    let err = null; keepLook = true;
     for (let k = 0; k < 8 && !stopped(); k++) {
       const a = await angleSpot(); if (a == null) return null;
       err = wrap45(a - target); if (Math.abs(err) < 1.5) break;
@@ -790,7 +801,7 @@
     const stopped = () => C.stoppedAt >= started || mt !== mtk() || !C.driving;
     (async () => {
       if (!(await camReady())) return line("I can't get the car's picture right now.");
-      const before = await angleSpot(); if (before == null) return line("I can't make out the lines on the floor from here.");
+      keepLook = true; const before = await angleSpot(); if (before == null) { note(`line up: couldn't make out the floor's lines (looks read ${lastRead})`); return line("I can't make out the lines on the floor from here."); }
       const after = await lineUp(stopped);
       note(`line up: was ${before}° off the floor's lines, now ${after ?? "?"}°`);
       if (after != null && Math.abs(after) < 2) line(Math.abs(before) < 1.5 ? "I'm already straight." : "Lined up."); else line("I couldn't quite get straight.");
@@ -807,7 +818,7 @@
     const res = {}; let why = "", runs = 0, misses = 0;
     (async () => {
       if (!(await camReady())) { why = "no picture"; return line("I can't get the car's picture right now."); }
-      if (await lineUp(stopped) == null) { why = "no lines in view"; return line("I can't make out the lines on the floor. Point me along the tiles, with room to turn around me, and ask again."); }
+      if (await lineUp(stopped) == null) { why = `no lines in view (looks read ${lastRead})`; return line("I can't make out the lines on the floor. Point me along the tiles, with room to turn around me, and ask again."); }
       line("Learning how I turn. Give me about half a metre of room all round.");
       for (const t of [0.7, 1]) for (const sp of [0.5, 1]) {      // (not 50%: it needs about 0.7 s to get rolling, longer than a 20 degree turn takes)
         const key = `${Math.round(t * 100)}/${Math.round(sp * 100)}`;

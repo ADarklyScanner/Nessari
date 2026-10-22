@@ -6,6 +6,7 @@ Newest first. She reads this herself after an update.
 **Fixed**
 - Lining up and turning by degrees nudged at half throttle. Your tile test shows half throttle takes about 0.7 s to get rolling forward but only 0.2 s backing up, so the forward nudges barely moved, the back ones did, and I'd have turned half as much as planned while creeping backward. Now I nudge at 70%, and each nudge lasts at least as long as it takes to get rolling that way.
 - The turning test skips half throttle for the same reason (a 20 degree turn is over before it gets going), so it's 70% and full throttle, 16 turns.
+- On your first try I couldn't find the floor's lines at all. Close up, the shiny tiles mirror the room, and the reflections of the walls and door frames show as streaks that confuse me. Now each time I line up I keep what I looked at and what I read, in data/car-lines.json, so Claude can tune how I find the lines. The notes also say what each look read.
 
 ## 2026-10-22 · v1.46 · I keep myself straight, and learn how I turn
 **New**

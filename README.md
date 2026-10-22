@@ -680,7 +680,8 @@ his controller remake, github.com/ADarklyScanner/RC-Controller-wifi.app.rebuild.
    she started. "Turning test", pointed along the tiles with about half a metre of room all round: at 70 and 100%
    throttle, with the wheel half and all the way over, to each side, she lines up, turns about 20 and then about 45
    degrees, backs up the same way (measured too), and lines up again; that gives degrees a second and the delay
-   before it turns, kept in `data/car-speed.json`. Then "turn left 45 degrees", "turn right a quarter turn" or "do a
+   before it turns, kept in `data/car-speed.json`. Each line-up keeps its first look and what it read in
+   `data/car-lines.json` (the last 8); `robot-send ~/robot/data/car-lines.json` sends them. Then "turn left 45 degrees", "turn right a quarter turn" or "do a
    half turn left" turns by that, and a quarter or half turn finishes lined up with the floor.
    One speed run is enough: the car keeps its speed until the battery is nearly flat, then
    drops to a crawl and shuts off within seconds.
