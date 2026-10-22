@@ -2,7 +2,7 @@
 [1m== 1/5 Getting her newest version (robot-update) ==[0m
 From https://github.com/ADarklyScanner/Nessari
  * branch            main       -> FETCH_HEAD
-HEAD is now at ac7a002 v1.48: room compass keeps up with a spin (#46)
+HEAD is now at 28ce26c v1.49: turning test builds up, finds a full circle by the whole view (#47)
 == Copying robot to /data/data/com.termux/files/home/robot ==
 == Vision engine (about 55 MB, one time) ==
 == Hearing engine (sounds like knocks, dogs, alarms, music; about 20 MB) ==
@@ -30,8 +30,10 @@ Done. Commands:
   robot-undedicate  undo that
 
 Put offline brain models (.gguf) in ~/models. She picks the biggest one that fits in free RAM.
-Offline brain: her own app runs it (Termux starts it in half a minute if her app doesn't).
-Offline hearing: her own app runs it (Termux starts it in half a minute if her app doesn't).
+Server stopped.
+Her brain and hearing inside her app stop by themselves within a minute.
+Offline brain: inside her own app.
+Offline hearing: inside her own app.
 She's up. Face: http://127.0.0.1:3000
 
 [1m== 2/5 Her app is already 1.9: no robot-app needed ==[0m
@@ -47,14 +49,14 @@ Connected to her own phone controls: no pairing needed.
 == Screen and speed ==
 == Turning off what isn't hers (frees RAM, CPU and battery) ==
 
-Done. Turned off 0 apps (90 were already off from before). Free RAM now: 1795 MB.
+Done. Turned off 0 apps (90 were already off from before). Free RAM now: 1497 MB.
 Her own app, Termux, Chrome, Settings, Files, Gallery, Camera, the Play Store, Play services and the home screen were left on.
 Restart her with: robot-stop && robot   (she re-picks the biggest brain that fits)
 
 [1m== 4/5 Restarting her ==[0m
 Server stopped.
 Her brain and hearing inside her app stop by themselves within a minute.
-Offline brain: inside her own app.
+Offline brain starting (loading the model takes a little while).
 Offline hearing: inside her own app.
 She's up. Face: http://127.0.0.1:3000
   waiting for her ready (her brain is up)
@@ -68,21 +70,21 @@ She's up. Face: http://127.0.0.1:3000
 -- Without internet --
 [32m✔[0m Offline brain is up inside her own app (no test question with Termux on the screen: Android could close her app for the memory, brain and all)
    model: Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf
-   where it runs: inside her own app. Right now, with Termux on the screen, Android has it in its "foreground-boost" group, cores 0-5
-     2026-10-22T09:11:48.059Z Android lets her brain use cores 0-4,6: 2 of this phone's 4 fast cores; its group is "foreground"
-     2026-10-22T09:11:52.423Z Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "top-app"
-     2026-10-22T09:11:54.947Z Android lets her brain use cores 0-4,6: 2 of this phone's 4 fast cores; its group is "foreground-boost"
+   where it runs: inside her own app. Right now, with Termux on the screen, Android has it in its "foreground-boost" group, cores 0-4,6
+     2026-10-22T09:41:35.254Z Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "foreground-boost"
+     2026-10-22T09:41:45.997Z Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "top-app"
+     2026-10-22T09:41:56.379Z Android lets her brain use cores 0-6: 3 of this phone's 4 fast cores; its group is "foreground-boost"
    last tuning: 2026-10-06T18:41:52.855Z tuned inside her app: 4 threads to read (46.9/s), 3 to write (9.6/s); tried 2:30.3/6.9 3:39.7/9.6 4:46.9/9.2 5:35.2/7.9 6:35.6/6.3
-   saved readings: 3 (727 MB, kept by her app): notes she has read before are put back instead of read again
-   speed, measured just now with Termux on the screen: reads 49 and writes 9 tokens a second (a token is about three quarters of a word, measured earlier)
+   saved readings: 4 (967 MB, kept by her app): notes she has read before are put back instead of read again
+   speed, measured just now with Termux on the screen: reads 58 and writes 10 tokens a second (a token is about three quarters of a word, measured earlier)
    threads (set by robot-tune): 3 to write, 4 to read
    program: built on this phone (robot-brain-build)
 [32m✔[0m Offline hearing is running (she understands speech with no internet)
-   where it runs: inside her own app. Right now, with Termux on the screen, Android has it in its "foreground-boost" group, cores 0-5
+   where it runs: inside her own app. Right now, with Termux on the screen, Android has it in its "foreground-boost" group, cores 0-7
    nothing heard since it moved into her app yet. Say a sentence or two to her, then run robot-doctor again: this line then shows how long each took to turn into words.
   (Her phone voice goes through her app; the backup through Termux didn't answer and isn't needed. Her natural voice, if installed, is checked below.)
 [32m   She can work with no internet.[0m
-  Free memory: 1512 MB with her brain loaded (it holds about 2 GB). robot-dedicate has already been run, so this is what this phone has left.
+  Free memory: 1450 MB with her brain loaded (it holds about 2 GB). robot-dedicate has already been run, so this is what this phone has left.
 [32m✔[0m Termux:API works (sensors, flashlight, vibration)
    (If 'Error in termuxApiReceiver' pops up: Settings > Apps > Termux:API > Permissions: allow everything it asks for,
     Battery > Unrestricted, and 'Modify system settings' > Allow. Termux and Termux:API must both come from F-Droid.)
@@ -92,9 +94,9 @@ She's up. Face: http://127.0.0.1:3000
 [32m✔[0m Offline text reader installed (she can read labels and signs with no internet)
 [32m✔[0m Memory-by-meaning model installed
 [32m✔[0m Her natural voice (Piper): 5 voices, and it speaks
-     {"t":"2026-10-22T07:57:45.976Z","kind":"auto","where":"piper voice","detail":"loaded and ready"}
      {"t":"2026-10-22T08:49:48.959Z","kind":"auto","where":"piper voice","detail":"unloaded after 15 quiet minutes (to give the memory back)"}
      {"t":"2026-10-22T09:11:11.248Z","kind":"auto","where":"piper voice","detail":"loaded and ready"}
+     {"t":"2026-10-22T09:33:43.440Z","kind":"auto","where":"piper voice","detail":"unloaded after 15 quiet minutes (to give the memory back)"}
 [32m✔[0m Her library: 19 books; her study notebooks: 0 notes
 [32m✔[0m Phone controls connected, on her fixed port (she can open apps and tap)
 -- Online brains --
@@ -104,13 +106,13 @@ She's up. Face: http://127.0.0.1:3000
   (no Gemini key; optional)
   ✔ Look-ups: all 25 work
 [32m✔[0m Darkly Agent: linked to referral-market-production.up.railway.app
-  her books: brought up to date 1m ago; 26 files, 71.8 MB
-    trading 1m, autotrader 19m, dat 20m, leads 52m, driver 9m, research 6h (failed: Couldn't reach Darkly Agent (no internet, or the address is ), performance 52m, summary 52m, backtests 9m, usage 52m
+  her books: brought up to date 6m ago; 26 files, 71.9 MB
+    trading 11m, autotrader 6m, dat 16m, leads 21m, driver 40m, research 11m, performance 21m, summary 21m, backtests 40m, usage 21m
     history: runs 33.9 MB, trades 173 KB of 173 KB, state 1.5 MB of 1.5 MB
 -- Heat --
-  battery temperature: 32.5°C (she eases off at 39, more at 42 and 45); off the charger, at 84%
-  right now, of one processor core: offline brain (inside her app, counted with her app below), offline hearing (inside her app too), her server 3%
-  the brain worked 3s of the last 1 min (0 read-aheads, 1 answers)
+  battery temperature: 32.5°C (she eases off at 39, more at 42 and 45); off the charger, at 78%
+  right now, of one processor core: offline brain (inside her app, counted with her app below), offline hearing (inside her app too), her server 4%
+  the brain worked 19s of the last 1 min (0 read-aheads, 3 answers)
   processor speed the phone allows right now: cores 0,1,2,3 at 100% of 1785 MHz; cores 4,5,6 at 100% of 2496 MHz; cores 7 at 100% of 2995 MHz
   Android's own heat warning: none
   the phone's battery saver: off
@@ -122,39 +124,14 @@ She's up. Face: http://127.0.0.1:3000
      2026-10-22 01:19:56.498 com.termux: LOW_MEMORY (UNKNOWN), status 0, importance 125, said: null
   a program started through her phone controls gets: cores 0-7, group /
   the phone's power settings: global:Phenotype_flags=activity_starts_logging_enabled:alarm_manager_constants:alarm_manager_dummy_flags:always_on_display_constants:anomaly_config:anomaly_config_version:anomaly_detection_constants:app_idle_constants:app_standby_enabled:backup_agent_timeout_parameters:battery_stats_constants:battery_tip_constants:binder_calls_stats:ble_scan_balanced_interval_ms:ble_scan_balanced_window_ms:ble_scan_low_power_interval_ms:ble_scan_low_power_window_ms:blocking_helper_dismiss_to_view_ratio:blocking_helper_streak_limit:emergency_call_codes_data:emergency_gesture_power_button_cooldown_period_ms:gnss_satellite_blocklist:hybrid_sysui_battery_warning_flags:job_scheduler_constants:job_scheduler_quota_controller_constants:job_scheduler_time_controller_constants:location_background_throttle_interval_ms:location_ignore_settings_package_whitelist:network_watchlist_enabled:night_display_forced_auto_mode_available:notification_snooze_options:phenotype_test_setting:settings_use_external_provider_api:settings_use_psd_api:smart_replies_in_notifications_flags:sqlite_compatibility_wal_flags:sys_uidcpupower:text_classifier_constants:zram_enabled global:battery_stats_constants=track_cpu_times_by_proc_state=false global:battery_tip_constants=app_restriction_enabled=true global:ble_scan_low_power_interval_ms=1400 global:ble_scan_low_power_window_ms=140 global:dbsc_consent_marketing_data_processing_agree_value=false global:default_restrict_background_data=0 global:emergency_gesture_power_button_cooldown_period_ms=3000 global:enhanced_processing=0 global:low_power=0 global:low_power_back_data_off=1 global:low_power_sticky=0 global:pms_settings_dark_mode_enabled=1 global:pms_settings_refresh_rate_cover_enabled=0 global:pms_settings_refresh_rate_enabled=0 global:pms_settings_screen_time_out_enabled=0 global:power_button_long_press=103 global:power_sounds_enabled=1 global:prev_protect_battery=-1 global:prev_protect_battery_ltc=-1 global:protect_battery=0 global:psm_5G_mode=0,0 global:psm_always_on_display_mode=1, 1 global:psm_network_power_saving=0,0 global:psm_refresh_rate_cover_tag=0 global:psm_refresh_rate_tag=1 global:restricted_device_performance=1, 1 global:sem_enhanced_cpu_responsiveness=0 global:sem_low_power_brightness_limit=1 global:sem_power_mode_limited_apps_and_home_screen=1 global:sem_power_mode_refresh_rate=0,0,-1,1 global:sem_power_mode_refresh_rate_cover=0,0,-1,0 global:sem_power_saving_adjust_brightness_disabled=0 global:sem_power_saving_adjust_brightness_factor=1.0 global:theater_mode_on=0 global:wifi_power_save=120 system:aod_previous_psm_mode=0 system:game_no_interruption=0 system:game_no_interruption_white_list=null system:high_brightness_mode_pms_enter=0 
-  busiest on the phone right now (of one core): com.google.android.webview 29%, her app (her face, eyes and ears) 17%, android.hardware.audio.service_64 17%, audioserver 12%
-  her server's last note on cores: inside her app, Android lets her brain use cores 0-5: 2 of this phone's 4 fast cores; its group is "foreground" (noted 2026-10-22T09:12:12.567Z)
+  busiest on the phone right now (of one core): android.hardware.audio.service_64 18%, vendor.qti.hardware.AGMIPC@1.0-service 10%
+  her server's last note on cores: inside her app, Android lets her brain use cores 0-5: 2 of this phone's 4 fast cores; its group is "foreground" (noted 2026-10-22T09:42:16.542Z)
   her eyes, most recent last:
-     2026-10-22T08:53:11.828Z camera opened at 480x640 at 15 a second
-     2026-10-22T08:53:15.714Z camera opened at 480x640 at 15 a second
-     2026-10-22T09:07:09.057Z camera opened at 480x640 at 15 a second
-     2026-10-22T09:11:09.576Z resting her eyes: nobody about for 180s. Camera off, screen dimmed, a look every 25s at first, less often the longer nobody comes
+     2026-10-22T09:16:05.432Z eyes open again after under a minute of rest (0 looks): a touch
+     2026-10-22T09:41:19.987Z camera opened at 640x480 at 15 a second
+     2026-10-22T09:41:32.453Z resting her eyes: nobody about for 180s. Camera off, screen dimmed, a look every 25s at first, less often the longer nobody comes
+     2026-10-22T09:41:51.352Z camera opened at 480x640 at 15 a second
   the toy car right now: not on its Wi-Fi
-     2026-10-22T08:30:47.651Z the car was picked up (picture swinging while parked)
-     2026-10-22T08:30:49.340Z drive screen closed
-     2026-10-22T08:30:53.679Z drive screen opened
-     2026-10-22T08:30:54.495Z car camera showing
-     2026-10-22T08:30:59.192Z line up: was -21.8° off the floor's lines, now ?°
-     2026-10-22T08:31:06.116Z drive screen closed
-     2026-10-22T08:31:09.829Z drive screen opened
-     2026-10-22T08:31:10.488Z car camera showing
-     2026-10-22T08:31:28.174Z line up: was -15.6° off the floor's lines, now 14.1°
-     2026-10-22T08:31:31.889Z drive screen closed
-     2026-10-22T08:31:51.240Z on the car's Wi-Fi, but the car isn't answering
-     2026-10-22T08:31:51.918Z drive screen opened
-     2026-10-22T08:31:52.063Z the car answered: connected
-     2026-10-22T08:31:52.465Z car camera showing
-     2026-10-22T08:32:00.071Z explore: something close on the right, veering away
-     2026-10-22T08:32:23.925Z the car dropped out (no picture for 2 s): stopped it
-     2026-10-22T08:32:24.145Z explore: 31s, 0 bumps, picture change while moving 8.8 on average, about 29.9 m driven (by the speeds she learned; less if it was stuck); places: 3 new, 5 known, 0 trap spots avoided, 120 remembered; veered from something close: yes; walls or dark seen coming: 0; looked around new spots: 1; floor ahead clear 43% of the time, too dark to judge 29%; bumps nothing saw coming: 0 (with the floor looking clear: 0); closest match to a known place: quarter 0.45, middle 0.79, three quarters 0.79, best 0.83 (counted as the same place from 0.68)
-     2026-10-22T08:32:26.201Z the car is back
-     2026-10-22T08:32:31.750Z the car was picked up (picture swinging while parked)
-     2026-10-22T08:32:39.186Z explore: something close on the left, veering away
-     2026-10-22T08:32:41.020Z explore: this looks like a spot I get stuck in (place 53); turning away
-     2026-10-22T08:32:45.872Z explore: bumped into something (picture change 0.5); nothing saw it coming, and the floor ahead looked clear; 9 colours from just before it no longer count as floor (picture kept)
-     2026-10-22T08:32:53.960Z explore: bumped into something (picture change 0.5); nothing saw it coming, and the floor ahead looked clear; 3 colours from just before it no longer count as floor (picture kept)
-     2026-10-22T08:33:13.855Z explore: wall ahead (detail 4.7, was 22.4); turning before I hit it
-     2026-10-22T08:33:20.797Z explore: this looks like a spot I get stuck in (place 53); turning away
      2026-10-22T08:33:24.442Z explore: bumped into something (picture change 0.6); nothing saw it coming; 10 colours from just before it no longer count as floor (picture kept)
      2026-10-22T08:33:34.088Z explore: 62s, 3 bumps, picture change while moving 12.0 on average, about 45.1 m driven (by the speeds she learned; less if it was stuck); places: 9 new, 8 known, 2 trap spots avoided, 120 remembered; veered from something close: yes; walls or dark seen coming: 4; looked around new spots: 5; floor ahead clear 37% of the time, too dark to judge 36%; bumps nothing saw coming: 3 (with the floor looking clear: 2); closest match to a known place: quarter 0.64, middle 0.67, three quarters 0.72, best 0.87 (counted as the same place from 0.68)
      2026-10-22T08:33:55.644Z the car is gone (not on its Wi-Fi)
@@ -180,6 +157,31 @@ She's up. Face: http://127.0.0.1:3000
      2026-10-22T08:56:31.892Z turns: speed 2: nothing learned; 1 turns, 1 without a clear look after; ended early: lost sight of the room
      2026-10-22T08:56:36.512Z drive screen closed
      2026-10-22T08:57:13.682Z on the car's Wi-Fi, but the car isn't answering
+     2026-10-22T09:16:08.631Z turning test when asked
+     2026-10-22T09:16:08.701Z drive screen opened
+     2026-10-22T09:16:08.833Z the car answered: connected
+     2026-10-22T09:16:10.210Z car camera showing
+     2026-10-22T09:16:15.385Z turns: one full circle at 70%, wheel all the way right: the room matched the start after 3153 ms, where I'd counted 284° (match 0.71); compass scale now 0.801; room compass: 134 looks, 85 good (match 0.96), 9 poor, 12 unclear, 11 halves disagreed, 16 too plain
+     2026-10-22T09:16:19.575Z turns: throttle 70%, wheel 50% right, 1388 ms: turned 200°, and back the same way 122° (room match 0.88)
+     2026-10-22T09:16:22.108Z turns: speed 2: throttle/wheel 70/50%: right 161°/s after 150 ms, left -, back right 97°/s after 150 ms, back left -; 2 turns, 0 without a clear look after; ended early: lost sight of the room; room compass: 300 looks, 196 good (match 0.94), 10 poor, 48 unclear, 12 halves disagreed, 33 too plain
+     2026-10-22T09:16:36.331Z car camera showing
+     2026-10-22T09:16:36.843Z drive screen closed
+     2026-10-22T09:16:46.947Z turning test when asked
+     2026-10-22T09:16:46.988Z drive screen opened
+     2026-10-22T09:16:47.316Z car camera showing
+     2026-10-22T09:16:56.284Z turns: one full circle at 70%, wheel all the way right: the room matched the start after 7633 ms, where I'd counted 813° (match 0.68); compass scale now 1.871; room compass: 201 looks, 77 good (match 0.96), 14 poor, 38 unclear, 12 halves disagreed, 59 too plain
+     2026-10-22T09:16:59.795Z turns: speed 2: nothing learned; 1 turns, 1 without a clear look after; ended early: lost sight of the room; room compass: 288 looks, 122 good (match 0.96), 14 poor, 78 unclear, 14 halves disagreed, 59 too plain
+     2026-10-22T09:17:05.274Z drive screen closed
+     2026-10-22T09:17:10.918Z turning test when asked
+     2026-10-22T09:17:10.935Z drive screen opened
+     2026-10-22T09:17:12.957Z car camera showing
+     2026-10-22T09:17:26.359Z turns: one full circle at 70%, wheel all the way right: I counted 1545° in 12032 ms but never saw the start again; room compass: 340 looks, 136 good (match 0.94), 24 poor, 77 unclear, 17 halves disagreed, 85 too plain
+     2026-10-22T09:17:29.578Z turns: throttle 70%, wheel 50% right, 776 ms: turned 49°, and back the same way ? (room match 0.00)
+     2026-10-22T09:17:31.161Z turns: speed 2: throttle/wheel 70/50%: right 78°/s after 150 ms, left -, back right -, back left -; 2 turns, 2 without a clear look after; ended early: lost sight of the room; room compass: 457 looks, 197 good (match 0.95), 26 poor, 105 unclear, 25 halves disagreed, 103 too plain
+     2026-10-22T09:17:51.489Z car camera showing
+     2026-10-22T09:17:56.288Z the car was picked up (picture swinging while parked)
+     2026-10-22T09:18:01.306Z drive screen closed
+     2026-10-22T09:21:59.648Z the car is gone (not on its Wi-Fi)
     turns for something on the floor, in her last 300 car notes: 57; the last 8:
      2026-10-22T08:09:01.784Z explore: something on the floor about 2 cm ahead; turning before I hit it
      2026-10-22T08:09:07.280Z explore: something on the floor about 16 cm ahead; turning before I hit it
@@ -248,21 +250,20 @@ She's up. Face: http://127.0.0.1:3000
   2026-10-14T06:13:52.969Z the phone is holding its processor to 76/75/72% of top speed with no heat warning, the battery saver off and the battery at 32.5°C: a power-saving setting of Samsung's is on (Settings, Battery, Power sav
 [32m✔[0m Her app: running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assi
 -- Saves --
-  nessari (on now): 53 lines said, 35 notes
+  nessari (on now): 48 lines said, 35 notes
   gus: 2 lines said, 0 notes
   robot: 18 lines said, 1 notes
   sparky: 54 lines said, 1 notes
 -- Her ears, most recent last --
-  {"t":"2026-10-22T08:55:38.578Z","kind":"auto","where":"ears","detail":"lent the microphone to the keyboard"}
-  {"t":"2026-10-22T08:55:42.376Z","kind":"heard","text":"Turning test"}
-  {"t":"2026-10-22T08:56:10.471Z","kind":"auto","where":"ears","detail":"lent the microphone to the keyboard"}
-  {"t":"2026-10-22T08:56:15.367Z","kind":"heard","text":"Turning test"}
-  {"t":"2026-10-22T09:06:58.173Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
-  {"t":"2026-10-22T09:06:58.182Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, 
-  {"t":"2026-10-22T09:11:52.414Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, 
-  {"t":"2026-10-22T09:11:52.416Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
+  {"t":"2026-10-22T09:16:39.301Z","kind":"auto","where":"ears","detail":"lent the microphone to the keyboard"}
+  {"t":"2026-10-22T09:16:47.015Z","kind":"heard","text":"Turning test"}
+  {"t":"2026-10-22T09:17:06.215Z","kind":"auto","where":"ears","detail":"lent the microphone to the keyboard"}
+  {"t":"2026-10-22T09:17:11.018Z","kind":"heard","text":"Turning test"}
+  {"t":"2026-10-22T09:41:34.703Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, 
+  {"t":"2026-10-22T09:41:34.712Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
+  {"t":"2026-10-22T09:41:51.114Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, 
+  {"t":"2026-10-22T09:41:51.121Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
 -- Her senses, most recent last --
-  {"t":"2026-10-22T06:17:47.824Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, the rest gave one)"}
   {"t":"2026-10-22T07:07:18.335Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, the rest gave one)"}
   {"t":"2026-10-22T07:58:12.743Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, the rest gave one)"}
   {"t":"2026-10-22T07:59:28.788Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, the rest gave one)"}
@@ -270,11 +271,12 @@ She's up. Face: http://127.0.0.1:3000
   {"t":"2026-10-22T08:24:23.204Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, the rest gave one)"}
   {"t":"2026-10-22T08:52:35.799Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, the rest gave one)"}
   {"t":"2026-10-22T08:53:20.062Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, the rest gave one)"}
+  {"t":"2026-10-22T09:12:42.754Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, the rest gave one)"}
 -- What was said, most recent last --
-  him: Line up
-  her (none (did it herself), ?s): Okay.
-  him: Line up
-  her (none (did it herself), ?s): Okay.
+  him: Turning test
+  her (none (did it herself), ?s): Okay. I'll start with a full circle, so give me a metre of room.
+  him: Turning test
+  her (none (did it herself), ?s): Okay. I'll start with a full circle, so give me a metre of room.
   him: Turning test
   her (none (did it herself), ?s): Okay. I'll start with a full circle, so give me a metre of room.
   him: Turning test
@@ -282,12 +284,12 @@ She's up. Face: http://127.0.0.1:3000
   him: Turning test
   her (none (did it herself), ?s): Okay. I'll start with a full circle, so give me a metre of room.
 -- Her manners, last 24 hours --
-  answers to him: 33; said without being asked: 11 (11 a reflex)
+  answers to him: 36; said without being asked: 11 (11 a reflex)
   speaks up on her own: normal; reacts to things: on; quiet hours: on
 -- Last errors she logged --
-  {"t":"2026-10-22T08:32:26.036Z","kind":"error","where":"offline hearing","detail":"tap-to-talk got nothing from her own hearing (a 3.2s sentence came back with no words; loudest 0.0808, speech line 0.0060, room 0.0030)
   {"t":"2026-10-22T08:54:45.066Z","kind":"error","where":"darkly","detail":"Couldn't reach Darkly Agent (no internet, or the address is wrong)."}
+  {"t":"2026-10-22T09:16:05.772Z","kind":"error","where":"darkly","detail":"Couldn't reach Darkly Agent (no internet, or the address is wrong)."}
 
 [31m1 problem(s) above.[0m Fix the first one first; the rest are often caused by it.
 
-robot-go finished in 1 min 38 s.
+robot-go finished in 1 min 37 s.
