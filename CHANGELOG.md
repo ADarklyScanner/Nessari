@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.48 · My compass keeps up with a spin
+**Fixed**
+- On your turning test I counted 0 degrees for a whole circle. I was only looking at every sixth picture (about 4 a second), and in a spin the room moved further between looks than I searched, so nothing matched. Now I look at every picture while I need the compass, search wide until I know how fast I'm turning, then expect the room to keep sliding at that rate, and if a few looks fail I carry on at that rate instead of losing the turn. On a made-up room it counts a full circle to within a degree, even at 18 degrees between looks.
+- The turning notes now say how many looks the compass got and why any failed, so the next check-up shows what went wrong if it still does.
+
 ## 2026-10-22 · v1.47 · The room is my compass now
 **Changed**
 - Lining up by the floor's lines didn't work. Your line-ups ended further off than they started (4.7 degrees became 33), and the turning test never found the lines: down at 4 cm the shiny tiles mirror the room, and the reflections swamp the tile edges. So I've dropped "line up".

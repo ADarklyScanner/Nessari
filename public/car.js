@@ -206,7 +206,7 @@
     try { cam.dec?.close(); } catch {}
     cam.dec = new VideoDecoder({
       output: f => { if (cv.width !== f.displayWidth) { cv.width = f.displayWidth; cv.height = f.displayHeight; drawRuler(); }
-        cx.drawImage(f, 0, 0); if (cam.frames % (C.exploring ? 3 : 6) === 0) look(f); f.close(); cam.lastAt = Date.now(); if (!cam.frames++) { viewNote(); paint(); drawRuler(); note("car camera showing"); }
+        cx.drawImage(f, 0, 0); if (cam.frames % (C.exploring ? 3 : 6) === 0) look(f); if (yaw.on) try { yawFrame(f); } catch {} f.close(); cam.lastAt = Date.now(); if (!cam.frames++) { viewNote(); paint(); drawRuler(); note("car camera showing"); }
         if (!live.since) { live.since = cam.lastAt; live.late = false; }
         live.ever = true; if (live.down) { live.down = false; over.classList.remove("down"); over.querySelector("#carLost").hidden = true; note("the car is back"); } },
       error: () => { cam.dec = null; if (++cam.fails === 3) { viewNote(); note("car camera: this phone couldn't decode it"); } }
@@ -430,7 +430,6 @@
       tiny.prev = g;
       pickedUp();
       if (C.exploring) try { floorFrame(f); } catch {}
-      if (yaw.on) try { yawFrame(f); } catch {}
     } catch {}
   }
   // ---- the floor just ahead (Darkly's idea, Oct 22): the camera sits about 3.7 cm off the floor, so the lower part
@@ -722,7 +721,7 @@
   //      wide). Each picture is matched against a kept one (a fresh one is kept once it's slid a way), so small errors
   //      don't pile up frame by frame. Only runs while something needs it. ----
   const YW = 320, PXDEG = YW / (2 * Math.atan(1 / (2 * FLOOR.lens)) * 180 / Math.PI);   // (steps of the room row a degree: its width over the lens's angle of view, from the floor ruler)
-  const yaw = { on: 0, deg: 0, ref: null, refDeg: 0, shift: 0, score: 0, at: 0, good: 0, cv: null, cx: null };
+  const yaw = { on: 0, deg: 0, ref: null, refDeg: 0, shift: 0, v: 0, score: 0, at: 0, good: 0, bad: 0, cv: null, cx: null, stats: { frames: 0, good: 0, sum: 0, low: 0, unclear: 0, spread: 0, blank: 0 } };
   // a picture's room as one row: how much edge each column has above the floor (8% to 44% down; the horizon is at
   // 48%, so the floor's reflections stay out), as the size of the change from one column to the next, which doesn't
   // care how bright the room is; scaled to compare fairly
@@ -761,21 +760,36 @@
   C.roomTurn = (a, b, guess = 0, span = 40) => {
     const w = b.length, L = C.roomShift(a, b, guess, span, 0, w >> 1), R = C.roomShift(a, b, guess, span, w >> 1, w);
     const score = Math.min(L.score, R.score);
-    return { px: (L.px + R.px) / 2, spread: (R.px - L.px) / 2, score, ok: score >= 0.55 && Math.min(L.clear, R.clear) >= 0.1 && Math.abs(L.px - R.px) <= 12 };
+    const spreadBad = Math.abs(L.px - R.px) > 16;
+    return { px: (L.px + R.px) / 2, spread: (R.px - L.px) / 2, score, spreadBad, ok: score >= 0.5 && Math.min(L.clear, R.clear) >= 0.06 && !spreadBad };
   };
+  // (Oct 22, first try: it only looked at every sixth picture, about 4 a second, and a spin moved the room further
+  //  between looks than it searched, so it counted 0 degrees in a whole circle. Now it looks at every picture while
+  //  it's needed, expects the room to keep sliding the way it just was, and if a few looks fail it carries on at that
+  //  rate rather than losing the turn.)
   function yawFrame(f) {
     if (!yaw.cv) { yaw.cv = document.createElement("canvas"); yaw.cx = yaw.cv.getContext("2d", { willReadFrequently: true }); }
     const w = YW, h = Math.round(YW * (f.displayHeight || f.height || 180) / (f.displayWidth || f.width || 320)) || 180;
     if (yaw.cv.width !== w || yaw.cv.height !== h) { yaw.cv.width = w; yaw.cv.height = h; }
     const x = yaw.cx; x.save(); if (cfg.flip) { x.translate(w, h); x.rotate(Math.PI); } x.drawImage(f, 0, 0, w, h); x.restore();
-    const row = C.roomRow(x.getImageData(0, 0, w, Math.ceil(h * 0.45)).data, w, h); yaw.at = Date.now(); if (!row) { yaw.score = 0; return; } yaw.last = row;
-    if (!yaw.ref) { yaw.ref = row; yaw.refDeg = yaw.deg; yaw.shift = 0; yaw.score = 1; return; }
-    const m = C.roomTurn(yaw.ref, row, yaw.shift, 45); yaw.score = m.ok ? m.score : 0;
-    if (!m.ok) { if (++yaw.bad > 4) { yaw.ref = row; yaw.refDeg = yaw.deg; yaw.shift = 0; yaw.bad = 0; } return; }   // (lost it: start again from here)
-    yaw.bad = 0; yaw.good++; yaw.shift = m.px; yaw.deg = yaw.refDeg + m.px / (PXDEG * (speeds.pxScale || 1));
+    yawStep(C.roomRow(x.getImageData(0, 0, w, Math.ceil(h * 0.45)).data, w, h));
+  }
+  function yawStep(row) {
+    const st = yaw.stats, k = PXDEG * (speeds.pxScale || 1); st.frames++; yaw.at = Date.now();
+    if (!row) { yaw.score = 0; st.blank++; if (yaw.ref) { yaw.shift += yaw.v; yaw.deg = yaw.refDeg + yaw.shift / k; yaw.bad++; } return; } yaw.last = row;
+    if (!yaw.ref) { yaw.ref = row; yaw.refDeg = yaw.deg; yaw.shift = 0; yaw.v = 0; yaw.score = 1; return; }
+    const sure = yaw.good > 1 && !yaw.bad, m = C.roomTurn(yaw.ref, row, yaw.shift + yaw.v, sure ? 30 : 75); yaw.score = m.ok ? m.score : 0;   // (wide search until it knows how fast it's turning)
+    if (!m.ok) { st[m.score < 0.5 ? "low" : m.spreadBad ? "spread" : "unclear"]++;
+      yaw.shift += yaw.v; yaw.deg = yaw.refDeg + yaw.shift / k;          // (carry on at the rate it was turning)
+      if (++yaw.bad > 4 || Math.abs(yaw.shift) > 60) { yaw.ref = row; yaw.refDeg = yaw.deg; yaw.shift = 0; yaw.bad = 0; yaw.v *= 0.5; }
+      return; }
+    st.good++; st.sum += m.score;
+    yaw.v = yaw.bad ? yaw.v : m.px - yaw.shift; yaw.bad = 0; yaw.good++; yaw.shift = m.px; yaw.deg = yaw.refDeg + m.px / k;
     if (Math.abs(m.px) > 18) { yaw.ref = row; yaw.refDeg = yaw.deg; yaw.shift = 0; }   // (slid a way: keep this one instead)
   }
-  const yawStart = () => { if (!yaw.on++) { yaw.ref = null; yaw.good = 0; yaw.bad = 0; } };
+  C.yawFeed = { start: () => { yaw.on = 0; yawStart(); yaw.deg = 0; }, step: row => yawStep(row), deg: () => yaw.deg, stop: () => yawStop() };   // (for the tests)
+  const yawWords = () => { const s2 = yaw.stats; return `room compass: ${s2.frames} looks, ${s2.good} good${s2.good ? ` (match ${(s2.sum / s2.good).toFixed(2)})` : ""}, ${s2.low} poor, ${s2.unclear} unclear, ${s2.spread} halves disagreed, ${s2.blank} too plain`; };
+  const yawStart = () => { if (!yaw.on++) { yaw.ref = null; yaw.good = 0; yaw.bad = 0; yaw.v = 0; yaw.stats = { frames: 0, good: 0, sum: 0, low: 0, unclear: 0, spread: 0, blank: 0 }; } };
   const yawStop = () => { yaw.on = Math.max(0, yaw.on - 1); };
   // waits for a fresh reading; true if the room can be read
   const yawSettle = async (ms = 400) => { await pause(ms); const t0 = Date.now(); while (Date.now() - yaw.at > 300 && Date.now() - t0 < 1500) await pause(50); return yaw.score >= 0.5; };
@@ -846,7 +860,7 @@
       line("Learning how I turn. Give me about a metre of room all round.");
       const sp0 = await spin(stopped);
       if (sp0?.scale && sp0.scale > 0.6 && sp0.scale < 1.6) { speeds.pxScale = sp0.scale; ((speeds[gear] ||= {}).turn ||= {}).spin = { at: Date.now(), ms: sp0.ms, v: Math.round(360 / Math.max(0.3, (sp0.ms - (speeds[gear]?.lag?.fwd?.[70] ?? 300)) / 1000)) }; saveSpeeds(); }
-      note(`turns: one full circle at 70%, wheel all the way right: ${sp0 ? sp0.truth ? `the room matched the start after ${sp0.ms} ms, where I'd counted ${sp0.turned}° (match ${sp0.score}); compass scale now ${sp0.scale}` : `I counted ${sp0.turned}° in ${sp0.ms} ms but never saw the start again` : "couldn't read the room"}`);
+      note(`turns: one full circle at 70%, wheel all the way right: ${sp0 ? sp0.truth ? `the room matched the start after ${sp0.ms} ms, where I'd counted ${sp0.turned}° (match ${sp0.score}); compass scale now ${sp0.scale}` : `I counted ${sp0.turned}° in ${sp0.ms} ms but never saw the start again` : "couldn't read the room"}; ${yawWords()}`);
       if (stopped()) return;
       await yawSettle(300); const home = yaw.deg;
       for (const t of [0.7, 1]) for (const sp of [0.5, 1]) {      // (not 50%: it needs about 0.7 s to get rolling, longer than a short turn takes)
@@ -876,7 +890,7 @@
     })().catch(() => {}).finally(async () => {
       tricking = null; yawStop(); await post("stop");
       const keys = Object.keys(res), w = e => e ? `${e.v}°/s after ${e.lag} ms` : "-";
-      note(`turns: speed ${gear}: ${keys.map(k => `throttle/wheel ${k}%: right ${w(res[k].R)}, left ${w(res[k].L)}, back right ${w(res[k].backR)}, back left ${w(res[k].backL)}`).join("; ") || "nothing learned"}; ${runs} turns, ${misses} without a clear look after${why ? "; ended early: " + why : ""}`);
+      note(`turns: speed ${gear}: ${keys.map(k => `throttle/wheel ${k}%: right ${w(res[k].R)}, left ${w(res[k].L)}, back right ${w(res[k].backR)}, back left ${w(res[k].backL)}`).join("; ") || "nothing learned"}; ${runs} turns, ${misses} without a clear look after${why ? "; ended early: " + why : ""}; ${yawWords()}`);
       if (!keys.length) { if (why === "lost sight of the room") line("I lost track of the room before I learned anything. Try somewhere with more to see."); return; }
       const top = res[keys.at(-1)], r = top.R?.v, l = top.L?.v;
       line(`Done. ${r || l ? `With the wheel all the way over at full throttle I turn about ${r ?? l} degrees a second${r && l && Math.abs(r - l) > 10 ? ` to the right and ${l} to the left` : ""}.` : ""} Now I can keep myself straight and turn by the degree.` + (why ? " I lost track partway, so that's all I got." : ""));
