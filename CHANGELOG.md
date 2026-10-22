@@ -2,6 +2,12 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.67 · Helpers when I drive myself, reverse limit, auto trim
+**New**
+- When I explore, I now use the speed bubble and the corner limit too, as when you drive me (I already steered away from close things and backed out when stuck). Going to a spot (and tap to go) also stops if I'm stuck.
+- Reverse limit: backing up is capped at 70%. I back up faster than I go forward, and I can't see behind me. "Reverse limit off" lifts it.
+- Auto trim: if straight hold keeps having to steer me the same way, I move my trim 2 steps that way after the drive. If that makes it worse, I put it back and learn that my trim runs the other way. "Auto trim off" stops it.
+
 ## 2026-10-22 · v1.66 · Smart driving helpers
 **New**
 - Four helpers while you drive me by hand, each with its own switch ("stuck stop off", "corner limit on", and so on):

@@ -443,6 +443,25 @@ test("smart driving words", async () => {
     assert.match(await say(`turn on the ${w}`), / on\./); assert.equal(win.Car.cfg[k], 1, w); }
 });
 
+test("reverse limit and auto trim", () => {
+  const C = win.Car, a = C.assist, st = C.assistState; C.assistReset();
+  assert.equal(a({ t: -1, s: 0, ms: 700 }, Date.now() + 200000, false).t, -0.7, "backing up: capped at 70%");
+  C.assistReset();
+  const t0 = C.cfg.trim; st.lastAvg = null;
+  st.trimSum = 0.2 * 30; st.trimN = 30; assert.equal(C.autoTrim(), 1); assert.equal(C.cfg.trim, t0 + 2, "kept steering right: trim 2 steps right");
+  st.trimSum = 0.3 * 30; st.trimN = 30; assert.equal(C.autoTrim(), 0); assert.equal(C.cfg.trim, t0, "worse: back, and the other way round from now");
+  st.trimSum = 0.02 * 30; st.trimN = 30; assert.equal(C.autoTrim(), 0, "close enough: left alone");
+  st.trimSum = 0.2 * 5; st.trimN = 5; assert.equal(C.autoTrim(), null, "too short a drive to judge");
+  C.cfg.trimSign = 1; C.setTrim(t0);
+});
+
+test("reverse limit and auto trim words", async () => {
+  assert.match(await say("reverse limit off"), /Reverse limit off\./); assert.equal(win.Car.cfg.reverse, 0);
+  assert.match(await say("turn on the reverse limit"), / on\./); assert.equal(win.Car.cfg.reverse, 1);
+  assert.match(await say("auto trim off"), /Auto trim off\./); assert.equal(win.Car.cfg.autotrim, 0);
+  assert.match(await say("autotrim on"), /Auto trim on\./); assert.equal(win.Car.cfg.autotrim, 1);
+});
+
 test("tile words", async () => {
   car.answered = false; car.wifi = false;
   for (const s of ["tile speed test", "learn your speed on the tiles", "go forward two tiles", "drive one square back", "go back three squares"]) assert.match(await say(s), /can't reach the car/, s);
