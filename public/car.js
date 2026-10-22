@@ -903,7 +903,7 @@
   const pulse = (fwd, side, ms, stopped) => drive(fwd ? 1 : -1, fwd ? side : -side, Math.round(ms), stopped);
   const pulseLag = fwd => speeds[C.gear]?.lag?.[fwd ? "fwd" : "back"]?.[100] ?? (fwd ? 160 : 220);
   // ms for a pulse to turn deg degrees, from the fit the stepped circle learned (or k = 1.3 degrees a cm at full lock)
-  const pulseMs = (fwd, deg) => { const f = speeds[C.gear]?.turn?.step?.[fwd ? "fwd" : "back"], v = f?.v || 120, lag = f?.lag ?? 90;   // (until it has its own fit: Oct 22, 140 ms turned it about 7 degrees and 215 ms about 16)
+  const pulseMs = (fwd, deg) => { const t = speeds[C.gear]?.turn?.step, f = t?.packets ? t[fwd ? "fwd" : "back"] : null, v = f?.v || 200, lag = f?.lag ?? 60;   // (until it has its own fit: Oct 22, 140 ms turned it about 7 degrees and 215 ms about 16)
     return packets(Math.max(lag + 10, Math.min(1500, lag + Math.abs(deg) / v * 1000))); };
   // the circle by counting steps: the same small turn again and again, parked and looked at after each, until the view
   // matches the first still picture. Then the steps' readings add up to exactly 360 degrees, which gives the compass
