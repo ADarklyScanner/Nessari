@@ -2,6 +2,13 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-10-22 · v1.54 · The lens comes from the circle
+**Fixed**
+- At 11:09 I made it all the way round for the first time (15 steps). That circle also showed my lens guess was wrong: I'd been reading the room through a 0.725 lens when the circle says it's about 0.46, close to the floor ruler's 0.48. A wrong lens stretches the picture unevenly, so after bigger turns my still looks stopped matching and I lost the room.
+- The lens guess from pairs of still pictures is gone (it wandered from 0.4 to 1.2). I start from the floor ruler's lens, and each circle I close sets the lens for the next run.
+- The next turns after the first one in a set were aimed from a single turn's guess and went about 3 times too far. They now aim from what the circle measured until I have two turns of my own.
+- When I lose the room, the notes now say why: how many looks matched, what they read, and what I expected.
+
 ## 2026-10-22 · v1.53 · Look-alike things and close things don't lose the room
 **Fixed**
 - From your pictures of where I lost track of the room: two bottles along the wall look alike, so a still look matched nearly as well one bottle over and I threw it out. A basket close by also shifts differently from the room behind it as I swing round, so true matches came out a bit weak. When the whole picture can't decide, I now search only near where the move should have left me.

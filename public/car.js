@@ -620,6 +620,9 @@
     // (once: the compass scale the Oct 22 09:50 spins set (2.18) came from counting while moving, which over-counted;
     //  back to 1 until the stepped circle measures it parked)
     if (!speeds.scaleReset22) { delete speeds.pxScale; delete speeds.pxScales; speeds.scaleReset22 = 1; fetch("/api/files", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: "car-speed.json", content: JSON.stringify(speeds) }) }).catch(() => {}); }
+    // (once: the lens guessed from pairs of still pictures (v1.50-1.53) wandered from 0.4 to 1.2 and was wrong; back
+    //  to the floor ruler's until a stepped circle measures it)
+    if (!speeds.lensReset22) { for (const k of ["lens", "lensSeen", "pxScale", "pxScales"]) delete speeds[k]; speeds.lensReset22 = 1; fetch("/api/files", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: "car-speed.json", content: JSON.stringify(speeds) }) }).catch(() => {}); }
   }).catch(() => {});
   // centimetres a second at throttle t (minus is backing up) at the speed it's on, from what she measured; 0 if never
   C.speedOf = (t, gear = C.gear) => {
@@ -864,29 +867,22 @@
   C.parkedNear = (a, b, guess = 0) => { const m = C.parkedTurn(a, b, guess); if (!m || m.ok) return m;
     const n = C.roomShift(a, b, guess, Math.round(Math.max(12 * stepsPerDeg(), Math.abs(guess))), 0, b.length, 0.33);
     return n.score >= 0.55 && n.clear >= 0.05 ? { px: n.px, score: n.score, ok: true, near: true } : m; };
-  // the camera's lens, from two still pictures a small turn apart: laid out by angle with the right lens, the second
-  // picture is the first one slid along and matches it closely; with the wrong lens it's stretched and matches worse
-  // (on a made-up room, a 0.7 lens read through 0.48 matched 0.57; through 0.7, 0.96). The floor ruler said 0.48, but
-  // the car's own camera may see a narrower view. Says { lens, score } or null.
-  C.bestLens = (A, B) => { let best = null; const tryL = L => { const m = C.parkedTurn(C.roomRow(A.d, A.w, A.h, L), C.roomRow(B.d, B.w, B.h, L), 0, 230); if (m?.ok && (!best || m.score > best.score)) best = { lens: L, score: m.score }; };
-    for (let L = 0.4; L <= 1.2001; L += 0.05) tryL(Math.round(L * 100) / 100);
-    if (best) { const c = best.lens; for (const d of [-0.025, 0.025]) tryL(Math.round((c + d) * 1000) / 1000); }
-    return best; };
-  // a still picture: waits for the car to settle and for a fresh one
-  const stillImg = async () => { await pause(800); const t0 = Date.now(), at = yaw.at; while (yaw.at === at && Date.now() - t0 < 4000) await pause(60); return yaw.at !== at ? yaw.img : null; };
   // parked: waits for the car to stop rocking, then five looks over about half a second, each compared with the
   // picture from before (ref); the middle reading if at least three agree within a degree, else two more tries.
   // Without ref, just a still picture. Says { row, px, score } or null (no picture, or the looks don't agree).
+  let lookWhy = "";   // (why the last parked look failed, for the notes)
   const lookParked = async (ref, guess = 0) => {
     for (let tries = 0; tries < 3; tries++) {
       await pause(tries ? 300 : 800); const got = []; let seen = 0; const t0 = Date.now();
       while (got.length < 5 && Date.now() - t0 < 4000) { await pause(70); if (yaw.lastAt > seen && yaw.lastAt === yaw.at) { seen = yaw.lastAt; got.push(yaw.last); } }
-      if (!got.length) continue;
+      if (!got.length) { lookWhy = "no readable picture"; continue; }
       if (!ref) return { row: got.at(-1), px: 0, score: 1 };
-      const r = got.map(row => ({ row, ...C.parkedNear(ref, row, guess) })).filter(x => x.ok).sort((x, y) => x.px - y.px);
-      if (r.length < 3) continue;
-      const mid = r[r.length >> 1], agree = r.filter(x => Math.abs(x.px - mid.px) <= stepsPerDeg());
+      const all = got.map(row => ({ row, ...C.parkedNear(ref, row, guess) })), r = all.filter(x => x.ok).sort((x, y) => x.px - y.px);
+      const k = stepsPerDeg(), best = Math.max(...all.map(x => x.score || 0));
+      if (r.length < 3) { lookWhy = `${r.length} of ${got.length} looks matched (best ${best.toFixed(2)}${r.length ? `, at ${r.map(x => Math.round(x.px / k)).join("/")}°` : ""}; expected about ${Math.round(guess / k)}°)`; continue; }
+      const mid = r[r.length >> 1], agree = r.filter(x => Math.abs(x.px - mid.px) <= k);
       if (agree.length >= 3) return { row: mid.row, px: mid.px, score: mid.score };
+      lookWhy = `the looks disagreed (${r.map(x => Math.round(x.px / k * 10) / 10).join(", ")}°; expected about ${Math.round(guess / k)}°)`;
     }
     return null;
   };
@@ -947,18 +943,12 @@
     const aims = [], checks = {}; let why = "", runs = 0; yawStart();
     (async () => {
       if (!(await camReady())) { why = "no picture"; return line("I can't get the car's picture right now."); }
-      // 0. the lens: three small turns, two still pictures each; the middle of the three answers is kept
       line("Learning how I turn, a little at a time: I stop and look after every move. Give me about a metre of room all round.");
-      // (each pair's answer wanders (Oct 22: 0.4 to 1.2 from one pair to the next, all matching well), so every answer
-      //  is kept, the last fifteen, and the middle one is used once there are at least five; short 150 ms pulses, since
-      //  a third of a second at full lock turned it more than the pictures overlap)
-      const lenses = [];
-      for (let i = 0; i < 3 && !stopped(); i++) { const A = await stillImg(); if (!A) break; await pulse(i % 2 === 0, 1, 150, stopped); runs++; const B = await stillImg(); if (!B) break; const r = C.bestLens(A, B); if (r) lenses.push(r); }
-      if (stopped()) return;
-      speeds.lensSeen = [...(speeds.lensSeen || []), ...lenses.map(r => r.lens)].slice(-15);
-      if (speeds.lensSeen.length >= 5) { const l = [...speeds.lensSeen].sort((x, y) => x - y)[speeds.lensSeen.length >> 1]; if (Math.abs(l - (speeds.lens || FLOOR.lens)) > 0.03) { speeds.lens = l; delete speeds.pxScale; delete speeds.pxScales; } }
-      saveSpeeds();
-      note(`ladder: the camera's lens from still pictures: ${lenses.map(r => `${r.lens} (match ${r.score.toFixed(2)})`).join(", ") || "couldn't tell"}; using ${speeds.lens || FLOOR.lens} (the middle of ${speeds.lensSeen.length} answers so far${speeds.lensSeen.length < 5 ? "; it waits for five" : ""}; the floor ruler's is ${FLOOR.lens}), ${Math.round(2 * Math.atan(1 / (2 * (speeds.lens || FLOOR.lens))) * 180 / Math.PI)}° across`);
+      // (the lens: the floor ruler's to start with, then what the last stepped circles measured. Oct 22 11:09: with
+      //  0.725 the circle came out 0.632 of what the lens said, so the lens it saw by was 0.725 x 0.632 = 0.46, close to
+      //  the ruler's 0.48; the guess from pairs of still pictures (0.4 to 1.2) was dropped)
+      if (speeds.lensNext && Math.abs(speeds.lensNext - (speeds.lens || FLOOR.lens)) > 0.02) { speeds.lens = speeds.lensNext; delete speeds.pxScale; delete speeds.pxScales; saveSpeeds(); }
+      note(`ladder: seeing by lens ${speeds.lens || FLOOR.lens} (${speeds.lens ? `from the last ${speeds.circleLens?.length || 1} circle${speeds.circleLens?.length > 1 ? "s" : ""}` : "the floor ruler's"}), ${Math.round(2 * Math.atan(1 / (2 * (speeds.lens || FLOOR.lens))) * 180 / Math.PI)}° across`);
       const home = await lookParked(null);
       if (!home || !C.parkedTurn(home.row, home.row)?.ok) { why = "can't read the room"; return line("I can't make out enough of the room to steer by. Point me where I can see furniture or walls, not under something, and ask again."); }
       // 1. the stepped circle, full lock, aiming for about 60 compass steps a turn (17 degrees at scale 1); each pulse's length is adjusted from
@@ -976,25 +966,30 @@
       const scale = circle.px / 360 / pxdeg(), okScale = scale > 0.6 && scale < 1.7;
       const toDeg = r => ({ ms: r.ms, cm: r.cm * 360 / circle.px });
       const fitF = C.fitRuns(runsF.map(toDeg)), fitB = C.fitRuns(runsB.map(toDeg));
-      if (okScale) { const last = [...(speeds.pxScales || []), scale].slice(-3); speeds.pxScales = last; speeds.pxScale = Math.round([...last].sort((x, y) => x - y)[last.length >> 1] * 1000) / 1000; }
+      if (okScale) { const last = [...(speeds.pxScales || []), scale].slice(-3); speeds.pxScales = last; speeds.pxScale = Math.round([...last].sort((x, y) => x - y)[last.length >> 1] * 1000) / 1000;
+        // (the lens this circle says, for the next run: this run's pictures were all read with the old one, so it keeps it)
+        const lc = Math.round((speeds.lens || FLOOR.lens) * scale * 1000) / 1000;
+        if (lc > 0.3 && lc < 0.9) { speeds.circleLens = [...(speeds.circleLens || []), lc].slice(-3); speeds.lensNext = [...speeds.circleLens].sort((x, y) => x - y)[speeds.circleLens.length >> 1]; } }
       ((speeds[gear] ||= {}).turn ||= {}).step = { at: Date.now(), fwd: fitF, back: fitB }; saveSpeeds();
-      note(`ladder: stepped circle: ${runs} steps at full throttle, wheel all the way right, came round after ${circle.steps}+ steps = ${Math.round(circle.px)} compass steps a circle; compass scale ${Math.round(scale * 1000) / 1000}${okScale ? `, using ${speeds.pxScale}` : ", which looks wrong, not kept"}; a pulse turns ${fitF ? fitF.v + "°/s after " + fitF.lag + " ms" : "?"} forward, ${fitB ? fitB.v + "°/s after " + fitB.lag + " ms" : "?"} back; ${yawWords()}`);
+      note(`ladder: stepped circle: ${runs} steps at full throttle, wheel all the way right, came round after ${circle.steps}+ steps = ${Math.round(circle.px)} compass steps a circle; compass scale ${Math.round(scale * 1000) / 1000}${okScale ? `, using ${speeds.pxScale}; the lens it saw by: ${Math.round((speeds.lens || FLOOR.lens) * scale * 1000) / 1000} (next run uses ${speeds.lensNext ?? "?"})` : ", which looks wrong, not kept"}; a pulse turns ${fitF ? fitF.v + "°/s after " + fitF.lag + " ms" : "?"} forward, ${fitB ? fitB.v + "°/s after " + fitB.lag + " ms" : "?"} back; ${yawWords()}`);
       if (!okScale) { why = "the compass scale looked wrong"; return; }
       // 2. building up: open-loop pulses aimed from what's known, each looked at parked, backed out, looked at again
-      if (await faceView(home.row, stopped) == null) { why = "lost sight of the room"; return; }
+      if (await faceView(home.row, stopped) == null) { why = `lost sight of the room: ${lookWhy}`; return; }
       for (const sp of [1, 0.5]) for (const side of [1, -1]) {
         const key = `100/${Math.round(sp * 100)}`, f = [];
         for (const aim of [5, 10, 15, 20]) {
           if (stopped() || why) break;
-          const est = C.fitRuns(f), v = est?.v || (fitF?.v || 60) * sp, lag = est?.lag ?? fitF?.lag ?? pulseLag(true), ms = Math.round(Math.max(lag + 40, Math.min(1500, lag + aim / v * 1000)));
-          const before = await lookParked(null); if (!before) { why = "lost sight of the room"; break; }
+          // (from the circle's pulse fit until two of its own turns at different lengths give a better one; Oct 22 a single
+          //  turn's fit assumed a 150 ms start and the next pulse turned 3 times too far)
+          const own = f.length > 1 && new Set(f.map(p => Math.round(p.ms / 20))).size > 1 ? C.fitRuns(f) : null, v = own?.v || (fitF?.v || 120) * sp, lag = own?.lag ?? fitF?.lag ?? pulseLag(true), ms = Math.round(Math.max(lag + 10, Math.min(1500, lag + aim / v * 1000)));
+          const before = await lookParked(null); if (!before) { why = `lost sight of the room: ${lookWhy}`; break; }
           await drive(1, side * sp, ms, stopped); runs++;
-          const after = await lookParked(before.row, side * aim * stepsPerDeg()); if (!after) { why = "lost sight of the room"; break; }
+          const after = await lookParked(before.row, side * aim * stepsPerDeg()); if (!after) { why = `lost sight of the room: ${lookWhy}`; break; }
           const turned = side * after.px / stepsPerDeg(); f.push({ ms, cm: Math.max(0, turned) }); if (f.length > 1) aims.push({ key, aim, off: turned - aim });
           await drive(-1, side * sp, ms, stopped); runs++;
           const back = await lookParked(before.row, 0), backTo = back ? Math.round(side * back.px / stepsPerDeg() * 10) / 10 : null;
           note(`ladder: rung 1, throttle 100%, wheel ${Math.round(sp * 100)}% ${side > 0 ? "R" : "L"}, aimed ${aim}°, ${ms} ms (~${Math.round((C.speedOf(1) || 55) * Math.max(0, ms - lag) / 1000)} cm): turned ${Math.round(turned * 10) / 10}°, back to ${backTo ?? "?"}°; parked looks, match ${after.score.toFixed(2)}`);
-          if (backTo == null || Math.abs(backTo) > 10) { if (await faceView(home.row, stopped) == null) { why = "lost sight of the room"; break; } }
+          if (backTo == null || Math.abs(backTo) > 10) { if (await faceView(home.row, stopped) == null) { why = `lost sight of the room: ${lookWhy}`; break; } }
         }
         const ff = C.fitRuns(f); if (ff) { const t2 = speeds[gear].turn; t2[key] = { ...t2[key], [side > 0 ? "R" : "L"]: ff }; t2.at = Date.now(); saveSpeeds(); }
         if (stopped() || why) break;
@@ -1002,16 +997,16 @@
       if (stopped() || why) return;
       // 3. a full circle in parked steps, then 4. there and back, each judged by the still picture from the start
       line("Now checking: a full circle, then there and back. I need about a metre clear behind me.");
-      if (await faceView(home.row, stopped) == null) { why = "lost sight of the room"; return; }
+      if (await faceView(home.row, stopped) == null) { why = `lost sight of the room: ${lookWhy}`; return; }
       let start = await lookParked(null); const c = await turnParked(360, stopped, start); if (stopped()) return;
       const cv = c ? await lookParked(start.row) : null; checks.circle = { off: c?.off, view: cv ? Math.round(cv.px / stepsPerDeg() * 10) / 10 : null };
       note(`ladder: rung 3, a full circle in parked steps: the steps add up to ${c ? c.off + "° off 360" : "? (lost the room)"}; the start picture says ${checks.circle.view ?? "?"}° off`);
       if (!c || stopped()) return;
-      if (await faceView(home.row, stopped) == null) { why = "lost sight of the room"; return; }
+      if (await faceView(home.row, stopped) == null) { why = `lost sight of the room: ${lookWhy}`; return; }
       start = await lookParked(null); const legMs = msFor(91, 0.7, gear);
-      const h1 = await turnParked(180, stopped, start); if (!h1 || stopped()) { why = why || "lost sight of the room"; return; }
+      const h1 = await turnParked(180, stopped, start); if (!h1 || stopped()) { why = why || `lost sight of the room: ${lookWhy}`; return; }
       await drive(0.7, 0, legMs, stopped); await pause(300);
-      const h2 = await turnParked(180, stopped); if (!h2 || stopped()) { why = why || "lost sight of the room"; return; }
+      const h2 = await turnParked(180, stopped); if (!h2 || stopped()) { why = why || `lost sight of the room: ${lookWhy}`; return; }
       await drive(0.7, 0, legMs, stopped); const end = await lookParked(start.row);
       checks.back = end ? { deg: Math.round(end.px / stepsPerDeg() * 10) / 10, match: Math.round(end.score * 100) / 100 } : null;
       note(`ladder: rung 4, there and back (half turn, 91 cm at 70% (${legMs} ms), half turn, 91 cm): half turns ended ${h1.off}° and ${h2.off}° off; at the end the start picture says ${checks.back ? `${checks.back.deg}° off, match ${checks.back.match}` : "it isn't facing where it started, or can't tell"}`);
