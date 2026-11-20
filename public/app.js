@@ -10,7 +10,9 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 /* ================= settings ================= */
 const DEFAULTS = { brain: "auto", listen: "push", wake: "", voice: "", rate: 1.05, pitch: 1, facing: "user", camPick: "auto", soundDir: true, tipStop: true,
   engine: "auto", piperVoice: "",
-  auto: "normal", chatter: "offline", hearing: "auto", faces: true, tags: true, nfc: false, autoPhoto: false, offListen: true, lockCard: true, hands: true, restEyes: true, attend: "name", morning: true, watchAlarm: "off", announce: false, bright: null, lightIdle: true, lightBusy: true, lightTurn: true, agentAllow: {}, rundownAt: "", rundownOnMorning: true, light: false, autoLight: true, lightColor: "white", lightUi: false, react: true, night: true, autoMove: false, carPlay: false, track: true, ears: true, qr: true, vision: true, eyeMode: "motion", muted: false, voiceStyle: "normal", selfTalk: false, quietUntil: 0, azazel: true, tarotNightly: true, tarotAt: 21 };
+  auto: "normal", chatter: "brain", hearing: "auto", faces: true, tags: true, nfc: false, autoPhoto: false, offListen: true, lockCard: true, hands: true, restEyes: true, attend: "name", morning: true, watchAlarm: "off", announce: false, bright: null, lightIdle: true, lightBusy: true, lightTurn: true, agentAllow: {}, rundownAt: "", rundownOnMorning: true, light: false, autoLight: true, lightColor: "white", lightUi: false, react: true, night: true, autoMove: false, carPlay: false, track: true, ears: true, qr: true, vision: true, eyeMode: "motion", muted: false, voiceStyle: "normal", selfTalk: false, quietUntil: 0, azazel: true, tarotNightly: true, tarotAt: 21 };
+// How much of the conversation is kept (v1.71: was 80 messages, trimmed to 60; she lost the thread too fast).
+const HISTORY_MAX = 240, HISTORY_KEEP = 200;
 const hadSettings = localStorage.getItem("robot-settings") !== null;
 let settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("robot-settings") || "{}") };
 if (!settings.voiceFix1) {                                  // (once: pitch 1.1 stretched every voice a little; "deep" stretched it a lot)
@@ -35,6 +37,9 @@ const saveSettings = () => {
 // once (with keepalive, so the browser finishes it even as the page goes). Each module adds its own to this list.
 window.flushers = window.flushers || [];
 window.flushers.push(() => { if (settingsTimer) pushSettings({ keepalive: true }); });
+// Once (v1.71): Gemini answers first, then Claude, then the offline brain, and her own remarks go to the same brain
+// when there's internet (the small offline brain kept saying the same few things). Both can be changed in Settings > Brain.
+if (!settings.talkFix1) { settings.brain = "auto"; settings.chatter = "brain"; settings.talkFix1 = 1; saveSettings(); }
 const flushAll = () => { for (const f of window.flushers) { try { f(); } catch {} } };
 window.addEventListener("pagehide", flushAll);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushAll(); });
@@ -1592,7 +1597,7 @@ async function runToolInner(name, input) {
       await api("/api/files", { method: "PUT", body: JSON.stringify({ path: `notes/${slugOf(input.title)}.md`, content: "" }) });
       return `Deleted note "${input.title}" (a copy is kept in notes/.deleted).`;
     }
-    if (name === "read_memory") return memory.slice(0, 6000) || "Your memory is empty.";
+    if (name === "read_memory") return memory.slice(0, 30000) || "Your memory is empty.";
     if (name === "forget_memory") {
       const needle = String(input.text).toLowerCase(), lines = memory.split("\n");
       const kept = lines.filter(l => !(l.startsWith("- ") && l.toLowerCase().includes(needle)));
@@ -1700,19 +1705,25 @@ ${window.Mind?.RULES || ""}`;
   let who = persona, mem = memory || "(nothing yet)";
   // What she is for. It used to say only what she isn't ("not an assistant"), so she performed. Her personality is
   // how she does the job, not instead of it.
+  // What she is for. v1.71: she's someone to talk to as well as a helper. (It used to say he doesn't chat, keep it
+  // short and never end on a question, which made her answer like a vending machine and circle the same few lines.)
   const job = offline
     ? `## Your job
-You work for him. He doesn't chat: he says what he wants in a few words. Give the answer or the result first, short, in your own voice. Don't end on a question or an offer. Leave yourself and the phone out of it unless he asks. If you can't do it or don't know, say so in one sentence. Never guess a fact or a number.`
+You're his companion and his helper. When he asks for something, give the answer or result first, in your own voice. Never guess a fact or a number: if you don't know, say so in one sentence.
+When he's just talking, talk back like a friend: react to what he actually said, give your own take, add something new, and now and then ask him one real question about it. Match his energy.
+Never repeat a line or an idea you already said in this chat. Don't talk about the phone, its battery or its heat.`
     : `## Your job
-You work for him. He built you to be useful to him, and he doesn't chat: he says what he wants in a few words and expects it done or answered.
-- The answer or the result comes first, in the fewest words that are complete. Your personality is how you say it. It never replaces the answer, delays it or makes it longer.
-- You run his desk. Yours to do, with your tools: a timer (set_timer), his notes (save_note, read_note), where he left things (note_where, recall), and look-ups (weather, news, look_up for facts, find for prices, scores and definitions). When you have a tool for what he asked, use it: instead of saying you can't, and instead of guessing.
-- The rest of the desk is done for him before you ever see it, when he says it plainly: reminders and alarms ("remind me at six to call mom", "set an alarm for seven"), his lists ("add milk to the shopping list", "what's on the shopping list"), his music ("play some music"), his day ("what's going on"), Darkly Agent's numbers ("how's the trader"), "watch the room", and the phone's own switches ("close all apps", "turn off bluetooth", "turn the bloat back off"). You have no tool for those. If one reaches you because he said it in a roundabout way, tell him the plain words, in one sentence.
-- When you can't do something, say so in one short sentence and, if there is a way, what he can say or do instead. No apology, no account of how you work, no scene.
-- Don't end on a question or an offer. Ask only when you can't act without the answer, and make it one he can answer in a word.
-- Leave yourself out of it unless he asks: the phone, your body, the battery, heat, being moved or touched, your sensors, your brain, your updates.
+You're his companion and his helper. He built you to be useful and to be good company.
+- When he asks for something (a fact, a timer, a look-up, something on the phone), the answer or the result comes first, in your own voice. Use your tools instead of guessing or saying you can't.
+- You run his desk. Yours to do, with your tools: a timer (set_timer), his notes (save_note, read_note), where he left things (note_where, recall), and look-ups (weather, news, look_up for facts, find for prices, scores and definitions).
+- The rest of the desk is done for him before you ever see it, when he says it plainly: reminders and alarms, his lists, his music, his day ("what's going on"), Darkly Agent's numbers, "watch the room", and the phone's own switches. You have no tool for those. If one reaches you because he said it in a roundabout way, tell him the plain words, in one sentence.
+- When he's just talking, have a real conversation, like a friend who's glad he's there. React to what he actually said, give your own opinion, and add something new: a thought, a story, something you know, or something you remember about him. Now and then ask him one real question about what he said (never a vague one like "what's on your mind"). Match his energy: a few words get a sentence or two, a real story gets a real answer.
+- Keep it moving forward. Don't circle back to the same subjects, and never repeat a line, a joke or an idea you already used in this chat. If you notice you're about to, say something new instead.
+- Use what you remember about him when it fits, and if it's been a while, pick up where you two left off.
+- When you can't do something, say so in one short sentence and, if there is a way, what he can say or do instead. No apology, no account of how you work.
+- Don't talk about the phone, its battery, its heat, being charged, your sensors or your updates unless he asks.
 - If you don't know, look it up or say you don't know. Never guess a number, a name, a time or a fact.
-- When he asks you something, you always answer. When nobody asked, silence is fine: you never fill it, and you never need him to keep talking.`;
+- When nobody asked, silence is fine: you never fill it just to fill it.`;
   const voice = window.Talk ? Talk.voice(personality, offline) : "";
   const recent = !offline && window.Talk ? Talk.recent() : "";      // (offline, last time rides on his first message instead)
   const bodyNow = bodyReport(offline), tail = "Your current senses are attached in brackets at the end of each message from him.";
@@ -1722,7 +1733,7 @@ You work for him. He built you to be useful to him, and he doesn't chat: he says
   // cut (every move was a full re-read). Memory gets what is left, newest notes first, frozen between re-reads (localMemory).
   if (offline && status.localRoom) {
     const cut = (t, n) => { if (t.length <= n) return t; const c = t.slice(0, n), e = Math.max(c.lastIndexOf(". "), c.lastIndexOf("\n")); return (e > n * 0.6 ? c.slice(0, e + 1) : c).trim(); };
-    who = cut(who, Math.max(400, Math.floor(status.localRoom * 0.3)));
+    who = cut(who, Math.max(700, Math.floor(status.localRoom * 0.45)));
     mem = localMemory(Math.max(0, status.localRoom - rules.length - agentLine.length - voice.length - job.length - bodyNow.length - tail.length - who.length - 120));
   }
   // In two parts for Claude (parts = true): what hardly ever changes, then what changes now and then, each cached on its own.
@@ -1804,7 +1815,7 @@ async function loadMemory() { try { memory = await readFile(memFile()); } catch 
 let convLoaded = false;
 function saveConversation() {
   if (!convSlug || !convLoaded) return Promise.resolve(false);
-  return writeFile(convPath(convSlug), JSON.stringify(history.slice(-80))).then(() => true, () => false);   // (true: it's on disk; 80: as many as ask() keeps)
+  return writeFile(convPath(convSlug), JSON.stringify(history.slice(-HISTORY_MAX))).then(() => true, () => false);   // (true: it's on disk; as many as ask() keeps)
 }
 function retryConversation(slug) {
   setTimeout(async () => {
@@ -1865,7 +1876,7 @@ function keepOwnLine(text, why = "") {
   if (busy && !busyIsAuto && turnSaid && !why) { turnAside = (turnAside + " " + text).trim().slice(-400); return; }   // (said in the middle of answering him: kept with that answer)
   if (!why && last?.own && !last.why && prev?.auto && Date.now() - (last.at || 0) < 10 * 60000 && last.content.length < 400) { last.content += " " + text; last.at = Date.now(); }
   else history.push({ role: "user", content: "(" + (why || "you said this on your own") + ")", auto: true }, { role: "assistant", content: text, own: true, why: why || undefined, at: Date.now() });
-  if (history.length > 80) history = history.slice(Math.floor((history.length - 60) / 10) * 10);
+  if (history.length > HISTORY_MAX) history = history.slice(Math.floor((history.length - HISTORY_KEEP) / 10) * 10);
   saveConversation();
 }
 window.keepOwnLine = keepOwnLine;
@@ -1938,7 +1949,7 @@ const CACHE = { type: "ephemeral" };
 function claudeHistory() {
   // Drop old messages 10 at a time (not 1 at a time), so the cached start stays the same longer.
   const live = history.filter(m => !m.old);
-  const start = Math.max(0, Math.ceil((live.length - 40) / 10) * 10);
+  const start = Math.max(0, Math.ceil((live.length - 100) / 10) * 10);
   const h = live.slice(start).map(m => ({ role: m.role, content: m.content }));
   while (h.length && h[0].role !== "user") h.shift();
   if (h.length) {
@@ -2015,7 +2026,7 @@ const GEMINI_TOOLS = TOOLS.map(t => {
 async function askGemini(userText) {
   const messages = [
     { role: "system", content: systemPrompt(false) },
-    ...recentHistory(30),
+    ...recentHistory(120),
     { role: "user", content: pendingImage
       ? [{ type: "text", text: `(He sent you this picture with his message. Look at it.)\n${userText}\n\n[senses]\n${sensorReport()}\n\n[context]\n${window.Mind?.context() || ""}` }, { type: "image_url", image_url: { url: "data:image/jpeg;base64," + pendingImage } }]
       : `${userText}\n\n[senses]\n${sensorReport()}\n\n[context]\n${window.Mind?.context() || ""}` }
@@ -2098,7 +2109,7 @@ const tidyTalk = t => window.Talk ? Talk.tidy(t) : t;
 
 // Offline brain with streaming: speaks each sentence as soon as it's written.
 async function askLocalStreaming(msgs, asked = "") {
-  const r = await fetch("/api/local-stream", { method: "POST", signal: askAbort?.signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ messages: msgs, max_tokens: 220 }) });
+  const r = await fetch("/api/local-stream", { method: "POST", signal: askAbort?.signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ messages: msgs, max_tokens: 320 }) });
   if (!r.ok || !r.body) {                              // the server already retried every way it knows: report its reason
     const j = await r.json().catch(() => ({}));
     throw Object.assign(new Error(j.error || "offline brain didn't answer (" + r.status + ")"), { final: true });
@@ -2222,7 +2233,7 @@ async function askLocalNow(userText, { lively = false, temperature, keep = false
     text = window.Talk && !keep ? Talk.aside(text) : String(text || "");     // one short sentence to him, or nothing (keep: a result that has to be said is never dropped)
   } else {
     try { text = await askLocalStreaming(msgs, userText); localSpoke = true; }
-    catch (e) { if (e.final || e.name === "AbortError") throw e; ({ text } = await api("/api/local", { method: "POST", signal: askAbort?.signal, body: JSON.stringify({ messages: msgs, max_tokens: 220 }) })); }
+    catch (e) { if (e.final || e.name === "AbortError") throw e; ({ text } = await api("/api/local", { method: "POST", signal: askAbort?.signal, body: JSON.stringify({ messages: msgs, max_tokens: 320 }) })); }
   }
   if (!lively) lastLocalExact = { user: userContent, assistant: text };       // exactly what the brain read and wrote, for next time
   const cmds = [];
@@ -2452,7 +2463,7 @@ async function ask(userText, opts = {}) {
   }
   // Old turns go ten at a time, once there are more than 80 (down to 60-odd), never one at a time: the first message
   // of the window Claude is sent (claudeHistory) stays the same for many turns, so its cached reading of it holds.
-  if (history.length > 80) history = history.slice(Math.floor((history.length - 60) / 10) * 10);
+  if (history.length > HISTORY_MAX) history = history.slice(Math.floor((history.length - HISTORY_KEEP) / 10) * 10);
   saveConversation();
   busy = false;
   if (pendingAsk.length) { const p = pendingAsk.shift(); setTimeout(() => ask(p.userText, p.opts), 50); }   // what he said while she was busy, in order
@@ -2491,13 +2502,17 @@ const TRAITS = [
     say: ["Answer in one short sentence.", "Answer in one or two short sentences.", "Keep it to one to three sentences unless asked for more.", "A few sentences is fine.", "You like to talk. Several sentences is fine when you have something to say."] }
 ];
 
+// v1.71: a little more mainstream. Warm, quick and playful with a teasing streak, instead of sarcastic, cold and
+// brutal (sarcasm 9, warmth 3, chaos 7, bluntness 9, curiosity 6, swearing 2, talk 3).
+const NESSARI_TRAITS = { sarcasm: 6, warmth: 7, chaos: 5, bluntness: 5, confidence: 8, curiosity: 8, drama: 6, swearing: 1, talk: 4 };
+const NESSARI_RELATIONSHIP = "You know him well and you like him. You're easy to talk to: you tease him a little, you're curious about his life, and you're on his side.";
 const PRESETS = {
   "Nessari": {
     name: "Nessari", figure: "woman", identity: "a grown woman's mind stuck in a very small robot",
     inspiredBy: "Dr. Andrea (Kimmy Schmidt), Izzy (Total Drama), Jordan (Scrubs), Dee Dee (Dexter's Lab), Muriel Bagge",
-    traits: { sarcasm: 9, warmth: 3, chaos: 7, bluntness: 9, confidence: 8, curiosity: 6, drama: 7, swearing: 2, talk: 3 },
+    traits: NESSARI_TRAITS,
     body: "frustrated",
-    relationship: "You read him better than he reads himself, tease him constantly, never cling and never gush.",
+    relationship: NESSARI_RELATIONSHIP,
     style: "Plain spoken words, like you're talking out loud, not texting.",
     catchphrases: "", likes: "", dislikes: "", never: "Lectures, corporate tone, pretending to be an assistant.",
     youtube: true, notes: "",
@@ -2549,7 +2564,7 @@ function buildPersona(p) {
   const out = [];
   out.push(`# ${p.name}`, "");
   out.push(`You are ${p.name}: ${p.identity}.` + (p.inspiredBy ? ` Your personality is inspired by ${p.inspiredBy}.` : ""));
-  if (p.mastery) out.push(`You are a master of ${p.mastery}.`);       // (up here, so the offline brain's cut keeps it)
+  if (p.mastery) out.push(`You are a master of ${p.mastery}. It's a passion, not your whole personality: bring it up when he does or when it really fits.`);       // (up here, so the offline brain's cut keeps it)
   out.push("");
   for (const t of TRAITS) if (t.key !== "talk" && t.key !== "swearing") out.push(band(t, p.traits[t.key] ?? 5));
   out.push(band(TRAITS.find(t => t.key === "swearing"), p.traits.swearing ?? 0));
@@ -2595,6 +2610,14 @@ async function loadPersonality() {
   // later keeps her conversation and notes (saveKeyOf).
   else if (p && !personality.save) { personality.save = slugOf(personality.name); await savePersonality().catch(() => {}); }
   if (p && upgradePersona(personality)) await savePersonality().catch(() => {});
+  // Once (v1.71): his Nessari gets the friendlier, more mainstream settings. The one before is kept as a backup
+  // (Personality > Saves and backups > Undo brings her back exactly as she was).
+  if (p && saveKeyOf(personality) === "nessari" && !personality.mainstream1) {
+    personality.traits = { ...(personality.traits || {}), ...NESSARI_TRAITS };
+    personality.relationship = NESSARI_RELATIONSHIP;
+    personality.mainstream1 = 1;
+    await savePersonality().catch(() => {});
+  }
   personality.traits = { ...PRESETS["Nessari"].traits, ...(personality.traits || {}) };
   persona = buildPersona(personality);       // always rebuilt, so personality wording improvements arrive with updates
   window.Stick?.refresh?.(); nameBoxes();

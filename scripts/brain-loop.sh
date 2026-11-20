@@ -32,7 +32,7 @@ if [ -f "$DIR/data/.brain-threads" ]; then
   case "$T" in [1-9]|1[0-6]) THREADS=$T;; esac
   case "$TB" in [1-9]|1[0-6]) BATCH=$TB;; esac
 fi
-OPTS=(--host 127.0.0.1 --port 8080 -t "$THREADS" -c 4096)
+OPTS=(--host 127.0.0.1 --port 8080 -t "$THREADS" -c 8192)
 [ -n "$BATCH" ] && has "--threads-batch" && OPTS+=(--threads-batch "$BATCH")
 has "--parallel" && OPTS+=(--parallel 1)
 # Less memory for the same brain (the same as leanOpts in brainhost.js): 256 tokens read at a step instead of 512.

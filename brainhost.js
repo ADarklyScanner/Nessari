@@ -76,7 +76,7 @@ function plan() {
   let T = 4, TB = 0;
   const th = readSmall(".brain-threads").split(/\s+/); if (/^(?:[1-9]|1[0-6])$/.test(th[0] || "")) T = +th[0]; if (/^(?:[1-9]|1[0-6])$/.test(th[1] || "")) TB = +th[1];
   if (tuneT) { T = tuneT; TB = 0; }
-  const opts = ["--host", "127.0.0.1", "--port", "8080", "-t", String(T), "-c", "4096", ...leanOpts(h)];
+  const opts = ["--host", "127.0.0.1", "--port", "8080", "-t", String(T), "-c", "8192", ...leanOpts(h)];
   if (TB && TB !== T && has("--threads-batch")) opts.push("--threads-batch", String(TB));
   if (has("--parallel")) opts.push("--parallel", "1");
   if (has("--cache-reuse")) opts.push("--cache-reuse", "256");

@@ -492,10 +492,10 @@ function noteSpeed(t) {
 function budgets(nctx, maxTok) {
   const read = speed.model === brainModel() && speed.basis > 0 ? speed.basis : 12;     // unmeasured: assume a slow phone
   const step = n => Math.floor(n / 150) * 150;
-  const sys = Math.min(Math.max(450, step(read * 60)), step(nctx * 0.5));       // about 40 s of reading, done ahead of time
+  const sys = Math.min(Math.max(900, step(read * 60)), step(nctx * 0.5));       // about 40 s of reading, done ahead of time (at least 900, v1.71: her personality and notes were cut to almost nothing)
   // The conversation is only read in full after a restart or when old turns are dropped; normally the brain
   // already holds it and reads just the newest message. So it may be as long as the notes.
-  const chat = Math.max(200, Math.min(Math.max(600, step(read * 60)), nctx - sys - maxTok - 64));
+  const chat = Math.max(200, Math.min(Math.max(2000, step(read * 90)), nctx - sys - maxTok - 64));      // (v1.71: was at least 600, two to five exchanges; she forgot what was said a minute ago)
   return { sys, chat };
 }
 const squeeze = (c, tokens) => { const keep = Math.floor(tokens * 3.2); return c.length <= keep ? c : c.slice(0, Math.floor(keep * 0.7)) + "\n…\n" + c.slice(-Math.floor(keep * 0.3)); };
