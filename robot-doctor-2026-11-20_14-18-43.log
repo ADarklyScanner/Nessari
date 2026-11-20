@@ -1,0 +1,102 @@
+== Nessari check-up ==
+[32m✔[0m Installed in ~/robot
+[32m✔[0m Node v24.18.0
+[32m✔[0m Brain server is running
+-- Without internet --
+[32m✔[0m Offline brain is up inside her own app (no test question with Termux on the screen: Android could close her app for the memory, brain and all)
+   model: Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf
+   where it runs: inside her own app. Right now, with Termux on the screen, Android has it in its "foreground" group, cores 0-7
+     2026-11-20T22:17:32.701Z Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "top-app"
+     2026-11-20T22:18:00.444Z Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "foreground-boost"
+     2026-11-20T22:18:15.542Z Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "foreground"
+   saved readings: 6 (1368 MB, kept by her app): notes she has read before are put back instead of read again
+   speed, measured just now with Termux on the screen: reads 48 and writes 7 tokens a second (a token is about three quarters of a word, measured earlier)
+   threads (set by robot-tune): 3 to write, 4 to read
+   program: built on this phone (robot-brain-build)
+[32m✔[0m Offline hearing is running (she understands speech with no internet)
+   where it runs: inside her own app. Right now, with Termux on the screen, Android has it in its "foreground" group, cores 0-4,6-7
+   nothing heard since it moved into her app yet. Say a sentence or two to her, then run robot-doctor again: this line then shows how long each took to turn into words.
+  (Her phone voice goes through her app; the backup through Termux didn't answer and isn't needed. Her natural voice, if installed, is checked below.)
+[32m   She can work with no internet.[0m
+  Free memory: 1583 MB with her brain loaded (it holds about 2 GB). robot-dedicate has already been run, so this is what this phone has left.
+[32m✔[0m Termux:API works (sensors, flashlight, vibration)
+   (If 'Error in termuxApiReceiver' pops up: Settings > Apps > Termux:API > Permissions: allow everything it asks for,
+    Battery > Unrestricted, and 'Modify system settings' > Allow. Termux and Termux:API must both come from F-Droid.)
+[32m✔[0m Starts on boot (needs the Termux:Boot app opened once)
+[32m✔[0m Can save photos and videos to the gallery
+[32m✔[0m Vision engine installed (faces, expressions, hand gestures)
+[32m✔[0m Offline text reader installed (she can read labels and signs with no internet)
+[32m✔[0m Memory-by-meaning model installed
+  (testing her natural voice: this can take up to a minute and a half, let it finish)
+[32m✔[0m Her natural voice (Piper): 5 voices, and it speaks
+[32m✔[0m Her library: 19 books; her study notebooks: 0 notes
+[33m! Phone controls not connected (needed for 'use the phone' tasks)[0m
+   → She gets them back by herself when Wi-Fi or the hotspot is on. Never paired, or it stays like this: run robot-dedicate.
+-- Online brains --
+[31m✘ Claude key #1 sk-ant-api03-M…cAAA: invalid[0m
+   → Make a new key in the Console and replace it in ~/.robot-key
+[31m✘ Claude key #2 sk-ant-usr-1ef…sAAA: no credit[0m
+   → Use a key from the Console organization that has credit, or add credit.
+  (no Gemini key; optional)
+  (could not check the look-ups)
+[32m✔[0m Darkly Agent: linked to referral-market-production.up.railway.app
+  her books: brought up to date 2m ago; 26 files, 102.7 MB
+    trading 2m, autotrader 9m, dat 9m, leads 9m, driver 9m, research 8m, performance 8m, summary 8m, backtests 8m, usage 8m
+    history: runs 64.2 MB, trades 194 KB of 194 KB, state 2.1 MB of 2.1 MB
+-- Heat --
+  battery temperature: 28.8°C (she eases off at 39, more at 42 and 45); off the charger, at 63%
+  right now, of one processor core: offline brain (inside her app, counted with her app below), offline hearing (inside her app too), her server 2%
+  the brain worked 62s of the last 7 min (0 read-aheads, 4 answers)
+  processor speed the phone allows right now: cores 0,1,2,3 at 100% of 1785 MHz; cores 4,5,6 at 100% of 2496 MHz; cores 7 at 100% of 2995 MHz
+  her server's last note on cores: inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "foreground" (noted 2026-11-20T22:18:15.542Z)
+  her eyes, most recent last:
+     2026-11-19T23:37:19.603Z camera opened at 640x480 at 15 a second
+     2026-11-20T22:11:30.531Z camera opened at 480x640 at 15 a second
+     2026-11-20T22:14:00.850Z camera opened at 480x640 at 15 a second
+     2026-11-20T22:17:34.224Z camera opened at 640x480 at 15 a second
+  memory running short, most recent last:
+     2026-11-19T23:13:13.829Z only 478 MB free
+[32m✔[0m Her app: running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assi
+-- Saves --
+  nessari (on now): 49 lines said, 35 notes
+  gus: 2 lines said, 0 notes
+  robot: 18 lines said, 1 notes
+  sparky: 54 lines said, 1 notes
+-- Her ears, most recent last --
+  {"t":"2026-11-20T22:11:30.319Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, 
+  {"t":"2026-11-20T22:11:30.333Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
+  {"t":"2026-11-20T22:11:43.153Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+  {"t":"2026-11-20T22:14:00.786Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, 
+  {"t":"2026-11-20T22:14:00.790Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
+  {"t":"2026-11-20T22:17:31.024Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, 
+  {"t":"2026-11-20T22:17:31.031Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
+  {"t":"2026-11-20T22:17:37.835Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+-- Her senses, most recent last --
+  {"t":"2026-11-19T23:13:12.609Z","kind":"auto","where":"senses","detail":"magnetic field 44 µT (usually 127)"}
+  {"t":"2026-11-19T23:25:21.639Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+  {"t":"2026-11-19T23:27:37.980Z","kind":"auto","where":"senses","detail":"magnetic field 226 µT (usually 79)"}
+  {"t":"2026-11-19T23:27:41.254Z","kind":"auto","where":"eyes","detail":"camera: back, face down, and the front camera would see only the table"}
+  {"t":"2026-11-19T23:37:18.977Z","kind":"auto","where":"eyes","detail":"camera: front, lying on her back, and the back camera would see only the table"}
+  {"t":"2026-11-20T22:11:37.608Z","kind":"auto","where":"senses","detail":"magnetic field 82 µT (usually 166)"}
+  {"t":"2026-11-20T22:11:43.153Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+  {"t":"2026-11-20T22:17:37.835Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+-- What was said, most recent last --
+  her (none (Darkly's trader), ?s): Darkly made 18 trades: sold 185.4324 shares of EWZ at $32.61, sold 20.218 shares of PBR at $22.28, and 16 more.
+  him: Work properly
+  her (none (a reflex), ?s): There you are.
+  him: Work properly
+  her (none (a reflex), ?s): Who turned out the lights.
+  her (none (a reflex), ?s): Ugh. Bright.
+  her (none (a reflex), ?s): Look who it is.
+  him: Can you even reply yet
+  her (offline, 132s): "Welcome home sweetheart... I've missed you".
+  her (offline, 52s): "Munchkin just walked through door..." Zzz...
+-- Her manners, last 24 hours --
+  answers to him: 2; said without being asked: 7 (4 a reflex, 1 Darkly's trader, 2 offline)
+  speaks up on her own: normal; reacts to things: on; quiet hours: on
+-- Last errors she logged --
+  {"t":"2026-11-20T22:17:37.370Z","kind":"error","where":"claude","key":1,"status":401,"detail":"{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"},\"request_id\":\"req_01
+  {"t":"2026-11-20T22:17:38.096Z","kind":"error","where":"claude","key":2,"status":400,"detail":"{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access th
+  {"t":"2026-11-20T22:17:38.235Z","kind":"error","where":"claude","detail":"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits."}
+
+[31m2 problem(s) above.[0m Fix the first one first; the rest are often caused by it.
