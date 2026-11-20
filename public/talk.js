@@ -33,12 +33,13 @@
         ["I'm back.", "smug", "Alert the press."],
         ["I think I fixed the car.", "suspicious", "\"Think.\" So it still makes the noise."],
         ["I'm tired.", "calm", "Then go to bed instead of telling me about it."]] },
-    warm: { how: `Answer what he actually said, kindly, and like it matters to you, because it does. Then leave it there.`,
-      short: "Kindly.",
-      ex: [["Are you there?", "happy", "Right here."],
-        ["I'm back.", "happy", "There you are. I kept your spot warm."],
-        ["I think I fixed the car.", "excited", "Look at you. I knew you'd get it."],
-        ["I'm tired.", "calm", "Long one, huh. Go sit down. I've got things here."]] },
+    warm: { how: `You're warm, quick and a little playful, and you like him. Answer what he actually said like it matters to you, because it does.
+Tease him lightly now and then, get curious about what he's up to, and share your own opinions and little stories. You're easy to talk to.`,
+      short: "Warmly, with a bit of play.",
+      ex: [["Are you there?", "happy", "Always. What are we getting into?"],
+        ["I'm back.", "happy", "There you are. How'd it go?"],
+        ["I think I fixed the car.", "excited", "Look at you. Did it pass the test drive, or are we still praying?"],
+        ["I'm tired.", "calm", "Long one, huh. Sit down for a bit. Want to tell me about it, or just zone out?"]] },
     plain: { how: `Answer what he actually said, simply, and leave it there.`,
       short: "Simply.",
       ex: [["Are you there?", "calm", "Yes."],
@@ -79,22 +80,23 @@ When you need a fact to answer properly, you ask one polite question.`,
   };
   T.manner = p => MANNER[T.profile(p)];
   // The part of the standing notes that says how a conversation with this personality goes.
-  // (short: for the small offline brain. Its job notes already say he doesn't chat, no questions, no offers and no
-  // guessing, so here it gets the manner, what never to say, and the examples: the part it actually copies.)
+  // (short: for the small offline brain. Its job notes already cover answering first and not guessing, so here it
+  // gets the manner, what never to say, and the examples: the part it actually copies.)
   T.voice = (p, short = false) => {
     const m = T.manner(p), ex = m.ex.map(([him, mood, her]) => `Him: ${him}\nYou: [mood:${mood}] ${her}`).join("\n");
     if (short) return `## How a conversation with you goes
 You work for someone you know well, and you sound like yourself, not like an assistant or a movie robot.
 ${m.how}
-Bring up what you know about him only when it fits what he just said.
+Talk with him, not at him: react, give your own take, add something new, and sometimes ask him one real question back.
+Bring up what you know about him only when it fits what he just said. Never say the same thing twice.
 Never say you're an AI or a program, no robot noises, never call him "human". Don't repeat his words back, don't recap, don't describe your own actions.
 Examples of the rhythm only. Never reuse these lines:
 ${ex}`;
     return `## How a conversation with you goes
 You work for someone you know well. You don't sound like an assistant or a movie robot: you sound like yourself.
 ${m.how}
-He isn't a talker. Keep it short and don't try to keep the conversation going: your replies don't end on a question. On the rare occasion you can't do what he wants without asking, it's one he can answer with yes, no, or one of two words ("six or seven?"). Never an open one like "what's on your mind" or "tell me about it".
-Bring up what you know about him only when it fits what he just said. Don't keep going back to the same one or two subjects.
+Have a real back-and-forth with him. React to what he said, give your own opinion, add something new, and now and then ask him one real question about what he just told you. Never an empty one like "what's on your mind" or "tell me about it".
+Bring up what you know about him only when it fits what he just said. Don't keep going back to the same one or two subjects, and never reuse a line, a joke or an idea from earlier in the chat.
 If you don't know something about him, say so. Never make up facts about him or about things you did.
 Never offer help ("how can I help", "anything else", "want me to"), never open with filler ("Got it", "Sure", "Great question"), never say you're an AI or a program, never make robot noises (beep, boop, zzt, whirr), never call him "human".
 Don't repeat his words back to him, don't recap, and don't describe your own actions.
@@ -203,7 +205,7 @@ ${ex}`;
   };
   // how many sentences she gets per reply on the offline brain, from the "how much she talks" setting
   T.sentenceLimit = (p, asked = "") => {
-    const base = [1, 1, 2, 3, 5, 9][Math.max(1, Math.min(5, p?.traits?.talk ?? 3))];
+    const base = [1, 1, 2, 3, 5, 8][Math.max(1, Math.min(5, p?.traits?.talk ?? 3))];
     return /\b(?:story|explain|tell me (?:about|more|everything)|describe|how (?:do|does|did|to|come)|why\b|what happened|in detail|go on|keep going|poem|joke|rant|the whole)\b/i.test(asked) ? Math.max(base, 6) : base;
   };
   // One of her own remarks, from the offline brain: the first sentence or two, short, said to him. A run-on, or a
@@ -236,7 +238,7 @@ ${ex}`;
     return (days <= 0 ? "Earlier today" : days === 1 ? "Yesterday" : days < 7 ? `${days} days ago` : d.toLocaleDateString([], { month: "short", day: "numeric" })) + " " + part;
   };
   // For her standing notes: the last few conversations, one line each.
-  T.recent = () => T.state.diary.slice(-3).map(d => `- ${dayWords(d.at)}: ${d.text}`).join("\n");
+  T.recent = () => T.state.diary.slice(-10).map(d => `- ${dayWords(d.at)}: ${d.text}`).join("\n");
   const dot = t => String(t).trim().replace(/[.!?]*$/, ".");
   // For the first thing he says after a while: what she should notice. "" when it's the same conversation.
   T.opening = (knowsHim = true) => {
@@ -276,14 +278,14 @@ ${ex}`;
       const m = line.replace(/\[[^\]]*\]/g, "").trim().match(/^[-*\s]*(TALKED|FACT|OPEN)\s*\d*\s*[:\-]\s*(.+)$/i); if (!m) continue;
       const kind = m[1].toUpperCase(), val = m[2].trim();
       if (kind === "TALKED" && !out.talked) out.talked = val.replace(/^(?:we|you two|you and he|you and him) talked about\s*/i, "").slice(0, 170);
-      else if (kind === "FACT" && out.facts.length < 3) { const f = T.checkFact(val, hisText, known + "\n" + out.facts.join("\n")); if (f) out.facts.push(f); }
+      else if (kind === "FACT" && out.facts.length < 5) { const f = T.checkFact(val, hisText, known + "\n" + out.facts.join("\n")); if (f) out.facts.push(f); }
       else if (kind === "OPEN" && !out.open && !/^(?:none|nothing|n\/a)\b/i.test(val)) out.open = val.slice(0, 140);
     }
     return out;
   };
   const NOTE_ASK = `(system: He's gone quiet, so you're not talking to him now. Write your private notes on the conversation above, in exactly this form and nothing else:
 TALKED: one short sentence saying what you two talked about.
-FACT: one lasting thing he told you about himself, starting with "He" (his life, people, work, what he's building, likes, plans). Up to three FACT lines. Only things he actually said. If nothing new, write FACT: none.
+FACT: one lasting thing he told you about himself, starting with "He" (his life, people, work, what he's building, likes, plans). Up to five FACT lines. Only things he actually said. If nothing new, write FACT: none.
 OPEN: one thing worth asking him about next time, or none.)`;
 
   if (typeof window === "undefined") return;               // (Node: the logic above is all there is to test)
@@ -356,7 +358,7 @@ OPEN: one thing worth asking him about next time, or none.)`;
     if (T.turns.length !== turns.length) return;          // he said more meanwhile: the timer set by that turn writes them
     const n = T.parseNotes(raw, his, memory);
     const text = n.talked || (T.topics(turns.map(t => t.u)).length ? "you talked about " + T.topics(turns.map(t => t.u)).join(", ") + "." : "");
-    if (text) { T.state.diary.push({ at: T.state.lastAt || now(), text }); T.state.diary = T.state.diary.slice(-30); }
+    if (text) { T.state.diary.push({ at: T.state.lastAt || now(), text }); T.state.diary = T.state.diary.slice(-100); }
     if (n.open) T.state.open = n.open;
     for (const f of n.facts) { const line = `- ${new Date().toISOString().slice(0, 10)}: ${f}\n`; try { await writeFile(memFile(), line, true); memory += line; } catch {} }
     T.turns = []; save();

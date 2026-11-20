@@ -2,6 +2,14 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-11-20 · v1.71 · I actually talk now
+**Changed**
+- I talk with you now instead of only answering. When you're just talking, I react, say what I think, add something new, and sometimes ask you something back. When you ask me to do something, I still do it first.
+- I'm a little friendlier and more easygoing: warm, quick and a bit playful instead of sarcastic and cold. Your old version of me is saved; Personality > Saves and backups > Undo brings her back.
+- Gemini answers first, then Claude, then my offline brain. My own remarks go to the same brain when there's internet, instead of the small offline one that kept saying the same few things. Both are in Settings > Brain.
+- Much more memory: I keep 240 messages of our conversation instead of 80, Gemini reads the last 120 of them instead of 30, and Claude the last 100 instead of 40. I remember my last 10 talks with you instead of 3, and can note up to five new things about you after each one.
+- My offline brain holds twice as much (8,192 instead of 4,096) and reads the last 10 to 15 exchanges instead of 2 to 5, with more of my personality. Its first answer after a long gap can take a little longer.
+
 ## 2026-10-22 · v1.70 · Bolder driving, lighter on the phone
 **Changed**
 - When you drive, the speed bubble never slows you down. It brakes only at the last moment, when something is inside my stopping distance (about 20 cm at full speed), and won't go forward with my nose almost touching something. So I can race around and barely miss things, and still stop for the cat.

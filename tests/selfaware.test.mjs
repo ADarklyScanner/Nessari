@@ -13,7 +13,7 @@ const base = { console, setTimeout: () => 0, setInterval: () => 0, clearTimeout(
 function ownLines() {
   const src = read("public/app.js"), start = src.indexOf("let turnAside"), end = src.indexOf("window.keepOwnLine = keepOwnLine;");
   assert.ok(start > 0 && end > start, "keepOwnLine is in app.js");
-  const env = { ...base, history: [], busy: false, busyIsAuto: false, turnSaid: "", saved: 0, saveConversation() { env.saved++; } };
+  const env = { ...base, HISTORY_MAX: 240, HISTORY_KEEP: 200, history: [], busy: false, busyIsAuto: false, turnSaid: "", saved: 0, saveConversation() { env.saved++; } };
   vm.runInNewContext(src.slice(start, end) + "\nthis.keep = keepOwnLine; this.aside = () => turnAside;", env);
   return env;
 }
