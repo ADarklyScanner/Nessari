@@ -1,0 +1,300 @@
+  url: 'file:///data/data/com.termux/files/home/robot/car.js'
+}
+
+Node.js v24.18.0
+Thu Oct 15 02:05:24 PDT 2026 server stopped (code 0), restarting
+node:internal/modules/esm/resolve:271
+    throw new ERR_MODULE_NOT_FOUND(
+          ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/data/data/com.termux/files/home/robot/car.js' imported from /data/data/com.termux/files/home/robot/server.js
+    at finalizeResolution (node:internal/modules/esm/resolve:271:11)
+    at moduleResolve (node:internal/modules/esm/resolve:865:10)
+    at defaultResolve (node:internal/modules/esm/resolve:992:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:701:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:721:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:759:56)
+    at #resolve (node:internal/modules/esm/loader:683:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:603:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:163:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:253:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file:///data/data/com.termux/files/home/robot/car.js'
+}
+
+Node.js v24.18.0
+Thu Oct 15 02:05:28 PDT 2026 server stopped (code 0), restarting
+node:internal/modules/esm/resolve:271
+    throw new ERR_MODULE_NOT_FOUND(
+          ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/data/data/com.termux/files/home/robot/car.js' imported from /data/data/com.termux/files/home/robot/server.js
+    at finalizeResolution (node:internal/modules/esm/resolve:271:11)
+    at moduleResolve (node:internal/modules/esm/resolve:865:10)
+    at defaultResolve (node:internal/modules/esm/resolve:992:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:701:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:721:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:759:56)
+    at #resolve (node:internal/modules/esm/loader:683:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:603:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:163:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:253:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file:///data/data/com.termux/files/home/robot/car.js'
+}
+
+Node.js v24.18.0
+Thu Oct 15 02:05:31 PDT 2026 server stopped (code 0), restarting
+node:internal/modules/esm/resolve:271
+    throw new ERR_MODULE_NOT_FOUND(
+          ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/data/data/com.termux/files/home/robot/car.js' imported from /data/data/com.termux/files/home/robot/server.js
+    at finalizeResolution (node:internal/modules/esm/resolve:271:11)
+    at moduleResolve (node:internal/modules/esm/resolve:865:10)
+    at defaultResolve (node:internal/modules/esm/resolve:992:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:701:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:721:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:759:56)
+    at #resolve (node:internal/modules/esm/loader:683:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:603:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:163:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:253:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file:///data/data/com.termux/files/home/robot/car.js'
+}
+
+Node.js v24.18.0
+Thu Oct 15 02:05:34 PDT 2026 server stopped (code 0), restarting
+node:internal/modules/esm/resolve:271
+    throw new ERR_MODULE_NOT_FOUND(
+          ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/data/data/com.termux/files/home/robot/car.js' imported from /data/data/com.termux/files/home/robot/server.js
+    at finalizeResolution (node:internal/modules/esm/resolve:271:11)
+    at moduleResolve (node:internal/modules/esm/resolve:865:10)
+    at defaultResolve (node:internal/modules/esm/resolve:992:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:701:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:721:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:759:56)
+    at #resolve (node:internal/modules/esm/loader:683:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:603:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:163:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:253:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file:///data/data/com.termux/files/home/robot/car.js'
+}
+
+Node.js v24.18.0
+Thu Oct 15 02:05:36 PDT 2026 server stopped (code 0), restarting
+node:internal/modules/esm/resolve:271
+    throw new ERR_MODULE_NOT_FOUND(
+          ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/data/data/com.termux/files/home/robot/car.js' imported from /data/data/com.termux/files/home/robot/server.js
+    at finalizeResolution (node:internal/modules/esm/resolve:271:11)
+    at moduleResolve (node:internal/modules/esm/resolve:865:10)
+    at defaultResolve (node:internal/modules/esm/resolve:992:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:701:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:721:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:759:56)
+    at #resolve (node:internal/modules/esm/loader:683:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:603:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:163:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:253:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file:///data/data/com.termux/files/home/robot/car.js'
+}
+
+Node.js v24.18.0
+Thu Oct 15 02:05:39 PDT 2026 server stopped (code 0), restarting
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Thu Oct 22 01:21:15 PDT 2026 server stopped (code 0), restarting
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Thu Oct 22 03:16:53 PDT 2026 server stopped (code 0), restarting
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
+Darkly robot brain on http://127.0.0.1:3000  (files: /data/data/com.termux/files/home/robot/data)
