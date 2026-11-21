@@ -50,7 +50,7 @@ Your library is ${libCount || "a set of"} books kept on the phone: public-domain
       `Only what is in the passage; no outside knowledge, no opinions. Skip title pages, indexes, publishers' notices and scanning garbage: for a passage with nothing worth keeping, answer []. ` +
       `Each note: {"topic": a short heading such as "Goetia: Paimon", "note": one or two plain sentences, "question": a question it answers, "answer": the short answer}. Answer with the JSON array only.`;
     const user = `Book: ${meta.title}${meta.author ? " (" + meta.author + ", " + meta.year + ")" : ""}${meta.lang && !/^English/.test(meta.lang) ? " — in " + meta.lang + "; write the notes in English" : ""}\nPassage ${meta.at} of ${meta.of}:\n\n${passage}`;
-    const order = ({ auto: ["gemini", "claude"], "auto-claude": ["claude", "gemini"], gemini: ["gemini"], claude: ["claude"] }[settings.brain] || ["gemini", "claude"])
+    const order = ({ auto: ["gemini", "claude"], "auto-claude": ["claude", "gemini"], gemini: ["gemini"], claude: ["claude"], local: [] }[settings.brain] || ["gemini", "claude"])   // (local: offline first, no online brain unless he turns one on)
       .filter(b => b === "claude" ? status.hasKey : status.geminiKeyCount > 0);
     if (!order.length) throw new Error("no online brain (needs a Claude or Gemini key, and internet)");
     let text = "", err = null;

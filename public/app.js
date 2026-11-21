@@ -8,9 +8,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /* ================= settings ================= */
-const DEFAULTS = { brain: "auto", listen: "push", wake: "", voice: "", rate: 1.05, pitch: 1, facing: "user", camPick: "auto", soundDir: true, tipStop: true,
+const DEFAULTS = { brain: "local", listen: "push", wake: "", voice: "", rate: 1.05, pitch: 1, facing: "user", camPick: "auto", soundDir: true, tipStop: true,
   engine: "auto", piperVoice: "",
-  auto: "normal", chatter: "brain", hearing: "auto", faces: true, tags: true, nfc: false, autoPhoto: false, offListen: true, lockCard: true, hands: true, restEyes: true, attend: "name", morning: true, watchAlarm: "off", announce: false, bright: null, lightIdle: true, lightBusy: true, lightTurn: true, agentAllow: {}, rundownAt: "", rundownOnMorning: true, light: false, autoLight: true, lightColor: "white", lightUi: false, react: true, night: true, autoMove: false, carPlay: false, track: true, ears: true, qr: true, vision: true, eyeMode: "motion", muted: false, voiceStyle: "normal", selfTalk: false, quietUntil: 0, azazel: true, tarotNightly: true, tarotAt: 21 };
+  auto: "normal", chatter: "offline", hearing: "auto", faces: true, tags: true, nfc: false, autoPhoto: false, offListen: true, lockCard: true, hands: true, restEyes: true, attend: "name", morning: true, watchAlarm: "off", announce: false, bright: null, lightIdle: true, lightBusy: true, lightTurn: true, agentAllow: {}, rundownAt: "", rundownOnMorning: true, light: false, autoLight: true, lightColor: "white", lightUi: false, react: true, night: true, autoMove: false, carPlay: false, track: true, ears: true, qr: true, vision: true, eyeMode: "motion", muted: false, voiceStyle: "normal", selfTalk: false, quietUntil: 0, azazel: true, tarotNightly: true, tarotAt: 21 };
 // How much of the conversation is kept (v1.71: was 80 messages, trimmed to 60; she lost the thread too fast).
 const HISTORY_MAX = 240, HISTORY_KEEP = 200;
 const hadSettings = localStorage.getItem("robot-settings") !== null;
@@ -40,6 +40,9 @@ window.flushers.push(() => { if (settingsTimer) pushSettings({ keepalive: true }
 // Once (v1.71): Gemini answers first, then Claude, then the offline brain, and her own remarks go to the same brain
 // when there's internet (the small offline brain kept saying the same few things). Both can be changed in Settings > Brain.
 if (!settings.talkFix1) { settings.brain = "auto"; settings.chatter = "brain"; settings.talkFix1 = 1; saveSettings(); }
+// Once (v1.74): she's offline first, the way he built her. Her offline brain answers him and her own remarks; Gemini
+// and Claude are extras he turns on in Settings > Brain if he wants them. A key on the phone doesn't change this by itself.
+if (!settings.offlineFirst1) { settings.brain = "local"; settings.chatter = "offline"; settings.offlineFirst1 = 1; saveSettings(); }
 const flushAll = () => { for (const f of window.flushers) { try { f(); } catch {} } };
 window.addEventListener("pagehide", flushAll);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushAll(); });
