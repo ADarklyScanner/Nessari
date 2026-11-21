@@ -1,0 +1,166 @@
+
+[1m== 1/5 Getting her newest version (robot-update) ==[0m
+From https://github.com/ADarklyScanner/Nessari
+ * branch            main       -> FETCH_HEAD
+HEAD is now at 4a9c0b2 Merge pull request #68 from ADarklyScanner/claude/nessari-answers-again
+== Copying robot to /data/data/com.termux/files/home/robot ==
+== Vision engine (about 55 MB, one time) ==
+== Hearing engine (sounds like knocks, dogs, alarms, music; about 20 MB) ==
+== Memory by meaning (finds notes that mean the same thing in different words; about 10 MB) ==
+Vision ready. Reload her face (or run robot-stop; robot).
+Hearing engine already installed.
+Hearing model already downloaded: ggml-base.en-q5_1.bin
+Offline hearing is installed. Restart her: robot-stop; robot
+
+Done. Commands:
+  robot             start her (brain + face)
+  robot-stop        shut her down
+  robot-update      get the newest version from GitHub and restart her
+  robot-doctor      check everything and say what's wrong (including: can she work with no internet?)
+  robot-controls    are her phone controls (open apps, tap) on right now?
+  robot-hearing-setup  install offline hearing (once, needs internet)
+  robot-go          after any change: update, her app if it changed, dedicate, restart, check-up, all in order (one command)
+  robot-app         install her own Android app, so she doesn't need Chrome (once; again after an update that says so)
+  robot-voice       use the voice adapter you trained for her offline brain (training/README.md); robot-voice off takes it off
+  robot-speed       find out what is slowing her offline brain (times it several ways; about 4 minutes)
+  robot-piper       her natural voice: installs it and downloads voices (once, about 320 MB)
+  robot-tune        find the fastest setting for the offline brain on this phone (once, about 3 minutes)
+  robot-brain-build build the offline brain for this phone's own processor and keep it if it's faster (once, 20-30 minutes)
+  robot-dedicate    give the whole phone to the robot (turns off other apps)
+  robot-undedicate  undo that
+
+Put offline brain models (.gguf) in ~/models. She picks the biggest one that fits in free RAM.
+Server stopped.
+Her brain and hearing inside her app stop by themselves within a minute.
+Offline brain: inside her own app.
+Offline hearing: inside her own app.
+She's up. Face: http://127.0.0.1:3000
+
+[1m== 2/5 Her app is already 1.9: no robot-app needed ==[0m
+
+[1m== 3/5 Giving the phone to her (robot-dedicate) ==[0m
+Not connected to her phone controls. Run robot-dedicate by hand once.
+  (skipped: her phone controls aren't connected right now. What was turned off before stays off. To pair again, run robot-dedicate on its own.)
+
+[1m== 4/5 Restarting her ==[0m
+Server stopped.
+Her brain and hearing inside her app stop by themselves within a minute.
+Offline brain: inside her own app.
+Offline hearing: inside her own app.
+She's up. Face: http://127.0.0.1:3000
+  waiting for her ready (her brain is up)
+  (her brain is inside her app: no test question with Termux on the screen, it could run the phone out of memory)
+
+[1m== 5/5 Check-up (robot-doctor) ==[0m
+== Nessari check-up ==
+[32m✔[0m Installed in ~/robot
+[32m✔[0m Node v24.18.0
+[32m✔[0m Brain server is running
+-- Without internet --
+[31m✘ Offline brain is running but won't answer: The offline brain refused: no answer (UND_ERR_SOCKET)[0m
+   → Send me that line and the lines below.
+     /data/data/com.termux/files/home/robot/data/logs/robot-log-2026-10.jsonl:{"t":"2026-10-22T12:28:05.638Z","kind":"error","where":"local brain","try":1,"detail":"no answer (UND_ERR_SOCKET)"}
+     /data/data/com.termux/files/home/robot/data/logs/robot-log.jsonl:{"t":"2026-11-20T22:14:09.895Z","kind":"error","where":"local brain","try":1,"detail":"no answer (UND_ERR_SOCKET)"}
+     /data/data/com.termux/files/home/robot/data/logs/robot-log.jsonl:{"t":"2026-11-21T03:40:58.787Z","kind":"error","where":"local brain","try":1,"detail":"no answer (UND_ERR_SOCKET)"}
+     0.00.009.948 I srv    load_model: loading model '/data/data/com.termux/files/home/models/Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf'
+     Fri Nov 20 14:17:28 PST 2026 starting offline brain: Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf
+     0.00.001.753 I srv  llama_server: initializing ...
+     0.00.005.357 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+     0.00.008.505 W srv  llama_server: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+     0.00.010.732 I srv    load_model: loading model '/data/data/com.termux/files/home/models/Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf'
+   where her brain has been running lately (her app or Termux):
+     2026-11-20T22:17:28.506Z offline brain isn't running; starting it (status check found it down)
+     2026-11-20T22:17:30.179Z her brain is moving from Termux into her own app
+     2026-11-20T22:17:32.695Z her brain is running inside her own app (Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf, 3 threads)
+     2026-11-21T03:38:17.510Z her brain is running inside her own app (Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf, 3 threads)
+     2026-11-21T03:38:36.516Z her brain is running inside her own app (Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf, 3 threads)
+     2026-11-21T03:40:42.004Z her brain is running inside her own app (Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf, 3 threads)
+[32m✔[0m Offline hearing is running (she understands speech with no internet)
+   where it runs: in Termux (her app is not answering: closed, or not started yet)
+  (Her phone voice goes through her app; the backup through Termux didn't answer and isn't needed. Her natural voice, if installed, is checked below.)
+[31m   She can NOT fully work without internet yet (see ✘ above).[0m
+[32m✔[0m Free memory: 4024 MB
+[32m✔[0m Termux:API works (sensors, flashlight, vibration)
+   (If 'Error in termuxApiReceiver' pops up: Settings > Apps > Termux:API > Permissions: allow everything it asks for,
+    Battery > Unrestricted, and 'Modify system settings' > Allow. Termux and Termux:API must both come from F-Droid.)
+[32m✔[0m Starts on boot (needs the Termux:Boot app opened once)
+[32m✔[0m Can save photos and videos to the gallery
+[32m✔[0m Vision engine installed (faces, expressions, hand gestures)
+[32m✔[0m Offline text reader installed (she can read labels and signs with no internet)
+[32m✔[0m Memory-by-meaning model installed
+  (testing her natural voice: this can take up to a minute and a half, let it finish)
+[32m✔[0m Her natural voice (Piper): 5 voices, and it speaks
+[32m✔[0m Her library: 19 books; her study notebooks: 0 notes
+[33m! Phone controls not connected (needed for 'use the phone' tasks)[0m
+   → She gets them back by herself when Wi-Fi or the hotspot is on. Never paired, or it stays like this: run robot-dedicate.
+-- Online brains --
+[31m✘ Claude key #1 sk-ant-api03-M…cAAA: invalid[0m
+   → Make a new key in the Console and replace it in ~/.robot-key
+[31m✘ Claude key #2 sk-ant-usr-1ef…sAAA: no credit[0m
+   → Use a key from the Console organization that has credit, or add credit.
+  (no Gemini key; optional)
+  ! Look-ups: 24 of 25 work. Not working:
+      onthisday: onthisday: This operation was aborted
+[32m✔[0m Darkly Agent: linked to referral-market-production.up.railway.app
+  her books: brought up to date 5m ago; 26 files, 102.1 MB
+    trading 5m, autotrader 5m, dat 5m, leads 5m, driver 5m, research 6h, performance 5m, summary 5m, backtests 6h, usage 5m
+    history: runs 64.2 MB, trades 194 KB of 194 KB, state 2.1 MB of 2.1 MB
+-- Heat --
+  battery temperature: 27.0°C (she eases off at 39, more at 42 and 45); off the charger, at 55%
+  right now, of one processor core: offline brain not running, offline hearing 0%, her server 39%
+  the brain worked 10s of the last 3 min (0 read-aheads, 1 answers)
+  processor speed the phone allows right now: cores 0,1,2,3 at 100% of 1785 MHz; cores 4,5,6 at 100% of 2496 MHz; cores 7 at 100% of 2995 MHz
+  her server's last note on cores: inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "foreground-boost" (noted 2026-11-21T03:40:50.810Z)
+  her eyes, most recent last:
+     2026-11-20T22:21:47.648Z camera opened at 480x640 at 15 a second
+     2026-11-21T03:38:19.782Z camera opened at 640x480 at 15 a second
+     2026-11-21T03:38:43.933Z camera opened at 480x640 at 15 a second
+     2026-11-21T03:40:48.234Z camera opened at 480x640 at 15 a second
+  memory running short, most recent last:
+     2026-11-19T23:13:13.829Z only 478 MB free
+[32m✔[0m Her app: running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assi
+-- Saves --
+  nessari (on now): 50 lines said, 35 notes
+  gus: 2 lines said, 0 notes
+  robot: 18 lines said, 1 notes
+  sparky: 54 lines said, 1 notes
+-- Her ears, most recent last --
+  {"t":"2026-11-21T03:38:17.234Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, 
+  {"t":"2026-11-21T03:38:17.239Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
+  {"t":"2026-11-21T03:38:23.010Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+  {"t":"2026-11-21T03:38:43.769Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, 
+  {"t":"2026-11-21T03:38:43.774Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
+  {"t":"2026-11-21T03:38:51.107Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+  {"t":"2026-11-21T03:40:48.173Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, 
+  {"t":"2026-11-21T03:40:48.181Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
+-- Her senses, most recent last --
+  {"t":"2026-11-19T23:27:37.980Z","kind":"auto","where":"senses","detail":"magnetic field 226 µT (usually 79)"}
+  {"t":"2026-11-19T23:27:41.254Z","kind":"auto","where":"eyes","detail":"camera: back, face down, and the front camera would see only the table"}
+  {"t":"2026-11-19T23:37:18.977Z","kind":"auto","where":"eyes","detail":"camera: front, lying on her back, and the back camera would see only the table"}
+  {"t":"2026-11-20T22:11:37.608Z","kind":"auto","where":"senses","detail":"magnetic field 82 µT (usually 166)"}
+  {"t":"2026-11-20T22:11:43.153Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+  {"t":"2026-11-20T22:17:37.835Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+  {"t":"2026-11-21T03:38:23.010Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+  {"t":"2026-11-21T03:38:51.107Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+-- What was said, most recent last --
+  him: Work properly
+  her (none (a reflex), ?s): There you are.
+  him: Work properly
+  her (none (a reflex), ?s): Who turned out the lights.
+  her (none (a reflex), ?s): Ugh. Bright.
+  her (none (a reflex), ?s): Look who it is.
+  him: Can you even reply yet
+  her (offline, 132s): "Welcome home sweetheart... I've missed you".
+  her (offline, 52s): "Munchkin just walked through door..." Zzz...
+  him: What version are you on
+-- Her manners, last 24 hours --
+  answers to him: 0; said without being asked: 2 (2 offline)
+  speaks up on her own: normal; reacts to things: on; quiet hours: on
+-- Last errors she logged --
+  {"t":"2026-11-20T22:21:57.003Z","kind":"error","where":"claude","detail":"signal is aborted without reason"}
+  {"t":"2026-11-20T22:21:59.937Z","kind":"error","where":"claude","key":1,"status":401,"detail":"{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"},\"request_id\":\"req_01
+  {"t":"2026-11-21T03:40:58.787Z","kind":"error","where":"local brain","try":1,"detail":"no answer (UND_ERR_SOCKET)"}
+
+[31m3 problem(s) above.[0m Fix the first one first; the rest are often caused by it.
+
+robot-go finished in 5 min 55 s.
