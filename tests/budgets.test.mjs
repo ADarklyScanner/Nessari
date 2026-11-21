@@ -22,7 +22,17 @@ test("a slow phone is handed only what it can read well inside the 3-minute limi
   for (const speed of [12, 20, 40]) {
     const { sys, chat } = budgetsAt(speed)(4096, 320);
     const seconds = (sys + chat) / speed;
-    assert.ok(seconds <= 125, `at ${speed} tokens a second she'd read for ${Math.round(seconds)} s`);
+    assert.ok(seconds <= 80, `at ${speed} tokens a second she'd read for ${Math.round(seconds)} s`);
+  }
+});
+
+// v1.73: her speed is measured with the fast cores; with the camera, hearing and vision running, her phone was
+// seen reading at a third of it (15 tokens a second against 43 measured). A cold read must still fit the limit.
+test("even at a third of her measured speed, a full read fits inside the 3-minute limit", () => {
+  for (const speed of [20, 43, 100, 200]) {
+    const { sys, chat } = budgetsAt(speed)(4096, 220);
+    const seconds = (sys + chat) / (speed / 3);
+    assert.ok(seconds < 170, `measured at ${speed}, slowed to ${Math.round(speed / 3)}: ${Math.round(seconds)} s`);
   }
 });
 
