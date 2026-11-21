@@ -3,7 +3,7 @@
 A map of how she's built, how she gets onto the phone, how she starts, and how she answers. Read this before changing anything.
 `MAP.md` lists what she can **do**. This file explains what she **is made of**.
 
-_Written 2026-11-21, at v1.72. Updated for v1.73._
+_Written 2026-11-21, at v1.72. Updated for v1.74._
 
 ---
 
@@ -113,7 +113,8 @@ Everything below is in `public/app.js`, `ask()`, unless named otherwise.
 1. **Heard.** Speech becomes text: Google's recognizer when online, offline hearing otherwise (`hearing.js`, `hearfix.js` fixes words it often gets wrong).
 2. **Jobs she can just do, with no brain at all**: reflexes ("hello" can get an instant greeting), timers, alarms, lists, music, "what's my day", phone switches, tricks and games. These come from `quick.js`, `jobs.js`, `day.js`, `tricks.js` and `extras.js`. If one fits, it's answered here and nothing else runs.
 3. **Brains, in order.** The order comes from Settings > Brain (`settings.brain`):
-   - `auto` (the default): **Gemini, then Claude, then offline**
+   - `local` (the default since v1.74): **offline only**. She's offline first; the online brains are extras he turns on here
+   - `auto`: Gemini, then Claude, then offline
    - `auto-claude`: Claude, then Gemini, then offline
    - `gemini` or `claude`: only that one (an error is an error)
    - `local`: offline only
@@ -125,7 +126,7 @@ Everything below is in `public/app.js`, `ask()`, unless named otherwise.
      - The server fits her notes and the conversation to what this phone can read in time (`budgets()` and `fitMessages()` in `server.js`). Since v1.73 each is about 25 seconds of reading at her measured speed (about 1,050 tokens each on the S22), so a cold read still fits the 3-minute limit when Android slows the brain to a third.
      - It puts back a saved reading if it has one (`restoreNotes`), then asks `llama-server`. If that fails it retries once in a simpler form and once smaller.
 4. **If every brain failed**, she says **"I couldn't answer that one."** and shows what she can do instead. The real reasons are in `robot-log.jsonl` (`"kind":"error"`).
-5. **Her own remarks** (when nobody asked) go through the same chain when Settings > Brain > chatter is "brain". With "offline" they go straight to the offline brain. She checks them for repeats first (`variety.js`).
+5. **Her own remarks** (when nobody asked) go straight to the offline brain ("offline", the default since v1.74), or through the same chain as his questions when Settings > Brain > chatter is "brain". She checks them for repeats first (`variety.js`).
 
 What every brain is told comes from `systemPrompt()` in `app.js`:
 - her job,
@@ -214,7 +215,8 @@ The offline brain gets a shortened version.
 
 ## 7. Known weak spots (as of 2026-11-21)
 
-- **No Gemini key on the phone.** `~/.robot-gemini-key` is missing, so "Gemini first" is skipped every time. A free key from Google AI Studio goes in that file, one per line.
+- **She's offline first by design.** There's no Gemini key on purpose, and the Claude keys aren't being fixed. The offline brain has to answer well on its own; online brains are optional extras.
+- **Her server still checks for internet by calling Anthropic** (`checkOnline` in `server.js`) about once a minute, even with no Claude key.
 - **Both Claude keys fail.** Key 1 is invalid and key 2 has no credit. Since v1.73 they're tried once and then left to rest, so questions go straight to the offline brain.
 - **So right now the offline brain answers everything.** It's a small 3B model, measured reading about 43 and writing about 10 tokens a second, but seen reading at about 15 when the camera, hearing and vision are all running. It repeats itself more than the online brains.
 - **Android shuts Termux down.** Her server was started fresh 29 times in about 15 hours of log, and it never logged a crash of its own, so Termux is being ended from outside. `robot-dedicate` turns that off, but it has never run on this phone because her phone controls (wireless debugging) aren't paired.

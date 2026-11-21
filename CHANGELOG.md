@@ -2,6 +2,13 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-11-21 · v1.74 · Offline first
+**Changed**
+- I'm offline first again, the way you built me. My offline brain answers you and makes my own remarks. Gemini and Claude are extras you can turn on in Settings > Brain; putting a key on the phone doesn't switch them on by itself. (v1.71 had made Gemini answer first.)
+- Offline is now the first choice in Settings > Brain.
+**Fixed**
+- My study notes no longer try Gemini or Claude when the brain is set to offline.
+
 ## 2026-11-21 · v1.73 · Hello without the wait
 **Fixed**
 - Saying hello could make me look like I'd crashed. With no Gemini key and both Claude keys failing, every answer fell to my offline brain, and it was handed about 3,700 tokens to read. With the camera, hearing and vision running, Android slows it to about a third of its measured speed, so that read took over 4 minutes, past its limit, and no answer ever came. It's now handed about half as much (about 25 seconds of reading at its measured speed instead of 60), which fits the limit even at a third of the speed.
