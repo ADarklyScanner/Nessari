@@ -3,7 +3,7 @@
 A map of how she's built, how she gets onto the phone, how she starts, and how she answers. Read this before changing anything.
 `MAP.md` lists what she can **do**. This file explains what she **is made of**.
 
-_Written 2026-11-21, at v1.72._
+_Written 2026-11-21, at v1.72. Updated for v1.73._
 
 ---
 
@@ -120,9 +120,9 @@ Everything below is in `public/app.js`, `ask()`, unless named otherwise.
 
    A brain is **skipped** when it has no key, or when there's no internet. If it's tried and fails, the error goes in `robot-log.jsonl` and the next brain is tried.
    - Gemini: `askGemini` → server `/api/gemini`. It tries each Gemini key, and each model (newest Flash first, Flash‑Lite last) when one is busy or out of its free allowance.
-   - Claude: `askClaude` → server `/api/claude`. It tries each key in `~/.robot-key` when one is invalid or out of credit.
+   - Claude: `askClaude` → server `/api/claude`. It tries each key in `~/.robot-key` when one is invalid or out of credit. Since v1.73 a rejected key rests for 24 hours and an out-of-credit key for 6 (remembered in `data/.claude-rest.json`, by fingerprint only). With every key resting she counts as having no Claude key and skips straight on.
    - Offline: `askLocal` → server `/api/local-stream` (spoken sentence by sentence as it's written) or `/api/local`.
-     - The server fits her notes and the conversation to what this phone can read in time (`budgets()` and `fitMessages()` in `server.js`, sized from her measured reading speed).
+     - The server fits her notes and the conversation to what this phone can read in time (`budgets()` and `fitMessages()` in `server.js`). Since v1.73 each is about 25 seconds of reading at her measured speed (about 1,050 tokens each on the S22), so a cold read still fits the 3-minute limit when Android slows the brain to a third.
      - It puts back a saved reading if it has one (`restoreNotes`), then asks `llama-server`. If that fails it retries once in a simpler form and once smaller.
 4. **If every brain failed**, she says **"I couldn't answer that one."** and shows what she can do instead. The real reasons are in `robot-log.jsonl` (`"kind":"error"`).
 5. **Her own remarks** (when nobody asked) go through the same chain when Settings > Brain > chatter is "brain". With "offline" they go straight to the offline brain. She checks them for repeats first (`variety.js`).
@@ -215,8 +215,9 @@ The offline brain gets a shortened version.
 ## 7. Known weak spots (as of 2026-11-21)
 
 - **No Gemini key on the phone.** `~/.robot-gemini-key` is missing, so "Gemini first" is skipped every time. A free key from Google AI Studio goes in that file, one per line.
-- **Both Claude keys fail.** Key 1 is invalid and key 2 has no credit. Every question still tries both first (quickly), then goes to the offline brain.
-- **So right now the offline brain answers everything.** It's a small 3B model that reads about 42 and writes about 9 tokens a second. A full answer can take 30 to 130 seconds, and it repeats itself more than the online brains.
+- **Both Claude keys fail.** Key 1 is invalid and key 2 has no credit. Since v1.73 they're tried once and then left to rest, so questions go straight to the offline brain.
+- **So right now the offline brain answers everything.** It's a small 3B model, measured reading about 43 and writing about 10 tokens a second, but seen reading at about 15 when the camera, hearing and vision are all running. It repeats itself more than the online brains.
+- **Android shuts Termux down.** Her server was started fresh 29 times in about 15 hours of log, and it never logged a crash of its own, so Termux is being ended from outside. `robot-dedicate` turns that off, but it has never run on this phone because her phone controls (wireless debugging) aren't paired.
 - **The offline brain lives inside her app**, and the phone has about 1.4 GB free with it loaded. If Android ends the app for memory while the brain is working, her face and brain go down together. This looks like a crash, and the server logs `no answer (UND_ERR_SOCKET)`. This happened before v1.71 too (Oct 22, Nov 20).
 - **Saved readings** take about 1.5 GB of storage (7 files). They're files, not memory.
 - **The tests run on a computer**, against a pretend brain. They can't catch memory or Android problems, so a real run on the phone (`robot-go`, then `robot-doctor`) is the real test.

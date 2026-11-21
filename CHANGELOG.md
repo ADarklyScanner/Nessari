@@ -2,6 +2,13 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-11-21 · v1.73 · Hello without the wait
+**Fixed**
+- Saying hello could make me look like I'd crashed. With no Gemini key and both Claude keys failing, every answer fell to my offline brain, and it was handed about 3,700 tokens to read. With the camera, hearing and vision running, Android slows it to about a third of its measured speed, so that read took over 4 minutes, past its limit, and no answer ever came. It's now handed about half as much (about 25 seconds of reading at its measured speed instead of 60), which fits the limit even at a third of the speed.
+- A Claude key that's rejected or out of credit isn't tried before every answer anymore. A rejected key rests for 24 hours and an out-of-credit key for 6. With both resting I go straight to my offline brain. A new key in ~/.robot-key is tried at once.
+- My offline answers are back to v1.70's length (220 tokens), and my personality's share of the offline notes is back to v1.70's.
+- Checking how I'm doing before an answer can't hold up your answer for more than 6 seconds.
+
 ## 2026-11-21 · v1.72 · Answering again
 **Fixed**
 - After v1.71 I answered everything with "I couldn't answer that one." My offline brain was started twice as big and handed far more to read than this phone can get through before its 3-minute limit, so whenever Gemini and Claude didn't answer, my last brain timed out too. It's back to its old size (4,096), and how much it reads is sized to how fast this phone reads again.

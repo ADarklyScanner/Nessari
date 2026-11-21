@@ -153,6 +153,28 @@ function keyProblem(status, text) {
   return status === 400 && /credit|billing|balance/i.test(text);
 }
 
+// v1.73: a Claude key that's refused for a reason that won't fix itself in a minute (rejected, or out of credit) is
+// left to rest instead of being tried before every answer. With every key resting she counts as having no Claude key,
+// so her page goes straight to the next brain. Remembered across restarts by a fingerprint of the key (never the key
+// itself); a new or changed key in ~/.robot-key is tried at once.
+const CLAUDE_REST_FILE = path.join(DATA, ".claude-rest.json");
+const CLAUDE_REST_MS = { rejected: 24 * 3600e3, "out of credit": 6 * 3600e3 };
+const keyPrint = k => crypto.createHash("sha256").update(k).digest("hex").slice(0, 16);
+let claudeRest = (() => { try { return JSON.parse(fs.readFileSync(CLAUDE_REST_FILE, "utf8")) || {}; } catch { return {}; } })();
+function claudeDeadWhy(status, text) {
+  if (status === 401 || status === 403) return "rejected";
+  if (status === 400 && /credit|billing|balance/i.test(text)) return "out of credit";
+  return "";
+}
+function restClaudeKey(k, i, why) {
+  claudeRest[keyPrint(k)] = { until: Date.now() + CLAUDE_REST_MS[why], why };
+  try { writeAtomic(CLAUDE_REST_FILE, JSON.stringify(claudeRest)); } catch {}
+  log({ kind: "key", detail: `Claude key #${i + 1} was ${why}: not trying it again for ${CLAUDE_REST_MS[why] / 3600e3} hours (a new key in ~/.robot-key is tried at once)` });
+}
+const claudeResting = k => { const r = claudeRest[keyPrint(k)]; return !!r && r.until > Date.now(); };
+// [index, key] for each key that isn't resting, in order
+const liveClaudeKeys = () => apiKeys().map((k, i) => [i, k]).filter(([, k]) => !claudeResting(k));
+
 function log(entry) {
   try {
     fs.appendFileSync(LOG_FILE, JSON.stringify({ t: new Date().toISOString(), ...entry }) + "\n");
@@ -494,10 +516,14 @@ function budgets(nctx, maxTok) {
   const step = n => Math.floor(n / 150) * 150;
   // (v1.72: back to sized by how fast this phone reads. v1.71 set floors of 900 and 2000 whatever the speed, so a
   // slow or freshly restarted brain was handed more than it could read before the 3-minute limit, and every answer failed.)
-  const sys = Math.min(Math.max(450, step(read * 60)), step(nctx * 0.5));       // about 40 s of reading, done ahead of time
+  // (v1.73: about 25 s of reading each, not 60. Her speed is measured when Android gives the brain the fast cores;
+  // with the camera, hearing and vision running it was seen reading at a third of that. At 60 s each, a cold read
+  // (after a restart, or when her notes change) was 3,700 tokens: over 4 minutes at that pace, past the limit, so the
+  // answer never came and "hello" looked like a crash. Now a cold read fits the limit even at a third of the speed.)
+  const sys = Math.min(Math.max(450, step(read * 25)), step(nctx * 0.3));       // read ahead of time, then remembered
   // The conversation is only read in full after a restart or when old turns are dropped; normally the brain
   // already holds it and reads just the newest message. So it may be as long as the notes.
-  const chat = Math.max(200, Math.min(Math.max(600, step(read * 60)), nctx - sys - maxTok - 64));
+  const chat = Math.max(300, Math.min(Math.max(450, step(read * 25)), nctx - sys - maxTok - 64));
   return { sys, chat };
 }
 const squeeze = (c, tokens) => { const keep = Math.floor(tokens * 3.2); return c.length <= keep ? c : c.slice(0, Math.floor(keep * 0.7)) + "\n…\n" + c.slice(-Math.floor(keep * 0.3)); };
@@ -953,9 +979,9 @@ const server = http.createServer(async (req, res) => {
       const [online, lstate, hearing] = await Promise.all([checkOnline(), localState(), hearingState()]);
       const local = lstate === "ok";
       if (lstate === "down") startBrain("status check found it down");
-      const keys = apiKeys();
+      const allKeys = apiKeys(), keys = liveClaudeKeys().map(([, k]) => k);      // (resting keys don't count: v1.73)
       const gkeys = geminiKeys();
-      return send(res, 200, { online, local, localState: lstate, localError: lastLocalError || undefined, localSpeed: speed.read ? { read: speed.read, write: speed.write } : undefined, localModel: brainModel() || undefined, brainWork: workSummary(), friendBrain: friend.info() || undefined, tuning: tuning() || undefined, cores: (url.searchParams.has("onscreen") ? noteCores() : coresOnScreen) || undefined, localRoom: Math.floor((budgets(localProps.n_ctx, 220).sys - 8) * 3.2), localChatRoom: Math.floor(budgets(localProps.n_ctx, 220).chat * 3.2), hearing, remote: !!config().remote, hasKey: keys.length > 0, keyCount: keys.length, keyInUse: keys.length ? Math.min(activeKey, keys.length - 1) + 1 : 0,
+      return send(res, 200, { claudeKeysResting: allKeys.length - keys.length, online, local, localState: lstate, localError: lastLocalError || undefined, localSpeed: speed.read ? { read: speed.read, write: speed.write } : undefined, localModel: brainModel() || undefined, brainWork: workSummary(), friendBrain: friend.info() || undefined, tuning: tuning() || undefined, cores: (url.searchParams.has("onscreen") ? noteCores() : coresOnScreen) || undefined, localRoom: Math.floor((budgets(localProps.n_ctx, 220).sys - 8) * 3.2), localChatRoom: Math.floor(budgets(localProps.n_ctx, 220).chat * 3.2), hearing, remote: !!config().remote, hasKey: keys.length > 0, keyCount: keys.length, keyInUse: keys.length ? Math.min(activeKey, keys.length - 1) + 1 : 0,
         geminiKeyCount: gkeys.length, geminiKeyInUse: gkeys.length ? Math.min(activeGemini, gkeys.length - 1) + 1 : 0, geminiModel: geminiModelCache,
         model: config().claudeModel, piper: piperVoices(), boot: BOOT_ID, time: new Date().toISOString(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
     }
@@ -1106,16 +1132,18 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/claude" && req.method === "POST") {
       const keys = apiKeys();
       if (!keys.length) return send(res, 400, { error: "No Claude API key. Put it in ~/.robot-key" });
+      const live = liveClaudeKeys();
+      if (!live.length) return send(res, 400, { error: "Every Claude key was rejected or is out of credit, so none is being tried for now. A new key in ~/.robot-key is tried at once." });
       const body = await readBody(req);
       const payload = JSON.stringify({ model: config().claudeModel, max_tokens: 1024, ...body });
-      if (activeKey >= keys.length) activeKey = 0;
+      // Try the key in use first (if it isn't resting), then each other working key once.
+      const start = Math.max(0, live.findIndex(([i]) => i === activeKey));
       let r, text;
-      // Try the key in use first, then each backup once.
-      for (let tries = 0; tries < keys.length; tries++) {
-        const i = (activeKey + tries) % keys.length;
+      for (let tries = 0; tries < live.length; tries++) {
+        const [i, key] = live[(start + tries) % live.length];
         r = await timedFetch(process.env.ROBOT_CLAUDE_URL || "https://api.anthropic.com/v1/messages", {
           method: "POST",
-          headers: { "x-api-key": keys[i], "anthropic-version": "2023-06-01", "content-type": "application/json" },
+          headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
           body: payload
         }, 90000);
         text = await r.text();
@@ -1124,6 +1152,8 @@ const server = http.createServer(async (req, res) => {
           break;
         }
         log({ kind: "error", where: "claude", key: i + 1, status: r.status, detail: text.slice(0, 300) });
+        const dead = claudeDeadWhy(r.status, text);
+        if (dead) restClaudeKey(key, i, dead);
         if (!keyProblem(r.status, text)) break;           // not a key problem; another key won't help
       }
       res.writeHead(r.status, { "Content-Type": "application/json" });

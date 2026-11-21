@@ -1733,7 +1733,7 @@ You're his companion and his helper. He built you to be useful and to be good co
   // cut (every move was a full re-read). Memory gets what is left, newest notes first, frozen between re-reads (localMemory).
   if (offline && status.localRoom) {
     const cut = (t, n) => { if (t.length <= n) return t; const c = t.slice(0, n), e = Math.max(c.lastIndexOf(". "), c.lastIndexOf("\n")); return (e > n * 0.6 ? c.slice(0, e + 1) : c).trim(); };
-    who = cut(who, Math.max(700, Math.floor(status.localRoom * 0.45)));
+    who = cut(who, Math.max(400, Math.floor(status.localRoom * 0.3)));   // (v1.73: back to v1.70's share; her notes are smaller now)
     mem = localMemory(Math.max(0, status.localRoom - rules.length - agentLine.length - voice.length - job.length - bodyNow.length - tail.length - who.length - 120));
   }
   // In two parts for Claude (parts = true): what hardly ever changes, then what changes now and then, each cached on its own.
@@ -2109,7 +2109,7 @@ const tidyTalk = t => window.Talk ? Talk.tidy(t) : t;
 
 // Offline brain with streaming: speaks each sentence as soon as it's written.
 async function askLocalStreaming(msgs, asked = "") {
-  const r = await fetch("/api/local-stream", { method: "POST", signal: askAbort?.signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ messages: msgs, max_tokens: 320 }) });
+  const r = await fetch("/api/local-stream", { method: "POST", signal: askAbort?.signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ messages: msgs, max_tokens: 220 }) });
   if (!r.ok || !r.body) {                              // the server already retried every way it knows: report its reason
     const j = await r.json().catch(() => ({}));
     throw Object.assign(new Error(j.error || "offline brain didn't answer (" + r.status + ")"), { final: true });
@@ -2233,7 +2233,7 @@ async function askLocalNow(userText, { lively = false, temperature, keep = false
     text = window.Talk && !keep ? Talk.aside(text) : String(text || "");     // one short sentence to him, or nothing (keep: a result that has to be said is never dropped)
   } else {
     try { text = await askLocalStreaming(msgs, userText); localSpoke = true; }
-    catch (e) { if (e.final || e.name === "AbortError") throw e; ({ text } = await api("/api/local", { method: "POST", signal: askAbort?.signal, body: JSON.stringify({ messages: msgs, max_tokens: 320 }) })); }
+    catch (e) { if (e.final || e.name === "AbortError") throw e; ({ text } = await api("/api/local", { method: "POST", signal: askAbort?.signal, body: JSON.stringify({ messages: msgs, max_tokens: 220 }) })); }
   }
   if (!lively) lastLocalExact = { user: userContent, assistant: text };       // exactly what the brain read and wrote, for next time
   const cmds = [];
@@ -2348,7 +2348,9 @@ async function ask(userText, opts = {}) {
     // Brain order comes from Settings. Each online brain is tried in turn; offline is last.
     // Make sure "online" is true right now, so she never sits waiting on an internet that isn't there.
     if (!navigator.onLine) status.online = false;
-    else if (Date.now() - statusAt > 20000) await refreshStatus();
+    // (v1.73: never more than 6 s: a status check that hangs must not hold up his answer. One "Hello" was heard and
+    // then never reached any brain.)
+    else if (Date.now() - statusAt > 20000) await Promise.race([refreshStatus(), new Promise(r => setTimeout(r, 6000))]);
     const online = status.online && navigator.onLine;
     let order = { auto: ["gemini", "claude"], "auto-claude": ["claude", "gemini"], gemini: ["gemini"], claude: ["claude"], local: [] }[settings.brain] || ["gemini", "claude"];
     // her own chatter goes to the offline brain when it's running: free, private, works with no internet
