@@ -492,10 +492,12 @@ function noteSpeed(t) {
 function budgets(nctx, maxTok) {
   const read = speed.model === brainModel() && speed.basis > 0 ? speed.basis : 12;     // unmeasured: assume a slow phone
   const step = n => Math.floor(n / 150) * 150;
-  const sys = Math.min(Math.max(900, step(read * 60)), step(nctx * 0.5));       // about 40 s of reading, done ahead of time (at least 900, v1.71: her personality and notes were cut to almost nothing)
+  // (v1.72: back to sized by how fast this phone reads. v1.71 set floors of 900 and 2000 whatever the speed, so a
+  // slow or freshly restarted brain was handed more than it could read before the 3-minute limit, and every answer failed.)
+  const sys = Math.min(Math.max(450, step(read * 60)), step(nctx * 0.5));       // about 40 s of reading, done ahead of time
   // The conversation is only read in full after a restart or when old turns are dropped; normally the brain
   // already holds it and reads just the newest message. So it may be as long as the notes.
-  const chat = Math.max(200, Math.min(Math.max(2000, step(read * 90)), nctx - sys - maxTok - 64));      // (v1.71: was at least 600, two to five exchanges; she forgot what was said a minute ago)
+  const chat = Math.max(200, Math.min(Math.max(600, step(read * 60)), nctx - sys - maxTok - 64));
   return { sys, chat };
 }
 const squeeze = (c, tokens) => { const keep = Math.floor(tokens * 3.2); return c.length <= keep ? c : c.slice(0, Math.floor(keep * 0.7)) + "\n…\n" + c.slice(-Math.floor(keep * 0.3)); };
@@ -985,7 +987,9 @@ const server = http.createServer(async (req, res) => {
           }
           log({ kind: "error", where: "gemini", key: i + 1, model, status: r.status, detail: text.slice(0, 300) });
           if (r.status === 404) { geminiModelList = null; continue; }   // model retired: try the next, re-pick later
-          if (!geminiBusy(r.status)) break;                             // not "busy": another model won't help
+          // (429: this model's daily or per-minute allowance is used up. Each model has its own, so the next one may still
+          // answer. v1.72: her own remarks go to Gemini now too, which uses the allowance up faster.)
+          if (!geminiBusy(r.status) && r.status !== 429) break;         // not "busy" or "used up": another model won't help
         }
         if (!geminiKeyProblem(r.status, text)) break;
       }
