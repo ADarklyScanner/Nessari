@@ -2026,7 +2026,7 @@ const GEMINI_TOOLS = TOOLS.map(t => {
 async function askGemini(userText) {
   const messages = [
     { role: "system", content: systemPrompt(false) },
-    ...recentHistory(120),
+    ...recentHistory(autoTurn ? 40 : 120),                 // (her own remarks need less of it, and use up less of his free Gemini allowance)
     { role: "user", content: pendingImage
       ? [{ type: "text", text: `(He sent you this picture with his message. Look at it.)\n${userText}\n\n[senses]\n${sensorReport()}\n\n[context]\n${window.Mind?.context() || ""}` }, { type: "image_url", image_url: { url: "data:image/jpeg;base64," + pendingImage } }]
       : `${userText}\n\n[senses]\n${sensorReport()}\n\n[context]\n${window.Mind?.context() || ""}` }

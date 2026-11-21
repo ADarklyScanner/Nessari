@@ -2,6 +2,12 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-11-21 · v1.72 · Answering again
+**Fixed**
+- After v1.71 I answered everything with "I couldn't answer that one." My offline brain was started twice as big and handed far more to read than this phone can get through before its 3-minute limit, so whenever Gemini and Claude didn't answer, my last brain timed out too. It's back to its old size (4,096), and how much it reads is sized to how fast this phone reads again.
+- When Gemini's free allowance for one model is used up for the day or the minute, I try its next model (each has its own allowance) instead of giving up on Gemini.
+- My own remarks send Gemini the last 40 messages instead of 120, so they use up less of your free Gemini allowance. Your questions still send the last 120.
+
 ## 2026-11-20 · v1.71 · I actually talk now
 **Changed**
 - I talk with you now instead of only answering. When you're just talking, I react, say what I think, add something new, and sometimes ask you something back. When you ask me to do something, I still do it first.

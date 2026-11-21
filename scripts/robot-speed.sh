@@ -36,7 +36,7 @@ caps() {
 PCTL=$(node "$DIR/adb-find.js" 2>/dev/null)
 say() { local rw="$1"; echo "reads ${rw% *}, writes ${rw#* } tokens a second$( c=$(caps); [ -n "$c" ] && echo "   (fast cores allowed $c% of top speed, battery $(temp)°C)" )"; }
 # the same settings her brain loop uses, so "the old way" here is how she really ran before v0.66
-SAME=(-c 8192); printf '%s' "$HELP" | grep -q -- "--cache-reuse" && SAME+=(--cache-reuse 256)
+SAME=(-c 4096); printf '%s' "$HELP" | grep -q -- "--cache-reuse" && SAME+=(--cache-reuse 256)
 printf '%s' "$HELP" | grep -q -- "--ubatch-size" && SAME+=(-ub 256)
 run() { time_brain "$LLAMA" "$MODEL" "$T" "$TB" "${SAME[@]}" "$@"; }
 USUAL_R=$(grep -o '"read":[0-9]*' "$D/.brain-speed.json" 2>/dev/null | head -1 | cut -d: -f2); USUAL_W=$(grep -o '"write":[0-9]*' "$D/.brain-speed.json" 2>/dev/null | head -1 | cut -d: -f2)
