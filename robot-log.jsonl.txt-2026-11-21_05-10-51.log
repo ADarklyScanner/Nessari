@@ -1,0 +1,300 @@
+{"t":"2026-11-20T22:21:48.300Z","kind":"hearing","detail":"inside her app, Android lets her hearing use cores 0-7: 4 of this phone's 4 fast cores; its group is \"top-app\""}
+{"t":"2026-11-20T22:21:49.749Z","kind":"brain","detail":"inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is \"top-app\""}
+{"t":"2026-11-20T22:21:50.214Z","kind":"file","action":"append","path":"diary/2026-11-20.md"}
+{"t":"2026-11-20T22:21:50.796Z","kind":"auto","where":"ears","detail":"lent the microphone to the keyboard"}
+{"t":"2026-11-20T22:21:50.799Z","kind":"auto","detail":"reacted: you just saw someone or something move in front of your camera after it was still for a while"}
+{"t":"2026-11-20T22:21:52.654Z","kind":"error","where":"claude","key":1,"status":401,"detail":"{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"},\"request_id\":\"req_011ChExeoBAxeHaSeGEYsrEX\"}"}
+{"t":"2026-11-20T22:21:56.586Z","kind":"error","where":"claude","key":2,"status":400,"detail":"{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.\"},\"request_id\":\"req_011ChExf235oTkgKyC7tFb7f\"}"}
+{"t":"2026-11-20T22:21:56.591Z","kind":"auto","detail":"dropped what she was doing: he spoke"}
+{"t":"2026-11-20T22:21:56.593Z","kind":"heard","text":"What version are you on"}
+{"t":"2026-11-20T22:21:57.003Z","kind":"error","where":"claude","detail":"signal is aborted without reason"}
+{"t":"2026-11-20T22:21:57.983Z","kind":"file","action":"write","path":"hobbies/azazel.json"}
+{"t":"2026-11-20T22:21:59.937Z","kind":"error","where":"claude","key":1,"status":401,"detail":"{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"},\"request_id\":\"req_011ChExfKQ7cd1gxetygjdm9\"}"}
+{"t":"2026-11-21T03:38:12.528Z","kind":"boot","port":3000}
+{"t":"2026-11-21T03:38:17.234Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, on-device, default; microphone granted, camera granted"}
+{"t":"2026-11-21T03:38:17.239Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
+{"t":"2026-11-21T03:38:17.290Z","kind":"auto","detail":"light mode: stick figure (set in Settings)"}
+{"t":"2026-11-21T03:38:17.366Z","kind":"hearing","detail":"her hearing is running inside her own app (ggml-base.en-q5_1.bin, 4 threads, with the speech check)"}
+{"t":"2026-11-21T03:38:17.368Z","kind":"hearing","detail":"inside her app, Android lets her hearing use cores 0-7: 4 of this phone's 4 fast cores; its group is \"top-app\""}
+{"t":"2026-11-21T03:38:17.510Z","kind":"brain","detail":"her brain is running inside her own app (Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf, 3 threads)"}
+{"t":"2026-11-21T03:38:17.512Z","kind":"brain","detail":"inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is \"top-app\""}
+{"t":"2026-11-21T03:38:17.567Z","kind":"auto","where":"darkly","detail":"connected to Darkly Agent: 18 things it can ask her for"}
+{"t":"2026-11-21T03:38:17.845Z","kind":"brain","detail":"with her page on the screen, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores (4,5,6,7); Android has it in its \"foreground-boost\" group"}
+{"t":"2026-11-21T03:38:18.026Z","kind":"vision","detail":"vision engine ready (background worker)"}
+{"t":"2026-11-21T03:38:18.071Z","kind":"boot","detail":"face page opened"}
+{"t":"2026-11-21T03:38:19.782Z","kind":"auto","where":"eyes","detail":"camera opened at 640x480 at 15 a second"}
+{"t":"2026-11-21T03:38:23.010Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+{"t":"2026-11-21T03:38:33.220Z","kind":"boot","port":3000}
+{"t":"2026-11-21T03:38:33.478Z","kind":"brain","detail":"inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is \"top-app\""}
+{"t":"2026-11-21T03:38:35.681Z","kind":"hearing","detail":"her hearing is running inside her own app (ggml-base.en-q5_1.bin, 4 threads, with the speech check)"}
+{"t":"2026-11-21T03:38:35.694Z","kind":"hearing","detail":"inside her app, Android lets her hearing use cores 0-7: 4 of this phone's 4 fast cores; its group is \"top-app\""}
+{"t":"2026-11-21T03:38:36.055Z","kind":"file","action":"write","path":"episodes/2026-11-20.md"}
+{"t":"2026-11-21T03:38:36.516Z","kind":"brain","detail":"her brain is running inside her own app (Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf, 3 threads)"}
+{"t":"2026-11-21T03:38:37.885Z","kind":"auto","where":"darkly","detail":"connected to Darkly Agent: 18 things it can ask her for"}
+{"t":"2026-11-21T03:38:37.925Z","kind":"brain","detail":"with her page on the screen, Android lets her brain use cores 0-3: 0 of this phone's 4 fast cores (4,5,6,7); Android has it in its \"moderate\" group"}
+{"t":"2026-11-21T03:38:38.043Z","kind":"boot","detail":"server restarted with new code: reloading the page"}
+{"t":"2026-11-21T03:38:43.769Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, on-device, default; microphone granted, camera granted"}
+{"t":"2026-11-21T03:38:43.774Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
+{"t":"2026-11-21T03:38:43.917Z","kind":"auto","detail":"light mode: stick figure (set in Settings)"}
+{"t":"2026-11-21T03:38:43.933Z","kind":"auto","where":"eyes","detail":"camera opened at 480x640 at 15 a second"}
+{"t":"2026-11-21T03:38:44.280Z","kind":"boot","detail":"face page opened"}
+{"t":"2026-11-21T03:38:44.325Z","kind":"file","action":"write","path":".seen-version"}
+{"t":"2026-11-21T03:38:44.349Z","kind":"file","action":"write","path":".whats-new.json"}
+{"t":"2026-11-21T03:38:44.355Z","kind":"file","action":"append","path":"diary/2026-11-21.md"}
+{"t":"2026-11-21T03:38:44.741Z","kind":"vision","detail":"vision engine ready (background worker)"}
+{"t":"2026-11-21T03:38:51.107Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+{"t":"2026-11-21T03:38:51.373Z","kind":"hearing","detail":"inside her app, Android lets her hearing use cores 0-7: 4 of this phone's 4 fast cores; its group is \"foreground-boost\""}
+{"t":"2026-11-21T03:38:51.451Z","kind":"brain","detail":"inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is \"foreground-boost\""}
+{"t":"2026-11-21T03:38:54.171Z","kind":"auto","where":"books","detail":"autotrader came back much smaller than her copy, so the old copy was kept beside it"}
+{"t":"2026-11-21T03:38:55.713Z","kind":"auto","where":"books","detail":"her books were brought up to date: trading, autotrader, dat, leads, driver, performance, summary, usage"}
+{"t":"2026-11-21T03:39:11.454Z","kind":"hearing","detail":"inside her app, Android lets her hearing use cores 0-7: 4 of this phone's 4 fast cores; its group is \"foreground\""}
+{"t":"2026-11-21T03:39:11.551Z","kind":"brain","detail":"inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is \"foreground\""}
+{"t":"2026-11-21T03:39:39.610Z","kind":"file","action":"write","path":"hobbies/azazel.json"}
+{"t":"2026-11-21T03:40:39.914Z","kind":"boot","port":3000}
+{"t":"2026-11-21T03:40:41.650Z","kind":"hearing","detail":"her hearing is running inside her own app (ggml-base.en-q5_1.bin, 4 threads, with the speech check)"}
+{"t":"2026-11-21T03:40:41.652Z","kind":"hearing","detail":"inside her app, Android lets her hearing use cores 0-4,6-7: 3 of this phone's 4 fast cores; its group is \"foreground\""}
+{"t":"2026-11-21T03:40:42.004Z","kind":"brain","detail":"her brain is running inside her own app (Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf, 3 threads)"}
+{"t":"2026-11-21T03:40:42.005Z","kind":"brain","detail":"inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is \"foreground\""}
+{"t":"2026-11-21T03:40:42.366Z","kind":"auto","detail":"screen back on after 113s"}
+{"t":"2026-11-21T03:40:42.907Z","kind":"brain","detail":"with her page on the screen, Android lets her brain use cores 0-3: 0 of this phone's 4 fast cores (4,5,6,7); Android has it in its \"moderate\" group"}
+{"t":"2026-11-21T03:40:42.926Z","kind":"boot","detail":"server restarted with new code: reloading the page"}
+{"t":"2026-11-21T03:40:42.929Z","kind":"boot","detail":"server restarted with new code: reloading the page"}
+{"t":"2026-11-21T03:40:48.173Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, on-device, default; microphone granted, camera granted"}
+{"t":"2026-11-21T03:40:48.181Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
+{"t":"2026-11-21T03:40:48.234Z","kind":"auto","where":"eyes","detail":"camera opened at 480x640 at 15 a second"}
+{"t":"2026-11-21T03:40:48.270Z","kind":"brain","detail":"inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is \"top-app\""}
+{"t":"2026-11-21T03:40:48.294Z","kind":"auto","detail":"light mode: stick figure (set in Settings)"}
+{"t":"2026-11-21T03:40:48.309Z","kind":"hearing","detail":"inside her app, Android lets her hearing use cores 0-7: 4 of this phone's 4 fast cores; its group is \"top-app\""}
+{"t":"2026-11-21T03:40:48.644Z","kind":"boot","detail":"face page opened"}
+{"t":"2026-11-21T03:40:48.666Z","kind":"auto","where":"darkly","detail":"connected to Darkly Agent: 18 things it can ask her for"}
+{"t":"2026-11-21T03:40:49.174Z","kind":"vision","detail":"vision engine ready (background worker)"}
+{"t":"2026-11-21T03:40:50.810Z","kind":"brain","detail":"inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is \"foreground-boost\""}
+{"t":"2026-11-21T03:40:50.834Z","kind":"hearing","detail":"inside her app, Android lets her hearing use cores 0-7: 4 of this phone's 4 fast cores; its group is \"foreground-boost\""}
+{"t":"2026-11-21T03:40:58.787Z","kind":"error","where":"local brain","try":1,"detail":"no answer (UND_ERR_SOCKET)"}
+{"t":"2026-11-21T03:41:19.930Z","kind":"hearing","detail":"her app has stopped answering, so her hearing goes back to Termux until it returns"}
+{"t":"2026-11-21T03:43:56.783Z","kind":"brain","detail":"her app has stopped answering, so her brain goes back to Termux until it returns"}
+{"t":"2026-11-21T03:43:56.823Z","kind":"brain","detail":"offline brain isn't running; starting it (status check found it down)"}
+{"t":"2026-11-21T03:43:59.121Z","kind":"hearing","detail":"her hearing is moving from Termux into her own app"}
+{"t":"2026-11-21T03:43:59.316Z","kind":"brain","detail":"her brain is moving from Termux into her own app"}
+{"t":"2026-11-21T03:44:02.026Z","kind":"brain","detail":"her brain is running inside her own app (Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf, 3 threads)"}
+{"t":"2026-11-21T03:44:02.033Z","kind":"brain","detail":"inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is \"top-app\""}
+{"t":"2026-11-21T03:44:03.467Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, on-device, default; microphone granted, camera granted"}
+{"t":"2026-11-21T03:44:03.474Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
+{"t":"2026-11-21T03:44:03.494Z","kind":"hearing","detail":"her hearing is running inside her own app (ggml-base.en-q5_1.bin, 4 threads, with the speech check)"}
+{"t":"2026-11-21T03:44:03.503Z","kind":"hearing","detail":"inside her app, Android lets her hearing use cores 0-7: 4 of this phone's 4 fast cores; its group is \"top-app\""}
+{"t":"2026-11-21T03:44:04.377Z","kind":"auto","detail":"light mode: stick figure (set in Settings)"}
+{"t":"2026-11-21T03:44:06.512Z","kind":"auto","where":"eyes","detail":"camera opened at 640x480 at 15 a second"}
+{"t":"2026-11-21T03:44:11.100Z","kind":"boot","detail":"face page opened"}
+{"t":"2026-11-21T03:44:11.104Z","kind":"vision","detail":"vision engine ready (background worker)"}
+{"t":"2026-11-21T03:44:14.163Z","kind":"auto","detail":"reacted: he's tickling your belly."}
+{"t":"2026-11-21T03:44:16.863Z","kind":"error","where":"claude","key":1,"status":401,"detail":"{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"},\"request_id\":\"req_011ChFPEmSVAM2MYAr8nvZ9v\"}"}
+{"t":"2026-11-21T03:44:19.177Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+{"t":"2026-11-21T03:44:19.838Z","kind":"error","where":"claude","key":2,"status":400,"detail":"{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.\"},\"request_id\":\"req_011ChFPEu7rwQkaYSmNwya8h\"}"}
+{"t":"2026-11-21T03:44:20.614Z","kind":"error","where":"claude","detail":"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits."}
+{"t":"2026-11-21T03:44:33.591Z","kind":"auto","where":"ears","detail":"lent the microphone to the keyboard"}
+{"t":"2026-11-21T03:44:37.454Z","kind":"auto","where":"ears","detail":"lent the microphone to the keyboard"}
+{"t":"2026-11-21T03:44:38.134Z","kind":"file","action":"append","path":"diary/2026-11-21.md"}
+{"t":"2026-11-21T03:44:39.988Z","kind":"auto","detail":"dropped what she was doing: he spoke"}
+{"t":"2026-11-21T03:44:39.996Z","kind":"heard","text":"Hello"}
+{"t":"2026-11-21T03:44:44.018Z","kind":"error","where":"claude","key":1,"status":401,"detail":"{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"},\"request_id\":\"req_011ChFPGkN4UVzRhfJgArhGt\"}"}
+{"t":"2026-11-21T03:45:14.080Z","kind":"boot","port":3000}
+{"t":"2026-11-21T03:45:14.976Z","kind":"hearing","detail":"her hearing is running inside her own app (ggml-base.en-q5_1.bin, 4 threads, with the speech check)"}
+{"t":"2026-11-21T03:45:14.978Z","kind":"hearing","detail":"inside her app, Android lets her hearing use cores 0-7: 4 of this phone's 4 fast cores; its group is \"foreground-boost\""}
+{"t":"2026-11-21T03:45:15.122Z","kind":"brain","detail":"her brain is running inside her own app (Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf, 3 threads)"}
+{"t":"2026-11-21T03:45:15.124Z","kind":"brain","detail":"inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is \"foreground-boost\""}
+{"t":"2026-11-21T03:45:16.180Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, on-device, default; microphone granted, camera granted"}
+{"t":"2026-11-21T03:45:16.191Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
+{"t":"2026-11-21T03:45:17.024Z","kind":"auto","detail":"light mode: stick figure (set in Settings)"}
+{"t":"2026-11-21T03:45:17.474Z","kind":"brain","detail":"with her page on the screen, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores (4,5,6,7); Android has it in its \"foreground-boost\" group"}
+{"t":"2026-11-21T03:45:17.549Z","kind":"hearing","detail":"inside her app, Android lets her hearing use cores 0-7: 4 of this phone's 4 fast cores; its group is \"top-app\""}
+{"t":"2026-11-21T03:45:17.647Z","kind":"brain","detail":"inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is \"top-app\""}
+{"t":"2026-11-21T03:45:17.694Z","kind":"boot","detail":"face page opened"}
+{"t":"2026-11-21T03:45:18.696Z","kind":"auto","where":"darkly","detail":"connected to Darkly Agent: 18 things it can ask her for"}
+{"t":"2026-11-21T03:45:19.198Z","kind":"vision","detail":"vision engine ready (background worker)"}
+{"t":"2026-11-21T03:45:19.572Z","kind":"auto","where":"eyes","detail":"camera opened at 480x640 at 15 a second"}
+{"t":"2026-11-21T03:45:21.242Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+{"t":"2026-11-21T03:45:24.632Z","kind":"auto","where":"ears","detail":"lent the microphone to the keyboard"}
+{"t":"2026-11-21T03:45:28.574Z","kind":"heard","text":"Hello"}
+{"t":"2026-11-21T03:45:29.505Z","kind":"error","where":"claude","key":1,"status":401,"detail":"{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"},\"request_id\":\"req_011ChFPL8UBAUAfGSRawsFkT\"}"}
+{"t":"2026-11-21T03:45:30.087Z","kind":"error","where":"claude","key":2,"status":400,"detail":"{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.\"},\"request_id\":\"req_011ChFPLApJkXfKF7hhMJEjq\"}"}
+{"t":"2026-11-21T03:45:30.240Z","kind":"error","where":"claude","detail":"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits."}
+{"t":"2026-11-21T03:50:54.698Z","kind":"boot","port":3000}
+{"t":"2026-11-21T03:50:59.189Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, on-device, default; microphone granted, camera granted"}
+{"t":"2026-11-21T03:50:59.194Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
+{"t":"2026-11-21T03:50:59.218Z","kind":"auto","detail":"light mode: stick figure (set in Settings)"}
+{"t":"2026-11-21T03:50:59.629Z","kind":"hearing","detail":"her hearing is running inside her own app (ggml-base.en-q5_1.bin, 4 threads, with the speech check)"}
+{"t":"2026-11-21T03:50:59.631Z","kind":"hearing","detail":"inside her app, Android lets her hearing use cores 0-7: 4 of this phone's 4 fast cores; its group is \"top-app\""}
+{"t":"2026-11-21T03:50:59.663Z","kind":"brain","detail":"her brain is running inside her own app (Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf, 3 threads)"}
+{"t":"2026-11-21T03:50:59.666Z","kind":"brain","detail":"inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is \"top-app\""}
+{"t":"2026-11-21T03:50:59.708Z","kind":"auto","where":"darkly","detail":"connected to Darkly Agent: 18 things it can ask her for"}
+{"t":"2026-11-21T03:50:59.791Z","kind":"brain","detail":"with her page on the screen, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores (4,5,6,7); Android has it in its \"foreground-boost\" group"}
+{"t":"2026-11-21T03:51:00.107Z","kind":"boot","detail":"face page opened"}
+{"t":"2026-11-21T03:51:00.146Z","kind":"vision","detail":"vision engine ready (background worker)"}
+{"t":"2026-11-21T03:51:00.151Z","kind":"file","action":"write","path":".seen-version"}
+{"t":"2026-11-21T03:51:00.160Z","kind":"file","action":"write","path":".whats-new.json"}
+{"t":"2026-11-21T03:51:00.169Z","kind":"file","action":"append","path":"diary/2026-11-21.md"}
+{"t":"2026-11-21T03:51:01.499Z","kind":"auto","where":"eyes","detail":"camera opened at 480x640 at 15 a second"}
+{"t":"2026-11-21T03:51:09.326Z","kind":"auto","detail":"updated"}
+{"t":"2026-11-21T03:51:09.816Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+{"t":"2026-11-21T03:51:10.025Z","kind":"error","where":"claude","key":1,"status":401,"detail":"{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"},\"request_id\":\"req_011ChFPmEk92HRT9pyBeLW4z\"}"}
+{"t":"2026-11-21T03:51:10.657Z","kind":"error","where":"claude","key":2,"status":400,"detail":"{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.\"},\"request_id\":\"req_011ChFPmGuNra5C8mZ63Sw9P\"}"}
+{"t":"2026-11-21T03:51:10.695Z","kind":"error","where":"claude","detail":"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits."}
+{"t":"2026-11-21T03:51:19.532Z","kind":"brain","detail":"offline brain speed on this phone: reads 43 and writes 10.3 tokens a second"}
+{"t":"2026-11-21T03:51:27.410Z","kind":"hearing","detail":"inside her app, Android lets her hearing use cores 0-7: 4 of this phone's 4 fast cores; its group is \"foreground-boost\""}
+{"t":"2026-11-21T03:51:27.540Z","kind":"brain","detail":"inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is \"foreground-boost\""}
+{"t":"2026-11-21T03:51:40.591Z","kind":"brain","detail":"kept what the offline brain has read (847 tokens, 93 MB), so a restart or a switch doesn't cost that reading again"}
+{"t":"2026-11-21T03:51:40.780Z","kind":"said","text":"\"Speed bubbles are more precise.\"","brain":"nessari-offline","seconds":32}
+{"t":"2026-11-21T03:51:44.924Z","kind":"file","action":"write","path":".told-update-day"}
+{"t":"2026-11-21T03:51:45.038Z","kind":"hearing","detail":"inside her app, Android lets her hearing use cores 0-4,6-7: 3 of this phone's 4 fast cores; its group is \"foreground\""}
+{"t":"2026-11-21T03:51:45.219Z","kind":"brain","detail":"inside her app, Android lets her brain use cores 0-5,7: 3 of this phone's 4 fast cores; its group is \"foreground\""}
+{"t":"2026-11-21T03:52:08.073Z","kind":"boot","port":3000}
+{"t":"2026-11-21T03:52:10.158Z","kind":"hearing","detail":"her hearing is running inside her own app (ggml-base.en-q5_1.bin, 4 threads, with the speech check)"}
+{"t":"2026-11-21T03:52:10.160Z","kind":"hearing","detail":"inside her app, Android lets her hearing use cores 0-7: 4 of this phone's 4 fast cores; its group is \"foreground\""}
+{"t":"2026-11-21T03:52:10.445Z","kind":"brain","detail":"her brain is running inside her own app (Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf, 3 threads)"}
+{"t":"2026-11-21T03:52:10.451Z","kind":"brain","detail":"inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is \"top-app\""}
+{"t":"2026-11-21T03:52:10.471Z","kind":"auto","detail":"screen back on after 43s"}
+{"t":"2026-11-21T03:52:11.324Z","kind":"brain","detail":"with her page on the screen, Android lets her brain use cores 0-3: 0 of this phone's 4 fast cores (4,5,6,7); Android has it in its \"moderate\" group"}
+{"t":"2026-11-21T03:52:11.492Z","kind":"boot","detail":"server restarted with new code: reloading the page"}
+{"t":"2026-11-21T03:52:16.373Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, on-device, default; microphone granted, camera granted"}
+{"t":"2026-11-21T03:52:16.385Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
+{"t":"2026-11-21T03:52:16.399Z","kind":"hearing","detail":"inside her app, Android lets her hearing use cores 0-7: 4 of this phone's 4 fast cores; its group is \"top-app\""}
+{"t":"2026-11-21T03:52:16.440Z","kind":"auto","detail":"light mode: stick figure (set in Settings)"}
+{"t":"2026-11-21T03:52:16.448Z","kind":"auto","where":"eyes","detail":"camera opened at 480x640 at 15 a second"}
+{"t":"2026-11-21T03:52:16.617Z","kind":"auto","where":"darkly","detail":"connected to Darkly Agent: 18 things it can ask her for"}
+{"t":"2026-11-21T03:52:16.623Z","kind":"boot","detail":"face page opened"}
+{"t":"2026-11-21T03:52:16.690Z","kind":"file","action":"write","path":".seen-version"}
+{"t":"2026-11-21T03:52:16.703Z","kind":"file","action":"write","path":".whats-new.json"}
+{"t":"2026-11-21T03:52:16.711Z","kind":"file","action":"append","path":"diary/2026-11-21.md"}
+{"t":"2026-11-21T03:52:17.279Z","kind":"vision","detail":"vision engine ready (background worker)"}
+{"t":"2026-11-21T03:52:18.916Z","kind":"hearing","detail":"inside her app, Android lets her hearing use cores 0-7: 4 of this phone's 4 fast cores; its group is \"foreground-boost\""}
+{"t":"2026-11-21T03:52:18.951Z","kind":"brain","detail":"inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is \"foreground-boost\""}
+{"t":"2026-11-21T03:52:38.982Z","kind":"hearing","detail":"inside her app, Android lets her hearing use cores 0-7: 4 of this phone's 4 fast cores; its group is \"foreground\""}
+{"t":"2026-11-21T03:52:39.034Z","kind":"brain","detail":"inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is \"foreground\""}
+{"t":"2026-11-21T03:54:24.204Z","kind":"boot","port":3000}
+{"t":"2026-11-21T03:54:25.129Z","kind":"brain","detail":"her brain is running inside her own app (Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf, 3 threads)"}
+{"t":"2026-11-21T03:54:25.130Z","kind":"brain","detail":"inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is \"foreground\""}
+{"t":"2026-11-21T03:54:26.555Z","kind":"auto","detail":"screen back on after 130s"}
+{"t":"2026-11-21T03:54:27.119Z","kind":"hearing","detail":"her hearing is running inside her own app (ggml-base.en-q5_1.bin, 4 threads, with the speech check)"}
+{"t":"2026-11-21T03:54:27.125Z","kind":"hearing","detail":"inside her app, Android lets her hearing use cores 0-7: 4 of this phone's 4 fast cores; its group is \"top-app\""}
+{"t":"2026-11-21T03:54:27.233Z","kind":"brain","detail":"with her page on the screen, Android lets her brain use cores 0-3: 0 of this phone's 4 fast cores (4,5,6,7); Android has it in its \"moderate\" group"}
+{"t":"2026-11-21T03:54:27.398Z","kind":"boot","detail":"server restarted with new code: reloading the page"}
+{"t":"2026-11-21T03:54:27.427Z","kind":"boot","detail":"server restarted with new code: reloading the page"}
+{"t":"2026-11-21T03:54:27.655Z","kind":"brain","detail":"inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is \"top-app\""}
+{"t":"2026-11-21T03:54:32.922Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
+{"t":"2026-11-21T03:54:32.948Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, on-device, default; microphone granted, camera granted"}
+{"t":"2026-11-21T03:54:33.008Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+{"t":"2026-11-21T03:54:33.031Z","kind":"auto","where":"eyes","detail":"camera opened at 480x640 at 15 a second"}
+{"t":"2026-11-21T03:54:33.047Z","kind":"auto","detail":"light mode: stick figure (set in Settings)"}
+{"t":"2026-11-21T03:54:33.372Z","kind":"boot","detail":"face page opened"}
+{"t":"2026-11-21T03:54:33.476Z","kind":"auto","where":"darkly","detail":"connected to Darkly Agent: 18 things it can ask her for"}
+{"t":"2026-11-21T03:54:33.782Z","kind":"vision","detail":"vision engine ready (background worker)"}
+{"t":"2026-11-21T03:54:37.990Z","kind":"hearing","detail":"inside her app, Android lets her hearing use cores 0-7: 4 of this phone's 4 fast cores; its group is \"foreground-boost\""}
+{"t":"2026-11-21T03:54:38.055Z","kind":"brain","detail":"inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is \"foreground-boost\""}
+{"t":"2026-11-21T03:54:58.071Z","kind":"hearing","detail":"inside her app, Android lets her hearing use cores 0-7: 4 of this phone's 4 fast cores; its group is \"foreground\""}
+{"t":"2026-11-21T03:54:58.134Z","kind":"brain","detail":"inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is \"foreground\""}
+{"t":"2026-11-21T03:58:08.589Z","kind":"auto","detail":"screen back on after 211s"}
+{"t":"2026-11-21T03:58:09.037Z","kind":"hearing","detail":"inside her app, Android lets her hearing use cores 0-7: 4 of this phone's 4 fast cores; its group is \"top-app\""}
+{"t":"2026-11-21T03:58:09.217Z","kind":"auto","where":"eyes","detail":"resting her eyes: nobody about for 180s. Camera off, screen dimmed, a look every 25s at first, less often the longer nobody comes"}
+{"t":"2026-11-21T03:58:09.717Z","kind":"brain","detail":"inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is \"top-app\""}
+{"t":"2026-11-21T03:58:10.218Z","kind":"auto","where":"eyes","detail":"eyes open again after under a minute of rest (0 looks): a touch"}
+{"t":"2026-11-21T03:58:10.283Z","kind":"auto","where":"ears","detail":"lent the microphone to the keyboard"}
+{"t":"2026-11-21T03:58:11.656Z","kind":"file","action":"append","path":"diary/2026-11-21.md"}
+{"t":"2026-11-21T03:58:11.670Z","kind":"auto","detail":"reacted: a face just appeared in front of your camera (someone came to you)"}
+{"t":"2026-11-21T03:58:12.196Z","kind":"error","where":"claude","key":1,"status":401,"detail":"{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"},\"request_id\":\"req_011ChFQJMmBRKm1HCMvb4uwV\"}"}
+{"t":"2026-11-21T03:58:12.422Z","kind":"auto","detail":"dropped what she was doing: he spoke"}
+{"t":"2026-11-21T03:58:12.424Z","kind":"heard","text":"Test"}
+{"t":"2026-11-21T03:58:12.446Z","kind":"error","where":"claude","detail":"signal is aborted without reason"}
+{"t":"2026-11-21T03:58:12.584Z","kind":"error","where":"claude","key":2,"status":400,"detail":"{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.\"},\"request_id\":\"req_011ChFQJPAXFtQAgvpmAtRtT\"}"}
+{"t":"2026-11-21T03:58:12.602Z","kind":"error","where":"claude","key":1,"status":401,"detail":"{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"},\"request_id\":\"req_011ChFQJPTsujkq3DWQcmYVh\"}"}
+{"t":"2026-11-21T03:58:12.958Z","kind":"error","where":"claude","key":2,"status":400,"detail":"{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.\"},\"request_id\":\"req_011ChFQJQJjK5FJK1UvW6G5y\"}"}
+{"t":"2026-11-21T03:58:12.972Z","kind":"error","where":"claude","detail":"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits."}
+{"t":"2026-11-21T03:58:13.140Z","kind":"file","action":"append","path":"diary/2026-11-21.md"}
+{"t":"2026-11-21T03:58:17.415Z","kind":"auto","where":"ears","detail":"lent the microphone to the keyboard"}
+{"t":"2026-11-21T03:58:20.379Z","kind":"auto","detail":"stick figure: the left edge is her floor now"}
+{"t":"2026-11-21T03:58:21.149Z","kind":"auto","detail":"stick figure: the bottom edge is her floor now"}
+{"t":"2026-11-21T03:59:37.376Z","kind":"boot","port":3000}
+{"t":"2026-11-21T03:59:38.098Z","kind":"brain","detail":"her brain is running inside her own app (Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf, 3 threads)"}
+{"t":"2026-11-21T03:59:38.100Z","kind":"brain","detail":"inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is \"foreground-boost\""}
+{"t":"2026-11-21T03:59:39.836Z","kind":"hearing","detail":"her hearing is running inside her own app (ggml-base.en-q5_1.bin, 4 threads, with the speech check)"}
+{"t":"2026-11-21T03:59:39.838Z","kind":"hearing","detail":"inside her app, Android lets her hearing use cores 0-7: 4 of this phone's 4 fast cores; its group is \"top-app\""}
+{"t":"2026-11-21T03:59:39.900Z","kind":"auto","detail":"screen back on after 28s"}
+{"t":"2026-11-21T03:59:40.225Z","kind":"brain","detail":"with her page on the screen, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores (4,5,6,7); Android has it in its \"foreground-boost\" group"}
+{"t":"2026-11-21T03:59:40.324Z","kind":"boot","detail":"server restarted with new code: reloading the page"}
+{"t":"2026-11-21T03:59:40.327Z","kind":"boot","detail":"server came back"}
+{"t":"2026-11-21T03:59:40.630Z","kind":"brain","detail":"inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is \"top-app\""}
+{"t":"2026-11-21T03:59:40.676Z","kind":"auto","where":"eyes","detail":"camera opened at 640x480 at 15 a second"}
+{"t":"2026-11-21T03:59:43.002Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, on-device, default; microphone granted, camera granted"}
+{"t":"2026-11-21T03:59:43.006Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
+{"t":"2026-11-21T03:59:43.054Z","kind":"auto","detail":"light mode: stick figure (set in Settings)"}
+{"t":"2026-11-21T03:59:43.060Z","kind":"auto","detail":"stick figure: the left edge is her floor now"}
+{"t":"2026-11-21T03:59:43.129Z","kind":"auto","where":"darkly","detail":"connected to Darkly Agent: 18 things it can ask her for"}
+{"t":"2026-11-21T03:59:43.298Z","kind":"boot","detail":"face page opened"}
+{"t":"2026-11-21T03:59:43.368Z","kind":"file","action":"write","path":".seen-version"}
+{"t":"2026-11-21T03:59:43.383Z","kind":"file","action":"write","path":".whats-new.json"}
+{"t":"2026-11-21T03:59:43.393Z","kind":"file","action":"append","path":"diary/2026-11-21.md"}
+{"t":"2026-11-21T03:59:43.599Z","kind":"auto","detail":"stick figure: the bottom edge is her floor now"}
+{"t":"2026-11-21T03:59:43.928Z","kind":"vision","detail":"vision engine ready (background worker)"}
+{"t":"2026-11-21T03:59:44.754Z","kind":"auto","where":"eyes","detail":"camera opened at 640x480 at 15 a second"}
+{"t":"2026-11-21T03:59:48.563Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+{"t":"2026-11-21T03:59:49.934Z","kind":"auto","where":"eyes","detail":"camera: back, face down, and the front camera would see only the table"}
+{"t":"2026-11-21T03:59:56.866Z","kind":"brain","detail":"with her page on the screen, Android lets her brain use cores 0-3: 0 of this phone's 4 fast cores (4,5,6,7); Android has it in its \"moderate\" group"}
+{"t":"2026-11-21T03:59:58.977Z","kind":"auto","where":"books","detail":"her books were brought up to date: trading, autotrader"}
+{"t":"2026-11-21T04:00:14.934Z","kind":"auto","detail":"stick figure: the left edge is her floor now"}
+{"t":"2026-11-21T04:00:19.933Z","kind":"auto","where":"eyes","detail":"camera: front, lying on her back, and the back camera would see only the table"}
+{"t":"2026-11-21T04:00:20.503Z","kind":"auto","where":"eyes","detail":"camera opened at 480x640 at 15 a second"}
+{"t":"2026-11-21T04:03:50.406Z","kind":"auto","detail":"stick figure: the bottom edge is her floor now"}
+{"t":"2026-11-21T04:03:51.621Z","kind":"file","action":"append","path":"diary/2026-11-21.md"}
+{"t":"2026-11-21T04:03:52.041Z","kind":"auto","detail":"reacted: a face just appeared in front of your camera (someone came to you)"}
+{"t":"2026-11-21T04:03:52.384Z","kind":"brain","detail":"inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is \"foreground-boost\""}
+{"t":"2026-11-21T04:03:52.967Z","kind":"hearing","detail":"inside her app, Android lets her hearing use cores 0-7: 4 of this phone's 4 fast cores; its group is \"foreground-boost\""}
+{"t":"2026-11-21T04:03:54.521Z","kind":"error","where":"claude","key":1,"status":401,"detail":"{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"},\"request_id\":\"req_011ChFQjawPp5Z6qAK5cN2jK\"}"}
+{"t":"2026-11-21T04:03:57.509Z","kind":"error","where":"claude","key":2,"status":400,"detail":"{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.\"},\"request_id\":\"req_011ChFQjj71v4AMmsBe233iy\"}"}
+{"t":"2026-11-21T04:03:57.947Z","kind":"error","where":"claude","detail":"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits."}
+{"t":"2026-11-21T13:07:23.912Z","kind":"boot","port":3000}
+{"t":"2026-11-21T13:07:32.903Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, on-device, default; microphone granted, camera granted"}
+{"t":"2026-11-21T13:07:32.914Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
+{"t":"2026-11-21T13:07:32.995Z","kind":"auto","where":"darkly","detail":"connected to Darkly Agent: 18 things it can ask her for"}
+{"t":"2026-11-21T13:07:33.077Z","kind":"hearing","detail":"her hearing is running inside her own app (ggml-base.en-q5_1.bin, 4 threads, with the speech check)"}
+{"t":"2026-11-21T13:07:33.089Z","kind":"hearing","detail":"inside her app, Android lets her hearing use cores 0-7: 4 of this phone's 4 fast cores; its group is \"top-app\""}
+{"t":"2026-11-21T13:07:33.122Z","kind":"brain","detail":"her brain is running inside her own app (Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf, 3 threads)"}
+{"t":"2026-11-21T13:07:33.127Z","kind":"brain","detail":"inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is \"top-app\""}
+{"t":"2026-11-21T13:07:33.220Z","kind":"auto","detail":"light mode: stick figure (set in Settings)"}
+{"t":"2026-11-21T13:07:33.297Z","kind":"auto","where":"eyes","detail":"camera opened at 480x640 at 15 a second"}
+{"t":"2026-11-21T13:07:34.226Z","kind":"vision","detail":"vision engine ready (background worker)"}
+{"t":"2026-11-21T13:07:34.911Z","kind":"brain","detail":"with her page on the screen, Android lets her brain use cores 0-3: 0 of this phone's 4 fast cores (4,5,6,7); Android has it in its \"moderate\" group"}
+{"t":"2026-11-21T13:07:35.574Z","kind":"boot","detail":"face page opened"}
+{"t":"2026-11-21T13:07:45.597Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+{"t":"2026-11-21T13:07:51.389Z","kind":"auto","where":"books","detail":"history-state came back much smaller than her copy, so the old copy was kept beside it"}
+{"t":"2026-11-21T13:07:51.466Z","kind":"auto","where":"books","detail":"her books were brought up to date: trading, autotrader, dat, leads, driver, research, performance, summary, backtests, usage"}
+{"t":"2026-11-21T13:08:27.341Z","kind":"auto","where":"ears","detail":"lent the microphone to the keyboard"}
+{"t":"2026-11-21T13:08:28.102Z","kind":"file","action":"append","path":"diary/2026-11-21.md"}
+{"t":"2026-11-21T13:08:30.349Z","kind":"heard","text":"Hello"}
+{"t":"2026-11-21T13:09:17.689Z","kind":"auto","where":"ears","detail":"lent the microphone to the keyboard"}
+{"t":"2026-11-21T13:09:27.853Z","kind":"file","action":"write","path":"hobbies/azazel.json"}
+{"t":"2026-11-21T13:09:28.858Z","kind":"hearing","detail":"inside her app, Android lets her hearing use cores 0-7: 4 of this phone's 4 fast cores; its group is \"foreground-boost\""}
+{"t":"2026-11-21T13:09:30.273Z","kind":"brain","detail":"inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is \"foreground-boost\""}
+{"t":"2026-11-21T13:09:47.868Z","kind":"brain","detail":"inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is \"foreground\""}
+{"t":"2026-11-21T13:09:47.884Z","kind":"hearing","detail":"inside her app, Android lets her hearing use cores 0-7: 4 of this phone's 4 fast cores; its group is \"foreground\""}
+{"t":"2026-11-21T13:10:25.361Z","kind":"boot","port":3000}
+{"t":"2026-11-21T13:10:27.735Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, on-device, default; microphone granted, camera granted"}
+{"t":"2026-11-21T13:10:27.745Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
+{"t":"2026-11-21T13:10:27.800Z","kind":"auto","detail":"light mode: stick figure (set in Settings)"}
+{"t":"2026-11-21T13:10:27.804Z","kind":"auto","where":"ears","detail":"lent the microphone to the keyboard"}
+{"t":"2026-11-21T13:10:28.505Z","kind":"brain","detail":"with her page on the screen, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores (4,5,6,7); Android has it in its \"foreground\" group"}
+{"t":"2026-11-21T13:10:28.644Z","kind":"brain","detail":"her brain is running inside her own app (Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf, 3 threads)"}
+{"t":"2026-11-21T13:10:28.646Z","kind":"brain","detail":"inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is \"top-app\""}
+{"t":"2026-11-21T13:10:28.682Z","kind":"hearing","detail":"her hearing is running inside her own app (ggml-base.en-q5_1.bin, 4 threads, with the speech check)"}
+{"t":"2026-11-21T13:10:28.683Z","kind":"hearing","detail":"inside her app, Android lets her hearing use cores 0-7: 4 of this phone's 4 fast cores; its group is \"top-app\""}
+{"t":"2026-11-21T13:10:28.759Z","kind":"vision","detail":"vision engine ready (background worker)"}
+{"t":"2026-11-21T13:10:28.772Z","kind":"boot","detail":"face page opened"}
+{"t":"2026-11-21T13:10:29.672Z","kind":"auto","where":"darkly","detail":"connected to Darkly Agent: 18 things it can ask her for"}
+{"t":"2026-11-21T13:10:30.091Z","kind":"auto","where":"eyes","detail":"camera opened at 480x640 at 15 a second"}
+{"t":"2026-11-21T13:10:30.823Z","kind":"heard","text":"for f in robot-log.jsonl server.log brain-app.log; do robot-send ~/robot/data/logs/$f; done"}
+{"t":"2026-11-21T13:10:31.256Z","kind":"error","where":"claude","key":1,"status":401,"detail":"{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"},\"request_id\":\"req_011ChG8R9hjue3zRe3J8xZTD\"}"}
+{"t":"2026-11-21T13:10:31.817Z","kind":"error","where":"claude","key":2,"status":400,"detail":"{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.\"},\"request_id\":\"req_011ChG8RBaLdALMs1mWa6k39\"}"}
+{"t":"2026-11-21T13:10:31.833Z","kind":"error","where":"claude","detail":"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits."}
+{"t":"2026-11-21T13:10:32.792Z","kind":"file","action":"append","path":"diary/2026-11-21.md"}
+{"t":"2026-11-21T13:10:38.511Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+{"t":"2026-11-21T13:10:41.828Z","kind":"brain","detail":"with her page on the screen, Android lets her brain use cores 0-3: 0 of this phone's 4 fast cores (4,5,6,7); Android has it in its \"moderate\" group"}
+{"t":"2026-11-21T13:10:43.825Z","kind":"brain","detail":"inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is \"foreground-boost\""}
+{"t":"2026-11-21T13:10:43.836Z","kind":"hearing","detail":"inside her app, Android lets her hearing use cores 0-7: 4 of this phone's 4 fast cores; its group is \"foreground-boost\""}
