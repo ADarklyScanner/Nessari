@@ -31,8 +31,10 @@ Done. Commands:
   robot-undedicate  undo that
 
 Put offline brain models (.gguf) in ~/models. She picks the biggest one that fits in free RAM.
-Offline brain: her own app runs it (Termux starts it in half a minute if her app doesn't).
-Offline hearing: her own app runs it (Termux starts it in half a minute if her app doesn't).
+Server stopped.
+Her brain and hearing inside her app stop by themselves within a minute.
+Offline brain: inside her own app.
+Offline hearing: inside her own app.
 She's up. Face: http://127.0.0.1:3000
 
 [1m== 2/5 Her app is already 1.9: no robot-app needed ==[0m
@@ -48,7 +50,7 @@ Offline brain: inside her own app.
 Offline hearing: inside her own app.
 She's up. Face: http://127.0.0.1:3000
   waiting for her ready (her brain is up)
-  her brain answers
+  (her brain is inside her app: no test question with Termux on the screen, it could run the phone out of memory)
 
 [1m== 5/5 Check-up (robot-doctor) ==[0m
 == Nessari check-up ==
@@ -56,22 +58,30 @@ She's up. Face: http://127.0.0.1:3000
 [32m✔[0m Node v24.18.0
 [32m✔[0m Brain server is running
 -- Without internet --
-[32m✔[0m Offline brain is up inside her own app (no test question with Termux on the screen: Android could close her app for the memory, brain and all)
-   model: Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf
-   where it runs: inside her own app. Right now, with Termux on the screen, Android has it in its "foreground" group, cores 0-7
-     2026-11-22T06:48:16.973Z Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "top-app"
-     2026-11-22T06:48:20.968Z Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "foreground-boost"
-     2026-11-22T06:48:43.632Z Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "foreground"
-   saved readings: 7 (1461 MB, kept by her app): notes she has read before are put back instead of read again
-   speed, measured just now with Termux on the screen: reads 54 and writes 10 tokens a second (a token is about three quarters of a word, measured earlier)
-   threads (set by robot-tune): 3 to write, 4 to read
-   program: built on this phone (robot-brain-build)
+[31m✘ Offline brain is running but won't answer: The offline brain refused: no answer (UND_ERR_SOCKET)[0m
+   → Send me that line and the lines below.
+     /data/data/com.termux/files/home/robot/data/logs/robot-log.jsonl:{"t":"2026-11-21T03:40:58.787Z","kind":"error","where":"local brain","try":1,"detail":"no answer (UND_ERR_SOCKET)"}
+     /data/data/com.termux/files/home/robot/data/logs/robot-log.jsonl:{"t":"2026-11-21T22:03:54.680Z","kind":"error","where":"local brain","try":1,"detail":"no answer (UND_ERR_SOCKET)"}
+     /data/data/com.termux/files/home/robot/data/logs/robot-log.jsonl:{"t":"2026-11-22T06:59:35.292Z","kind":"error","where":"local brain","try":1,"detail":"no answer (UND_ERR_SOCKET)"}
+     0.25.519.593 I slot print_timing: id  0 | task 22 |       total time =    3103.05 ms /   130 tokens
+     0.25.519.594 I slot print_timing: id  0 | task 22 |    graphs reused =         29
+     0.25.519.659 I slot      release: id  0 | task 22 | stop processing: n_tokens = 154, truncated = 0
+     2.45.097.174 I srv    operator(): operator(): cleaning up before exit...
+     Received second interrupt, terminating immediately.
+     libc++abi: terminating
+   where her brain has been running lately (her app or Termux):
+     2026-11-21T22:07:18.143Z her brain is running inside her own app (Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf, 3 threads)
+     2026-11-22T06:46:40.633Z her brain is running inside her own app (Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf, 3 threads)
+     2026-11-22T06:48:16.972Z her brain is running inside her own app (Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf, 3 threads)
+     2026-11-22T06:55:35.504Z her brain is running inside her own app (Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf, 3 threads)
+     2026-11-22T06:56:57.024Z her brain is running inside her own app (Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf, 3 threads)
+     2026-11-22T06:59:18.095Z her brain is running inside her own app (Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf, 3 threads)
 [32m✔[0m Offline hearing is running (she understands speech with no internet)
-   where it runs: inside her own app. Right now, with Termux on the screen, Android has it in its "foreground" group, cores 0-7
-   nothing heard since it moved into her app yet. Say a sentence or two to her, then run robot-doctor again: this line then shows how long each took to turn into words.
+   where it runs: in Termux (her app is not answering: closed, or not started yet)
+   the last sentences took, to turn into words: 1.9s for 25.2s of sound, 5.4s for 25.1s of sound, 5.4s for 25.3s of sound
   (Her phone voice goes through her app; the backup through Termux didn't answer and isn't needed. Her natural voice, if installed, is checked below.)
-[32m   She can work with no internet.[0m
-  Free memory: 1117 MB with her brain loaded (it holds about 2 GB). robot-dedicate has already been run, so this is what this phone has left.
+[31m   She can NOT fully work without internet yet (see ✘ above).[0m
+[32m✔[0m Free memory: 4057 MB
 [32m✔[0m Termux:API works (sensors, flashlight, vibration)
    (If 'Error in termuxApiReceiver' pops up: Settings > Apps > Termux:API > Permissions: allow everything it asks for,
     Battery > Unrestricted, and 'Modify system settings' > Allow. Termux and Termux:API must both come from F-Droid.)
@@ -97,11 +107,11 @@ She's up. Face: http://127.0.0.1:3000
     trading 9h, autotrader 9h, dat 9h, leads 9h, driver 9h, research 12h, performance 9h, summary 9h, backtests 12h, usage 9h
     history: runs 64.3 MB, trades 194 KB of 194 KB, state 56 KB
 -- Heat --
-  battery temperature: 19.7°C (she eases off at 39, more at 42 and 45); off the charger, at 84%
-  right now, of one processor core: offline brain (inside her app, counted with her app below), offline hearing (inside her app too), her server 35%
-  the brain worked 35s of the last 3 min (1 read-aheads, 1 answers)
+  battery temperature: 28.6°C (she eases off at 39, more at 42 and 45); on the charger, at 88%
+  right now, of one processor core: offline brain not running, offline hearing 0%, her server 0%
+  the brain worked 9s of the last 4 min (0 read-aheads, 1 answers)
   processor speed the phone allows right now: cores 0,1,2,3 at 100% of 1785 MHz; cores 4,5,6 at 100% of 2496 MHz; cores 7 at 100% of 2995 MHz
-  her server's last note on cores: inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "foreground" (noted 2026-11-22T06:48:43.632Z)
+  her server's last note on cores: inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "foreground-boost" (noted 2026-11-22T06:59:28.368Z)
   her eyes, most recent last:
      2026-11-21T22:15:22.895Z camera: front, back again: the back one showed no more (next try in 24 min)
      2026-11-21T22:17:10.656Z camera: back, face down, and the front camera would see only the table
@@ -111,31 +121,29 @@ She's up. Face: http://127.0.0.1:3000
      2026-11-19T23:13:13.829Z only 478 MB free
 [32m✔[0m Her app: running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assi
 -- Saves --
-  nessari (on now): 53 lines said, 35 notes
+  nessari (on now): 54 lines said, 35 notes
   gus: 2 lines said, 0 notes
   robot: 18 lines said, 1 notes
   sparky: 54 lines said, 1 notes
 -- Her ears, most recent last --
-  {"t":"2026-11-21T22:15:57.368Z","kind":"error","where":"offline hearing","detail":"tap-to-talk got nothing from her own hearing (a 25.2s sentence came back with no words; loudest 0.3557, speech line 0.0060, room 0.0030)"}
-  {"t":"2026-11-21T22:18:31.599Z","kind":"auto","where":"ears","detail":"clip of 25.1s (level 0.0260, room 0.0030) -> \"Oh, god.\" in 5409 ms"}
-  {"t":"2026-11-21T22:18:31.753Z","kind":"heard","text":"Oh, god."}
-  {"t":"2026-11-22T06:46:42.534Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, 
-  {"t":"2026-11-22T06:46:42.536Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
-  {"t":"2026-11-22T06:48:20.920Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, 
-  {"t":"2026-11-22T06:48:20.920Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
-  {"t":"2026-11-22T06:48:20.949Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
+  {"t":"2026-11-22T06:55:41.350Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+  {"t":"2026-11-22T06:56:44.050Z","kind":"auto","where":"ears","detail":"clip of 25.3s (level 0.0252, room 0.0030) -> \"This is scary. What if I told you that AI can literally read your mind and prove\" in 5448 ms"}
+  {"t":"2026-11-22T06:56:44.169Z","kind":"heard","text":"This is scary. What if I told you that AI can literally read your mind and prove it? Now what if I told you the guy right behind me through without a doubt that he can put something in the astral plane and the AI can find it and describe what's up there. It's not just him. People in the comments did it. They tried it and their AI regardless which one was able to 
+  {"t":"2026-11-22T06:57:01.561Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, 
+  {"t":"2026-11-22T06:57:01.569Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
+  {"t":"2026-11-22T06:57:09.086Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+  {"t":"2026-11-22T06:59:23.155Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, 
+  {"t":"2026-11-22T06:59:23.260Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
 -- Her senses, most recent last --
-  {"t":"2026-11-21T22:03:19.803Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
-  {"t":"2026-11-21T22:07:17.274Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
   {"t":"2026-11-21T22:15:20.989Z","kind":"auto","where":"eyes","detail":"camera: back, trying it: the front camera saw only black"}
   {"t":"2026-11-21T22:15:22.895Z","kind":"auto","where":"eyes","detail":"camera: front, back again: the back one showed no more (next try in 24 min)"}
   {"t":"2026-11-21T22:17:10.656Z","kind":"auto","where":"eyes","detail":"camera: back, face down, and the front camera would see only the table"}
   {"t":"2026-11-21T22:17:42.654Z","kind":"auto","where":"eyes","detail":"camera: front, lying on her back, and the back camera would see only the table"}
   {"t":"2026-11-21T22:18:30.629Z","kind":"auto","where":"senses","detail":"magnetic field 193 µT (usually 50)"}
   {"t":"2026-11-22T06:48:20.920Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+  {"t":"2026-11-22T06:55:41.350Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+  {"t":"2026-11-22T06:57:09.086Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
 -- What was said, most recent last --
-  him: Hello
-  her (offline, 37s): Another day without a decent conversation - 7 hours too long if you ask me! Anyway... So, after checking those updates... Okay, there was one big change to the UI recently... And now you want to know what I'm feeling?
   him: Yes
   her (offline, 18s): Ahahahaha! Nice try at getting under my skin by walking away like that! But seriously though... So, what am I supposed to say about how I'm doing? I'll give it to you straight - excited to catch up again!
   him: So what's up
@@ -144,14 +152,16 @@ She's up. Face: http://127.0.0.1:3000
   her (none (a reflex), ?s): Yikes!
   her (none (a reflex), ?s): Yay! Thank you!
   him: Oh, god.
+  her (none (a reflex), ?s): Whoa! What was that?
+  him: This is scary. What if I told you that AI can literally read your mind and prove it? Now what if I told you the guy right behind me through without a 
 -- Her manners, last 24 hours --
-  answers to him: 6; said without being asked: 2 (2 a reflex)
+  answers to him: 6; said without being asked: 3 (3 a reflex)
   speaks up on her own: normal; reacts to things: on; quiet hours: on
 -- Last errors she logged --
-  {"t":"2026-11-21T13:10:31.833Z","kind":"error","where":"claude","detail":"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits."}
   {"t":"2026-11-21T22:03:54.680Z","kind":"error","where":"local brain","try":1,"detail":"no answer (UND_ERR_SOCKET)"}
   {"t":"2026-11-21T22:15:57.368Z","kind":"error","where":"offline hearing","detail":"tap-to-talk got nothing from her own hearing (a 25.2s sentence came back with no words; loudest 0.3557, speech line 0.0060, room 0.0030
+  {"t":"2026-11-22T06:59:35.292Z","kind":"error","where":"local brain","try":1,"detail":"no answer (UND_ERR_SOCKET)"}
 
-[31m2 problem(s) above.[0m Fix the first one first; the rest are often caused by it.
+[31m3 problem(s) above.[0m Fix the first one first; the rest are often caused by it.
 
-robot-go finished in 4 min 41 s.
+robot-go finished in 6 min 42 s.
