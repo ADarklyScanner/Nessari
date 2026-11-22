@@ -926,6 +926,13 @@ function noteFirstWord(where, reqAt, firstAt, endAt, brain) {
 }
 const personaText = () => { try { return fs.readFileSync(path.join(DATA, "persona.md"), "utf8").replace(/^#.*\n/, "").trim(); } catch { return ""; } };
 // How many characters of standing notes the offline brain has time to read (the same sizing the classic one gets).
+// An answer that ran out of room stops on its last whole sentence, not halfway through one. With no whole sentence
+// to stop on, it's kept and trails off. (A full stop only counts when a space or the end follows it, so 3.5 isn't one.)
+function lastWholeSentence(text) {
+  let end = -1; const re = /[.!?…]+["')\]*]*(?=\s|$)/g; let m;
+  while ((m = re.exec(text))) end = m.index + m[0].length;
+  return end > 0 ? text.slice(0, end).trim() : text.replace(/[\s,;:–-]+$/, "") + "…";
+}
 const CORE_TOK = 220;                                        // (room is sized for a 220-token answer, as warmBrain sizes it, so both see the same notes)
 async function coreRoom(maxTok) { const b = budgets(await localCtx(), maxTok); return Math.max(1400, Math.floor(b.sys * 3.2) - 60); }
 // A finished talk is summed up by the offline brain when it's free: never in front of an answer.
@@ -1315,7 +1322,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
       const out = o => { try { res.write("data: " + JSON.stringify(o) + "\n\n"); } catch {} };
       out({ mood: feel.mood });
-      let reply = "", brain = "offline", firstAt = 0, failed = "";
+      let reply = "", brain = "offline", firstAt = 0, failed = "", ranOut = false;
       const online = onlineBrains().length && await checkOnline() ? await coreOnline(mem.build({ persona: personaText(), room: 6000, sideChat, offline: false, text }).messages, gone.signal) : null;
       if (online) { reply = online.text; brain = online.brain; firstAt = Date.now(); out({ w: reply }); }
       else {
@@ -1337,7 +1344,8 @@ const server = http.createServer(async (req, res) => {
                   const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
                   if (!line.startsWith("data:")) continue;
                   const d = line.slice(5).trim(); if (d === "[DONE]") continue;
-                  try { const w = JSON.parse(d).choices?.[0]?.delta?.content; if (w) { if (!firstAt && w.trim()) firstAt = Date.now(); reply += w; out({ w }); } } catch {}
+                  try { const c = JSON.parse(d).choices?.[0]; if (c?.finish_reason === "length") ranOut = true;
+                    const w = c?.delta?.content; if (w) { if (!firstAt && w.trim()) firstAt = Date.now(); reply += w; out({ w }); } } catch {}
                 }
               }
             } catch {} finally { streaming--; }
@@ -1347,6 +1355,7 @@ const server = http.createServer(async (req, res) => {
         }
       }
       reply = reply.replace(/\[(mood|hands|effect|drive|part|stop)[^\]]*\]\s*/gi, "").trim();
+      if (ranOut) reply = lastWholeSentence(reply);         // (she ran out of room mid-sentence: she ends where her last sentence did, like the classic page)
       if (!gone.signal.aborted) {
         mem.addTurn("user", text, { sideChat });
         if (reply) mem.addTurn("assistant", reply, { sideChat });
