@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no,interactive-widget=resizes-content">
+<meta name="theme-color" content="#0b0612">
+<title>Nessari</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="stylesheet" href="/core/core.css">
+</head>
+<body>
+<!-- v2.0, the new Nessari: her face, what she just said, and a way to talk. Everything else is tucked behind ⋯ -->
+<main id="stage">
+  <canvas id="face" aria-label="Nessari's face"></canvas>
+  <p id="his" class="his" aria-live="polite"></p>
+  <p id="hers" class="hers" aria-live="polite"></p>
+  <p id="note" class="note" hidden></p>
+</main>
+
+<form id="talk" class="talk" autocomplete="off">
+  <button type="button" id="mic" class="round" aria-label="Talk to her">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12z"/></svg>
+  </button>
+  <input id="say" type="text" placeholder="Say something" enterkeyhint="send" maxlength="2000">
+  <button type="button" id="more" class="round ghost" aria-label="More">⋯</button>
+</form>
+
+<aside id="panel" class="panel" hidden>
+  <div class="sheet">
+    <header><b>Nessari</b><button type="button" id="close" class="round ghost" aria-label="Close">✕</button></header>
+
+    <section>
+      <label class="row"><span>Brain</span>
+        <select id="brain">
+          <option value="local">Offline, on the phone</option>
+          <option value="auto">Gemini, then Claude, then offline</option>
+          <option value="auto-claude">Claude, then Gemini, then offline</option>
+          <option value="gemini">Gemini only</option>
+          <option value="claude">Claude only</option>
+        </select>
+      </label>
+      <label class="row"><span>Her voice</span><input type="checkbox" id="voice" class="switch"></label>
+      <label class="row"><span>Side chat <small>not remembered</small></span><input type="checkbox" id="side" class="switch"></label>
+      <div class="row" id="sideTools" hidden>
+        <button type="button" id="sideCopy">Keep it</button>
+        <button type="button" id="sideClear">Clear it</button>
+      </div>
+    </section>
+
+    <section>
+      <h3>What she remembers</h3>
+      <p id="where" class="muted"></p>
+      <ul id="facts" class="facts"></ul>
+      <form id="teach" class="teach" autocomplete="off">
+        <input id="teachText" type="text" placeholder="Something she should know about you" maxlength="300">
+        <button type="submit">Add</button>
+      </form>
+    </section>
+
+    <section>
+      <button type="button" id="classic" class="wide">Back to the classic Nessari</button>
+    </section>
+  </div>
+</aside>
+
+<script src="/native.js"></script>
+<script src="/core/core.js"></script>
+</body>
+</html>

@@ -43,6 +43,9 @@ if (!settings.talkFix1) { settings.brain = "auto"; settings.chatter = "brain"; s
 // Once (v1.74): she's offline first, the way he built her. Her offline brain answers him and her own remarks; Gemini
 // and Claude are extras he turns on in Settings > Brain if he wants them. A key on the phone doesn't change this by itself.
 if (!settings.offlineFirst1) { settings.brain = "local"; settings.chatter = "offline"; settings.offlineFirst1 = 1; saveSettings(); }
+// v2.0, once: quiet. Her camera and the Darkly Agent link stay off until he switches them on (Settings > Eyes,
+// Settings > Darkly Agent): her logs showed them opening and reconnecting all day while she heard him six times.
+if (!settings.quiet1) { settings.track = false; settings.vision = false; settings.darkly = false; settings.quiet1 = 1; saveSettings(); }
 const flushAll = () => { for (const f of window.flushers) { try { f(); } catch {} } };
 window.addEventListener("pagehide", flushAll);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushAll(); });
@@ -3604,7 +3607,9 @@ function onSettingChange(key) {
   if (key === "track") { if (settings.track) startTracking(); else { stopTracking(); camOff(); } }
   refreshChips();
 }
-bindSetting("#setBrain", "brain"); bindSetting("#setChatter", "chatter"); bindSetting("#setHearing", "hearing");
+bindSetting("#setBrain", "brain"); bindSetting("#setDarkly", "darkly");
+// v2.0: the new Nessari, built next to this one. The switch is kept on her server, so her app opens whichever was picked.
+$("#btnTryCore").onclick = async () => { try { await pushSettings(); await fetch("/api/core/ui", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ui: "core" }) }); location.href = "/"; } catch (e) { alert("Couldn't switch: " + e.message); } }; bindSetting("#setChatter", "chatter"); bindSetting("#setHearing", "hearing");
 bindSetting("#setFaces", "faces"); bindSetting("#setTags", "tags"); bindSetting("#setNfc", "nfc"); bindSetting("#setHands", "hands"); window.Hands?.show(settings.hands); bindSetting("#setAzazel", "azazel"); bindSetting("#setTarotNightly", "tarotNightly"); bindSetting("#setTarotAt", "tarotAt", Number); bindSetting("#setOffListen", "offListen"); bindSetting("#setAutoLight", "autoLight"); bindSetting("#setLight", "light"); bindSetting("#setAttend", "attend"); bindSetting("#setWatchAlarm", "watchAlarm"); bindSetting("#setRundownAt", "rundownAt"); bindSetting("#setRundownOnMorning", "rundownOnMorning");
 for (const c of ["white", "gray", "dim", "purple", "pink", "red", "orange", "yellow", "green", "cyan", "blue"]) $("#setLightColor").append(new Option(c === "dim" ? "dim grey (darkest)" : c, c));
 bindSetting("#setLightColor", "lightColor"); bindSetting("#setLightIdle", "lightIdle"); bindSetting("#setLightBusy", "lightBusy"); bindSetting("#setLightTurn", "lightTurn");

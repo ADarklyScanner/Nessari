@@ -1,0 +1,49 @@
+/* v2.0, the new Nessari. Same colors and type as the classic page, a lot less on the screen. */
+:root{--bg:#0b0612;--panel:#160c22;--line:#33204a;--ink:#efe6fa;--muted:#9a86b3;--purple:#bf40bf;--glow:#e07ae0;--gold:#ffd700;--ok:#3ed598;--bad:#ff5a6e}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,Roboto,sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+button,input,select{font:inherit;color:inherit}
+button{background:#2a1740;border:1px solid var(--line);border-radius:12px;padding:10px 14px;cursor:pointer}
+button:active{transform:scale(.97)}
+input[type=text],select{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 14px;min-width:0;outline:none}
+input[type=text]:focus{border-color:var(--purple)}
+
+#stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;min-height:0;gap:10px}
+#face{width:min(78vw,52vh);height:min(78vw,52vh);display:block}
+.his{margin:0;color:var(--muted);font-size:14px;text-align:center;max-width:34em;min-height:1.4em;opacity:.85}
+.hers{margin:0;font-size:19px;text-align:center;max-width:30em;min-height:2.8em;overflow-wrap:anywhere;transition:opacity .4s}
+.hers.thinking{opacity:.5}
+.note{margin:0;color:var(--muted);font-size:13px;text-align:center}
+
+.talk{display:flex;gap:10px;align-items:center;padding:10px 16px 16px}
+.talk input{flex:1}
+.round{width:48px;height:48px;padding:0;border-radius:50%;display:grid;place-items:center;flex:none;font-size:20px}
+.round svg{width:22px;height:22px;fill:currentColor}
+.round.ghost{background:transparent;border-color:transparent;color:var(--muted)}
+#mic.on{background:var(--purple);border-color:var(--glow);box-shadow:0 0 0 6px rgba(191,64,191,.18);animation:breathe 1.6s ease-in-out infinite}
+@keyframes breathe{50%{box-shadow:0 0 0 12px rgba(191,64,191,.06)}}
+
+.panel{position:fixed;inset:0;background:rgba(5,2,10,.6);display:flex;align-items:flex-end;justify-content:center;z-index:5}
+.panel[hidden]{display:none}
+.sheet{background:var(--panel);border:1px solid var(--line);border-bottom:0;border-radius:20px 20px 0 0;width:min(560px,100%);max-height:86vh;overflow:auto;padding:6px 16px calc(16px + env(safe-area-inset-bottom));animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(24px);opacity:0}}
+.sheet header{display:flex;justify-content:space-between;align-items:center;padding:4px 0}
+.sheet section{border-top:1px solid var(--line);padding:12px 0}
+.sheet h3{margin:0 0 6px;font-size:15px;font-weight:600}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0}
+.row small{color:var(--muted);font-size:12px;margin-left:6px}
+.row select{max-width:62%}
+.muted{color:var(--muted);font-size:14px;margin:0 0 8px}
+.facts{list-style:none;margin:0 0 10px;padding:0}
+.facts li{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid rgba(51,32,74,.6)}
+.facts li span{flex:1}
+.facts li button{background:transparent;border:0;color:var(--muted);padding:0 4px}
+.teach{display:flex;gap:8px}
+.teach input{flex:1}
+.wide{width:100%}
+.switch{appearance:none;width:44px;height:26px;border-radius:13px;background:#2a1740;border:1px solid var(--line);position:relative;flex:none;cursor:pointer;transition:background .2s}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:var(--muted);transition:transform .2s,background .2s}
+.switch:checked{background:var(--purple)}
+.switch:checked::after{transform:translateX(18px);background:var(--ink)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

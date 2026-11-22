@@ -147,7 +147,8 @@ The offline brain gets a shortened version.
 - `hearhost.js`: the same for her hearing.
 - `phone.js`: operates the phone she lives on through wireless debugging (open apps, read the screen, tap).
 - `adb-find.js`: finds and reconnects wireless debugging.
-- `darkly.js`: the link to Darkly Agent (Railway).
+- `darkly.js`: the link to Darkly Agent (Railway). Off unless "Stay linked to Darkly Agent" is on (v2.0).
+- `core-memory.js` (v2.0): the new Nessari's memory, in `data/core/`: facts about him, the story of past talks, her mood, and the talk going on now. It writes the brain's standing notes once per talk so the brain reads them only once.
 - `books.js`: her local copy of Darkly Agent's numbers.
 - `friend.js`: lets Darkly's other phone think for her when its bigger brain is on.
 - `car.js`: drives the WL Tech FPV toy car.
@@ -216,10 +217,20 @@ The offline brain gets a shortened version.
 ## 7. Known weak spots (as of 2026-11-21)
 
 - **She's offline first by design.** There's no Gemini key on purpose, and the Claude keys aren't being fixed. The offline brain has to answer well on its own; online brains are optional extras.
-- **Her server still checks for internet by calling Anthropic** (`checkOnline` in `server.js`) about once a minute, even with no Claude key.
+- **Fixed in v2.0:** her server only checks for internet when an online brain is picked in Settings > Brain.
 - **Both Claude keys fail.** Key 1 is invalid and key 2 has no credit. Since v1.73 they're tried once and then left to rest, so questions go straight to the offline brain.
 - **So right now the offline brain answers everything.** It's a small 3B model, measured reading about 43 and writing about 10 tokens a second, but seen reading at about 15 when the camera, hearing and vision are all running. It repeats itself more than the online brains.
 - **Android shuts Termux down.** Her server was started fresh 29 times in about 15 hours of log, and it never logged a crash of its own, so Termux is being ended from outside. `robot-dedicate` turns that off, but it has never run on this phone because her phone controls (wireless debugging) aren't paired.
 - **The offline brain lives inside her app**, and the phone has about 1.4 GB free with it loaded. If Android ends the app for memory while the brain is working, her face and brain go down together. This looks like a crash, and the server logs `no answer (UND_ERR_SOCKET)`. This happened before v1.71 too (Oct 22, Nov 20).
 - **Saved readings** take about 1.5 GB of storage (7 files). They're files, not memory.
 - **The tests run on a computer**, against a pretend brain. They can't catch memory or Android problems, so a real run on the phone (`robot-go`, then `robot-doctor`) is the real test.
+
+## 8. The new Nessari (v2.0, built next to the classic one)
+
+- **Which page opens:** `data/ui.json` says `classic` or `core`. `/` opens that one; `/classic` always opens the classic page. Switched by "Try the new Nessari" (Settings > Brain) and "Back to the classic Nessari" (under ⋯ on the new page).
+- **The page:** `public/core/` (`index.html`, `core.js`, `core.css`): a canvas face that follows her mood, her last line, tap-to-talk (hearing stays on the phone, `/api/hear`), and a type box. Her voice is Piper when installed, otherwise the phone's.
+- **Talking:** `POST /api/core/say` streams her answer word by word. Online only if an online brain is picked and the internet is there; otherwise the offline brain, with notes sized to the phone's measured reading speed.
+- **Memory:** `core-memory.js`. A talk ends after 30 minutes of quiet; the offline brain writes a short diary entry and pulls out facts when it's idle. Mood is worked out from what he says, by rules, not by the brain.
+- **Speed:** her standing notes stay word for word the same between talks unless something in them changes, and are read ahead between talks (and saved to disk), so a hello costs only his words. How long it's been rides on his first line instead.
+- **Measuring:** `robot-measure` (scripts/robot-measure.sh) prints free memory, restarts in the last day, the typical time to her first word for each page, and a live timed hello; then sends it with `robot-send`.
+- **Not there yet:** desk jobs (timers, notes, camera). Those stay in the classic page for now.

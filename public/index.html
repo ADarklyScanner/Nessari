@@ -346,6 +346,7 @@
   <div class="tab" id="tab-brain" hidden>
     <div class="group">
       <label class="pick"><span><b>Which brain answers you</b></span><select id="setBrain"><option value="local">Offline, on the phone</option><option value="auto">Gemini, then Claude, then offline</option><option value="auto-claude">Claude, then Gemini, then offline</option><option value="gemini">Gemini only</option><option value="claude">Claude only</option></select></label>
+      <div class="row"><button id="btnTryCore">Try the new Nessari</button><span class="muted">A lighter Nessari built for talking and remembering. You can switch back any time.</span></div>
       <label class="pick"><span><b>Her own chatter</b></span><select id="setChatter"><option value="offline">Offline brain</option><option value="brain">Same as above</option></select></label>
     </div>
     <h3>Conversation</h3>
@@ -404,6 +405,7 @@
     </div>
     <h3>Darkly Agent</h3>
     <div class="group" id="agentBox">
+      <label class="check"><span><b>Stay linked to Darkly Agent</b><br><span class="muted">Off: she doesn't contact it, sync its books or pass on its trades.</span></span><input id="setDarkly" type="checkbox"></label>
       <p class="muted" id="agentState">Not connected.</p>
       <div id="agentForm">
         <div class="row"><input id="agentUrl" type="url" placeholder="https://… where you open Darkly Agent" autocomplete="off"></div>
