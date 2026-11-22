@@ -14,7 +14,7 @@
 <main id="stage">
   <canvas id="face" aria-label="Nessari's face"></canvas>
   <p id="his" class="his" aria-live="polite"></p>
-  <p id="hers" class="hers" aria-live="polite"></p>
+  <p id="hers" class="hers" aria-live="polite" title="Tap to see the whole talk"></p>
   <p id="note" class="note" hidden></p>
 </main>
 
@@ -61,6 +61,13 @@
     <section>
       <button type="button" id="classic" class="wide">Back to the classic Nessari</button>
     </section>
+  </div>
+</aside>
+
+<aside id="talkView" class="panel" hidden>
+  <div class="sheet tall">
+    <header><b id="talkTitle">This talk</b><button type="button" id="talkClose" class="round ghost" aria-label="Close">✕</button></header>
+    <div id="lines" class="lines"></div>
   </div>
 </aside>
 

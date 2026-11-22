@@ -70,7 +70,8 @@
     face.look = mix(face.look, face.listening ? 0 : Math.sin(t / 5200), 0.05);
     draw(t);
   }
-  window.addEventListener("resize", fit); fit(); requestAnimationFrame(tick);
+  window.addEventListener("resize", fit); cv.addEventListener("transitionend", fit); fit(); requestAnimationFrame(tick);
+  cv.onclick = () => { if (speaking || queue.length) hush(); };   // tap her face to stop her talking
 
   /* ================= her voice ================= */
   // Her natural Piper voice when one is installed (made on the phone), otherwise the phone's own voice.
@@ -111,19 +112,31 @@
   }
 
   /* ================= talking to her ================= */
-  const his = $("#his"), hers = $("#hers"), note = $("#note");
+  const his = $("#his"), hers = $("#hers"), note = $("#note"), stage = $("#stage");
+  const READ_ALOUD = 2;                                        // sentences she says out loud; the whole answer is on the screen
   let talking = null;
+  // Her words. A long answer makes room for itself (her face gets smaller) and scrolls; it follows what she's
+  // writing unless he has scrolled back up to read.
+  function show(text) {
+    const atEnd = hers.scrollHeight - hers.scrollTop - hers.clientHeight < 24;
+    hers.textContent = text;
+    const long = text.length > 140;
+    if (long !== stage.classList.contains("long")) { stage.classList.toggle("long", long); fit(); }
+    if (atEnd) hers.scrollTop = hers.scrollHeight;
+  }
   const tell = msg => { note.textContent = msg || ""; note.hidden = !msg; };
   async function talk(text) {
     text = String(text || "").trim(); if (!text) return;
     talking?.abort(); hush(); tell("");
     const ctl = talking = new AbortController();
     his.textContent = (side ? "(side chat) " : "") + text;
-    hers.textContent = ""; hers.classList.add("thinking"); face.thinking = true;
-    let full = "", spoken = 0;
-    const speakDone = final => {                               // speak each finished sentence as it arrives
+    show(""); hers.classList.add("thinking"); face.thinking = true;
+    let full = "", spoken = 0, read = 0;
+    const voiceGen = gen;                                      // (tapping her face bumps this: she stays quiet for the rest of this answer)
+    const speakDone = final => {                               // speak each finished sentence as it arrives, the first two only:
+      if (read >= READ_ALOUD || gen !== voiceGen) return;      // the rest of the answer is there to read on the screen
       const rest = full.slice(spoken), m = final ? [rest] : rest.match(/^[\s\S]*?[.!?…](\s|$)/);
-      if (m && m[0].trim()) { say(m[0]); spoken += m[0].length; if (!final) speakDone(false); }
+      if (m && m[0].trim()) { say(m[0]); spoken += m[0].length; read++; if (!final) speakDone(false); }
     };
     try {
       const r = await fetch("/api/core/say", { method: "POST", signal: ctl.signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ text, side }) });
@@ -137,8 +150,8 @@
           const line = buf.slice(0, i).replace(/^data:\s?/, ""); buf = buf.slice(i + 2);
           let ev; try { ev = JSON.parse(line); } catch { continue; }
           if (ev.mood) face.mood = ev.mood;
-          if (ev.w) { if (!full) { face.thinking = false; hers.classList.remove("thinking"); } full += ev.w; hers.textContent = full.replace(/\[[^\]]*\]\s*/g, ""); speakDone(false); }
-          if (ev.done) { if (ev.error && !full) tell(plainError(ev.error)); full = ev.text || full; hers.textContent = full; speakDone(true); }
+          if (ev.w) { if (!full) { face.thinking = false; hers.classList.remove("thinking"); } full += ev.w; show(full.replace(/\[[^\]]*\]\s*/g, "")); speakDone(false); }
+          if (ev.done) { if (ev.error && !full) tell(plainError(ev.error)); full = ev.text || full; show(full); speakDone(true); }
         }
       }
     } catch (e) { if (ctl.signal.aborted) return; tell(plainError(e.message)); }
@@ -229,11 +242,27 @@
       li.append(sp, x); ul.append(li);
     }
   }
+  // Tap her words: the whole talk so far, his lines and hers, as a chat.
+  const talkView = $("#talkView"), lines = $("#lines");
+  async function openTalk() {
+    let st; try { st = await getJSON("/api/core/state"); } catch { return; }
+    const turns = (side ? st.side : st.chat) || [];
+    $("#talkTitle").textContent = side ? "Side chat" : "This talk";
+    lines.textContent = "";
+    if (!turns.length) { const p = document.createElement("p"); p.className = "muted"; p.textContent = "Nothing said yet this talk."; lines.append(p); }
+    for (const t of turns) { const p = document.createElement("p"); p.className = t.role === "user" ? "him" : "her"; p.textContent = t.content; lines.append(p); }
+    talkView.hidden = false;
+    lines.scrollTop = lines.scrollHeight;
+  }
+  const closeTalk = () => { talkView.hidden = true; };
+  hers.onclick = () => { if (hers.textContent.trim()) openTalk(); };
+  $("#talkClose").onclick = closeTalk;
+  talkView.onclick = e => { if (e.target === talkView) closeTalk(); };
   const openPanel = () => { panel.hidden = false; fillPanel(); };
   const closePanel = () => { panel.hidden = true; };
   $("#more").onclick = openPanel; $("#close").onclick = closePanel;
   panel.onclick = e => { if (e.target === panel) closePanel(); };
-  window.onAppBack = () => { if (!panel.hidden) { closePanel(); return true; } if (rec) { rec.stop(); return true; } return false; };
+  window.onAppBack = () => { if (!talkView.hidden) { closeTalk(); return true; } if (!panel.hidden) { closePanel(); return true; } if (rec) { rec.stop(); return true; } return false; };
 
   $("#brain").onchange = async e => {
     try { const cur = await getJSON("/api/settings"); settings = { ...cur, brain: e.target.value, _at: Date.now() }; await postJSON("/api/settings", settings); }
@@ -258,7 +287,7 @@
       const st = await getJSON("/api/core/state");
       face.mood = st.mood || "calm";
       const last = (st.chat || []).filter(m => m.role === "assistant").pop();
-      if (last && st.gap != null && st.gap < 30 * 60000) hers.textContent = last.content;   // carry on where they were
+      if (last && st.gap != null && st.gap < 30 * 60000) show(last.content);   // carry on where they were
       if (!st.local && !(st.onlineBrains || []).length) tell("Her offline brain is still starting.");
     } catch {}
     if (piperName()) fetch("/api/tts/warm", { method: "POST" }).catch(() => {});        // her natural voice takes a moment to load the first time

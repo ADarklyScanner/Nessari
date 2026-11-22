@@ -133,7 +133,9 @@ const brainServer = await listen(async (req, res) => {
   brain.last = prompt;
   const fresh = tokens(prompt.slice(same)), readS = fresh / READ;
   const diary = /Write two parts, exactly like this/.test(prompt);
+  const ramble = /ramble on/.test(j.messages.at(-1).content);   // (a long answer that runs out of room mid-sentence, like a real one did)
   const answer = diary ? "SUMMARY: He told me about his garage job and his truck. It went well.\nFACTS:\n- He works at a garage\n- He drives a blue truck"
+    : ramble ? "I think there may be a bit of confusion here! It might refer to a code for a place within a digital system. If I had to take a wild guess, I'd say that it is probably"
     : "Well look who it is. Missed me, did you?";
   const words = answer.split(/(?<= )/), writeS = tokens(answer) / WRITE;
   brain.lastTiming = { fresh, readS, writeS, total: tokens(prompt) };
@@ -142,7 +144,7 @@ const brainServer = await listen(async (req, res) => {
   if (!j.stream) { res.setHeader("content-type", "application/json"); return res.end(JSON.stringify({ choices: [{ message: { role: "assistant", content: answer } }], timings })); }
   res.setHeader("content-type", "text/event-stream");
   for (const w of words) { res.write("data: " + JSON.stringify({ choices: [{ delta: { content: w } }] }) + "\n\n"); await sleep(writeS * 1000 / SCALE / words.length); }
-  res.write("data: " + JSON.stringify({ choices: [{ delta: {}, finish_reason: "stop" }], timings }) + "\n\n");
+  res.write("data: " + JSON.stringify({ choices: [{ delta: {}, finish_reason: ramble ? "length" : "stop" }], timings }) + "\n\n");
   res.end("data: [DONE]\n\n");
 });
 // pretend Gemini and Claude: here only to prove nothing calls them while she's on her offline brain
@@ -213,6 +215,14 @@ test("hello: she answers word by word, both lines are remembered, and the time t
   assert.ok(b.timing.fresh < b.timing.total / 3, "within a talk, the brain only reads what's new");
   assert.ok(b.firstPhoneS < 8, "a reply within the same talk starts in seconds on the phone");
   await post("/api/core/ui", { ui: "classic" });
+});
+
+test("an answer that runs out of room ends on her last whole sentence, on screen and in what she remembers", async () => {
+  const a = await say("ramble on about 994f5");
+  assert.ok(a.events.some(e => e.w && /probably/.test(e.w)), "the words still arrive as they're written");
+  assert.equal(a.done.text, "I think there may be a bit of confusion here! It might refer to a code for a place within a digital system.");
+  const st = await (await fetch(BASE + "/api/core/state")).json();
+  assert.equal(st.chat.at(-1).content, a.done.text, "what she remembers saying is what's left on screen");
 });
 
 test("a side chat isn't remembered, and the main talk's notes stay where the brain left them", async () => {

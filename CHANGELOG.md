@@ -2,6 +2,14 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-11-22 · v2.01 · Whole answers, less reading out loud
+**Fixed**
+- When I run out of room in an answer, I end on my last whole sentence instead of stopping halfway through one.
+- A long answer no longer hides behind the "Say something" box. My face gets smaller to make room, and my words scroll.
+**New**
+- Tap my words to see our whole talk so far, your lines and mine.
+- I read only my first two sentences out loud. The rest is on the screen. Tap my face to stop me talking.
+
 ## 2026-11-22 · v2.00 · The new Nessari, to try
 **New**
 - A new me, built next to the one you know. Tap **Try the new Nessari** in Settings > Brain to switch, and **Back to the classic Nessari** under ⋯ to go back. Both keep working; the classic one is still what opens until you switch.

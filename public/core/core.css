@@ -10,9 +10,13 @@ input[type=text],select{background:var(--panel);border:1px solid var(--line);bor
 input[type=text]:focus{border-color:var(--purple)}
 
 #stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;min-height:0;gap:10px}
-#face{width:min(78vw,52vh);height:min(78vw,52vh);display:block}
-.his{margin:0;color:var(--muted);font-size:14px;text-align:center;max-width:34em;min-height:1.4em;opacity:.85}
-.hers{margin:0;font-size:19px;text-align:center;max-width:30em;min-height:2.8em;overflow-wrap:anywhere;transition:opacity .4s}
+#face{width:min(78vw,52vh);height:min(78vw,52vh);display:block;flex:none;transition:width .35s ease,height .35s ease}
+#stage.long #face{width:min(44vw,26vh);height:min(44vw,26vh)}
+.his{margin:0;color:var(--muted);font-size:14px;text-align:center;max-width:34em;min-height:1.4em;opacity:.85;flex:none}
+.hers{margin:0;font-size:19px;text-align:center;max-width:30em;min-height:2.8em;overflow-wrap:anywhere;transition:opacity .4s;
+  flex:0 1 auto;overflow-y:auto;overscroll-behavior:contain;cursor:pointer;padding:0 4px}
+#stage.long .hers{text-align:left;font-size:18px;padding:12px 4px;
+  -webkit-mask-image:linear-gradient(transparent,#000 14px,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(transparent,#000 14px,#000 calc(100% - 14px),transparent)}
 .hers.thinking{opacity:.5}
 .note{margin:0;color:var(--muted);font-size:13px;text-align:center}
 
@@ -42,6 +46,11 @@ input[type=text]:focus{border-color:var(--purple)}
 .teach{display:flex;gap:8px}
 .teach input{flex:1}
 .wide{width:100%}
+.sheet.tall{height:86vh;display:flex;flex-direction:column}
+.lines{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:8px 0}
+.lines p{margin:0;padding:9px 13px;border-radius:16px;max-width:86%;overflow-wrap:anywhere;line-height:1.45}
+.lines .her{align-self:flex-start;background:#22123a;border:1px solid var(--line)}
+.lines .him{align-self:flex-end;background:transparent;border:1px solid var(--line);color:var(--muted)}
 .switch{appearance:none;width:44px;height:26px;border-radius:13px;background:#2a1740;border:1px solid var(--line);position:relative;flex:none;cursor:pointer;transition:background .2s}
 .switch::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:var(--muted);transition:transform .2s,background .2s}
 .switch:checked{background:var(--purple)}
