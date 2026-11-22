@@ -2,6 +2,20 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-11-22 · v2.00 · The new Nessari, to try
+**New**
+- A new me, built next to the one you know. Tap **Try the new Nessari** in Settings > Brain to switch, and **Back to the classic Nessari** under ⋯ to go back. Both keep working; the classic one is still what opens until you switch.
+- The new me is just my face, what I said, a mic button and a place to type. Everything else is tucked under ⋯: which brain, my voice on or off, a side chat, and what I remember.
+- I remember you in three layers: facts about you (you can add one or take one out), the story of our past talks with how long it's been, and my mood with you. When a talk goes quiet for half an hour, my offline brain writes it up when it's free, and I pick up from there next time.
+- A side chat that I don't remember, unless you tell me to keep it.
+- Between talks I read my notes ahead, so your next hello only costs reading your words.
+- `robot-measure`: one command that says how I'm doing on the phone (time from hello to my first word, free memory, restarts in the last day) and sends it.
+**Changed**
+- I only check for internet when you've picked an online brain in Settings > Brain. With the offline brain I don't reach out at all.
+- The link to Darkly Agent, books and news, the camera and vision start off until you switch them on. (Settings > Darkly Agent has the switch for the link.)
+**Not in the new me yet**
+- Desk jobs like timers, notes and the camera. Switch back to the classic me for those for now.
+
 ## 2026-11-21 · v1.74 · Offline first
 **Changed**
 - I'm offline first again, the way you built me. My offline brain answers you and makes my own remarks. Gemini and Claude are extras you can turn on in Settings > Brain; putting a key on the phone doesn't switch them on by itself. (v1.71 had made Gemini answer first.)

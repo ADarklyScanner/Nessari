@@ -209,17 +209,19 @@ async function newsTick(force = false) {
 }
 const freshNews = () => { const now = Date.now(); const out = st.news.filter(n => now - n.at < (n.kind === "day" ? 6 : 2) * 3600000); st.news = []; return out; };   // (an hours-old trade isn't said late)
 
-const loop = async () => { let wait = 60000; try { wait = await poll(); } catch {} timer = setTimeout(loop, wait); };
+// v2.0: only while he has the link switched on (Settings > Darkly Agent > Stay linked). Off by default.
+const linkOn = () => !deps.on || deps.on();
+const loop = async () => { let wait = 60000; try { if (linkOn()) wait = await poll(); } catch {} timer = setTimeout(loop, wait); };
 const kick = (ms = 100) => { clearTimeout(timer); timer = setTimeout(loop, ms); };
 // Her books (books.js): the agent's numbers, copied to this phone every so often and answered from there.
 let books = null;
 const BOOKS_TICK = (Number(process.env.ROBOT_BOOKS_TICK) || 300) * 1000;
 const booksOn = () => newsState().books !== false;
-const booksTick = () => { if (books && conf() && booksOn()) books.sync().catch(e => deps.log({ kind: "error", where: "books", detail: e.message })); };
+const booksTick = () => { if (books && conf() && booksOn() && linkOn()) books.sync().catch(e => deps.log({ kind: "error", where: "books", detail: e.message })); };
 export function init(d) {
   deps = { ...deps, ...d }; kick(4000);
   if (deps.dataDir) books = makeBooks({ dir: path.join(deps.dataDir, "books"), call, raw, log: deps.log, writeAtomic: deps.writeAtomic });
-  setInterval(() => newsTick().catch(e => { if (e.message !== st.newsError) deps.log({ kind: "error", where: "darkly", detail: "trader news: " + e.message }); st.newsError = e.message; }), NEWS_EVERY).unref?.();
+  setInterval(() => linkOn() && newsTick().catch(e => { if (e.message !== st.newsError) deps.log({ kind: "error", where: "darkly", detail: "trader news: " + e.message }); st.newsError = e.message; }), NEWS_EVERY).unref?.();
   setTimeout(booksTick, 20000).unref?.(); setInterval(booksTick, BOOKS_TICK).unref?.();
 }
 

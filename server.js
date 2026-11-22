@@ -20,6 +20,7 @@ import * as library from "./library.js";
 import * as web from "./web.js";
 import * as car from "./car.js";
 import * as friend from "./friend.js";
+import { makeMemory, readSummary, TALK_GAP_MS } from "./core-memory.js";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.ROBOT_DATA || path.join(ROOT, "data");
@@ -247,10 +248,24 @@ let onlineCache = { at: 0, ok: false };
 const markOffline = () => { onlineCache = { at: Date.now(), ok: false }; };
 // Believed for a minute while the internet is fine (a failed request marks it offline at once, see timedFetch);
 // re-checked every 15 seconds while it's down, so she notices it coming back.
+// v2.0: she's offline first, so nothing leaves the phone just to see whether the internet is there. It's checked
+// only when he has picked an online brain that has a key, and then only at that brain's own address.
+function savedSettings() { try { return JSON.parse(fs.readFileSync(path.join(DATA, "settings.json"), "utf8")) || {}; } catch { return {}; } }
+const BRAIN_ORDER = { auto: ["gemini", "claude"], "auto-claude": ["claude", "gemini"], gemini: ["gemini"], claude: ["claude"], local: [] };
+function onlineBrains() {
+  const order = BRAIN_ORDER[savedSettings().brain || "local"] ?? [];
+  const have = { gemini: geminiKeys().length > 0, claude: liveClaudeKeys().length > 0 };
+  return order.filter(b => have[b]);
+}
+let onlineChecked = false;
 async function checkOnline() {
+  const want = onlineBrains();
+  if (!want.length) { onlineChecked = false; return false; }
+  onlineChecked = true;
   if (Date.now() - onlineCache.at < (onlineCache.ok ? 60000 : 15000)) return onlineCache.ok;
   let ok = false;
-  try { const r = await timedFetch("https://api.anthropic.com/v1/models", { method: "GET" }, 4000); ok = r.status > 0; } catch {}
+  const ping = want[0] === "gemini" ? "https://generativelanguage.googleapis.com/" : "https://api.anthropic.com/v1/models";
+  try { const r = await timedFetch(ping, { method: "GET" }, 4000); ok = r.status > 0; } catch {}
   onlineCache = { at: Date.now(), ok };
   return ok;
 }
@@ -900,6 +915,66 @@ async function readHardware(nobatt = false, nosens = false) {
 
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json", ".mjs": "text/javascript", ".wasm": "application/wasm", ".task": "application/octet-stream", ".tflite": "application/octet-stream" };
 
+// ---- v2.0: the new core (core-memory.js, public/core/). Built next to the classic Nessari, picked in Settings ----
+// Which page "/" opens: "classic" (the old Nessari, still the default) or "core" (the new one). Kept in data/ui.json.
+const UI_FILE = path.join(DATA, "ui.json");
+const uiNow = () => { try { return JSON.parse(fs.readFileSync(UI_FILE, "utf8")).ui === "core" ? "core" : "classic"; } catch { return "classic"; } };
+const mem = makeMemory({ dir: path.join(DATA, "core"), writeAtomic });
+// How long until her first word, every answer, both Nessaris: what robot-measure reads (kind "speed").
+function noteFirstWord(where, reqAt, firstAt, endAt, brain) {
+  log({ kind: "speed", where, brain, firstMs: firstAt - reqAt, totalMs: endAt - reqAt, detail: `${where}: first word after ${((firstAt - reqAt) / 1000).toFixed(1)} s, whole answer ${((endAt - reqAt) / 1000).toFixed(1)} s (${brain})` });
+}
+const personaText = () => { try { return fs.readFileSync(path.join(DATA, "persona.md"), "utf8").replace(/^#.*\n/, "").trim(); } catch { return ""; } };
+// How many characters of standing notes the offline brain has time to read (the same sizing the classic one gets).
+const CORE_TOK = 220;                                        // (room is sized for a 220-token answer, as warmBrain sizes it, so both see the same notes)
+async function coreRoom(maxTok) { const b = budgets(await localCtx(), maxTok); return Math.max(1400, Math.floor(b.sys * 3.2) - 60); }
+// A finished talk is summed up by the offline brain when it's free: never in front of an answer.
+let summing = false;
+async function sumUpTalk() {
+  if (summing || !mem.closing) return;
+  if (inFlight || streaming || warmAbort || tuning() || (await localState()) !== "ok") { setTimeout(sumUpTalk, 60000).unref?.(); return; }
+  summing = true;
+  try {
+    const out = await localChat({ messages: mem.summaryAsk(), max_tokens: 180, plain: true }, false);
+    if (out.error || !out.r) throw new Error(out.error || "no answer");
+    const j = await out.r.json().catch(() => ({}));
+    const got = readSummary(j.choices?.[0]?.message?.content || "");
+    const t = mem.recordTalk(got);
+    log({ kind: "core", detail: `summed up the last talk (${t?.turns || 0} things he said): ${got.facts.length} new or updated fact${got.facts.length === 1 ? "" : "s"} about him` });
+    setTimeout(coreWarm, 1000);
+  } catch (e) { log({ kind: "error", where: "core memory", detail: "couldn't sum up the last talk yet: " + e.message }); setTimeout(sumUpTalk, 5 * 60000).unref?.(); }
+  finally { summing = false; }
+}
+// Between talks, the brain reads her standing notes ahead of time, so his next hello only costs reading his words.
+// (The notes stay the same until something in them changes, and are kept on disk, so a restart doesn't cost them.)
+async function coreWarm() {
+  if (uiNow() !== "core" || mem.chat.length || mem.closing || onlineBrains().length) return;
+  const sys = mem.prepare({ persona: personaText(), room: await coreRoom(CORE_TOK), offline: true });
+  const w = await warmBrain(sys);
+  if (w.ok && !w.already) log({ kind: "core", detail: w.restored ? "put back her notes for the next talk" : `read her notes ahead for the next talk (${w.tokens ?? "?"} tokens, ${((w.ms || 0) / 1000).toFixed(1)} s)` });
+}
+// Every five minutes: a talk that has gone quiet for half an hour is ended and summed up, so it's ready next time.
+setInterval(() => { if (mem.chat.length && mem.gapMs() >= TALK_GAP_MS) { mem.endTalk(); sumUpTalk(); } else if (mem.closing) sumUpTalk(); else coreWarm(); }, 5 * 60000).unref?.();
+setTimeout(() => { if (mem.closing) sumUpTalk(); else coreWarm(); }, 3 * 60000).unref?.();
+// An online brain, only when he picked one in Settings and it has a key and the internet is there. One answer, whole.
+async function coreOnline(messages, signal) {
+  const want = onlineBrains();
+  if (!want.length || !(await checkOnline())) return null;
+  const sys = messages[0].content, rest = messages.slice(1);
+  for (const b of want) {
+    try {
+      const r = b === "gemini"
+        ? await timedFetch(`http://127.0.0.1:${PORT}/api/gemini`, { method: "POST", signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ messages, max_tokens: 400 }) }, 95000)
+        : await timedFetch(`http://127.0.0.1:${PORT}/api/claude`, { method: "POST", signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ system: sys, messages: rest, max_tokens: 400 }) }, 95000);
+      const j = await r.json().catch(() => ({}));
+      const text = b === "gemini" ? j.choices?.[0]?.message?.content : (j.content || []).filter(c => c.type === "text").map(c => c.text).join("");
+      if (r.ok && text) return { text: text.trim(), brain: b };
+      log({ kind: "error", where: "core " + b, detail: (j.error?.message || j.error || r.status) + "" });
+    } catch (e) { if (signal?.aborted) return null; log({ kind: "error", where: "core " + b, detail: e.message }); }
+  }
+  return null;
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
   const p = url.pathname;
@@ -981,7 +1056,7 @@ const server = http.createServer(async (req, res) => {
       if (lstate === "down") startBrain("status check found it down");
       const allKeys = apiKeys(), keys = liveClaudeKeys().map(([, k]) => k);      // (resting keys don't count: v1.73)
       const gkeys = geminiKeys();
-      return send(res, 200, { claudeKeysResting: allKeys.length - keys.length, online, local, localState: lstate, localError: lastLocalError || undefined, localSpeed: speed.read ? { read: speed.read, write: speed.write } : undefined, localModel: brainModel() || undefined, brainWork: workSummary(), friendBrain: friend.info() || undefined, tuning: tuning() || undefined, cores: (url.searchParams.has("onscreen") ? noteCores() : coresOnScreen) || undefined, localRoom: Math.floor((budgets(localProps.n_ctx, 220).sys - 8) * 3.2), localChatRoom: Math.floor(budgets(localProps.n_ctx, 220).chat * 3.2), hearing, remote: !!config().remote, hasKey: keys.length > 0, keyCount: keys.length, keyInUse: keys.length ? Math.min(activeKey, keys.length - 1) + 1 : 0,
+      return send(res, 200, { claudeKeysResting: allKeys.length - keys.length, online, onlineChecked, ui: uiNow(), local, localState: lstate, localError: lastLocalError || undefined, localSpeed: speed.read ? { read: speed.read, write: speed.write } : undefined, localModel: brainModel() || undefined, brainWork: workSummary(), friendBrain: friend.info() || undefined, tuning: tuning() || undefined, cores: (url.searchParams.has("onscreen") ? noteCores() : coresOnScreen) || undefined, localRoom: Math.floor((budgets(localProps.n_ctx, 220).sys - 8) * 3.2), localChatRoom: Math.floor(budgets(localProps.n_ctx, 220).chat * 3.2), hearing, remote: !!config().remote, hasKey: keys.length > 0, keyCount: keys.length, keyInUse: keys.length ? Math.min(activeKey, keys.length - 1) + 1 : 0,
         geminiKeyCount: gkeys.length, geminiKeyInUse: gkeys.length ? Math.min(activeGemini, gkeys.length - 1) + 1 : 0, geminiModel: geminiModelCache,
         model: config().claudeModel, piper: piperVoices(), boot: BOOT_ID, time: new Date().toISOString(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
     }
@@ -1184,7 +1259,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- offline brain, streamed: words arrive as they're generated so she can start talking sooner ----
     if (p === "/api/local-stream" && req.method === "POST") {
-      const body = await readBody(req);
+      const reqAt = Date.now(), body = await readBody(req);
       const gone = new AbortController(); res.on("close", () => { if (!res.writableEnded) gone.abort(); });
       const fr = await friendChat(body, true, gone.signal);               // Darkly's other phone, when it's on
       if (!fr && tuning()) return send(res, 503, { error: "The offline brain is being tuned right now (robot-tune). It'll be back in a few minutes." });
@@ -1192,12 +1267,93 @@ const server = http.createServer(async (req, res) => {
       const { r, error, notes } = fr || await localChat(body, true, gone.signal);
       if (error || !r.body) return send(res, 502, { error: "The offline brain refused: " + (error || "empty answer") });
       res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
-      let tail = "";
+      let tail = "", firstAt = 0;
       streaming++;
-      try { for await (const chunk of r.body) { res.write(chunk); tail = (tail + Buffer.from(chunk).toString("utf8")).slice(-3000); } } catch {} finally { streaming--; }
+      try { for await (const chunk of r.body) { res.write(chunk); tail = (tail + Buffer.from(chunk).toString("utf8")).slice(-3000); if (!firstAt && /"content":"[^"]/.test(tail)) firstAt = Date.now(); } } catch {} finally { streaming--; }
+      if (firstAt && !body.test && !fr) noteFirstWord("classic", reqAt, firstAt, Date.now(), "offline");
       const m = !fr && tail.match(/"timings":(\{[^{}]*\})/);             // the last piece says how fast it went (her own brain's only)
       if (m) try { noteSpeed(JSON.parse(m[1])); } catch {}
       if (notes && !gone.signal.aborted) keepNotes(notes);
+      return res.end();
+    }
+
+    // ---- v2.0, the new core: which page opens, her memory, and talking ----
+    if (p === "/api/core/ui") {
+      if (req.method === "POST") {
+        const b = await readBody(req, 1024), ui = b.ui === "core" ? "core" : "classic";
+        writeAtomic(UI_FILE, JSON.stringify({ ui, at: Date.now() }));
+        log({ kind: "core", detail: ui === "core" ? "switched to the new Nessari" : "switched back to the classic Nessari" });
+        if (ui === "core") setTimeout(coreWarm, 1500);
+        return send(res, 200, { ui });
+      }
+      return send(res, 200, { ui: uiNow() });
+    }
+    if (p === "/api/core/state") {
+      const st = mem.state, last = mem.lastTalk(), gap = mem.gapMs();
+      return send(res, 200, { mood: st.mood, moodWhy: st.moodWhy, talks: st.talks, firstSeen: st.firstSeen, lastSeen: st.lastSeen, gap: isFinite(gap) ? gap : null,
+        lastTalk: last, waitingSummary: !!mem.closing, facts: mem.facts.sort((a, b) => b.at - a.at), chat: mem.chat.slice(-30), side: mem.side.slice(-30), ui: uiNow(),
+        brain: savedSettings().brain || "local", onlineBrains: onlineBrains(), local: (await localState()) === "ok" });
+    }
+    if (p === "/api/core/forget" && req.method === "POST") { const b = await readBody(req, 1024); return send(res, 200, { ok: mem.forget(b.id) }); }
+    if (p === "/api/core/learn" && req.method === "POST") { const b = await readBody(req, 4096); const f = mem.learn(b.text); return send(res, f ? 200 : 400, f || { error: "too short" }); }
+    if (p === "/api/core/side" && req.method === "POST") {
+      const b = await readBody(req, 1024);
+      if (b.copy) return send(res, 200, { copied: mem.copySide() });
+      mem.clearSide(); return send(res, 200, { ok: true });
+    }
+    if (p === "/api/core/end" && req.method === "POST") { const t = mem.endTalk(); if (t) setTimeout(sumUpTalk, 2000); return send(res, 200, { ended: !!t }); }
+    // He says something. Answered as a stream of small events: {w: "words"} as they're written, then {done: true, …}.
+    if (p === "/api/core/say" && req.method === "POST") {
+      const reqAt = Date.now(), body = await readBody(req, 64 * 1024);
+      const text = String(body.text || "").trim().slice(0, 2000), sideChat = !!body.side;
+      if (!text) return send(res, 400, { error: "nothing to say" });
+      const gone = new AbortController(); res.on("close", () => { if (!res.writableEnded) gone.abort(); });
+      warmAbort?.abort();
+      const turn = sideChat ? { ended: null, newTalk: false, gapMs: 0 } : mem.beginTurn();
+      if (turn.ended) setTimeout(sumUpTalk, 1000);          // (summed up after this answer, when the brain is free)
+      const feel = sideChat ? { mood: mem.state.mood } : mem.feel(text, turn);
+      res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
+      const out = o => { try { res.write("data: " + JSON.stringify(o) + "\n\n"); } catch {} };
+      out({ mood: feel.mood });
+      let reply = "", brain = "offline", firstAt = 0, failed = "";
+      const online = onlineBrains().length && await checkOnline() ? await coreOnline(mem.build({ persona: personaText(), room: 6000, sideChat, offline: false, text }).messages, gone.signal) : null;
+      if (online) { reply = online.text; brain = online.brain; firstAt = Date.now(); out({ w: reply }); }
+      else {
+        const maxTok = 200;
+        if (tuning()) failed = "the offline brain is being tuned right now";
+        else if (!(await waitForBrain(120000, gone.signal))) failed = "the offline brain isn't running";
+        else {
+          const built = mem.build({ persona: personaText(), room: await coreRoom(CORE_TOK), sideChat, offline: true, text });
+          const { r, error, notes } = await localChat({ messages: built.messages, max_tokens: maxTok }, true, gone.signal);
+          if (error || !r?.body) failed = error || "empty answer";
+          else {
+            streaming++;
+            let buf = "", tail = "";
+            try {
+              for await (const chunk of r.body) {
+                const s = Buffer.from(chunk).toString("utf8"); buf += s; tail = (tail + s).slice(-3000);
+                let i;
+                while ((i = buf.indexOf("\n")) >= 0) {
+                  const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+                  if (!line.startsWith("data:")) continue;
+                  const d = line.slice(5).trim(); if (d === "[DONE]") continue;
+                  try { const w = JSON.parse(d).choices?.[0]?.delta?.content; if (w) { if (!firstAt && w.trim()) firstAt = Date.now(); reply += w; out({ w }); } } catch {}
+                }
+              }
+            } catch {} finally { streaming--; }
+            const m = tail.match(/"timings":(\{[^{}]*\})/); if (m) try { noteSpeed(JSON.parse(m[1])); } catch {}
+            if (notes && !gone.signal.aborted) keepNotes(notes);
+          }
+        }
+      }
+      reply = reply.replace(/\[(mood|hands|effect|drive|part|stop)[^\]]*\]\s*/gi, "").trim();
+      if (!gone.signal.aborted) {
+        mem.addTurn("user", text, { sideChat });
+        if (reply) mem.addTurn("assistant", reply, { sideChat });
+      }
+      if (firstAt) noteFirstWord(sideChat ? "core side chat" : "core", reqAt, firstAt, Date.now(), brain);
+      if (failed) log({ kind: "error", where: "core", detail: failed });
+      out({ done: true, text: reply, mood: mem.state.mood, brain, firstMs: firstAt ? firstAt - reqAt : null, error: failed || undefined });
       return res.end();
     }
 
@@ -1454,7 +1610,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- static page ----
     if (req.method === "GET" || req.method === "HEAD") {      // (HEAD: her vision checks which models are on the phone this way)
-      const file = path.resolve(PUBLIC, p === "/" ? "index.html" : "." + p);
+      const file = path.resolve(PUBLIC, p === "/" ? (uiNow() === "core" ? "core/index.html" : "index.html") : p === "/classic" ? "index.html" : "." + p);
       if (!file.startsWith(PUBLIC)) return send(res, 404, { error: "Not found" });
       if (fs.existsSync(file) && fs.statSync(file).isFile()) {
         return send(res, 200, fs.readFileSync(file), MIME[path.extname(file)] || "application/octet-stream");
@@ -1473,7 +1629,7 @@ phone.init({ dataDir: DATA, apiKeys, geminiKeys, geminiModels, timedFetch, log, 
   CLAUDE_URL: process.env.ROBOT_CLAUDE_URL || "https://api.anthropic.com/v1/messages" });
 // Listens on all interfaces so the optional remote page works; everything except /remote is refused
 // for other devices (see the isLocal check at the top of the handler).
-darkly.init({ log, hw: () => hwCache.data, dataDir: DATA, writeAtomic });
+darkly.init({ log, hw: () => hwCache.data, dataDir: DATA, writeAtomic, on: () => savedSettings().darkly === true });
 friend.init({ dataDir: DATA, log, config }); friend.start();
 host.init({ dataDir: DATA, log, config, tuning, busy: () => inFlight > 0 || streaming > 0 || !!warmAbort,
   fresh: () => { speed = { read: 0, write: 0, basis: 0, model: "" }; benchedFor = ""; localStateCache = { at: 0, value: "" }; cacheSys = ""; try { fs.rmSync(path.join(DATA, ".brain-speed.json"), { force: true }); } catch {} } });
