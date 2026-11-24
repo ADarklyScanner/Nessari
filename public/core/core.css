@@ -38,6 +38,8 @@ input[type=text]:focus{border-color:var(--purple)}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0}
 .row small{color:var(--muted);font-size:12px;margin-left:6px}
 .row select{max-width:62%}
+.addon span{display:flex;flex-direction:column;gap:2px}
+.addon small{margin-left:0;line-height:1.35}
 .muted{color:var(--muted);font-size:14px;margin:0 0 8px}
 .facts{list-style:none;margin:0 0 10px;padding:0}
 .facts li{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid rgba(51,32,74,.6)}
