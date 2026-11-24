@@ -113,12 +113,11 @@
 
   /* ================= talking to her ================= */
   const his = $("#his"), hers = $("#hers"), note = $("#note"), stage = $("#stage");
-  const READ_ALOUD = 2;                                        // sentences she says out loud; the whole answer is on the screen
   const TAGS = /\[(mood|hands|effect|drive|part|stop)[^\]]*\]\s*/gi;
-  // the first two sentences of something she says all at once (a quick answer, an alarm)
+  // something she says all at once (a quick answer, an alarm), read out whole, a sentence at a time
   function readOut(text) {
-    let rest = String(text || ""), n = 0;
-    while (rest.trim() && n < READ_ALOUD) { const m = rest.match(/^[\s\S]*?[.!?…](\s|$)/) || [rest]; say(m[0]); rest = rest.slice(m[0].length); n++; }
+    let rest = String(text || "");
+    while (rest.trim()) { const m = rest.match(/^[\s\S]*?[.!?…](\s|$)/) || [rest]; say(m[0]); rest = rest.slice(m[0].length); }
   }
   let talking = null;
   // Her words. A long answer makes room for itself (her face gets smaller) and scrolls; it follows what she's
@@ -149,13 +148,13 @@
       }
     }
     show(""); hers.classList.add("thinking"); face.thinking = true;
-    let full = "", spoken = 0, read = 0;
+    let full = "", spoken = 0;
     const voiceGen = gen;
     const said = () => full.replace(TAGS, "").replace(/^\s+/, "");   // (her answer as the server will keep it: no [mood:…] tags)                                      // (tapping her face bumps this: she stays quiet for the rest of this answer)
-    const speakDone = final => {                               // speak each finished sentence as it arrives, the first two only:
-      if (read >= READ_ALOUD || gen !== voiceGen) return;      // the rest of the answer is there to read on the screen
+    const speakDone = final => {                               // speak each finished sentence as it arrives, all the way to the end
+      if (gen !== voiceGen) return;                            // (unless his tap on her face has stopped this answer)
       const rest = said().slice(spoken), m = final ? [rest] : rest.match(/^[\s\S]*?[.!?…](\s|$)/);
-      if (m && m[0].trim()) { say(m[0]); spoken += m[0].length; read++; if (!final) speakDone(false); }
+      if (m && m[0].trim()) { say(m[0]); spoken += m[0].length; if (!final) speakDone(false); }
     };
     try {
       const r = await fetch("/api/core/say", { method: "POST", signal: ctl.signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ text, side }) });
@@ -301,8 +300,8 @@
   /* ================= for desk.js (timers, alarms, notes: quick.js) ================= */
   window.Core = {
     show, hush, speaking: () => speaking || queue.length > 0,
-    // an alarm or a reminder: on the screen, the first two sentences out loud, done when she's finished
-    speak: async text => { show(text); readOut(text); for (let i = 0; i < 600 && (speaking || queue.length); i++) await new Promise(r => setTimeout(r, 100)); }
+    // an alarm or a reminder: on the screen and read out whole, done when she's finished
+    speak: async text => { show(text); readOut(text); for (let i = 0; i < 3000 && (speaking || queue.length); i++) await new Promise(r => setTimeout(r, 100)); }
   };
   if (window.Quick) Quick.helpText = "Right away, with or without internet: timers, reminders and alarms; the time and date; sums and unit conversions; lists; notes, and finding them again; the flashlight and the phone's own switches. And you can just talk to me. The rest is on the classic Nessari, under ⋯.";
 

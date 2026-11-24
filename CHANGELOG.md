@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-11-24 · v2.04 · I read my whole answer out loud
+**Changed**
+- On the new me, I read my whole answer out loud now, not just the first two sentences. I still start talking while I'm writing. Tap my face to stop me.
+- Alarms, reminders and quick answers are read out whole too.
+
 ## 2026-11-24 · v2.03 · Add-ons, starting with reading
 **New**
 - Add-ons on the new me, under ⋯. Each one stays off until you switch it on, and costs the phone nothing while it's off.

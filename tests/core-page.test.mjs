@@ -1,5 +1,5 @@
 // The new Nessari's page (public/core/core.js), run against a small pretend page and a pretend server:
-// a long answer stays whole on the screen and scrolls, she reads only its first two sentences out loud,
+// a long answer stays whole on the screen and scrolls, she reads all of it out loud,
 // tapping her face stops her, and tapping her words shows the whole talk.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -84,7 +84,7 @@ function page({ chat = [], files = {}, reply = LONG, stream, settings = {}, ocr 
   return { $, spoken, calls, ctx, kept, files, tap, camera, settings: () => settings, cancelled: () => cancelled };
 }
 
-test("a long answer: all of it on the screen, the face makes room, and only the first two sentences are read out", async () => {
+test("a long answer: all of it on the screen, the face makes room, and she reads every sentence out loud", async () => {
   const p = page();
   await sleep(20);
   p.$("#say").value = "what is 994f5";
@@ -92,8 +92,10 @@ test("a long answer: all of it on the screen, the face makes room, and only the 
   for (let i = 0; i < 200 && p.$("#hers").textContent !== LONG; i++) await sleep(10);
   assert.equal(p.$("#hers").textContent, LONG, "the whole answer is on the screen");
   assert.ok(p.$("#stage").classList.contains("long"), "a long answer makes her face smaller so the words have room");
-  await sleep(200);
-  assert.deepEqual(p.spoken, ["I think there may be a bit of confusion here!", "As a robot in a phone, I don't have direct access to codes like that."]);
+  assert.ok(await until(() => p.spoken.length === 5, 3000), JSON.stringify(p.spoken));
+  assert.deepEqual(p.spoken, ["I think there may be a bit of confusion here!", "As a robot in a phone, I don't have direct access to codes like that.",
+    "However, it might be a hexadecimal code for a place in a digital system.", "In other words, it could be an address.", "If I had to take a wild guess, it's a file."]);
+  assert.equal(p.spoken.join(" "), LONG, "nothing left out and nothing said twice");
   assert.equal(p.$("#hers").scrollTop, p.$("#hers").scrollHeight, "her words follow what she's writing");
 });
 
@@ -199,9 +201,41 @@ test("a [mood] tag from the brain is never read out, and her second sentence isn
   const p = page({ stream: "[mood:happy] " + said, reply: said });
   await sleep(20);
   tell(p, "hi");
-  assert.ok(await until(() => p.spoken.length === 2, 2000), JSON.stringify(p.spoken));
-  assert.deepEqual(p.spoken, ["Hello there.", "How are you doing today?"]);
+  assert.ok(await until(() => p.spoken.length === 3, 2000), JSON.stringify(p.spoken));
+  await sleep(150);
+  assert.deepEqual(p.spoken, ["Hello there.", "How are you doing today?", "I missed you."]);
   assert.equal(p.$("#hers").textContent, said);
+});
+
+test("the whole answer is read even when the last sentence has no full stop", async () => {
+  const said = "I found it. It was under the couch the whole time";
+  const p = page({ stream: said, reply: said });
+  await sleep(20);
+  tell(p, "where are my keys");
+  assert.ok(await until(() => p.spoken.length === 2, 2000), JSON.stringify(p.spoken));
+  await sleep(150);
+  assert.deepEqual(p.spoken, ["I found it.", "It was under the couch the whole time"]);
+});
+
+test("tapping her face partway through a long answer stops the rest of it", async () => {
+  const p = page();
+  await sleep(20);
+  tell(p, "what is 994f5");
+  await until(() => p.spoken.length >= 2, 2000);
+  p.$("#face").onclick();
+  const at = p.spoken.length;
+  await sleep(400);
+  assert.equal(p.spoken.length, at, "nothing more after the tap");
+  assert.ok(at < 5, "she didn't finish it: " + at);
+  assert.equal(p.$("#hers").textContent, LONG, "the whole answer stays on the screen to read");
+});
+
+test("something she says all at once (an alarm, a quick answer) is read out whole too", async () => {
+  const p = page();
+  await sleep(30);
+  const awake = setInterval(() => {}, 50);                    // (the page's own timers don't keep the test running)
+  try { await p.ctx.Core.speak("Time's up. Your pizza is ready. Don't burn your mouth."); } finally { clearInterval(awake); }
+  assert.deepEqual(p.spoken, ["Time's up.", "Your pizza is ready.", "Don't burn your mouth."]);
 });
 
 /* ================= v2.03: add-ons, off until switched on ================= */
