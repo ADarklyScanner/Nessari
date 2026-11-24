@@ -2,6 +2,12 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-11-24 · v2.03 · Add-ons, starting with reading
+**New**
+- Add-ons on the new me, under ⋯. Each one stays off until you switch it on, and costs the phone nothing while it's off.
+- The first one is Reading. Switch it on, hold something up and say "read this". I take one picture with the back camera, read the words on the phone, and tell you what it says. My camera is only open for that moment. Say "save that" to keep it in your notes.
+- If you ask for an add-on that's off, I tell you where to switch it on instead of guessing.
+
 ## 2026-11-24 · v2.02 · Timers and notes on the new me
 **New**
 - On the new me, I do the quick things at once, with no brain and no internet: timers, reminders and alarms, the time and date, sums and conversions, lists, notes and finding them again, the flashlight, and the phone's own switches.

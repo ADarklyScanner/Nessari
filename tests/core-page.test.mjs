@@ -19,7 +19,8 @@ function element(id) {
     get scrollHeight() { return Math.max(300, el.textContent.length) + el.children.length * 40; },
     classList: { add: c => classes.add(c), remove: c => classes.delete(c), contains: c => classes.has(c),
       toggle: (c, on) => { (on ?? !classes.has(c)) ? classes.add(c) : classes.delete(c); return classes.has(c); } },
-    addEventListener() {}, setAttribute() {}, blur() {}, remove() {},
+    addEventListener() {}, setAttribute() {}, blur() {}, remove() {}, play: async () => {}, videoWidth: 1280, videoHeight: 720,
+    toBlob: (cb, type) => cb(new Blob(["picture"], { type })),
     append(...k) { el.children.push(...k); }, requestSubmit() { el.onsubmit?.({ preventDefault() {} }); },
     getBoundingClientRect: () => ({ width: 300, height: 300 }),
     getContext: () => new Proxy({}, { get: () => () => {}, set: () => true })
@@ -32,8 +33,8 @@ const LONG = "I think there may be a bit of confusion here! As a robot in a phon
   "However, it might be a hexadecimal code for a place in a digital system. In other words, it could be an address. " +
   "If I had to take a wild guess, it's a file.";
 
-function page({ chat = [], files = {}, reply = LONG, stream } = {}) {
-  const els = {}, docListeners = {}, kept = [];
+function page({ chat = [], files = {}, reply = LONG, stream, settings = {}, ocr = "" } = {}) {
+  const els = {}, docListeners = {}, kept = [], camera = { opened: 0, stopped: 0 };
   const $ = sel => els[sel] || (els[sel] = element(sel.replace(/^#/, "")));
   const spoken = [], calls = [];
   let cancelled = 0;
@@ -47,7 +48,8 @@ function page({ chat = [], files = {}, reply = LONG, stream } = {}) {
   const fetch = async (u, opt = {}) => {
     calls.push(u);
     const json = o => new Response(JSON.stringify(o), { headers: { "content-type": "application/json" } });
-    if (u === "/api/settings") return json({});
+    if (u === "/api/settings") { if (opt.method === "POST") settings = JSON.parse(opt.body); return json(settings); }
+    if (u === "/api/ocr") return json({ text: ocr });
     if (u === "/api/status") return json({ piper: [] });
     if (u === "/api/core/state") return json({ mood: "calm", chat, side: [], gap: chat.length ? 60000 : 1e12, local: true, facts: [] });
     if (u.startsWith("/api/files")) {                       // her files (reminders.json, notes/), kept in memory
@@ -62,13 +64,15 @@ function page({ chat = [], files = {}, reply = LONG, stream } = {}) {
   };
   const ctx = {
     document: { querySelector: $, createElement: () => element(""), hidden: false,
+      body: { appendChild: el => { if (el.src) vm.runInContext(fs.readFileSync(path.join(ROOT, "public", el.src), "utf8"), ctx, { filename: el.src }); } },
       addEventListener: (ev, f) => (docListeners[ev] ||= []).push(f) },
     localStorage: { getItem: () => null, setItem() {} },
     performance, requestAnimationFrame() {}, clearTimeout, fetch,
     setTimeout: (f, ms, ...a) => { const t = setTimeout(f, ms, ...a); t.unref?.(); return t; },   // (an alarm's next ring doesn't hold the tests open)
     Response, TextDecoder, TextEncoder, AbortController,
     URL, JSON, Math, Promise, Error, Uint8Array, Float32Array, Int16Array, ArrayBuffer, DataView, Set, Map,
-    speechSynthesis: synth, SpeechSynthesisUtterance: Utterance, navigator: {}, devicePixelRatio: 2,
+    speechSynthesis: synth, SpeechSynthesisUtterance: Utterance, devicePixelRatio: 2, Blob,
+    navigator: { mediaDevices: { getUserMedia: async () => { camera.opened++; return { getTracks: () => [{ stop: () => camera.stopped++ }] }; } } },
     addEventListener() {}, console
   };
   ctx.window = ctx;
@@ -77,7 +81,7 @@ function page({ chat = [], files = {}, reply = LONG, stream } = {}) {
   const html = fs.readFileSync(path.join(ROOT, "public/core/index.html"), "utf8");
   for (const [, src] of html.matchAll(/<script src="\/([^"]+)"><\/script>/g)) if (src !== "native.js") vm.runInContext(fs.readFileSync(path.join(ROOT, "public", src), "utf8"), ctx, { filename: src });
   const tap = () => (docListeners.pointerdown || []).forEach(f => f({}));
-  return { $, spoken, calls, ctx, kept, files, tap, cancelled: () => cancelled };
+  return { $, spoken, calls, ctx, kept, files, tap, camera, settings: () => settings, cancelled: () => cancelled };
 }
 
 test("a long answer: all of it on the screen, the face makes room, and only the first two sentences are read out", async () => {
@@ -198,4 +202,52 @@ test("a [mood] tag from the brain is never read out, and her second sentence isn
   assert.ok(await until(() => p.spoken.length === 2, 2000), JSON.stringify(p.spoken));
   assert.deepEqual(p.spoken, ["Hello there.", "How are you doing today?"]);
   assert.equal(p.$("#hers").textContent, said);
+});
+
+/* ================= v2.03: add-ons, off until switched on ================= */
+test("add-ons start off: 'read this' says where to switch Reading on, and the camera never opens", async () => {
+  const p = page({ ocr: "MILK" });
+  await sleep(30);
+  assert.equal(p.ctx.Addons.on("read"), false);
+  const row = p.$("#addons").children[0];
+  assert.equal(row.children[0].textContent.startsWith("Reading"), true, "the switch is under ⋯ > Add-ons");
+  assert.equal(row.children[1].checked, false);
+  tell(p, "read this");
+  assert.ok(await until(() => /switched off/.test(p.$("#hers").textContent)), p.$("#hers").textContent);
+  assert.match(p.$("#hers").textContent, /under ⋯, in Add-ons/);
+  assert.equal(p.camera.opened, 0);
+  assert.equal(brainCalls(p), 0, "not sent to her brain to guess at");
+  assert.equal(typeof p.ctx.Addons.list[0].src, "string");
+  assert.ok(!p.calls.includes("/api/ocr"));
+});
+
+test("Reading switched on: one picture, the camera closes again, she reads it out, and 'save that' keeps it", async () => {
+  const p = page({ ocr: "WHOLE MILK\n1 gallon\nKeep refrigerated" });
+  await sleep(30);
+  const sw = p.$("#addons").children[0].children[1];
+  sw.checked = true; await sw.onchange();
+  assert.equal(p.settings().addons.read, true, "the switch is saved in her settings");
+  tell(p, "Nessari, read this");
+  assert.ok(await until(() => /^It says/.test(p.$("#hers").textContent), 4000), p.$("#hers").textContent);
+  assert.equal(p.$("#hers").textContent, "It says: WHOLE MILK. 1 gallon. Keep refrigerated");
+  assert.equal(p.camera.opened, 1); assert.equal(p.camera.stopped, 1, "the camera is shut right after the picture");
+  assert.equal(brainCalls(p), 0);
+  tell(p, "save that");
+  assert.ok(await until(() => /\(read from a label\) WHOLE MILK/.test(p.files["notes/notes.md"] || "")));
+});
+
+test("an add-on that was on stays on after a restart", async () => {
+  const p = page({ settings: { addons: { read: true } }, ocr: "STOP" });
+  await sleep(30);
+  assert.equal(p.ctx.Addons.on("read"), true);
+  assert.equal(p.$("#addons").children[0].children[1].checked, true);
+  tell(p, "what does this say");
+  assert.ok(await until(() => p.$("#hers").textContent === "It says: STOP", 4000), p.$("#hers").textContent);
+});
+
+test("the page has the Add-ons section under ⋯", () => {
+  const html = fs.readFileSync(path.join(ROOT, "public/core/index.html"), "utf8");
+  assert.match(html, /<h3>Add-ons<\/h3>\s*<div id="addons"><\/div>/);
+  assert.match(html, /<script src="\/core\/addons\.js"><\/script>/);
+  assert.doesNotMatch(html, /addon-read\.js/, "an add-on's own file isn't loaded until it's on");
 });
