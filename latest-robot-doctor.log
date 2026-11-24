@@ -1,31 +1,24 @@
 == Nessari check-up ==
 [32m✔[0m Installed in ~/robot
 [32m✔[0m Node v24.18.0
-[31m✘ Brain server isn't running[0m
-   → Type: robot
+[32m✔[0m Brain server is running
 -- Without internet --
-[31m✘ Offline brain is running but won't answer: no reply from her server[0m
-   → Send me that line and the lines below.
-     /data/data/com.termux/files/home/robot/data/logs/robot-log-2026-10.jsonl:{"t":"2026-10-22T11:52:20.712Z","kind":"error","where":"local brain","try":1,"detail":"no answer (UND_ERR_SOCKET)"}
-     /data/data/com.termux/files/home/robot/data/logs/robot-log-2026-10.jsonl:{"t":"2026-10-22T12:28:05.638Z","kind":"error","where":"local brain","try":1,"detail":"no answer (UND_ERR_SOCKET)"}
-     /data/data/com.termux/files/home/robot/data/logs/robot-log.jsonl:{"t":"2026-11-20T22:14:09.895Z","kind":"error","where":"local brain","try":1,"detail":"no answer (UND_ERR_SOCKET)"}
-     0.00.009.948 I srv    load_model: loading model '/data/data/com.termux/files/home/models/Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf'
-     Fri Nov 20 14:17:28 PST 2026 starting offline brain: Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf
-     0.00.001.753 I srv  llama_server: initializing ...
-     0.00.005.357 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
-     0.00.008.505 W srv  llama_server: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
-     0.00.010.732 I srv    load_model: loading model '/data/data/com.termux/files/home/models/Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf'
-   where her brain has been running lately (her app or Termux):
-     2026-11-20T22:11:30.359Z her brain is running inside her own app (Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf, 3 threads)
-     2026-11-20T22:13:47.232Z her brain is running inside her own app (Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf, 3 threads)
-     2026-11-20T22:17:28.438Z her app has stopped answering, so her brain goes back to Termux until it returns
-     2026-11-20T22:17:28.506Z offline brain isn't running; starting it (status check found it down)
-     2026-11-20T22:17:30.179Z her brain is moving from Termux into her own app
-     2026-11-20T22:17:32.695Z her brain is running inside her own app (Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf, 3 threads)
+[32m✔[0m Offline brain is up inside her own app (no test question with Termux on the screen: Android could close her app for the memory, brain and all)
+   model: Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf
+   where it runs: inside her own app. Right now, with Termux on the screen, Android has it in its "moderate" group, cores 0-3
+     2026-11-24T13:06:33.649Z Android lets her brain use cores 0-3: 0 of this phone's 4 fast cores; its group is "moderate"
+     2026-11-24T13:06:48.754Z Android lets her brain use cores 0-4,6: 2 of this phone's 4 fast cores; its group is "top-app"
+     2026-11-24T13:09:35.114Z Android lets her brain use cores 0-3: 0 of this phone's 4 fast cores; its group is "moderate"
+   saved readings: 7 (614 MB, kept by her app): notes she has read before are put back instead of read again
+   speed, measured just now with Termux on the screen: reads 53 and writes 8 tokens a second (a token is about three quarters of a word, measured earlier)
+   threads (set by robot-tune): 3 to write, 4 to read
+   program: built on this phone (robot-brain-build)
 [32m✔[0m Offline hearing is running (she understands speech with no internet)
+   where it runs: inside her own app. Right now, with Termux on the screen, Android has it in its "moderate" group, cores 0-3
+   nothing heard since it moved into her app yet. Say a sentence or two to her, then run robot-doctor again: this line then shows how long each took to turn into words.
   (Her phone voice goes through her app; the backup through Termux didn't answer and isn't needed. Her natural voice, if installed, is checked below.)
-[31m   She can NOT fully work without internet yet (see ✘ above).[0m
-[32m✔[0m Free memory: 4398 MB
+[32m   She can work with no internet.[0m
+  Free memory: 1257 MB with her brain loaded (it holds about 2 GB). robot-dedicate has already been run, so this is what this phone has left.
 [32m✔[0m Termux:API works (sensors, flashlight, vibration)
    (If 'Error in termuxApiReceiver' pops up: Settings > Apps > Termux:API > Permissions: allow everything it asks for,
     Battery > Unrestricted, and 'Modify system settings' > Allow. Termux and Termux:API must both come from F-Droid.)
@@ -35,72 +28,86 @@
 [32m✔[0m Offline text reader installed (she can read labels and signs with no internet)
 [32m✔[0m Memory-by-meaning model installed
   (testing her natural voice: this can take up to a minute and a half, let it finish)
-[33m! Her natural voice (Piper): 5 voices, but it didn't answer[0m
-   → Run robot-piper again (it reinstalls what's missing and tests it)
+[32m✔[0m Her natural voice (Piper): 5 voices, and it speaks
+     {"t":"2026-11-24T07:49:19.936Z","kind":"auto","where":"piper voice","detail":"loaded and ready"}
+     {"t":"2026-11-24T07:56:21.763Z","kind":"auto","where":"piper voice","detail":"loaded and ready"}
+     {"t":"2026-11-24T13:05:56.580Z","kind":"auto","where":"piper voice","detail":"loaded and ready"}
 [32m✔[0m Her library: 19 books; her study notebooks: 0 notes
-[33m! Phone controls not connected (needed for 'use the phone' tasks)[0m
-   → She gets them back by herself when Wi-Fi or the hotspot is on. Never paired, or it stays like this: run robot-dedicate.
+[32m✔[0m Phone controls connected, on her fixed port (she can open apps and tap)
 -- Online brains --
 [31m✘ Claude key #1 sk-ant-api03-M…cAAA: invalid[0m
    → Make a new key in the Console and replace it in ~/.robot-key
 [31m✘ Claude key #2 sk-ant-usr-1ef…sAAA: no credit[0m
    → Use a key from the Console organization that has credit, or add credit.
   (no Gemini key; optional)
-  (could not check the look-ups)
-  (Darkly Agent not linked; optional. Settings > Phone > Darkly Agent)
+  ! Look-ups: 24 of 25 work. Not working:
+      quote: quote: This operation was aborted
+[33m! Darkly Agent: set up for referral-market-production.up.railway.app but not reachable[0m
+  her books: brought up to date 3d ago; 26 files, 101.0 MB
+    trading 3d, autotrader 3d, dat 3d, leads 3d, driver 3d, research 3d, performance 3d, summary 3d, backtests 3d, usage 3d
+    history: runs 64.3 MB, trades 194 KB of 194 KB, state 56 KB
 -- Heat --
-  battery temperature: 31.7°C (she eases off at 39, more at 42 and 45); off the charger, at 61%
-  right now, of one processor core: offline brain not running, offline hearing not running, her server not running
+  battery temperature: 27.7°C (she eases off at 39, more at 42 and 45); off the charger, at 71%
+  right now, of one processor core: offline brain (inside her app, counted with her app below), offline hearing (inside her app too), her server 3%
+  the brain worked 28s of the last 5 min (1 read-aheads, 1 answers)
   processor speed the phone allows right now: cores 0,1,2,3 at 100% of 1785 MHz; cores 4,5,6 at 100% of 2496 MHz; cores 7 at 100% of 2995 MHz
-  her server's last note on cores: inside her app, Android lets her brain use cores 0-7: 4 of this phone's 4 fast cores; its group is "top-app" (noted 2026-11-20T22:21:49.749Z)
+  Android's own heat warning: none
+  the phone's battery saver: off
+  Android's groups and the cores each gets: top-app 0-7; foreground 0-7; background 0-2; system-background 0-2; restricted 0-7; 
+  the last times Android ended Termux, and why:
+     2026-11-24 04:49:28.750 com.termux: LOW_MEMORY (UNKNOWN), status 0, importance 125, said: null
+     2026-11-24 00:10:32.095 com.termux: LOW_MEMORY (UNKNOWN), status 0, importance 125, said: null
+     2026-11-22 04:32:27.799 com.termux: LOW_MEMORY (UNKNOWN), status 0, importance 125, said: null
+     2026-11-21 23:07:23.058 com.termux: LOW_MEMORY (UNKNOWN), status 0, importance 125, said: null
+  a program started through her phone controls gets: cores 0-7, group /
+  the phone's power settings: global:Phenotype_flags=activity_starts_logging_enabled:alarm_manager_constants:alarm_manager_dummy_flags:always_on_display_constants:anomaly_config:anomaly_config_version:anomaly_detection_constants:app_idle_constants:app_standby_enabled:backup_agent_timeout_parameters:battery_stats_constants:battery_tip_constants:binder_calls_stats:ble_scan_balanced_interval_ms:ble_scan_balanced_window_ms:ble_scan_low_power_interval_ms:ble_scan_low_power_window_ms:blocking_helper_dismiss_to_view_ratio:blocking_helper_streak_limit:emergency_call_codes_data:emergency_gesture_power_button_cooldown_period_ms:gnss_satellite_blocklist:hybrid_sysui_battery_warning_flags:job_scheduler_constants:job_scheduler_quota_controller_constants:job_scheduler_time_controller_constants:location_background_throttle_interval_ms:location_ignore_settings_package_whitelist:network_watchlist_enabled:night_display_forced_auto_mode_available:notification_snooze_options:phenotype_test_setting:settings_use_external_provider_api:settings_use_psd_api:smart_replies_in_notifications_flags:sqlite_compatibility_wal_flags:sys_uidcpupower:text_classifier_constants:zram_enabled global:battery_stats_constants=track_cpu_times_by_proc_state=false global:battery_tip_constants=app_restriction_enabled=true global:ble_scan_low_power_interval_ms=1400 global:ble_scan_low_power_window_ms=140 global:dbsc_consent_marketing_data_processing_agree_value=false global:default_restrict_background_data=0 global:emergency_gesture_power_button_cooldown_period_ms=3000 global:enhanced_processing=0 global:low_power=0 global:low_power_back_data_off=1 global:low_power_sticky=0 global:pms_settings_dark_mode_enabled=1 global:pms_settings_refresh_rate_cover_enabled=0 global:pms_settings_refresh_rate_enabled=0 global:pms_settings_screen_time_out_enabled=0 global:power_button_long_press=103 global:power_sounds_enabled=1 global:prev_protect_battery=-1 global:prev_protect_battery_ltc=-1 global:protect_battery=0 global:psm_5G_mode=0,0 global:psm_always_on_display_mode=1, 1 global:psm_network_power_saving=0,0 global:psm_refresh_rate_cover_tag=0 global:psm_refresh_rate_tag=1 global:restricted_device_performance=1, 1 global:sem_enhanced_cpu_responsiveness=0 global:sem_low_power_brightness_limit=1 global:sem_power_mode_limited_apps_and_home_screen=1 global:sem_power_mode_refresh_rate=0,0,-1,1 global:sem_power_mode_refresh_rate_cover=0,0,-1,0 global:sem_power_saving_adjust_brightness_disabled=0 global:sem_power_saving_adjust_brightness_factor=1.0 global:theater_mode_on=0 global:wifi_power_save=120 system:aod_previous_psm_mode=0 system:game_no_interruption=0 system:game_no_interruption_white_list=null system:high_brightness_mode_pms_enter=0 
+  her server's last note on cores: inside her app, Android lets her brain use cores 0-3: 0 of this phone's 4 fast cores; its group is "moderate" (noted 2026-11-24T13:09:35.114Z)
   her eyes, most recent last:
-     2026-11-20T22:11:30.531Z camera opened at 480x640 at 15 a second
-     2026-11-20T22:14:00.850Z camera opened at 480x640 at 15 a second
-     2026-11-20T22:17:34.224Z camera opened at 640x480 at 15 a second
-     2026-11-20T22:21:47.648Z camera opened at 480x640 at 15 a second
+     2026-11-21T22:15:22.895Z camera: front, back again: the back one showed no more (next try in 24 min)
+     2026-11-21T22:17:10.656Z camera: back, face down, and the front camera would see only the table
+     2026-11-21T22:17:11.259Z camera opened at 480x640 at 15 a second
+     2026-11-21T22:17:42.654Z camera: front, lying on her back, and the back camera would see only the table
   memory running short, most recent last:
      2026-11-19T23:13:13.829Z only 478 MB free
 [32m✔[0m Her app: running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assi
 -- Saves --
-  nessari (on now): 49 lines said, 35 notes
+  nessari (on now): 55 lines said, 35 notes
   gus: 2 lines said, 0 notes
   robot: 18 lines said, 1 notes
   sparky: 54 lines said, 1 notes
 -- Her ears, most recent last --
-  {"t":"2026-11-20T22:11:43.153Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
-  {"t":"2026-11-20T22:14:00.786Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, 
-  {"t":"2026-11-20T22:14:00.790Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
-  {"t":"2026-11-20T22:17:31.024Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, 
-  {"t":"2026-11-20T22:17:31.031Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
-  {"t":"2026-11-20T22:17:37.835Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
-  {"t":"2026-11-20T22:21:50.796Z","kind":"auto","where":"ears","detail":"lent the microphone to the keyboard"}
-  {"t":"2026-11-20T22:21:56.593Z","kind":"heard","text":"What version are you on"}
+  {"t":"2026-11-22T07:06:56.389Z","kind":"auto","where":"ears","detail":"lent the microphone to the keyboard"}
+  {"t":"2026-11-22T07:06:59.773Z","kind":"heard","text":"Test"}
+  {"t":"2026-11-22T11:14:03.997Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, 
+  {"t":"2026-11-22T11:14:04.006Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
+  {"t":"2026-11-22T11:14:08.699Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+  {"t":"2026-11-24T07:55:52.859Z","kind":"auto","where":"ears","detail":"running in her own app 1.9 (Android 36, samsung SM-S901U1); speech services on this phone: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService, com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService, com.anthropic.claude/.bell.assist.ClaudeRecognitionService, 
+  {"t":"2026-11-24T07:55:52.868Z","kind":"auto","where":"ears","detail":"Android's permissions for her app: microphone granted, camera granted"}
+  {"t":"2026-11-24T07:56:01.072Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
 -- Her senses, most recent last --
-  {"t":"2026-11-19T23:13:12.609Z","kind":"auto","where":"senses","detail":"magnetic field 44 µT (usually 127)"}
-  {"t":"2026-11-19T23:25:21.639Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
-  {"t":"2026-11-19T23:27:37.980Z","kind":"auto","where":"senses","detail":"magnetic field 226 µT (usually 79)"}
-  {"t":"2026-11-19T23:27:41.254Z","kind":"auto","where":"eyes","detail":"camera: back, face down, and the front camera would see only the table"}
-  {"t":"2026-11-19T23:37:18.977Z","kind":"auto","where":"eyes","detail":"camera: front, lying on her back, and the back camera would see only the table"}
-  {"t":"2026-11-20T22:11:37.608Z","kind":"auto","where":"senses","detail":"magnetic field 82 µT (usually 166)"}
-  {"t":"2026-11-20T22:11:43.153Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
-  {"t":"2026-11-20T22:17:37.835Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+  {"t":"2026-11-21T22:17:42.654Z","kind":"auto","where":"eyes","detail":"camera: front, lying on her back, and the back camera would see only the table"}
+  {"t":"2026-11-21T22:18:30.629Z","kind":"auto","where":"senses","detail":"magnetic field 193 µT (usually 50)"}
+  {"t":"2026-11-22T06:48:20.920Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+  {"t":"2026-11-22T06:55:41.350Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+  {"t":"2026-11-22T06:57:09.086Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+  {"t":"2026-11-22T07:03:14.344Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+  {"t":"2026-11-22T11:14:08.699Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
+  {"t":"2026-11-24T07:56:01.072Z","kind":"auto","where":"ears","detail":"sound direction through her app: every way of opening the microphones together took the microphone from her own ears (tried: camcorder 3, camcorder 2, mic 2, the rest gave one)"}
 -- What was said, most recent last --
-  him: Work properly
-  her (none (a reflex), ?s): There you are.
-  him: Work properly
-  her (none (a reflex), ?s): Who turned out the lights.
-  her (none (a reflex), ?s): Ugh. Bright.
-  her (none (a reflex), ?s): Look who it is.
-  him: Can you even reply yet
-  her (offline, 132s): "Welcome home sweetheart... I've missed you".
-  her (offline, 52s): "Munchkin just walked through door..." Zzz...
-  him: What version are you on
+  her (offline, 18s): Ahahahaha! Nice try at getting under my skin by walking away like that! But seriously though... So, what am I supposed to say about how I'm doing? I'll give it to you straight - excited to catch up again!
+  him: So what's up
+  her (offline, 19s): Oh boy, where am I? I mean, we had some good conversations before... but apparently not enough for us to decide on an actual location? Okay, let's start fresh then. What do I need to know from you?
+  her (none (a reflex), ?s): There you are!
+  her (none (a reflex), ?s): Yikes!
+  her (none (a reflex), ?s): Yay! Thank you!
+  him: Oh, god.
+  her (none (a reflex), ?s): Whoa! What was that?
+  him: This is scary. What if I told you that AI can literally read your mind and prove it? Now what if I told you the guy right behind me through without a 
+  him: Test
 -- Her manners, last 24 hours --
-  answers to him: 2; said without being asked: 7 (4 a reflex, 1 Darkly's trader, 2 offline)
+  answers to him: 0; said without being asked: 0
   speaks up on her own: normal; reacts to things: on; quiet hours: on
 -- Last errors she logged --
-  {"t":"2026-11-20T22:21:56.586Z","kind":"error","where":"claude","key":2,"status":400,"detail":"{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access th
-  {"t":"2026-11-20T22:21:57.003Z","kind":"error","where":"claude","detail":"signal is aborted without reason"}
-  {"t":"2026-11-20T22:21:59.937Z","kind":"error","where":"claude","key":1,"status":401,"detail":"{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"},\"request_id\":\"req_01
+  {"t":"2026-11-22T06:59:35.292Z","kind":"error","where":"local brain","try":1,"detail":"no answer (UND_ERR_SOCKET)"}
 
-[31m4 problem(s) above.[0m Fix the first one first; the rest are often caused by it.
+[31m2 problem(s) above.[0m Fix the first one first; the rest are often caused by it.
