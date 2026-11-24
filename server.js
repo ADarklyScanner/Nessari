@@ -21,6 +21,7 @@ import * as web from "./web.js";
 import * as car from "./car.js";
 import * as friend from "./friend.js";
 import { makeMemory, readSummary, TALK_GAP_MS } from "./core-memory.js";
+import { IN_APP, execFile as hostExecFile, here, termuxModels, helper } from "./inapp.js";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.ROBOT_DATA || path.join(ROOT, "data");
@@ -327,9 +328,10 @@ const BOOT_ID = Date.now().toString(36);                  // a new one each time
 function startBrain(why) {
   if (host.sweep()) { pgrepCache = { at: 0, ok: false }; brainStartedAt = 0; }       // her app has gone, and its brain with it: Termux takes over now, not in two minutes
   if (host.active()) return false;                        // her own app is running the brain (brainhost.js); Termux only when it isn't
-  if (Date.now() - brainStartedAt < 120000 || !fs.existsSync(BRAIN_SH) || fs.existsSync(path.join(DATA, ".stopping")) || tuning() || brainRunning()) return false;
+  if (Date.now() - brainStartedAt < 120000 || (!IN_APP && !fs.existsSync(BRAIN_SH)) || fs.existsSync(path.join(DATA, ".stopping")) || tuning() || brainRunning()) return false;
   brainStartedAt = Date.now();
   log({ kind: "brain", detail: "offline brain isn't running; starting it (" + why + ")" });
+  if (IN_APP) { helper("/brain", { hearingInApp: ears.active() }).catch(() => {}); return true; }        // (inside her app: Termux starts it, if Termux is up)
   try { const c = spawn("bash", [BRAIN_SH], { detached: true, stdio: "ignore" }); c.on("error", () => {}); c.unref(); } catch { return false; }
   return true;
 }
@@ -367,12 +369,21 @@ const WHISPER_DIRS = [path.join(os.homedir(), "whisper.cpp/build/bin"), "/data/d
 // Her Piper voice runs as its own small program (piper_tts.py, Python), started the first time she speaks with it
 // and kept: loading a voice takes a few seconds, speaking with a loaded one a fraction of a sentence's length.
 const PIPER_DIR = path.join(os.homedir(), "models", "piper"), PIPER_URL = "http://127.0.0.1:" + (process.env.PIPER_PORT || 5590);
-const piperVoices = () => { try { return fs.readdirSync(PIPER_DIR).filter(f => f.endsWith(".onnx") && fs.existsSync(path.join(PIPER_DIR, f + ".json"))).map(f => f.slice(0, -5)).sort(); } catch { return []; } };
+const piperVoices = () => {
+  let v = []; try { v = fs.readdirSync(PIPER_DIR).filter(f => f.endsWith(".onnx") && fs.existsSync(path.join(PIPER_DIR, f + ".json"))).map(f => f.slice(0, -5)); } catch {}
+  if (IN_APP) v.push(...termuxModels("voice").map(m => m.name.replace(/\.onnx$/, "")));      // (inside her app her voice still runs in Termux)
+  return [...new Set(v)].sort();
+};
 let piperProc = null, piperOk = 0, piperErr = "";
 async function piperUp() {
   if (Date.now() - piperOk < 30000) return true;
   const ping = async () => { try { return (await timedFetch(PIPER_URL + "/voices", {}, 1500)).ok; } catch { return false; } };
   if (await ping()) { piperOk = Date.now(); return true; }
+  if (IN_APP) {                                          // inside her app: Termux's helper starts her voice (Python runs only there)
+    try { const r = await helper("/piper", {}, 70000); if (!r.ok) { piperErr = (await r.json().catch(() => ({}))).error || "Termux couldn't start it"; return false; } } catch (e) { piperErr = e.message; return false; }
+    for (let i = 0; i < 20; i++) { if (await ping()) { piperOk = Date.now(); return true; } await new Promise(r => setTimeout(r, 500)); }
+    return false;
+  }
   if (!piperProc || piperProc.exitCode != null) {
     piperErr = "";
     piperProc = spawn(process.env.PIPER_PYTHON || "python", [path.join(ROOT, "piper_tts.py")], { env: { ...process.env, PIPER_VOICES: PIPER_DIR }, stdio: ["ignore", "ignore", "pipe"] });
@@ -391,9 +402,12 @@ const piperWarmUp = () => { if (!piperVoices().length) return; piperWarm = piper
   if (ok) timedFetch(PIPER_URL + "/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: "Ready." }) }, 60000).catch(() => {}); return ok; }); };   // (and says one word to itself, so the voice model is really in memory)
 const findBin = name => { for (const d of WHISPER_DIRS) { const f = path.join(d, name); if (fs.existsSync(f)) return f; } return null; };
 function whisperModel() {
-  const c = config().whisperModel; if (c && fs.existsSync(c.replace(/^~/, os.homedir()))) return c.replace(/^~/, os.homedir());
+  const c = here(String(config().whisperModel || "").replace(/^~/, os.homedir())); if (c && fs.existsSync(c)) return c;
+  if (IN_APP && c && termuxModels("hearing").some(m => m.name === path.basename(c))) return c;     // (Termux has it; her app takes its copy)
   const dir = path.join(os.homedir(), "models");
-  try { const f = fs.readdirSync(dir).filter(n => /^ggml-.*\.bin$/.test(n)).sort((a, b) => fs.statSync(path.join(dir, b)).size - fs.statSync(path.join(dir, a)).size)[0]; return f ? path.join(dir, f) : null; } catch { return null; }
+  try { const f = fs.readdirSync(dir).filter(n => /^ggml-.*\.bin$/.test(n)).sort((a, b) => fs.statSync(path.join(dir, b)).size - fs.statSync(path.join(dir, a)).size)[0]; if (f) return path.join(dir, f); } catch {}
+  const t = IN_APP ? termuxModels("hearing").filter(m => /^ggml-.*\.bin$/.test(m.name) && !/silero/i.test(m.name)).sort((a, b) => b.size - a.size)[0] : null;
+  return t ? path.join(dir, t.name) : null;
 }
 // (kept for 5 seconds: every sentence heard and every status poll asks)
 let whisperUpCache = { at: 0, ok: null };
@@ -449,7 +463,7 @@ async function transcribe(wav, name = "") {
 import { execFile, execFileSync, spawn } from "node:child_process";
 function run(cmd, args, ms = 6000) {
   return new Promise(resolve => {
-    execFile(cmd, args, { timeout: ms, maxBuffer: 4 * 1024 * 1024 }, (err, out) => resolve(err && !out ? null : String(out || "")));
+    hostExecFile(cmd, args, { timeout: ms, maxBuffer: 4 * 1024 * 1024 }, (err, out) => resolve(err && !out ? null : String(out || "")));
   });
 }
 const parseJson = s => { try { return JSON.parse(s); } catch { return null; } };
@@ -1072,7 +1086,7 @@ const server = http.createServer(async (req, res) => {
       const gkeys = geminiKeys();
       return send(res, 200, { claudeKeysResting: allKeys.length - keys.length, online, onlineChecked, ui: uiNow(), local, localState: lstate, localError: lastLocalError || undefined, localSpeed: speed.read ? { read: speed.read, write: speed.write } : undefined, localModel: brainModel() || undefined, brainWork: workSummary(), friendBrain: friend.info() || undefined, tuning: tuning() || undefined, cores: (url.searchParams.has("onscreen") ? noteCores() : coresOnScreen) || undefined, localRoom: Math.floor((budgets(localProps.n_ctx, 220).sys - 8) * 3.2), localChatRoom: Math.floor(budgets(localProps.n_ctx, 220).chat * 3.2), hearing, remote: !!config().remote, hasKey: keys.length > 0, keyCount: keys.length, keyInUse: keys.length ? Math.min(activeKey, keys.length - 1) + 1 : 0,
         geminiKeyCount: gkeys.length, geminiKeyInUse: gkeys.length ? Math.min(activeGemini, gkeys.length - 1) + 1 : 0, geminiModel: geminiModelCache,
-        model: config().claudeModel, piper: piperVoices(), boot: BOOT_ID, time: new Date().toISOString(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+        model: config().claudeModel, piper: piperVoices(), host: IN_APP ? "app" : "termux", boot: BOOT_ID, time: new Date().toISOString(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
     }
 
     // ---- online brain #2: Gemini (OpenAI-style chat format) ----
@@ -1706,7 +1720,9 @@ process.on("exit", killPiper);
 // where robot-send can show it, and she carries on.
 process.on("unhandledRejection", e => { try { log({ kind: "error", where: "server", detail: "unhandled: " + String(e?.stack || e).slice(0, 400) }); } catch {} });
 for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => { killPiper(); process.exit(0); });
+// Inside her app, Termux's server can still be letting go of the port for a moment after handing her over.
+server.on("error", e => { if (IN_APP && e.code === "EADDRINUSE") { console.log("port " + PORT + " still taken; trying again"); setTimeout(() => server.listen(PORT, "0.0.0.0"), 2000); } else throw e; });
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`Darkly robot brain on http://127.0.0.1:${PORT}  (files: ${DATA})`);
-  log({ kind: "boot", port: PORT });
+  console.log(`Darkly robot brain on http://127.0.0.1:${PORT}  (files: ${DATA}${IN_APP ? "; inside her app" : ""})`);
+  log({ kind: "boot", port: PORT, ...(IN_APP ? { where: "app" } : {}) });
 });

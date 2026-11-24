@@ -1,5 +1,12 @@
 #!/data/data/com.termux/files/usr/bin/bash
 touch "$HOME/robot/data/.stopping"          # tells the restart loops not to bring her back
+# Her server inside her app (v2.06): what she saved there is copied back here first, then her app stops running
+# her (its door for Termux stays open, for the next robot). Her app lets her brain and hearing go a minute later.
+if node "$HOME/robot/robot-hand.js" info >/dev/null 2>&1; then
+  node "$HOME/robot/robot-hand.js" snapshot >/dev/null 2>&1
+  node "$HOME/robot/robot-hand.js" stop
+fi
+pkill -f "robot/termux-helper.js"
 pkill -f "robot/server-loop.sh"
 pkill -f "node $HOME/robot/server.js" && echo "Server stopped."
 # By saved process number first, then by name: on some Termux versions the program's name isn't what you'd expect.

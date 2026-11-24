@@ -16,16 +16,18 @@ PKG=com.darkly.nessari
 # here, before signing. If that can't be done the app is still installed, and her brain stays in Termux.
 # Her offline hearing goes in the same way, for the same reason (in Termux each sentence took 12 seconds and more
 # to turn into words). The one robot-hearing-setup built is used, as brain.sh does.
-echo "1. Putting her brain and hearing programs into her app"
+echo "1. Putting her brain, hearing and server into her app"
 . "$DIR/brain-time.sh"
 PROG="$(brain_program)"; WITH="$DIR/data/.Nessari-with-brain.apk"; NOTE="$DIR/data/.app-brain.json"; PACKED=""
 WSRV="$(command -v whisper-server || true)"
 [ -z "$WSRV" ] && [ -x "$HOME/whisper.cpp/build/bin/whisper-server" ] && WSRV="$HOME/whisper.cpp/build/bin/whisper-server"
 HEAR=(); [ -n "$WSRV" ] && HEAR=(--hearing "$WSRV")
+# And her server (v2.06): Termux's node and a copy of her code, so Android closing Termux no longer stops her.
+NODE="$(command -v node || true)"; SRV=(); [ -n "$NODE" ] && SRV=(--server "$(readlink -f "$NODE")" --code "$DIR")
 rm -f "$WITH" "$NOTE.new"
 if [ -z "$PROG" ]; then
   echo "   No brain program on this phone yet (pkg install llama-cpp, or robot-brain-build). Her app goes in without one."
-elif node "$DIR/apk-brain.js" "$IN" "$WITH" "$PROG" "${HEAR[@]}" --note "$NOTE.new" 2>&1 | sed 's/^/   /'; [ -s "$WITH" ]; then
+elif node "$DIR/apk-brain.js" "$IN" "$WITH" "$PROG" "${HEAR[@]}" "${SRV[@]}" --note "$NOTE.new" 2>&1 | sed 's/^/   /'; [ -s "$WITH" ]; then
   IN="$WITH"; PACKED=1
 else
   echo "   Her app goes in without it, and her brain stays in Termux. (robot-brain-build makes a brain program that can be packed.)"

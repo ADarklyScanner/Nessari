@@ -17,6 +17,7 @@ import os from "os";
 import path from "path";
 import crypto from "crypto";
 import { execFileSync } from "child_process";
+import { IN_APP, packed as packedProgram, here, there, termuxModels, helper, termuxState, stopInTermux } from "./inapp.js";
 
 let deps = null, DATA = "";
 export function init(d) { deps = d; DATA = d.dataDir; }
@@ -32,10 +33,11 @@ let lastSaid = "", lastMark = "", apart = 0, restartAskedAt = 0, took = "", atte
 const drops = new Set();        // saved readings her app should delete
 
 // ---------------- the plan: what the brain should be started with ----------------
-const cfg = k => { try { return String(deps.config()[k] || "").replace(/^~/, HOME()); } catch { return ""; } };
+const cfg = k => { try { return here(String(deps.config()[k] || "").replace(/^~/, HOME())); } catch { return ""; } };
 const readSmall = f => { try { return fs.readFileSync(path.join(DATA, f), "utf8").trim(); } catch { return ""; } };
 // The brain program her app carries is a copy of this one (robot-app packs it): its --help says which options it knows.
 function program() {
+  if (IN_APP) return packedProgram("libllama-server.so");        // (inside her app: the one packed into it)
   let packed = {}; try { packed = JSON.parse(readSmall(".app-brain.json") || "{}"); } catch {}
   const own = readSmall(".brain-program");
   for (const p of [packed.program, own, path.join(HOME(), "llama.cpp/build/bin/llama-server")]) { try { if (p && fs.statSync(p).isFile()) return p; } catch {} }
@@ -51,7 +53,11 @@ function help(prog) {
 const isBrainFile = f => /\.gguf$/i.test(f) && !/mmproj|lora|adapter/i.test(f);
 function models() {
   const out = [], named = cfg("localModel");
-  const add = p => { try { const st = fs.statSync(p); if (st.isFile() && !out.some(m => m.path === p)) out.push({ path: p, name: path.basename(p), size: st.size, mtime: Math.round(st.mtimeMs) }); } catch {} };
+  // (inside her app a model Termux has and her app hasn't copied yet still counts: its copy is taken through Termux's helper)
+  const away = IN_APP ? termuxModels("brain") : [];
+  const add = p => { p = here(p); if (out.some(m => m.path === p)) return;
+    try { const st = fs.statSync(p); if (st.isFile()) out.push({ path: p, name: path.basename(p), size: st.size, mtime: Math.round(st.mtimeMs) }); return; } catch {}
+    const t = away.find(m => m.name === path.basename(p)); if (t) out.push({ path: p, name: t.name, size: t.size, mtime: t.mtime, away: true }); };
   if (named) add(named);
   const last = readSmall(".brain-model"); if (last && isBrainFile(last)) add(last);      // the one that ran last (Termux picks by what fits in memory; that choice is kept)
   const found = [];
@@ -59,6 +65,7 @@ function models() {
     let names = []; try { names = fs.readdirSync(dir); } catch {}
     for (const n of names) if (isBrainFile(n)) { try { const st = fs.statSync(path.join(dir, n)); if (st.isFile() && st.size > 50 * 1024 * 1024) found.push([st.size, path.join(dir, n)]); } catch {} }
   }
+  for (const m of away) if (isBrainFile(m.name) && m.size > 50 * 1024 * 1024 && !found.some(f => path.basename(f[1]) === m.name)) found.push([m.size, path.join(HOME(), "models", m.name)]);
   for (const [, p] of found.sort((a, b) => b[0] - a[0])) add(p);
   return out;
 }
@@ -114,7 +121,10 @@ export function parse(text) {
 }
 const say = (detail, once = true) => { if (once && lastSaid === detail) return; lastSaid = detail; deps.log({ kind: "brain", detail }); };
 const termuxBrainPids = () => [".brain-loop-pid", ".brain-pid"].map(f => parseInt(readSmall(f))).filter(p => p > 1 && (() => { try { return /llama|brain-loop/.test(fs.readFileSync(`/proc/${p}/cmdline`, "utf8")); } catch { return false; } })());
+// (inside her app, Termux's programs can't be seen from here: its helper says whether it runs one, and stops it)
+const termuxBrainUp = () => IN_APP ? termuxState().brain : termuxBrainPids().length > 0;
 function stopTermuxBrain() {
+  if (IN_APP) { stopInTermux("brain"); return; }
   for (const p of termuxBrainPids()) { try { process.kill(p, "SIGTERM"); } catch {} }
   for (const f of [".brain-loop-pid", ".brain-pid"]) { try { fs.rmSync(path.join(DATA, f), { force: true }); } catch {} }
 }
@@ -175,13 +185,13 @@ function answer(r) {
   // Everything is in place: her app runs it. The one in Termux (if any) lets go of the port first, but not in the
   // middle of an answer: stopped then, the question being answered just broke off (UND_ERR_SOCKET). It moves
   // as soon as that answer is done.
-  if (termuxBrainPids().length) {
+  if (termuxBrainUp()) {
     if (deps.busy()) { say("her app is back and ready for her brain; it moves there from Termux once the answer it is giving is done"); lines.push("run 0"); return lines.join("\n") + "\n"; }
     stopTermuxBrain(); say("her brain is moving from Termux into her own app", false);
   }
   { const mark = JSON.stringify({ key: p.key, model: p.model.name, lora: p.lora?.name || "", threads: p.threads, args: p.args, state: r.state, pid: r.pid, cores: r.cores || "", group: r.groupBrain || "", appGroup: r.groupApp || "", appVersion: r.v || "", exits: r.exits || 0 });
     if (mark !== lastMark || !fs.existsSync(MARK())) { lastMark = mark; try { fs.writeFileSync(MARK(), mark + "\n"); } catch {} } }      // (rewritten only when it changes; its time is touched on every report)
-  try { fs.writeFileSync(path.join(DATA, ".brain-model"), p.model.path + "\n"); } catch {}
+  try { fs.writeFileSync(path.join(DATA, ".brain-model"), there(p.model.path) + "\n"); } catch {}      // (written as Termux would: robot-tune and robot-voice read it there)
   moved("app");
   if (r.state === "running" && r.key === p.key && took !== p.key + r.started) {
     took = p.key + r.started;
@@ -269,6 +279,16 @@ export async function tune(bench, health, list = [2, 3, 4, 5, 6]) {
   } finally { tuneT = null; tuning = false; deps.fresh?.(); }
 }
 
+// A model only Termux has, handed through from Termux's helper to her app as it comes (no second copy is kept here).
+export async function relay(f, res, send) {
+  let r; try { r = await helper("/model?name=" + encodeURIComponent(f.name), undefined, 30000); } catch (e) { send(res, 503, { error: "Termux has this model, and Termux isn't running" }); return; }
+  if (!r.ok || !r.body) { send(res, 502, { error: "Termux's helper couldn't hand over " + f.name }); return; }
+  res.writeHead(200, { "content-type": "application/octet-stream", "content-length": f.size });
+  const rd = r.body.getReader();
+  try { for (;;) { const { value, done } = await rd.read(); if (done) break; if (!res.write(Buffer.from(value))) await new Promise(ok => res.once("drain", ok)); } res.end(); }
+  catch { res.destroy(); }
+}
+
 export async function handle(req, res, url, send) {
   const p = url.pathname;
   if (p === "/api/brain/host" && req.method === "POST") {
@@ -281,6 +301,7 @@ export async function handle(req, res, url, send) {
   if (p === "/api/brain/file" && req.method === "GET") {       // a brain file, for her app's own copy (only the ones in the plan)
     const f = plan().files.find(x => x.name === url.searchParams.get("name"));
     if (!f) { send(res, 404, { error: "not one of her brain's files" }); return true; }
+    if (f.away) { await relay(f, res, send); return true; }
     res.writeHead(200, { "content-type": "application/octet-stream", "content-length": f.size });
     fs.createReadStream(f.path).on("error", () => res.destroy()).pipe(res);
     return true;
