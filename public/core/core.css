@@ -43,6 +43,9 @@ input[type=text]:focus{border-color:var(--purple)}
 .facts li{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid rgba(51,32,74,.6)}
 .facts li span{flex:1}
 .facts li button{background:transparent;border:0;color:var(--muted);padding:0 4px}
+#remList .part{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid rgba(51,32,74,.6)}
+#remList .part>div:first-child{flex:1}
+#remList .acts button{background:transparent;border:0;color:var(--muted);padding:0 4px;font-size:14px}
 .teach{display:flex;gap:8px}
 .teach input{flex:1}
 .wide{width:100%}

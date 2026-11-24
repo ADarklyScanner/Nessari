@@ -234,6 +234,21 @@ test("a side chat isn't remembered, and the main talk's notes stay where the bra
   assert.equal((await (await post("/api/core/side", { copy: true })).json()).copied, 2);
 });
 
+test("v2.02: what she does at once on the page (a timer, a note) is kept in the talk, with no brain, and her desk files are there", async () => {
+  const asked = brain.asked.length, before = (await (await fetch(BASE + "/api/core/state")).json()).chat.length;
+  assert.equal((await post("/api/core/turn", { him: "set a timer for 10 minutes", her: "Timer set for 10 minutes." })).status, 200);
+  const st = await (await fetch(BASE + "/api/core/state")).json();
+  assert.equal(st.chat.length, before + 2);
+  assert.deepEqual(st.chat.slice(-2).map(t => t.content), ["set a timer for 10 minutes", "Timer set for 10 minutes."]);
+  assert.equal(brain.asked.length, asked, "no brain was asked");
+  assert.equal((await post("/api/core/turn", { him: "", her: "x" })).status, 400);
+  // the same reminders file and notes the classic page uses
+  const put = await fetch(BASE + "/api/files", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: "reminders.json", content: "[]" }) });
+  assert.equal(put.status, 200);
+  assert.equal((await (await fetch(BASE + "/api/files?path=reminders.json")).json()).content, "[]");
+  for (const f of ["/core/desk.js", "/quick.js", "/abilities.js"]) assert.equal((await fetch(BASE + f)).status, 200, f + " is served");
+});
+
 test("when a talk ends, her offline brain writes it up once it's free, and learns facts about him", async () => {
   const before = (await (await fetch(BASE + "/api/core/state")).json()).lastTalk?.end;
   assert.equal((await (await post("/api/core/end")).json()).ended, true);

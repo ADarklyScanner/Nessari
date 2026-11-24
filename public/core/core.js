@@ -114,6 +114,12 @@
   /* ================= talking to her ================= */
   const his = $("#his"), hers = $("#hers"), note = $("#note"), stage = $("#stage");
   const READ_ALOUD = 2;                                        // sentences she says out loud; the whole answer is on the screen
+  const TAGS = /\[(mood|hands|effect|drive|part|stop)[^\]]*\]\s*/gi;
+  // the first two sentences of something she says all at once (a quick answer, an alarm)
+  function readOut(text) {
+    let rest = String(text || ""), n = 0;
+    while (rest.trim() && n < READ_ALOUD) { const m = rest.match(/^[\s\S]*?[.!?…](\s|$)/) || [rest]; say(m[0]); rest = rest.slice(m[0].length); n++; }
+  }
   let talking = null;
   // Her words. A long answer makes room for itself (her face gets smaller) and scrolls; it follows what she's
   // writing unless he has scrolled back up to read.
@@ -130,12 +136,25 @@
     talking?.abort(); hush(); tell("");
     const ctl = talking = new AbortController();
     his.textContent = (side ? "(side chat) " : "") + text;
+    // Things she just does (a timer, a note, the time, a sum, the flashlight): done at once, with no brain (desk.js).
+    if (window.Quick?.handle) {
+      let quick = null; try { quick = await Quick.handle(text); } catch {}
+      if (talking !== ctl) return;                             // (he said something else meanwhile)
+      if (quick) {
+        talking = null;
+        if (quick === "[quiet]") return;                       // told to be quiet: she just stops (what she'd said stays to read)
+        show(quick); readOut(quick);
+        postJSON("/api/core/turn", { him: text, her: quick, side }).catch(() => {});   // (so it's in the talk, and her brain knows it was done)
+        return;
+      }
+    }
     show(""); hers.classList.add("thinking"); face.thinking = true;
     let full = "", spoken = 0, read = 0;
-    const voiceGen = gen;                                      // (tapping her face bumps this: she stays quiet for the rest of this answer)
+    const voiceGen = gen;
+    const said = () => full.replace(TAGS, "").replace(/^\s+/, "");   // (her answer as the server will keep it: no [mood:…] tags)                                      // (tapping her face bumps this: she stays quiet for the rest of this answer)
     const speakDone = final => {                               // speak each finished sentence as it arrives, the first two only:
       if (read >= READ_ALOUD || gen !== voiceGen) return;      // the rest of the answer is there to read on the screen
-      const rest = full.slice(spoken), m = final ? [rest] : rest.match(/^[\s\S]*?[.!?…](\s|$)/);
+      const rest = said().slice(spoken), m = final ? [rest] : rest.match(/^[\s\S]*?[.!?…](\s|$)/);
       if (m && m[0].trim()) { say(m[0]); spoken += m[0].length; read++; if (!final) speakDone(false); }
     };
     try {
@@ -150,7 +169,7 @@
           const line = buf.slice(0, i).replace(/^data:\s?/, ""); buf = buf.slice(i + 2);
           let ev; try { ev = JSON.parse(line); } catch { continue; }
           if (ev.mood) face.mood = ev.mood;
-          if (ev.w) { if (!full) { face.thinking = false; hers.classList.remove("thinking"); } full += ev.w; show(full.replace(/\[[^\]]*\]\s*/g, "")); speakDone(false); }
+          if (ev.w) { if (!full) { face.thinking = false; hers.classList.remove("thinking"); } full += ev.w; show(said()); speakDone(false); }
           if (ev.done) { if (ev.error && !full) tell(plainError(ev.error)); full = ev.text || full; show(full); speakDone(true); }
         }
       }
@@ -234,6 +253,7 @@
     if (st.lastTalk?.summary) bits.push("Last time: " + st.lastTalk.summary);
     else if (st.waitingSummary) bits.push("She'll write up your last talk when she's free.");
     $("#where").textContent = bits.join(" ") || "Nothing yet. She'll remember as you talk.";
+    $("#remBox").hidden = !(window.Quick?.reminders || []).length;      // (quick.js keeps the list in #remList up to date)
     const ul = $("#facts"); ul.textContent = "";
     for (const f of st.facts || []) {
       const li = document.createElement("li"), sp = document.createElement("span"), x = document.createElement("button");
@@ -277,6 +297,14 @@
   showSide();
   $("#teach").onsubmit = async e => { e.preventDefault(); const t = $("#teachText").value.trim(); if (!t) return; $("#teachText").value = ""; await postJSON("/api/core/learn", { text: t }).catch(() => {}); fillPanel(); };
   $("#classic").onclick = async () => { hush(); await postJSON("/api/core/ui", { ui: "classic" }).catch(() => {}); location.href = "/"; };
+
+  /* ================= for desk.js (timers, alarms, notes: quick.js) ================= */
+  window.Core = {
+    show, hush, speaking: () => speaking || queue.length > 0,
+    // an alarm or a reminder: on the screen, the first two sentences out loud, done when she's finished
+    speak: async text => { show(text); readOut(text); for (let i = 0; i < 600 && (speaking || queue.length); i++) await new Promise(r => setTimeout(r, 100)); }
+  };
+  if (window.Quick) Quick.helpText = "Right away, with or without internet: timers, reminders and alarms; the time and date; sums and unit conversions; lists; notes, and finding them again; the flashlight and the phone's own switches. And you can just talk to me. The rest is on the classic Nessari, under ⋯.";
 
   /* ================= start ================= */
   (async () => {

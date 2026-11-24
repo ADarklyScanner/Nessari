@@ -32,8 +32,8 @@ const LONG = "I think there may be a bit of confusion here! As a robot in a phon
   "However, it might be a hexadecimal code for a place in a digital system. In other words, it could be an address. " +
   "If I had to take a wild guess, it's a file.";
 
-function page({ chat = [] } = {}) {
-  const els = {};
+function page({ chat = [], files = {}, reply = LONG, stream } = {}) {
+  const els = {}, docListeners = {}, kept = [];
   const $ = sel => els[sel] || (els[sel] = element(sel.replace(/^#/, "")));
   const spoken = [], calls = [];
   let cancelled = 0;
@@ -42,29 +42,42 @@ function page({ chat = [] } = {}) {
     speak(u) { spoken.push(u.text); u._t = setTimeout(() => u.onend?.(), 30); synth.last = u; },
     cancel() { cancelled++; if (synth.last) { clearTimeout(synth.last._t); synth.last.onerror?.(); } }
   };
-  const sse = events => new Response(new ReadableStream({ async start(c) {
-    for (const e of events) { c.enqueue(new TextEncoder().encode("data: " + JSON.stringify(e) + "\n\n")); await sleep(2); } c.close(); } }));
+  const sse = (events, signal) => new Response(new ReadableStream({ async start(c) {   // (stops when the page gives up on it, like a real one)
+    for (const e of events) { if (signal?.aborted) return c.error(new Error("aborted")); c.enqueue(new TextEncoder().encode("data: " + JSON.stringify(e) + "\n\n")); await sleep(2); } c.close(); } }));
   const fetch = async (u, opt = {}) => {
     calls.push(u);
     const json = o => new Response(JSON.stringify(o), { headers: { "content-type": "application/json" } });
     if (u === "/api/settings") return json({});
     if (u === "/api/status") return json({ piper: [] });
     if (u === "/api/core/state") return json({ mood: "calm", chat, side: [], gap: chat.length ? 60000 : 1e12, local: true, facts: [] });
-    if (u === "/api/core/say") return sse([{ mood: "calm" }, ...LONG.split(/(?<= )/).map(w => ({ w })), { done: true, text: LONG, mood: "calm", brain: "offline" }]);
+    if (u.startsWith("/api/files")) {                       // her files (reminders.json, notes/), kept in memory
+      if (opt.method === "PUT") { const b = JSON.parse(opt.body); files[b.path] = (b.append ? files[b.path] || "" : "") + b.content; return json({ ok: true }); }
+      const f = decodeURIComponent(u.split("path=")[1] || "");
+      if (f === "notes") return json({ items: Object.keys(files).filter(k => k.startsWith("notes/")).map(k => ({ name: k.slice(6) })) });
+      return f in files ? json({ content: files[f] }) : new Response(JSON.stringify({ error: "not found" }), { status: 404 });
+    }
+    if (u === "/api/core/turn") { kept.push(JSON.parse(opt.body)); return json({ ok: true }); }
+    if (u === "/api/core/say") return sse([{ mood: "calm" }, ...(stream || reply).split(/(?<= )/).map(w => ({ w })), { done: true, text: reply, mood: "calm", brain: "offline" }], opt.signal);
     return json({});
   };
   const ctx = {
-    document: { querySelector: $, createElement: () => element(""), hidden: false },
+    document: { querySelector: $, createElement: () => element(""), hidden: false,
+      addEventListener: (ev, f) => (docListeners[ev] ||= []).push(f) },
     localStorage: { getItem: () => null, setItem() {} },
-    performance, requestAnimationFrame() {}, setTimeout, clearTimeout, fetch, Response, TextDecoder, TextEncoder, AbortController,
+    performance, requestAnimationFrame() {}, clearTimeout, fetch,
+    setTimeout: (f, ms, ...a) => { const t = setTimeout(f, ms, ...a); t.unref?.(); return t; },   // (an alarm's next ring doesn't hold the tests open)
+    Response, TextDecoder, TextEncoder, AbortController,
     URL, JSON, Math, Promise, Error, Uint8Array, Float32Array, Int16Array, ArrayBuffer, DataView, Set, Map,
     speechSynthesis: synth, SpeechSynthesisUtterance: Utterance, navigator: {}, devicePixelRatio: 2,
     addEventListener() {}, console
   };
   ctx.window = ctx;
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(path.join(ROOT, "public/core/core.js"), "utf8"), ctx);
-  return { $, spoken, calls, ctx, cancelled: () => cancelled };
+  // the page's own scripts, in the order its HTML loads them (native.js is the Android app's bridge, not here)
+  const html = fs.readFileSync(path.join(ROOT, "public/core/index.html"), "utf8");
+  for (const [, src] of html.matchAll(/<script src="\/([^"]+)"><\/script>/g)) if (src !== "native.js") vm.runInContext(fs.readFileSync(path.join(ROOT, "public", src), "utf8"), ctx, { filename: src });
+  const tap = () => (docListeners.pointerdown || []).forEach(f => f({}));
+  return { $, spoken, calls, ctx, kept, files, tap, cancelled: () => cancelled };
 }
 
 test("a long answer: all of it on the screen, the face makes room, and only the first two sentences are read out", async () => {
@@ -112,4 +125,77 @@ test("the page has the talk view, hidden until tapped", () => {
   const html = fs.readFileSync(path.join(ROOT, "public/core/index.html"), "utf8");
   assert.match(html, /<aside id="talkView" class="panel" hidden>/);
   assert.match(html, /id="lines"/);
+});
+
+/* ================= v2.02: the things she just does, on this screen too ================= */
+const tell = (p, text) => { p.$("#say").value = text; p.$("#talk").onsubmit({ preventDefault() {} }); };
+const until = async (f, ms = 3000) => { for (let i = 0; i < ms / 10 && !f(); i++) await sleep(10); return f(); };
+const brainCalls = p => p.calls.filter(u => u === "/api/core/say").length;
+
+test("a timer: set at once with no brain, kept in the talk, rings, and a tap stops it", async () => {
+  const p = page();
+  await sleep(20);
+  tell(p, "Nessari, set a timer for 2 seconds");
+  assert.ok(await until(() => /^Timer set/.test(p.$("#hers").textContent)), "her answer: " + p.$("#hers").textContent);
+  assert.equal(brainCalls(p), 0, "no brain asked");
+  assert.match(p.spoken[0], /^Timer set/);
+  assert.equal(JSON.parse(p.files["reminders.json"]).length, 1, "saved in the same file the classic page uses");
+  assert.ok(await until(() => p.kept.length === 1));
+  assert.equal(p.kept[0].him, "Nessari, set a timer for 2 seconds");
+  assert.ok(await until(() => p.spoken.includes("Time's up."), 5000), "it rings: " + JSON.stringify(p.spoken));
+  assert.equal(p.$("#hers").textContent, "Time's up.");
+  p.tap();
+  assert.equal(p.$("#hers").textContent, "Okay.");
+  assert.ok(await until(() => JSON.parse(p.files["reminders.json"]).length === 0), "and it's gone");
+});
+
+test("a timer set on the classic page rings on the new screen", async () => {
+  const p = page({ files: { "reminders.json": JSON.stringify([{ id: "a", at: Date.now() + 2000, label: "pizza", kind: "timer", repeat: "", made: Date.now() }]) } });
+  assert.ok(await until(() => p.spoken.includes("Time's up: pizza."), 6000), JSON.stringify(p.spoken));
+  p.tap();
+});
+
+test("lists and notes: kept in her notes, read back, with no brain", async () => {
+  const p = page();
+  await sleep(20);
+  tell(p, "add milk to my shopping list");
+  assert.ok(await until(() => /milk/i.test(p.files["notes/shopping-list.md"] || "")), JSON.stringify(p.files));
+  await until(() => p.$("#hers").textContent);
+  tell(p, "what's on my shopping list");
+  assert.ok(await until(() => /milk/.test(p.$("#hers").textContent)), p.$("#hers").textContent);
+  tell(p, "note that the spare key is under the blue pot");
+  assert.ok(await until(() => /spare key is under the blue pot/.test(p.files["notes/notes.md"] || "")));
+  assert.equal(brainCalls(p), 0);
+});
+
+test("anything else still goes to her brain", async () => {
+  const p = page();
+  await sleep(20);
+  tell(p, "what is love");
+  assert.ok(await until(() => p.$("#hers").textContent === LONG));
+  assert.equal(brainCalls(p), 1);
+  assert.equal(p.kept.length, 0, "(her brain's answers are kept by the server)");
+});
+
+test("'be quiet' while she's talking: she stops, says nothing back, and no brain is asked", async () => {
+  const p = page();
+  await sleep(20);
+  tell(p, "what is 994f5");
+  await until(() => p.spoken.length);
+  tell(p, "be quiet");
+  await sleep(300);
+  assert.equal(brainCalls(p), 1, "only the first question went to the brain");
+  assert.equal(p.spoken.length, 1, "nothing more out loud");
+  assert.notEqual(p.$("#hers").textContent, LONG, "her answer stopped where it was");
+  assert.ok(p.$("#hers").textContent.length > 0, "and what she'd said stays to read");
+});
+
+test("a [mood] tag from the brain is never read out, and her second sentence isn't lost", async () => {
+  const said = "Hello there. How are you doing today? I missed you.";
+  const p = page({ stream: "[mood:happy] " + said, reply: said });
+  await sleep(20);
+  tell(p, "hi");
+  assert.ok(await until(() => p.spoken.length === 2, 2000), JSON.stringify(p.spoken));
+  assert.deepEqual(p.spoken, ["Hello there.", "How are you doing today?"]);
+  assert.equal(p.$("#hers").textContent, said);
 });
