@@ -14,7 +14,8 @@ import os from "os";
 import path from "path";
 import crypto from "crypto";
 import { spawn, spawnSync } from "child_process";
-import { parse, fastOf } from "./brainhost.js";
+import { parse, fastOf, relay } from "./brainhost.js";
+import { IN_APP, packed, termuxModels, termuxState, stopInTermux, helper } from "./inapp.js";
 
 let deps = null, DATA = "";
 const HOME = () => process.env.HOME || os.homedir();
@@ -30,8 +31,9 @@ const say = (detail, once = true) => { if (once && lastSaid === detail) return; 
 // ---------------- the plan: what her hearing should be started with (the same as scripts/brain.sh) ----------------
 // The program her app carries is a copy of this one (robot-app packs it): its --help says which options it knows.
 function program() {
-  let packed = {}; try { packed = JSON.parse(readSmall(".app-brain.json") || "{}"); } catch {}
-  const found = [packed.hearing?.program];
+  if (IN_APP) return packed("libwhisper-server.so");             // (inside her app: the one packed into it)
+  let note = {}; try { note = JSON.parse(readSmall(".app-brain.json") || "{}"); } catch {}
+  const found = [note.hearing?.program];
   for (const dir of String(process.env.PATH || "").split(":")) found.push(dir && path.join(dir, "whisper-server"));
   found.push(path.join(HOME(), "whisper.cpp/build/bin/whisper-server"));
   return found.find(isFile) || "";
@@ -48,16 +50,22 @@ function detector() {
     let names = []; try { names = fs.readdirSync(dir).filter(n => re.test(n)).sort(); } catch {}
     if (names.length) return path.join(dir, names[0]);
   }
-  return "";
+  const t = termuxModels("hearing").find(m => /silero/i.test(m.name));      // (inside her app: Termux has it; her app takes its copy)
+  return t ? path.join(HOME(), "models", t.name) : "";
 }
-const fileOf = p => { const st = fs.statSync(p); return { path: p, name: path.basename(p), size: st.size, mtime: Math.round(st.mtimeMs) }; };
+const fileOf = p => {
+  try { const st = fs.statSync(p); return { path: p, name: path.basename(p), size: st.size, mtime: Math.round(st.mtimeMs) }; } catch {}
+  const t = termuxModels("hearing").find(m => m.name === path.basename(p));   // only Termux has it: her app fetches it through Termux
+  return t ? { path: p, name: t.name, size: t.size, mtime: t.mtime, away: true } : null;
+};
+const known = p => isFile(p) || (IN_APP && !!p && termuxModels("hearing").some(m => m.name === path.basename(p)));
 function plan() {
   const prog = program(), h = prog ? help(prog) : "";
-  const mp = deps.whisperModel(), model = isFile(mp) ? fileOf(mp) : null;
+  const mp = deps.whisperModel(), model = known(mp) ? fileOf(mp) : null;
   const files = model ? [model] : [], args = model ? ["-m", `{file:${model.name}}`] : [];
   args.push("--host", "127.0.0.1", "--port", "8081", "-t", String(THREADS), "-l", "en", "-nt");
   const vp = detector();
-  if (model && isFile(vp) && path.basename(vp) !== model.name && h.includes("--vad ")) {
+  if (model && known(vp) && path.basename(vp) !== model.name && h.includes("--vad ")) {
     const vad = fileOf(vp); files.push(vad);
     args.push("--vad", "-vm", `{file:${vad.name}}`, "-sns");
     if (h.includes("--vad-speech-pad-ms")) args.push("-vt", "0.35", "-vp", "400", "-vsd", "1000");      // (kept loose: it is there to throw out noise, not to trim the start of a sentence)
@@ -79,7 +87,9 @@ function termuxPids() {
   return out.sort((a, b) => b.loop - a.loop);
 }
 function startTermux() {
-  if (now() - termuxAt < 60000 || fs.existsSync(path.join(DATA, ".stopping")) || !fs.existsSync(deps.script)) return;
+  if (now() - termuxAt < 60000 || fs.existsSync(path.join(DATA, ".stopping"))) return;
+  if (IN_APP) { termuxAt = now(); helper("/brain", { hearingInApp: false }).catch(() => {}); return; }      // (inside her app: Termux starts it, if Termux is up)
+  if (!fs.existsSync(deps.script)) return;
   termuxAt = now();
   try { const c = spawn("bash", [deps.script], { detached: true, stdio: "ignore" }); c.on("error", () => {}); c.unref(); } catch {}
 }
@@ -116,9 +126,10 @@ function answer(r) {
   }
   // Everything is in place. The one in Termux lets go of the port first; her app starts its own on the next look.
   if (!(r.state === "running" && r.key === p.key)) {
-    const old = termuxPids();
+    const old = IN_APP ? (termuxState().hearing ? [{}] : []) : termuxPids();
     if (old.length) {
-      for (const o of old) { try { process.kill(o.pid, "SIGTERM"); } catch {} }
+      if (IN_APP) stopInTermux("hearing");
+      for (const o of old) { if (o.pid) { try { process.kill(o.pid, "SIGTERM"); } catch {} } }
       say("her hearing is moving from Termux into her own app", false);
       lines.push("run 0");
       return lines.join("\n") + "\n";
@@ -163,6 +174,7 @@ export async function handle(req, res, url, send) {
   if (p === "/api/hearing/file" && req.method === "GET") {     // one of her hearing's files, for her app's own copy
     const f = plan().files.find(x => x.name === url.searchParams.get("name"));
     if (!f) { send(res, 404, { error: "not one of her hearing's files" }); return true; }
+    if (f.away) { await relay(f, res, send); return true; }
     res.writeHead(200, { "content-type": "application/octet-stream", "content-length": f.size });
     fs.createReadStream(f.path).on("error", () => res.destroy()).pipe(res);
     return true;

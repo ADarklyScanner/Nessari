@@ -39,7 +39,8 @@ WMODEL="$(grep -o '"whisperModel"[^,}]*' "$DIR/data/config.json" 2>/dev/null | s
 WMODEL="${WMODEL/#\~/$HOME}"
 [ -f "$WMODEL" ] || WMODEL="$(ls -S "$HOME"/models/ggml-*.bin 2>/dev/null | head -1)"
 # Her own app runs her hearing too when it can (hearhost.js), with the same kind of marker.
-if [ -n "$(find "$DIR/data/.hearing-host" -mmin -1 2>/dev/null)" ]; then
+# (NESSARI_HEARING_IN_APP: her server runs inside her app now, and says so itself when it asks for her brain)
+if [ -n "$NESSARI_HEARING_IN_APP" ] || [ -n "$(find "$DIR/data/.hearing-host" -mmin -1 2>/dev/null)" ]; then
   echo "Offline hearing: inside her own app."
 elif answers 8081 || pgrep -f "whisper-server .*--port 8081" >/dev/null; then
   echo "Offline hearing already running."

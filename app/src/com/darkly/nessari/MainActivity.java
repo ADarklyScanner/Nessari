@@ -68,7 +68,7 @@ import java.util.Set;
  */
 public class MainActivity extends Activity {
     static final String HOME = "http://127.0.0.1:3000/";
-    static final String VERSION = "1.9";
+    static final String VERSION = "2.0";
     static final String TERMUX_RUN = "com.termux.permission.RUN_COMMAND";
     static final int REQ_PERMS = 1, REQ_FILE = 2, REQ_TERMUX = 3;
 
@@ -103,6 +103,8 @@ public class MainActivity extends Activity {
         super.onCreate(saved);
         // her offline brain runs as a child of this app from here on (see BrainHost): on the fast cores while she is on the screen
         try { BrainHost.start(getFilesDir(), getCacheDir(), getApplicationInfo().nativeLibraryDir, VERSION); } catch (Throwable t) { }
+        // and her server too, once robot-app has packed it in (see ServerHost): Android closing Termux no longer takes it along
+        try { ServerHost.start(getFilesDir(), getCacheDir(), getApplicationInfo().nativeLibraryDir); } catch (Throwable t) { }
         Window w = getWindow();
         w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
@@ -808,7 +810,7 @@ public class MainActivity extends Activity {
         + ".dot{width:14px;height:14px;border-radius:50%;background:#5ff;margin-bottom:22px;animation:b 2.4s ease-in-out infinite}"
         + "@keyframes b{0%,100%{opacity:.15}50%{opacity:1}}</style>"
         + "<div class=dot></div><h1>Nessari is asleep</h1>"
-        + "<p>Her brain runs in Termux on this phone. I open her face the moment it answers.</p>"
+        + "<p>She starts from Termux on this phone. I open her face the moment she answers.</p>"
         + "<div><button onclick='NessariApp.startHer()'>Wake her up</button><button onclick='NessariApp.openTermux()'>Open Termux</button></div>"
         + "<p id=n></p><p>Or open Termux yourself and type <code>robot</code></p>"
         + "<script>function note(t){document.getElementById('n').textContent=t}</script>";

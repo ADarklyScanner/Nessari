@@ -18,10 +18,22 @@ echo "== Nessari check-up =="
 command -v node >/dev/null && ok "Node $(node -v)" || bad "Node is missing" "pkg install nodejs-lts"
 
 # --- server ---
+# Her server inside her app (v2.06): its logs and files are copied back here first, so this check-up reads the
+# ones she is writing now.
+HAND=$(timeout 10 node "$DIR/robot-hand.js" info 2>/dev/null)
+[ -n "$HAND" ] && timeout 60 node "$DIR/robot-hand.js" snapshot >/dev/null 2>&1
 if curl -s -m 5 -o /dev/null http://127.0.0.1:3000/api/status 2>/dev/null; then
-  ok "Brain server is running"
+  if echo "$HAND" | grep -q '"live":true'; then ok "Brain server is running inside her app (Android closing Termux doesn't stop her)"
+  else ok "Brain server is running (in Termux)"; fi
 else
   bad "Brain server isn't running" "Type: robot"
+fi
+if [ -n "$HAND" ] && echo "$HAND" | grep -q '"live":true'; then
+  if curl -s -m 3 http://127.0.0.1:3002/status 2>/dev/null | grep -q '"ok":true'; then ok "Termux's helper is up (her Piper voice, torch and phone controls)"
+  else warn "Termux's helper isn't running, so her Piper voice, torch and phone controls wait" "Type: robot (she keeps talking meanwhile, in the phone's own voice)"; fi
+  tail -n 3 "$DIR/data/logs/server-app.log" 2>/dev/null | grep -q "couldn't be started\|stopped (code" && warn "Her server inside her app has stopped by itself lately" "The last lines of data/logs/server-app.log say why (robot-send sends them)"
+elif grep -q '"server"' "$DIR/data/.app-brain.json" 2>/dev/null && [ -f "$DIR/data/.app" ]; then
+  warn "Her app has her server in it, but she runs in Termux right now" "Type: robot (it hands her over to her app)"
 fi
 
 # --- can she work with NO internet? brain, ears, voice ---
@@ -275,7 +287,7 @@ jiff() { [ -n "$1" ] && awk '{print $14+$15}' "/proc/$1/stat" 2>/dev/null; }
 PB=$(pgrep -f "llama-server .*--port 8080" | head -1); PW=$(pgrep -f "whisper-server .*--port 8081" | head -1); PS=$(pgrep -f "node $DIR/server.js" | head -1)
 B0=$(jiff "$PB"); W0=$(jiff "$PW"); S0=$(jiff "$PS"); sleep 3
 pct() { if [ -n "$1" ] && [ -n "$2" ]; then echo "$(( ($2 - $1) * 100 / (3 * HZ) ))%"; else echo "not running"; fi; }
-echo "  right now, of one processor core: offline brain $([ -n "$HOSTED" ] && echo "(inside her app, counted with her app below)" || pct "$B0" "$(jiff "$PB")"), offline hearing $([ -n "$HHOSTED" ] && echo "(inside her app too)" || pct "$W0" "$(jiff "$PW")"), her server $(pct "$S0" "$(jiff "$PS")")"
+echo "  right now, of one processor core: offline brain $([ -n "$HOSTED" ] && echo "(inside her app, counted with her app below)" || pct "$B0" "$(jiff "$PB")"), offline hearing $([ -n "$HHOSTED" ] && echo "(inside her app too)" || pct "$W0" "$(jiff "$PW")"), her server $(echo "$HAND" | grep -q '"live":true' && echo "(inside her app too)" || pct "$S0" "$(jiff "$PS")")"
 curl -s -m 4 http://127.0.0.1:3000/api/status 2>/dev/null | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{const w=JSON.parse(d).brainWork;if(w)console.log(`  the brain worked ${w.seconds}s of the last ${w.minutes} min (${w.warms} read-aheads, ${w.answers} answers)`)}catch{}})' 2>/dev/null
 # Why a brain is slow on a phone that isn't busy. Three things do it, and they look alike from the outside:
 #   heat: Android caps how fast the fast cores may run, and says so (its heat warning)

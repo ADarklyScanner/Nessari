@@ -9,6 +9,7 @@
 #   robot-measure --here   measure only, keep it on the phone
 DIR="$HOME/robot"; D="$DIR/data"; LOG="$D/logs/robot-log.jsonl"; OUT="$D/logs/measure.log"; URL="http://127.0.0.1:3000"
 mkdir -p "$D/logs"
+timeout 60 node "$DIR/robot-hand.js" snapshot >/dev/null 2>&1      # (her server inside her app writes her log there: its newest copy first)
 {
 echo "== How Nessari is doing: $(date '+%Y-%m-%d %H:%M') =="
 

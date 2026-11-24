@@ -23,7 +23,7 @@
 import net from "node:net";
 import fs from "node:fs";
 import path from "node:path";
-import { execFile } from "node:child_process";
+import { execFile } from "./inapp.js";            // (inside her app, Termux runs adb for her: see inapp.js)
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const HOST = "127.0.0.1";

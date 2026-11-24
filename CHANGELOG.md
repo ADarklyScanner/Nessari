@@ -2,6 +2,15 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-11-24 · v2.06 · I live in my own app now
+**Changed**
+- My server runs inside my own app now, not in Termux. Android closes Termux whenever it wants the memory, and it used to take me with it. Now when it does, I keep talking, thinking and listening.
+- Termux is my workshop now. robot and robot-go still start and update me from there, and hand me over to my app with my newest files.
+- A few things still need Termux running: my Piper voice, the flashlight and the other Termux extras, and the phone controls. While Termux is closed I talk in the phone's own voice, and those wait until you type robot again.
+- My app is new (2.0). robot-go puts it in for you.
+**Fixed**
+- "She lost touch with her brain and couldn't get it back just now." That was Android closing Termux in the middle of my answer. My server isn't in Termux anymore, so that can't cut me off.
+
 ## 2026-11-24 · v2.05 · I wake myself back up
 **Fixed**
 - When Android closes Termux to free memory, it takes my server with it, and nothing was left to start it again until you typed robot. Now, if you're talking to me when that happens, my app starts it again by itself and I answer what you said.

@@ -2,7 +2,7 @@
 <!-- Nessari's own app: a full-screen window onto her page (served by her server in Termux on this same phone),
      holding the Android permissions itself so there is no browser in between asking, blocking or throttling. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.darkly.nessari" android:versionCode="10" android:versionName="1.9">
+    package="com.darkly.nessari" android:versionCode="11" android:versionName="2.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="33" />
 
     <uses-permission android:name="android.permission.INTERNET" />

@@ -6,7 +6,7 @@
 //
 // Guardrails: only when he asks (never on her own), a hard step/time limit, STOP cancels, and anything that
 // spends money, sends messages, deletes things or changes accounts must be in his request or she stops and asks.
-import { execFile } from "node:child_process";
+import { execFile } from "./inapp.js";            // (inside her app, Termux runs these for her: inapp.js)
 import fs from "node:fs";
 import path from "node:path";
 import { connectAdb } from "./adb-find.js";

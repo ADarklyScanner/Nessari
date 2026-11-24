@@ -5,9 +5,32 @@ LOGS="$DIR/data/logs"
 mkdir -p "$LOGS"
 termux-wake-lock 2>/dev/null || true
 
-# ---------- offline brain + offline hearing (see brain.sh; the server also restarts them if they stop) ----------
+# ---------- her server inside her own app (v2.06), when robot-app has packed it in ----------
+# Android closes Termux whenever it wants the memory; her app it leaves alone while she's on the screen. So her
+# app runs her server, and Termux only hands her over (her newer code and files, robot-hand.js) and keeps a small
+# helper for the few things only Termux has (her Piper voice, torch and the other Termux:API extras, phone controls).
 rm -f "$DIR/data/.stopping"
-bash "$DIR/brain.sh" --boot
+INAPP=""
+if [ -f "$DIR/data/.app" ] && grep -q '"server"' "$DIR/data/.app-brain.json" 2>/dev/null; then
+  pgrep -f "node $DIR/termux-helper.js" >/dev/null || nohup node "$DIR/termux-helper.js" >> "$LOGS/termux-helper.log" 2>&1 &
+  if ! node "$DIR/robot-hand.js" info >/dev/null 2>&1; then        # her app isn't open yet: it opens its door for Termux as it starts
+    [ "$1" = "--from-app" ] || am start -n com.darkly.nessari/.MainActivity >/dev/null 2>&1
+    for i in $(seq 1 20); do sleep 1; node "$DIR/robot-hand.js" info >/dev/null 2>&1 && break; done
+  fi
+  if node "$DIR/robot-hand.js" info >/dev/null 2>&1; then
+    # Her server in Termux (if it was running) lets go first: there can only be one of her.
+    pkill -f "robot/server-loop.sh"; pkill -f "node $DIR/server.js" && sleep 1
+    node "$DIR/robot-hand.js" snapshot >/dev/null 2>&1               # (what she saved in her app since, first, so nothing newer is lost)
+    if node "$DIR/robot-hand.js" push --live; then INAPP=1
+    else node "$DIR/robot-hand.js" stop >/dev/null 2>&1; echo "Her app didn't take her over; she runs in Termux this time."; fi
+  else
+    echo "Her app didn't open its door for Termux in 20 seconds; she runs in Termux this time."
+  fi
+fi
+
+# ---------- offline brain + offline hearing (see brain.sh; the server also restarts them if they stop) ----------
+# (inside her app, her server asks Termux's helper for them itself, only if her app can't run them)
+[ -z "$INAPP" ] && bash "$DIR/brain.sh" --boot
 
 # ---------- phone controls: reconnect quietly in the background (see phone.js) ----------
 # Right after the phone starts, Wi-Fi often isn't up yet, and one try gave up for good. Four tries over three minutes;
@@ -21,7 +44,9 @@ bash "$DIR/brain.sh" --boot
 
 # ---------- server + face ----------
 rm -f "$DIR/data/.stopping"
-if pgrep -f "node $DIR/server.js" >/dev/null; then
+if [ -n "$INAPP" ]; then
+  echo "Her server runs inside her app."
+elif pgrep -f "node $DIR/server.js" >/dev/null; then
   echo "Brain server already running."
 else
   # runs inside a loop that restarts it if it ever crashes

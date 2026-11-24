@@ -1,10 +1,11 @@
 # Nessari's Android app
 
-A full-screen WebView onto her page (`http://127.0.0.1:3000`, served by her server in Termux on the same phone), plus a bridge (`window.NessariApp`) that gives the page the phone's own speech recognizer and voice, Android's permissions, the lock screen and the backlight. The page's side of the bridge is `public/native.js`.
+A full-screen WebView onto her page (`http://127.0.0.1:3000`, served by her server, which runs inside this app since 2.0, or in Termux), plus a bridge (`window.NessariApp`) that gives the page the phone's own speech recognizer and voice, Android's permissions, the lock screen and the backlight. The page's side of the bridge is `public/native.js`.
 
 - `src/com/darkly/nessari/MainActivity.java`: the window, the permissions, the bridge.
 - `src/com/darkly/nessari/KeepAlive.java`: the foreground service that keeps her running with the screen off.
 - `src/com/darkly/nessari/BrainHost.java`: runs her offline brain (llama-server) as a child of this app, so Android gives it the fast cores while she is on the screen. Her server (`brainhost.js`) says what to run; the brain program itself is not in this repository's app file: `robot-app` packs the phone's own into the app (`scripts/apk-brain.js`) before signing, and her hearing program with it. Plain Java, so it is tested on a computer against the real server and brain program. The same class runs her offline hearing (whisper-server, `hearhost.js` on the server side): one of them per program, differing only in a name and the program file.
+- `src/com/darkly/nessari/ServerHost.java` (app 2.0, Nessari v2.06): runs her server itself, so Android closing Termux no longer takes it along. `robot-app` packs Termux's node (`libnode.so`, its libraries renamed to `lib….so` where they carry a version) and a zip of her code (`libnessari-code.so`); this unpacks the code into the app's storage and keeps `node apphost.js` running. Plain Java too: `tests/inapp-phone.test.mjs` runs it on a computer with Termux's side (`robot-hand.js`, `termux-helper.js`).
 - `build.sh`: builds `nessari-unsigned.apk` (needs a JDK, `android.jar` for API 33, `aapt2`, and `d8`). The build is repeatable: the same source gives the same file.
 - `nessari-unsigned.apk`: the built app, unsigned. `robot-app` on the phone signs it (`scripts/apk-sign.js`, APK Signature Scheme v2, key made and kept on the phone) and installs it.
 

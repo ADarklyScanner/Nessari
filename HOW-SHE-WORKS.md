@@ -13,7 +13,7 @@ Nessari is four programs running on the Galaxy S22. They talk to each other insi
 
 | Part | What it is | Where it runs | Address on the phone |
 |---|---|---|---|
-| **Her server** | `server.js` (Node). The hub: it serves her face, holds her files, and passes questions to her brains | Termux | `127.0.0.1:3000` |
+| **Her server** | `server.js` (Node). The hub: it serves her face, holds her files, and passes questions to her brains | Inside her Android app since v2.06 (`ServerHost.java` runs Termux's node, packed into the app, on `apphost.js`); in Termux when the app doesn't have it | `127.0.0.1:3000` |
 | **Her face** | `public/` (a web page: `index.html` and `app.js`). Her face, voice, ears, eyes and the main answer loop | Inside her Android app (`com.darkly.nessari`), which is a full-screen window onto that page | — |
 | **Her offline brain** | `llama-server` (llama.cpp) running a `.gguf` model, now Llama‑3.2‑3B‑Instruct‑abliterated Q4_0 | Inside her Android app when it can, otherwise in Termux | `127.0.0.1:8080` |
 | **Her offline hearing** | `whisper-server` (whisper.cpp) | Inside her app when it can, otherwise in Termux | `127.0.0.1:8081` |
@@ -59,7 +59,9 @@ The online brains (Gemini and Claude) are on the internet. Her server calls them
 | File | What's in it |
 |---|---|
 | `robot-log.jsonl` | Her own diary of events: what she heard and said, which brain answered, every error (Gemini, Claude, offline brain) |
-| `server.log` | Her server's own output, including a crash with its error, and "server stopped, restarting" |
+| `server.log` | Her server's own output, including a crash with its error, and "server stopped, restarting" (when she runs in Termux) |
+| `server-app.log` | The same when her server runs inside her app (v2.06), with her app's own lines (`[her app]`: code unpacked, "her server stopped (code N)…"). Copied to Termux by `robot-doctor`, `robot-measure` and `robot-stop` |
+| `termux-helper.log` | Termux's helper (v2.06) |
 | `brain-app.log` | The offline brain's output when it runs inside her app. If the brain dies, the reason is here |
 | `llama.log` | The same, when the brain runs in Termux |
 | `hearing-app.log`, `whisper.log` | Her offline hearing |
@@ -77,7 +79,7 @@ robot-send ~/robot/data/logs/robot-log.jsonl
 `robot-go` (`scripts/robot-go.sh`) runs these steps in order:
 
 1. **`robot-update`**: downloads the newest `main` from GitHub into `~/darkly-robot`, then runs `install.sh --quick`. That copies the code into `~/robot` and links the commands, without touching `data/`. Then it restarts her.
-2. **`robot-app`**: only runs when `app/version` changed. It signs and installs her Android app, and packs the phone's own brain and hearing programs into it. (Code changes in `public/` or `server.js` **don't** need this, because the app just shows the page.)
+2. **`robot-app`**: only runs when `app/version` changed. It signs and installs her Android app, and packs the phone's own brain and hearing programs into it, and since v2.06 Termux's node and her code (her server). (Code changes in `public/` or `server.js` **don't** need this, because the app just shows the page.)
 3. **`robot-dedicate`**: hands the phone over to her (turns off other apps and stops Android from killing her). It's skipped if her phone controls aren't connected.
 4. **A clean restart**: runs `robot-stop`, then `robot`, then waits until her server answers and her brain is up.
 5. **`robot-doctor`**: the check-up.
@@ -91,6 +93,32 @@ cd ~/darkly-robot && git fetch --depth 1 origin 3f154a83a9a0ad6ea250fcd1b113d8a8
 ---
 
 ## 4. How she starts: `robot`
+
+**Since v2.06 her server lives inside her app.** Android closes Termux whenever it wants the memory, and her server
+went with it (v2.05's "She lost touch with her brain"). Her app is left alone while she is on the screen, and the
+brain and hearing it already ran were never closed with Termux, so her server moved there too:
+
+- `robot-app` packs Termux's `node` into her app as `libnode.so` (its libraries beside it; a name like
+  `libz.so.1` is renamed `libz1.so` inside every file that names it, since an app may only carry `lib….so`) and a
+  zip of her code as `libnessari-code.so` (`scripts/apk-brain.js`). `.app-brain.json` then has a `"server"` entry.
+- **Her app** (`ServerHost.java`) unpacks the code into its own storage (`files/her/robot`, her files in
+  `files/her/robot/data`, `files/her/models` linking to the models BrainHost keeps) and keeps `node apphost.js`
+  running: at once after exit code 3 (asked to restart), after a growing pause if it keeps stopping. Its output is
+  `data/logs/server-app.log`.
+- **`apphost.js`** always opens a door for Termux on `127.0.0.1:3001` (manifest, push, snapshot, stop), and runs
+  `server.js` only once Termux has handed her over (`data/.live`), so a fresh app never answers with no memory.
+- **`robot`** (in app mode): starts Termux's helper, opens her app if its door isn't up, stops a Termux server if
+  one runs, copies her app's newer files back (`robot-hand.js snapshot`), then hands over Termux's newer code and
+  files (`robot-hand.js push --live`). The newest copy of each file wins, both ways. If the handover fails she
+  runs in Termux as before.
+- **Termux's helper** (`scripts/termux-helper.js`, `127.0.0.1:3002`) does the few things only Termux can, while
+  Termux is up: Termux:API commands, `adb`, `pdftotext`, her Piper voice, starting or stopping a brain or hearing in
+  Termux, and handing her app a model only Termux has. Inside her app, `inapp.js` sends those there; with Termux
+  closed they fail at once (the page then uses the phone's own voice) and the rest of her carries on.
+- `robot-stop` copies her files back and tells her app to stop running her; `robot-doctor`, `robot-measure` copy
+  her files back first, so they read what she is writing now.
+
+Without the server in her app (an older `robot-app`), `robot` works as below.
 
 `robot` (`scripts/robot.sh`):
 
@@ -141,7 +169,9 @@ The offline brain gets a shortened version.
 
 ## 6. The files, one line each
 
-### Server side (run by Node in Termux)
+### Server side (run by Node inside her app since v2.06, or in Termux)
+- `apphost.js` (v2.06): what her app runs. The door for Termux on `:3001`, and her server once she is handed over.
+- `inapp.js` (v2.06): what changes inside her app: Termux's paths and models, and Termux's helper for the few Termux-only programs.
 - `server.js`: the hub. It serves the page, runs the file API, holds keys, and handles the Gemini, Claude and offline brain calls, status, the offline brain's speed and budgets, and saved readings.
 - `brainhost.js`: plans the offline brain for her app to run.
 - `hearhost.js`: the same for her hearing.
@@ -187,6 +217,8 @@ The offline brain gets a shortened version.
 - `robot-update`: get the newest code.
 - `robot-doctor`: the check-up.
 - `robot-send`: send a log to the repo.
+- `robot-hand.js` (v2.06, not a command): hands her over to her app and copies her files back (`info`, `push [--live]`, `snapshot`, `stop`).
+- `termux-helper.js` (v2.06, not a command): Termux's helper for her app, on `:3002`, started by `robot`.
 - `robot-app`: install her Android app.
 - `robot-dedicate` and `robot-undedicate`: hand the phone to her, and give it back.
 - `robot-controls`: are her phone controls up?
