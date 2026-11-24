@@ -1,5 +1,5 @@
 // The new Nessari's page (public/core/core.js), run against a small pretend page and a pretend server:
-// a long answer stays whole on the screen and scrolls, she reads only its first two sentences out loud,
+// a long answer stays whole on the screen and scrolls, she reads all of it out loud,
 // tapping her face stops her, and tapping her words shows the whole talk.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -33,7 +33,7 @@ const LONG = "I think there may be a bit of confusion here! As a robot in a phon
   "However, it might be a hexadecimal code for a place in a digital system. In other words, it could be an address. " +
   "If I had to take a wild guess, it's a file.";
 
-function page({ chat = [], files = {}, reply = LONG, stream, settings = {}, ocr = "" } = {}) {
+function page({ chat = [], files = {}, reply = LONG, stream, settings = {}, ocr = "", drops = 0, dropAfter = 0, statusDown = 0 } = {}) {
   const els = {}, docListeners = {}, kept = [], camera = { opened: 0, stopped: 0 };
   const $ = sel => els[sel] || (els[sel] = element(sel.replace(/^#/, "")));
   const spoken = [], calls = [];
@@ -43,14 +43,14 @@ function page({ chat = [], files = {}, reply = LONG, stream, settings = {}, ocr 
     speak(u) { spoken.push(u.text); u._t = setTimeout(() => u.onend?.(), 30); synth.last = u; },
     cancel() { cancelled++; if (synth.last) { clearTimeout(synth.last._t); synth.last.onerror?.(); } }
   };
-  const sse = (events, signal) => new Response(new ReadableStream({ async start(c) {   // (stops when the page gives up on it, like a real one)
-    for (const e of events) { if (signal?.aborted) return c.error(new Error("aborted")); c.enqueue(new TextEncoder().encode("data: " + JSON.stringify(e) + "\n\n")); await sleep(2); } c.close(); } }));
+  const sse = (events, signal, breakAt = -1) => new Response(new ReadableStream({ async start(c) {   // (stops when the page gives up on it, like a real one)
+    for (const [n, e] of events.entries()) { if (n === breakAt) return c.error(new TypeError("network error"));   /* (her server went away mid-answer) */ if (signal?.aborted) return c.error(new Error("aborted")); c.enqueue(new TextEncoder().encode("data: " + JSON.stringify(e) + "\n\n")); await sleep(2); } c.close(); } }));
   const fetch = async (u, opt = {}) => {
     calls.push(u);
     const json = o => new Response(JSON.stringify(o), { headers: { "content-type": "application/json" } });
     if (u === "/api/settings") { if (opt.method === "POST") settings = JSON.parse(opt.body); return json(settings); }
     if (u === "/api/ocr") return json({ text: ocr });
-    if (u === "/api/status") return json({ piper: [] });
+    if (u === "/api/status") { if (statusDown > 0) { statusDown--; throw new TypeError("Failed to fetch"); } return json({ piper: [] }); }
     if (u === "/api/core/state") return json({ mood: "calm", chat, side: [], gap: chat.length ? 60000 : 1e12, local: true, facts: [] });
     if (u.startsWith("/api/files")) {                       // her files (reminders.json, notes/), kept in memory
       if (opt.method === "PUT") { const b = JSON.parse(opt.body); files[b.path] = (b.append ? files[b.path] || "" : "") + b.content; return json({ ok: true }); }
@@ -59,7 +59,8 @@ function page({ chat = [], files = {}, reply = LONG, stream, settings = {}, ocr 
       return f in files ? json({ content: files[f] }) : new Response(JSON.stringify({ error: "not found" }), { status: 404 });
     }
     if (u === "/api/core/turn") { kept.push(JSON.parse(opt.body)); return json({ ok: true }); }
-    if (u === "/api/core/say") return sse([{ mood: "calm" }, ...(stream || reply).split(/(?<= )/).map(w => ({ w })), { done: true, text: reply, mood: "calm", brain: "offline" }], opt.signal);
+    if (u === "/api/core/say") { const breakAt = drops > 0 ? (drops--, 1 + dropAfter) : -1;
+      return sse([{ mood: "calm" }, ...(stream || reply).split(/(?<= )/).map(w => ({ w })), { done: true, text: reply, mood: "calm", brain: "offline" }], opt.signal, breakAt); }
     return json({});
   };
   const ctx = {
@@ -84,7 +85,7 @@ function page({ chat = [], files = {}, reply = LONG, stream, settings = {}, ocr 
   return { $, spoken, calls, ctx, kept, files, tap, camera, settings: () => settings, cancelled: () => cancelled };
 }
 
-test("a long answer: all of it on the screen, the face makes room, and only the first two sentences are read out", async () => {
+test("a long answer: all of it on the screen, the face makes room, and she reads every sentence out loud", async () => {
   const p = page();
   await sleep(20);
   p.$("#say").value = "what is 994f5";
@@ -92,8 +93,10 @@ test("a long answer: all of it on the screen, the face makes room, and only the 
   for (let i = 0; i < 200 && p.$("#hers").textContent !== LONG; i++) await sleep(10);
   assert.equal(p.$("#hers").textContent, LONG, "the whole answer is on the screen");
   assert.ok(p.$("#stage").classList.contains("long"), "a long answer makes her face smaller so the words have room");
-  await sleep(200);
-  assert.deepEqual(p.spoken, ["I think there may be a bit of confusion here!", "As a robot in a phone, I don't have direct access to codes like that."]);
+  assert.ok(await until(() => p.spoken.length === 5, 3000), JSON.stringify(p.spoken));
+  assert.deepEqual(p.spoken, ["I think there may be a bit of confusion here!", "As a robot in a phone, I don't have direct access to codes like that.",
+    "However, it might be a hexadecimal code for a place in a digital system.", "In other words, it could be an address.", "If I had to take a wild guess, it's a file."]);
+  assert.equal(p.spoken.join(" "), LONG, "nothing left out and nothing said twice");
   assert.equal(p.$("#hers").scrollTop, p.$("#hers").scrollHeight, "her words follow what she's writing");
 });
 
@@ -199,9 +202,74 @@ test("a [mood] tag from the brain is never read out, and her second sentence isn
   const p = page({ stream: "[mood:happy] " + said, reply: said });
   await sleep(20);
   tell(p, "hi");
-  assert.ok(await until(() => p.spoken.length === 2, 2000), JSON.stringify(p.spoken));
-  assert.deepEqual(p.spoken, ["Hello there.", "How are you doing today?"]);
+  assert.ok(await until(() => p.spoken.length === 3, 2000), JSON.stringify(p.spoken));
+  await sleep(150);
+  assert.deepEqual(p.spoken, ["Hello there.", "How are you doing today?", "I missed you."]);
   assert.equal(p.$("#hers").textContent, said);
+});
+
+test("the whole answer is read even when the last sentence has no full stop", async () => {
+  const said = "I found it. It was under the couch the whole time";
+  const p = page({ stream: said, reply: said });
+  await sleep(20);
+  tell(p, "where are my keys");
+  assert.ok(await until(() => p.spoken.length === 2, 2000), JSON.stringify(p.spoken));
+  await sleep(150);
+  assert.deepEqual(p.spoken, ["I found it.", "It was under the couch the whole time"]);
+});
+
+test("tapping her face partway through a long answer stops the rest of it", async () => {
+  const p = page();
+  await sleep(20);
+  tell(p, "what is 994f5");
+  await until(() => p.spoken.length >= 2, 2000);
+  p.$("#face").onclick();
+  const at = p.spoken.length;
+  await sleep(400);
+  assert.equal(p.spoken.length, at, "nothing more after the tap");
+  assert.ok(at < 5, "she didn't finish it: " + at);
+  assert.equal(p.$("#hers").textContent, LONG, "the whole answer stays on the screen to read");
+});
+
+test("something she says all at once (an alarm, a quick answer) is read out whole too", async () => {
+  const p = page();
+  await sleep(30);
+  const awake = setInterval(() => {}, 50);                    // (the page's own timers don't keep the test running)
+  try { await p.ctx.Core.speak("Time's up. Your pizza is ready. Don't burn your mouth."); } finally { clearInterval(awake); }
+  assert.deepEqual(p.spoken, ["Time's up.", "Your pizza is ready.", "Don't burn your mouth."]);
+});
+
+/* ================= v2.04: when her server goes away mid-answer ================= */
+const says = p => p.calls.filter(u => u === "/api/core/say").length;
+test("her server goes away before she's said anything: she waits for it to come back and asks again, no 'network error'", async () => {
+  const p = page({ reply: "Go on where? I was just getting comfortable.", drops: 1, statusDown: 2 });
+  await sleep(20);
+  tell(p, "Go on");
+  assert.ok(await until(() => p.$("#hers").textContent === "Go on where? I was just getting comfortable.", 8000), p.$("#note").textContent);
+  assert.equal(says(p), 2, "asked twice: once, then again when her server was back");
+  assert.equal(p.$("#note").hidden !== false || !p.$("#note").textContent, true, "no error shown: " + p.$("#note").textContent);
+  await until(() => p.spoken.length === 2);
+  assert.deepEqual(p.spoken, ["Go on where?", "I was just getting comfortable."]);
+});
+
+test("if it breaks again, she asks only once more and says plainly what happened", async () => {
+  const p = page({ drops: 5 });
+  await sleep(20);
+  tell(p, "Go on");
+  assert.ok(await until(() => !!p.$("#note").textContent, 8000));
+  assert.equal(says(p), 2, "no endless retrying");
+  assert.match(p.$("#note").textContent, /lost touch with her brain/);
+  assert.doesNotMatch(p.$("#note").textContent, /network error/);
+});
+
+test("if it breaks after some of her words, they stay and she isn't asked the same thing twice", async () => {
+  const p = page({ drops: 1, dropAfter: 12 });
+  await sleep(20);
+  tell(p, "what is 994f5");
+  assert.ok(await until(() => !!p.$("#note").textContent, 4000));
+  assert.equal(says(p), 1);
+  assert.match(p.$("#hers").textContent, /^I think there may be a bit of confusion here!/);
+  assert.match(p.$("#note").textContent, /lost her train of thought/);
 });
 
 /* ================= v2.03: add-ons, off until switched on ================= */

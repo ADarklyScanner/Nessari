@@ -2,6 +2,14 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-11-24 · v2.04 · I read my whole answer out loud
+**Changed**
+- On the new me, I read my whole answer out loud now, not just the first two sentences. I still start talking while I'm writing. Tap my face to stop me.
+- Alarms, reminders and quick answers are read out whole too.
+**Fixed**
+- "She couldn't answer just now (network error)". If my brain broke off while it was telling my server something went wrong, my server tripped over its own error message and shut itself down mid-answer. Now it tells you the reason and keeps running.
+- If my server does go away while I'm thinking (Android closing Termux for memory), I wait for it to come back and ask again once, instead of showing an error. If some of my words had already come, they stay on the screen.
+
 ## 2026-11-24 · v2.03 · Add-ons, starting with reading
 **New**
 - Add-ons on the new me, under ⋯. Each one stays off until you switch it on, and costs the phone nothing while it's off.

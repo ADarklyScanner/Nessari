@@ -132,6 +132,9 @@ const brainServer = await listen(async (req, res) => {
   let same = 0; while (same < prompt.length && same < brain.last.length && prompt[same] === brain.last[same]) same++;
   brain.last = prompt;
   const fresh = tokens(prompt.slice(same)), readS = fresh / READ;
+  if (/trip the wire/.test(j.messages.at(-1).content)) {    // (the brain fails, then its connection drops halfway through saying why)
+    res.writeHead(500, { "content-type": "application/json", "content-length": "400" }); res.write('{"error":{"message":"out of'); return setTimeout(() => res.socket.destroy(), 20);
+  }
   const diary = /Write two parts, exactly like this/.test(prompt);
   const ramble = /ramble on/.test(j.messages.at(-1).content);   // (a long answer that runs out of room mid-sentence, like a real one did)
   const answer = diary ? "SUMMARY: He told me about his garage job and his truck. It went well.\nFACTS:\n- He works at a garage\n- He drives a blue truck"
@@ -291,4 +294,19 @@ test("quiet by default: Darkly link, camera and vision start off, and the Darkly
   assert.match(fs.readFileSync(path.join(ROOT, "server.js"), "utf8"), /on: \(\) => savedSettings\(\)\.darkly === true/);
   assert.match(fs.readFileSync(path.join(ROOT, "install.sh"), "utf8"), /"\$SRC\/core-memory\.js"/, "the installer copies the new memory file");
   assert.match(fs.readFileSync(path.join(ROOT, "install.sh"), "utf8"), /robot-measure\.sh" "\$BIN\/robot-measure"/);
+});
+
+test("a brain that breaks off mid-answer doesn't take her server down with it: he gets a plain reason, and she answers the next thing", async () => {
+  const r = await post("/api/core/say", { text: "trip the wire" });
+  assert.equal(r.status, 200);
+  const events = []; let buf = "";
+  try { for await (const c of r.body) { buf += new TextDecoder().decode(c); let i; while ((i = buf.indexOf("\n\n")) >= 0) { events.push(JSON.parse(buf.slice(0, i).replace(/^data:\s?/, ""))); buf = buf.slice(i + 2); } } }
+  catch (e) { assert.fail("the answer's connection broke (" + e.message + "): that's the 'network error' he saw\n" + output.slice(-1500)); }
+  assert.ok(events.at(-1)?.done, "the answer ends properly: " + JSON.stringify(events));
+  assert.ok(events.at(-1).error, "with the reason");
+  await sleep(200);
+  const st = await fetch(BASE + "/api/status").then(x => x.ok).catch(() => false);
+  assert.ok(st, "her server is still running\n" + output.slice(-1500));
+  const next = await say("Hello");
+  assert.match(next.done.text, /Missed me/);
 });
