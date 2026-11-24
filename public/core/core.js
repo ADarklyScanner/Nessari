@@ -189,11 +189,16 @@
       }
     } finally { if (talking === ctl) { talking = null; face.thinking = false; hers.classList.remove("thinking"); } }
   }
-  // Her server is back when it answers again (it restarts on its own in a few seconds; up to a minute and a half).
+  // Her server is back when it answers again (up to a minute and a half). After a crash it restarts by itself in a
+  // few seconds. But when Android closes Termux to free memory, it takes her server with it and nothing in Termux is
+  // left to restart it, so if it's still gone after the first look, her app starts it again (the same as typing
+  // robot in Termux; the brain inside her app keeps running).
   async function serverBack(signal) {
+    let woke = false;
     for (let i = 0; i < 60 && !signal.aborted; i++) {
       await new Promise(r => setTimeout(r, 1500));
       try { if ((await fetch("/api/status", { signal })).ok) return true; } catch {}
+      if (!woke && i >= 1 && window.NessariApp?.startHer) { woke = true; try { NessariApp.startHer(); } catch {} }
     }
     return false;
   }

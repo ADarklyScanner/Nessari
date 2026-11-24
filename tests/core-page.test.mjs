@@ -252,6 +252,27 @@ test("her server goes away before she's said anything: she waits for it to come 
   assert.deepEqual(p.spoken, ["Go on where?", "I was just getting comfortable."]);
 });
 
+test("Android closed Termux, so her server can't come back by itself: her app starts it again, once, and she answers", async () => {
+  const p = page({ reply: "There you are. Where did I go?", drops: 1, statusDown: 6 });
+  let woken = 0;
+  p.ctx.NessariApp = { startHer: () => woken++ };
+  await sleep(20);
+  tell(p, "Go on");
+  assert.ok(await until(() => p.$("#hers").textContent === "There you are. Where did I go?", 15000), p.$("#note").textContent);
+  assert.equal(woken, 1, "woken once, not every time she looked");
+  assert.equal(says(p), 2);
+});
+
+test("a quick restart (a crash) is waited out without waking anything", async () => {
+  const p = page({ drops: 1, statusDown: 0 });
+  let woken = 0;
+  p.ctx.NessariApp = { startHer: () => woken++ };
+  await sleep(20);
+  tell(p, "Go on");
+  assert.ok(await until(() => p.$("#hers").textContent === LONG, 8000));
+  assert.equal(woken, 0);
+});
+
 test("if it breaks again, she asks only once more and says plainly what happened", async () => {
   const p = page({ drops: 5 });
   await sleep(20);
