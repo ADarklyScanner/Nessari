@@ -231,6 +231,13 @@ async function readBody(req, limit = 12 * 1024 * 1024) {
 }
 
 function send(res, status, body, type = "application/json") {
+  // An answer already streaming (her words, sent a few at a time) can't start over with a new status: writing one
+  // again threw inside the error handler and took her whole server down mid-answer, and the page showed only
+  // "network error" (v2.04). So it gets the reason as its last event, and ends the way a finished answer does.
+  if (res.headersSent) {
+    if (!res.writableEnded) try { if (res.sse) res.write("data: " + JSON.stringify({ done: true, error: body?.error || "something went wrong" }) + "\n\n"); res.end(); } catch {}
+    return;
+  }
   res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store" });
   res.end(type === "application/json" && !Buffer.isBuffer(body) ? JSON.stringify(body) : body);   // files are sent as they are
 }
@@ -642,7 +649,7 @@ async function llamaPost(payload, ms, signal) {
     try { r = await timedFetch(config().localUrl + "/v1/chat/completions", { method: "POST", signal, headers: { "content-type": "application/json" }, body: JSON.stringify(payload) }, ms); }
     finally { inFlight--; noteWork(Date.now() - t0, payload.max_tokens === 1 ? "warm" : "answer"); }
     if (r.status !== 400) return { r };
-    const msg = llamaError(await r.text());
+    const msg = llamaError(await r.text().catch(() => ""));
     const f = (msg.match(/Field '([\w.]+)'/i) || msg.match(/(?:unknown|unsupported|invalid|unrecognized)\s+(?:field|parameter|key|option)\s*:?\s*['"`]?([\w.]+)/i) || [])[1];
     if (!f || !(f in payload) || ["messages", "max_tokens", "stream"].includes(f)) return { status: 400, msg };
     refusedFields.add(f);
@@ -792,7 +799,7 @@ async function localChat(body, stream, signal) {
       continue;
     }
     if (out.r?.ok) { lastLocalError = ""; holdNotes(holds); return { r: out.r, notes: holds && i === 0 ? payload.messages[0].content : "" }; }   // (notes: kept on disk afterwards, if they aren't yet)
-    const msg = out.msg ?? llamaError(await out.r.text()), status = out.status || out.r.status;
+    const msg = out.msg ?? llamaError(await out.r.text().catch(e => "its reply broke off (" + (e.cause?.code || e.message) + ")")), status = out.status || out.r.status;
     err = `${status} ${msg}`;
     log({ kind: "error", where: "local brain", try: i + 1, detail: err });
     if (status === 503) await waitForBrain(120000, signal);              // still loading the model: wait, then go again
@@ -1273,7 +1280,7 @@ const server = http.createServer(async (req, res) => {
       if (!fr && !(await waitForBrain(120000, gone.signal))) return send(res, 503, { error: "The offline brain isn't running and wouldn't start. In Termux run: robot-doctor" });
       const { r, error, notes } = fr || await localChat(body, true, gone.signal);
       if (error || !r.body) return send(res, 502, { error: "The offline brain refused: " + (error || "empty answer") });
-      res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
+      res.sse = true; res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
       let tail = "", firstAt = 0;
       streaming++;
       try { for await (const chunk of r.body) { res.write(chunk); tail = (tail + Buffer.from(chunk).toString("utf8")).slice(-3000); if (!firstAt && /"content":"[^"]/.test(tail)) firstAt = Date.now(); } } catch {} finally { streaming--; }
@@ -1327,7 +1334,7 @@ const server = http.createServer(async (req, res) => {
       const turn = sideChat ? { ended: null, newTalk: false, gapMs: 0 } : mem.beginTurn();
       if (turn.ended) setTimeout(sumUpTalk, 1000);          // (summed up after this answer, when the brain is free)
       const feel = sideChat ? { mood: mem.state.mood } : mem.feel(text, turn);
-      res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
+      res.sse = true; res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
       const out = o => { try { res.write("data: " + JSON.stringify(o) + "\n\n"); } catch {} };
       out({ mood: feel.mood });
       let reply = "", brain = "offline", firstAt = 0, failed = "", ranOut = false;
@@ -1695,6 +1702,9 @@ const memTimer = setInterval(async () => {
 }, 10000);
 memTimer.unref?.();
 process.on("exit", killPiper);
+// A mistake in one request mustn't end her whole server (and every other answer with it): it's written to her log,
+// where robot-send can show it, and she carries on.
+process.on("unhandledRejection", e => { try { log({ kind: "error", where: "server", detail: "unhandled: " + String(e?.stack || e).slice(0, 400) }); } catch {} });
 for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => { killPiper(); process.exit(0); });
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`Darkly robot brain on http://127.0.0.1:${PORT}  (files: ${DATA})`);

@@ -156,24 +156,46 @@
       const rest = said().slice(spoken), m = final ? [rest] : rest.match(/^[\s\S]*?[.!?…](\s|$)/);
       if (m && m[0].trim()) { say(m[0]); spoken += m[0].length; if (!final) speakDone(false); }
     };
+    // If her server goes away while she's thinking (Android closing Termux to free memory, or a crash), the answer's
+    // connection just breaks. Before any of her words have come, she waits for her server to be back and asks again,
+    // once, instead of showing a bare "network error".
     try {
-      const r = await fetch("/api/core/say", { method: "POST", signal: ctl.signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ text, side }) });
-      if (!r.ok || !r.body) throw new Error((await r.json().catch(() => ({}))).error || "she couldn't answer just now");
-      const rd = r.body.getReader(), dec = new TextDecoder(); let buf = "";
-      for (;;) {
-        const { value, done } = await rd.read(); if (done) break;
-        buf += dec.decode(value, { stream: true });
-        let i;
-        while ((i = buf.indexOf("\n\n")) >= 0) {
-          const line = buf.slice(0, i).replace(/^data:\s?/, ""); buf = buf.slice(i + 2);
-          let ev; try { ev = JSON.parse(line); } catch { continue; }
-          if (ev.mood) face.mood = ev.mood;
-          if (ev.w) { if (!full) { face.thinking = false; hers.classList.remove("thinking"); } full += ev.w; show(said()); speakDone(false); }
-          if (ev.done) { if (ev.error && !full) tell(plainError(ev.error)); full = ev.text || full; show(full); speakDone(true); }
-        }
+      for (let tries = 0; ; tries++) {
+        let finished = false, failed = "";
+        try {
+          const r = await fetch("/api/core/say", { method: "POST", signal: ctl.signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ text, side }) });
+          if (!r.ok || !r.body) failed = (await r.json().catch(() => ({}))).error || "she couldn't answer just now";
+          else {
+            const rd = r.body.getReader(), dec = new TextDecoder(); let buf = "";
+            for (;;) {
+              const { value, done } = await rd.read(); if (done) break;
+              buf += dec.decode(value, { stream: true });
+              let i;
+              while ((i = buf.indexOf("\n\n")) >= 0) {
+                const line = buf.slice(0, i).replace(/^data:\s?/, ""); buf = buf.slice(i + 2);
+                let ev; try { ev = JSON.parse(line); } catch { continue; }
+                if (ev.mood) face.mood = ev.mood;
+                if (ev.w) { if (!full) { face.thinking = false; hers.classList.remove("thinking"); } full += ev.w; show(said()); speakDone(false); }
+                if (ev.done) { finished = true; if (ev.error && !full) tell(plainError(ev.error)); full = ev.text || full; show(full); speakDone(true); }
+              }
+            }
+          }
+        } catch { if (ctl.signal.aborted) return; }          // (the connection broke: handled just below)
+        if (failed) { tell(plainError(failed)); return; }
+        if (finished) return;
+        if (full) { speakDone(true); tell("She lost her train of thought partway through. Ask again if you want the rest."); return; }
+        if (tries >= 1 || !(await serverBack(ctl.signal))) { if (!ctl.signal.aborted) tell("She lost touch with her brain and couldn't get it back just now. Try again in a minute."); return; }
+        if (talking !== ctl) return;
       }
-    } catch (e) { if (ctl.signal.aborted) return; tell(plainError(e.message)); }
-    finally { if (talking === ctl) { talking = null; face.thinking = false; hers.classList.remove("thinking"); } }
+    } finally { if (talking === ctl) { talking = null; face.thinking = false; hers.classList.remove("thinking"); } }
+  }
+  // Her server is back when it answers again (it restarts on its own in a few seconds; up to a minute and a half).
+  async function serverBack(signal) {
+    for (let i = 0; i < 60 && !signal.aborted; i++) {
+      await new Promise(r => setTimeout(r, 1500));
+      try { if ((await fetch("/api/status", { signal })).ok) return true; } catch {}
+    }
+    return false;
   }
   const plainError = e => /isn't running|not running/.test(e) ? "Her offline brain isn't running yet. Give her a moment and try again."
     : /tuned/.test(e) ? "She's busy tuning her brain. Try again in a minute." : "She couldn't answer just now (" + e + ").";
