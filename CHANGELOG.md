@@ -2,6 +2,15 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-11-24 · v2.02 · Timers and notes on the new me
+**New**
+- On the new me, I do the quick things at once, with no brain and no internet: timers, reminders and alarms, the time and date, sums and conversions, lists, notes and finding them again, the flashlight, and the phone's own switches.
+- They're the same timers and notes as the classic me, so one you set on either screen rings on the new one. Tap anywhere to stop one ringing.
+- Your timers and reminders are listed under ⋯ while any are set, with a way to delete one.
+**Fixed**
+- If my brain slipped a mood tag into an answer, I could read it out loud and then drop my second sentence. Now I don't.
+- "Be quiet" stops me on the new screen too, and I don't answer back.
+
 ## 2026-11-22 · v2.01 · Whole answers, less reading out loud
 **Fixed**
 - When I run out of room in an answer, I end on my last whole sentence instead of stopping halfway through one.

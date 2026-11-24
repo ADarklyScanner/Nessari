@@ -1309,6 +1309,14 @@ const server = http.createServer(async (req, res) => {
       mem.clearSide(); return send(res, 200, { ok: true });
     }
     if (p === "/api/core/end" && req.method === "POST") { const t = mem.endTalk(); if (t) setTimeout(sumUpTalk, 2000); return send(res, 200, { ended: !!t }); }
+    // Something she just did on the page with no brain (a timer, a note, the time): kept in the talk like any other turn.
+    if (p === "/api/core/turn" && req.method === "POST") {
+      const b = await readBody(req, 16 * 1024), him = String(b.him || "").trim().slice(0, 2000), her = String(b.her || "").trim().slice(0, 4000), sideChat = !!b.side;
+      if (!him || !her) return send(res, 400, { error: "nothing to keep" });
+      if (!sideChat) { const t = mem.beginTurn(); if (t.ended) setTimeout(sumUpTalk, 1000); }
+      mem.addTurn("user", him, { sideChat }); mem.addTurn("assistant", her, { sideChat });
+      return send(res, 200, { ok: true });
+    }
     // He says something. Answered as a stream of small events: {w: "words"} as they're written, then {done: true, …}.
     if (p === "/api/core/say" && req.method === "POST") {
       const reqAt = Date.now(), body = await readBody(req, 64 * 1024);
