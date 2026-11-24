@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-11-24 · v2.05 · I wake myself back up
+**Fixed**
+- When Android closes Termux to free memory, it takes my server with it, and nothing was left to start it again until you typed robot. Now, if you're talking to me when that happens, my app starts it again by itself and I answer what you said.
+
 ## 2026-11-24 · v2.04 · I read my whole answer out loud
 **Changed**
 - On the new me, I read my whole answer out loud now, not just the first two sentences. I still start talking while I'm writing. Tap my face to stop me.
