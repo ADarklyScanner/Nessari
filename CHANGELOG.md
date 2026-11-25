@@ -2,6 +2,13 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-11-25 · v2.08 · Enter is a new line
+**Changed**
+- In my chat box, Enter starts a new line now instead of sending. The box grows as you write, up to about five lines, then scrolls.
+- On the new screen, a send arrow shows up where ⋯ is while there's something in the box. Tap it to send, and ⋯ comes back.
+- The classic screen's two typing boxes work the same way, and send with their own buttons.
+- On a keyboard plugged into the phone, Ctrl+Enter still sends.
+
 ## 2026-11-25 · v2.07 · Pick my brain
 **New**
 - Under ⋯ there's an Offline brain choice now: Llama 3B (the one I've had) or Qwen 4B. Try each and keep the one you like. Qwen is about a third bigger, so it should follow along better, but it's slower to answer and leaves the phone less free memory.

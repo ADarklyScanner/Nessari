@@ -19,7 +19,8 @@ function element(id) {
     get scrollHeight() { return Math.max(300, el.textContent.length) + el.children.length * 40; },
     classList: { add: c => classes.add(c), remove: c => classes.delete(c), contains: c => classes.has(c),
       toggle: (c, on) => { (on ?? !classes.has(c)) ? classes.add(c) : classes.delete(c); return classes.has(c); } },
-    addEventListener() {}, setAttribute() {}, blur() {}, remove() {}, play: async () => {}, videoWidth: 1280, videoHeight: 720,
+    on: {}, addEventListener(ev, f) { (el.on[ev] ||= []).push(f); }, fire(ev, e = {}) { for (const f of el.on[ev] || []) f({ preventDefault() { e.prevented = true; }, ...e }); return e; },
+    setAttribute() {}, blur() {}, remove() {}, play: async () => {}, videoWidth: 1280, videoHeight: 720,
     toBlob: (cb, type) => cb(new Blob(["picture"], { type })),
     append(...k) { el.children.push(...k); }, requestSubmit() { el.onsubmit?.({ preventDefault() {} }); },
     getBoundingClientRect: () => ({ width: 300, height: 300 }),
@@ -36,7 +37,7 @@ const LONG = "I think there may be a bit of confusion here! As a robot in a phon
 function page({ chat = [], files = {}, reply = LONG, stream, settings = {}, ocr = "", drops = 0, dropAfter = 0, statusDown = 0 } = {}) {
   const els = {}, docListeners = {}, kept = [], camera = { opened: 0, stopped: 0 };
   const $ = sel => els[sel] || (els[sel] = element(sel.replace(/^#/, "")));
-  const spoken = [], calls = [];
+  const spoken = [], calls = [], sent = [];
   let cancelled = 0;
   class Utterance { constructor(t) { this.text = t; } }
   const synth = {
@@ -59,7 +60,7 @@ function page({ chat = [], files = {}, reply = LONG, stream, settings = {}, ocr 
       return f in files ? json({ content: files[f] }) : new Response(JSON.stringify({ error: "not found" }), { status: 404 });
     }
     if (u === "/api/core/turn") { kept.push(JSON.parse(opt.body)); return json({ ok: true }); }
-    if (u === "/api/core/say") { const breakAt = drops > 0 ? (drops--, 1 + dropAfter) : -1;
+    if (u === "/api/core/say") { sent.push(JSON.parse(opt.body).text); const breakAt = drops > 0 ? (drops--, 1 + dropAfter) : -1;
       return sse([{ mood: "calm" }, ...(stream || reply).split(/(?<= )/).map(w => ({ w })), { done: true, text: reply, mood: "calm", brain: "offline" }], opt.signal, breakAt); }
     return json({});
   };
@@ -82,7 +83,7 @@ function page({ chat = [], files = {}, reply = LONG, stream, settings = {}, ocr 
   const html = fs.readFileSync(path.join(ROOT, "public/core/index.html"), "utf8");
   for (const [, src] of html.matchAll(/<script src="\/([^"]+)"><\/script>/g)) if (src !== "native.js") vm.runInContext(fs.readFileSync(path.join(ROOT, "public", src), "utf8"), ctx, { filename: src });
   const tap = () => (docListeners.pointerdown || []).forEach(f => f({}));
-  return { $, spoken, calls, ctx, kept, files, tap, camera, settings: () => settings, cancelled: () => cancelled };
+  return { $, spoken, calls, sent, ctx, kept, files, tap, camera, settings: () => settings, cancelled: () => cancelled };
 }
 
 test("a long answer: all of it on the screen, the face makes room, and she reads every sentence out loud", async () => {
@@ -339,4 +340,41 @@ test("the page has the Add-ons section under ⋯", () => {
   assert.match(html, /<h3>Add-ons<\/h3>\s*<div id="addons"><\/div>/);
   assert.match(html, /<script src="\/core\/addons\.js"><\/script>/);
   assert.doesNotMatch(html, /addon-read\.js/, "an add-on's own file isn't loaded until it's on");
+});
+
+// v2.08: Enter in her chat box starts a new line; the send arrow (in place of ⋯ while he's typing) sends.
+test("Enter adds a new line in the chat box, and the send arrow sends the whole message, lines and all", async () => {
+  const html = fs.readFileSync(path.join(ROOT, "public/core/index.html"), "utf8");
+  assert.match(html, /<textarea id="say" rows="1"[^>]*enterkeyhint="enter"/, "a box that takes more than one line, with Enter on the keyboard");
+  assert.match(html, /<button type="submit" id="send" class="round" aria-label="Send" hidden>/);
+  const p = page({ reply: "Got it." });
+  await sleep(20);
+  const box = p.$("#say");
+  assert.equal(p.$("#send").hidden, true, "no send arrow while the box is empty: ⋯ is there");
+  box.value = "First thing\nsecond thing"; box.fire("input");
+  assert.equal(p.$("#send").hidden, false, "the send arrow shows up once he types");
+  assert.equal(p.$("#more").hidden, true, "and takes ⋯'s place");
+  const enter = box.fire("keydown", { key: "Enter" });
+  assert.ok(!enter.prevented, "plain Enter is left alone, so it puts in a new line");
+  await sleep(30);
+  assert.equal(p.sent.length, 0, "and nothing was sent");
+  p.$("#talk").onsubmit({ preventDefault() {} });          // (the send arrow is the form's submit button)
+  await sleep(60);
+  assert.deepEqual(p.sent, ["First thing\nsecond thing"], "the message goes with its line breaks");
+  assert.equal(box.value, "");
+  assert.equal(p.$("#send").hidden, true); assert.equal(p.$("#more").hidden, false, "⋯ is back once it's sent");
+  box.value = "typed on a keyboard"; box.fire("input");
+  assert.ok(box.fire("keydown", { key: "Enter", ctrlKey: true }).prevented, "Ctrl+Enter sends, on a keyboard plugged in");
+  await sleep(60);
+  assert.equal(p.sent.at(-1), "typed on a keyboard");
+});
+
+test("the classic screen's two typing boxes take Enter as a new line too, and still send with their buttons", () => {
+  const html = fs.readFileSync(path.join(ROOT, "public/index.html"), "utf8"), js = fs.readFileSync(path.join(ROOT, "public/app.js"), "utf8");
+  assert.match(html, /<form id="faceForm"><textarea id="faceBox" rows="1"[^>]*enterkeyhint="enter"[^>]*><\/textarea><button aria-label="Send">/);
+  assert.match(html, /<textarea id="typeBox" rows="1"[^>]*><\/textarea><button>Send<\/button><\/form>/);
+  assert.doesNotMatch(html, /enterkeyhint="send"/, "no box tells the keyboard that Enter sends");
+  assert.match(js, /if \(e\.key === "Enter" && \(e\.ctrlKey \|\| e\.metaKey\)\)/, "only Ctrl+Enter sends from the keyboard");
+  const css = fs.readFileSync(path.join(ROOT, "public/style.css"), "utf8");
+  assert.match(css, /\.line\.me\{[^}]*white-space:pre-line/, "his line breaks show in the chat");
 });

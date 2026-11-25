@@ -205,8 +205,19 @@
   const plainError = e => /isn't running|not running/.test(e) ? "Her offline brain isn't running yet. Give her a moment and try again."
     : /tuned/.test(e) ? "She's busy tuning her brain. Try again in a minute." : "She couldn't answer just now (" + e + ").";
 
-  $("#talk").onsubmit = e => { e.preventDefault(); const t = $("#say").value; $("#say").value = ""; $("#say").blur(); talk(t); };
-  $("#say").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("#talk").requestSubmit(); } });
+  // The chat box (v2.08): Enter starts a new line, the way he types. The send arrow takes the place of ⋯ while
+  // there's something in the box, and sends it. (On a keyboard plugged into the phone, Ctrl+Enter sends too.)
+  const box = $("#say"), sendBtn = $("#send"), moreBtn = $("#more");
+  const fitBox = () => {
+    box.style.height = "48px";
+    if (box.scrollHeight > 48) box.style.height = Math.min(box.scrollHeight + 2, 140) + "px";
+    box.style.overflowY = box.scrollHeight > 140 ? "auto" : "hidden";
+    const has = !!box.value.trim(); sendBtn.hidden = !has; moreBtn.hidden = has;
+  };
+  box.addEventListener("input", fitBox); fitBox();
+  box.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $("#talk").requestSubmit(); } });
+  sendBtn.addEventListener("mousedown", e => e.preventDefault());   // (the tap sends before the keyboard goes away and moves things)
+  $("#talk").onsubmit = e => { e.preventDefault(); const t = box.value; box.value = ""; fitBox(); box.blur(); talk(t); };
 
   /* ================= hearing him ================= */
   // Tap the mic and talk. She stops listening a little after he stops, after 15 seconds, or when he taps again.
