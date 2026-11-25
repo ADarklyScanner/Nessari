@@ -3290,9 +3290,21 @@ Beat.every(300, () => {                                   // (on the page heartb
 });
 
 // Typing to her right on her face: same as the Chat box (it shows up there too), but you keep looking at her.
+// v2.08: both typing boxes take Enter as a new line, the way he types; the Send buttons send (and Ctrl+Enter, on a
+// keyboard plugged into the phone). Each box grows a line at a time as he writes, up to about five, then scrolls.
+function fitTypeBox(b) {
+  b.style.height = "auto";
+  const max = parseFloat(getComputedStyle(b).maxHeight) || 140;
+  b.style.height = Math.min(b.scrollHeight + 2, max) + "px";
+  b.style.overflowY = b.scrollHeight > max ? "auto" : "hidden";
+}
+for (const [box, form] of [["#faceBox", "#faceForm"], ["#typeBox", "#typeForm"]]) {
+  $(box).addEventListener("input", () => fitTypeBox($(box)));
+  $(box).addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $(form).requestSubmit(); } });
+}
 $("#faceForm").onsubmit = e => {
   e.preventDefault(); const v = $("#faceBox").value.trim(), tapped = sendTapped; sendTapped = false; if (!v) return;
-  $("#faceBox").value = ""; unlockExtras(); ask(v);
+  $("#faceBox").value = ""; fitTypeBox($("#faceBox")); unlockExtras(); ask(v);
   if (tapped) $("#faceBox").blur();          // sent with the button: the keyboard goes away, so her answer and its buttons have the screen
 };
 // One tap on Send sends. Pressing the button used to take the focus out of the box before the tap had finished.
@@ -3342,7 +3354,7 @@ $("#typeForm").onsubmit = e => {
   e.preventDefault(); const v = $("#typeBox").value.trim();
   if (!v && !attached) { sendTapped = false; return; }
   const tapped = sendTapped; sendTapped = false;
-  $("#typeBox").value = ""; const image = attached; if (image) clearPicture();
+  $("#typeBox").value = ""; fitTypeBox($("#typeBox")); const image = attached; if (image) clearPicture();
   ask(v || "Look at this picture.", image ? { image } : {});
   if (tapped) $("#typeBox").blur();          // (as it always did when sent with the button)
 };

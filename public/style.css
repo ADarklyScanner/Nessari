@@ -30,8 +30,8 @@ button.ghost{background:transparent}
 #chips,#caption,#faceBar{z-index:1}
 /* the bar under her face: the mic, and a box to type to her without leaving her face */
 #faceBar{position:relative;display:flex;align-items:center;gap:10px;width:min(92vw,520px);margin-top:10px}
-#faceForm{flex:1;display:flex;gap:8px;min-width:0}
-#faceBox{flex:1;min-width:0;padding:12px 14px;border-radius:999px;background:rgba(20,10,30,.72);border:1px solid var(--line)}
+#faceForm{flex:1;display:flex;gap:8px;min-width:0;align-items:flex-end}
+#faceBox{flex:1;min-width:0;padding:12px 14px;border-radius:22px;resize:none;line-height:1.35;max-height:8.5em;overflow-y:hidden;background:rgba(20,10,30,.72);border:1px solid var(--line)}
 #faceBox:focus{outline:none;border-color:var(--purple)}
 #faceForm button{border-radius:999px;padding:10px 16px;background:rgba(42,23,64,.85)}
 /* while he's typing the keyboard takes half the screen: her face shrinks to fit above it, and the extras get out of the way */
@@ -110,7 +110,8 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--panel);border:1p
 #tab-talk{display:flex;flex-direction:column;overflow:hidden;padding-bottom:0}
 #transcript{display:flex;flex-direction:column;gap:8px;flex:1;overflow-y:auto;padding-bottom:8px}
 .line{padding:8px 12px;border-radius:12px;max-width:88%;background:var(--panel);border:1px solid var(--line)}
-.line.me{align-self:flex-end;background:#2a1740}
+.line.me{align-self:flex-end;background:#2a1740;white-space:pre-line}
+#typeBox{resize:none;line-height:1.35;max-height:8.5em;overflow-y:hidden}
 .line.act{align-self:center;font-size:.8rem;color:var(--muted);background:transparent;border-style:dashed}
 details.line.act{max-width:88%;min-width:0;padding:3px 12px;line-height:1.35}
 details.line.act summary{list-style:none;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -118,7 +119,7 @@ details.line.act summary::-webkit-details-marker{display:none}
 details.line.act summary::before{content:"▸ ";color:var(--muted)}
 details.line.act[open] summary{white-space:normal;overflow-wrap:anywhere}
 details.line.act[open] summary::before{content:"▾ "}
-#typeForm{display:flex;gap:8px;padding:8px 0 calc(16px + env(safe-area-inset-bottom)) 0;background:var(--bg);border-top:1px solid var(--line)}
+#typeForm{display:flex;align-items:flex-end;gap:8px;padding:8px 0 calc(16px + env(safe-area-inset-bottom)) 0;background:var(--bg);border-top:1px solid var(--line)}
 /* With the panel open, STOP moves up into the top bar, away from Send and the keyboard */
 body.panel-open #stopBtn{top:calc(8px + env(safe-area-inset-top));bottom:auto;right:8px;width:70px;height:42px;border-radius:12px;font-size:.9rem;border-width:2px}
 body.panel-open #panelHead{padding-right:86px}

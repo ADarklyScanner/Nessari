@@ -37,7 +37,7 @@
 
   <div id="faceBar">
     <button id="micBtn" aria-label="Talk">🎤</button>
-    <form id="faceForm"><input id="faceBox" placeholder="Type to her" autocomplete="off" enterkeyhint="send" aria-label="Type to her"><button aria-label="Send">➤</button></form>
+    <form id="faceForm"><textarea id="faceBox" rows="1" placeholder="Type to her" autocomplete="off" enterkeyhint="enter" aria-label="Type to her"></textarea><button aria-label="Send">➤</button></form>
   </div>
 </main>
 
@@ -166,7 +166,7 @@
     <div id="transcript"></div>
     <div id="talkStatus" style="min-height:1.3em;font-size:13px;opacity:.7;padding:2px 4px"></div>
     <div id="picPreview" hidden><div style="display:flex;align-items:center;gap:8px;padding:4px"><img id="picThumb" alt="picture to send" style="max-height:64px;max-width:40%;border-radius:8px"><span style="font-size:13px;opacity:.75;flex:1">Picture ready to send</span><button type="button" id="picClear" class="ghost" aria-label="Remove picture">✕</button></div></div>
-    <form id="typeForm"><button type="button" id="picBtn" class="ghost" aria-label="Send her a picture or screenshot" title="Send her a picture or screenshot">🖼</button><input id="picFile" type="file" accept="image/*" hidden><input id="typeBox" placeholder="Type to her instead of talking" autocomplete="off"><button>Send</button></form>
+    <form id="typeForm"><button type="button" id="picBtn" class="ghost" aria-label="Send her a picture or screenshot" title="Send her a picture or screenshot">🖼</button><input id="picFile" type="file" accept="image/*" hidden><textarea id="typeBox" rows="1" placeholder="Type to her instead of talking" autocomplete="off" enterkeyhint="enter"></textarea><button>Send</button></form>
   </div>
 
   <div class="tab" id="tab-body" hidden>
