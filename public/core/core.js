@@ -304,7 +304,45 @@
   hers.onclick = () => { if (hers.textContent.trim()) openTalk(); };
   $("#talkClose").onclick = closeTalk;
   talkView.onclick = e => { if (e.target === talkView) closeTalk(); };
-  const openPanel = () => { panel.hidden = false; fillPanel(); };
+  // Offline brain (v2.07): which of the brain models on the phone she thinks with. Shown once there are two to pick
+  // from; while the new one is copied into her app and loaded, the line under it says how far along it is.
+  const modelSel = $("#brainModel"), modelNote = $("#modelNote");
+  const noteModel = t => { modelNote.textContent = t || ""; modelNote.hidden = !t; };
+  const nameOf = (b, n) => (b.list.find(m => m.name === n) || {}).label || "";
+  let watching = 0;
+  async function fillBrains() {
+    let b; try { b = await getJSON("/api/brain/models"); } catch { return null; }
+    $("#modelRow").hidden = b.list.length < 2;
+    if (b.list.length >= 2 && modelSel.options.length !== b.list.length) {
+      modelSel.textContent = "";
+      for (const m of b.list) { const o = document.createElement("option"); o.value = m.name; o.textContent = m.label; modelSel.append(o); }
+    }
+    if (b.picked) modelSel.value = b.picked;
+    if (!watching) noteModel(b.note || (b.list.length === 1 && !/qwen/i.test(b.list[0].name) ? `Only ${b.list[0].label} is on this phone. The next robot-go brings Qwen 4B to try.` : ""));
+    return b;
+  }
+  async function watchBrain(name) {
+    const me = ++watching, until = Date.now() + 8 * 60000;
+    while (me === watching && Date.now() < until) {
+      const b = await fillBrains();
+      if (b) {
+        if (b.note) { noteModel(b.note); break; }
+        if (b.picked !== name) break;
+        if (b.copying?.of) noteModel(`Getting ${nameOf(b, name)} ready inside her app: ${Math.floor(100 * b.copying.got / b.copying.of)}%`);
+        else if (b.copyError) noteModel(`Her app couldn't get ${nameOf(b, name)} yet (${b.copyError}). Open Termux and it carries on.`);
+        else if (b.ready) { noteModel(`She's thinking with ${nameOf(b, name)} now.`); setTimeout(() => { if (me === watching) noteModel(""); }, 8000); break; }
+        else noteModel(`Starting ${nameOf(b, name)}. Her first answer takes a little longer.`);
+      }
+      await new Promise(r => setTimeout(r, 2000));
+    }
+    if (me === watching) watching = 0;
+  }
+  modelSel.onchange = async () => {
+    const name = modelSel.value;
+    try { await postJSON("/api/brain/model", { name }); watchBrain(name); }
+    catch (err) { noteModel("Couldn't switch her brain (" + err.message + ")."); fillBrains(); }
+  };
+  const openPanel = () => { panel.hidden = false; fillPanel(); fillBrains(); };
   const closePanel = () => { panel.hidden = true; };
   $("#more").onclick = openPanel; $("#close").onclick = closePanel;
   panel.onclick = e => { if (e.target === panel) closePanel(); };

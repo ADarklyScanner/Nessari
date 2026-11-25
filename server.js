@@ -85,6 +85,13 @@ function config() {
   return { ...configCache.value };
 }
 
+// The brain model he picked (v2.07), as localModel in config.json: Termux's brain loop and her app both read it there.
+function chooseBrain(file) {
+  const f = path.join(DATA, "config.json"), c = readJson(f, {});
+  if (file) c.localModel = file; else delete c.localModel;
+  writeAtomic(f, JSON.stringify(c, null, 2) + "\n");
+}
+
 // Keys live in ~/.robot-key, one per line. Line 1 is the main key; the rest are backups,
 // used in order when a key is out of credit, rate-limited, or rejected.
 // Lines starting with # are ignored, so you can label them.
@@ -1213,6 +1220,19 @@ const server = http.createServer(async (req, res) => {
     }
     if (p.startsWith("/api/hearing/") && await ears.handle(req, res, url, send)) return;      // her own app running her hearing (hearhost.js)
     if (p.startsWith("/api/brain/")) {                      // her own app running her brain (brainhost.js)
+      // v2.07: which of the brain models on the phone she thinks with (⋯ > Offline brain)
+      if (p === "/api/brain/models" && req.method === "GET") {
+        const b = host.brains(), w = host.info();
+        const fetch = w?.fetch && b.list.some(m => m.name === w.fetch.name) ? w.fetch : null;
+        return send(res, 200, { ...b, ready: b.running === b.picked && (await localState(0)) === "ok", copying: fetch ? { name: fetch.name, got: fetch.got, of: fetch.of } : null, copyError: w?.fetchError || undefined });
+      }
+      if (p === "/api/brain/model" && req.method === "POST") {
+        const body = await readBody(req);
+        const err = host.pick(String(body.name || ""));
+        if (err) return send(res, 400, { error: err });
+        if (!host.active() && brainRunning(0)) { host.stopTermux(); brainStartedAt = 0; setTimeout(() => startBrain("he picked another brain"), 1500); }   // (Termux runs it: started again on the new one)
+        return send(res, 200, { ok: true, ...host.brains() });
+      }
       if (p === "/api/brain/tune" && req.method === "POST") return send(res, 200, await host.tune(benchOnce, async () => (await localState(0)) === "ok"));
       if (await host.handle(req, res, url, send)) return;
     }
@@ -1365,6 +1385,7 @@ const server = http.createServer(async (req, res) => {
           else {
             streaming++;
             let buf = "", tail = "";
+            const unthink = host.thinks(brainModel()) ? host.thinkStripper() : null;      // (Qwen: anything it thinks out loud stays off her screen and out of her voice)
             try {
               for await (const chunk of r.body) {
                 const s = Buffer.from(chunk).toString("utf8"); buf += s; tail = (tail + s).slice(-3000);
@@ -1374,9 +1395,10 @@ const server = http.createServer(async (req, res) => {
                   if (!line.startsWith("data:")) continue;
                   const d = line.slice(5).trim(); if (d === "[DONE]") continue;
                   try { const c = JSON.parse(d).choices?.[0]; if (c?.finish_reason === "length") ranOut = true;
-                    const w = c?.delta?.content; if (w) { if (!firstAt && w.trim()) firstAt = Date.now(); reply += w; out({ w }); } } catch {}
+                    let w = c?.delta?.content; if (w && unthink) w = unthink(w); if (w) { if (!firstAt && w.trim()) firstAt = Date.now(); reply += w; out({ w }); } } catch {}
                 }
               }
+              const rest = unthink?.(null); if (rest) { reply += rest; out({ w: rest }); }
             } catch {} finally { streaming--; }
             const m = tail.match(/"timings":(\{[^{}]*\})/); if (m) try { noteSpeed(JSON.parse(m[1])); } catch {}
             if (notes && !gone.signal.aborted) keepNotes(notes);
@@ -1669,7 +1691,7 @@ phone.init({ dataDir: DATA, apiKeys, geminiKeys, geminiModels, timedFetch, log, 
 // for other devices (see the isLocal check at the top of the handler).
 darkly.init({ log, hw: () => hwCache.data, dataDir: DATA, writeAtomic, on: () => savedSettings().darkly === true });
 friend.init({ dataDir: DATA, log, config }); friend.start();
-host.init({ dataDir: DATA, log, config, tuning, busy: () => inFlight > 0 || streaming > 0 || !!warmAbort,
+host.init({ dataDir: DATA, log, config, tuning, choose: chooseBrain, busy: () => inFlight > 0 || streaming > 0 || !!warmAbort,
   fresh: () => { speed = { read: 0, write: 0, basis: 0, model: "" }; benchedFor = ""; localStateCache = { at: 0, value: "" }; cacheSys = ""; try { fs.rmSync(path.join(DATA, ".brain-speed.json"), { force: true }); } catch {} } });
 ears.init({ dataDir: DATA, log, whisperModel, script: BRAIN_SH, changed: () => { whisperUpCache = { at: 0, ok: null }; } });
 // On a phone that is hers (robot-dedicate has been run), power saving has no business being on: it caps the processor

@@ -38,6 +38,13 @@ else
   say "2/5 Her app is already $WANT: no robot-app needed"
 fi
 
+# A second brain to try (v2.07): Qwen 4B, fetched once, beside the one she has. Nothing switches until it's picked
+# in her ⋯ panel. Here, before the restart, so the restart hands it to her app with the rest.
+if [ ! -f "$HOME/models/Huihui-Qwen3.5-4B-abliterated.Q4_K_S.gguf" ]; then
+  say "Getting Qwen 4B, the second brain to try (once, about 2.6 GB)"
+  step bash "$DIR/robot-brains.sh" get qwen || echo "  (not this time; robot-go tries again next run, from where it stopped)" | tee -a "$LOG"
+fi
+
 say "3/5 Giving the phone to her (robot-dedicate)"
 # Never stops to ask for a pairing code here: typing it means going to Settings, and with Termux in the background
 # that long Android closes it, robot-go and all. Not connected? This step is skipped; the apps turned off before
