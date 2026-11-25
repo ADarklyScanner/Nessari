@@ -93,12 +93,14 @@ while IFS= read -r MODEL; do
   EXTRA=()
   # The personality adapter only works with the base model it was trained on: use it with the first (biggest) model only.
   if [ -n "$LORA" ] && [ -f "$LORA" ] && [ "$TRIED" = 1 ]; then EXTRA=(--lora "$LORA"); fi
+  # Qwen (v2.07): its own chat format from the model file, and no thinking out loud (the same as brainhost.js).
+  QWEN=(); case "$(basename "$MODEL")" in *[Qq][Ww][Ee][Nn]*) has "--jinja" && QWEN=(--jinja) && has "--reasoning-budget" && QWEN+=(--reasoning-budget 0);; esac
   QUICK=0
   while true; do
     echo "$(date) starting offline brain: $(basename "$MODEL")"
     echo "$MODEL" > "$DIR/data/.brain-model"
     START=$(date +%s)
-    "$LLAMA" -m "$MODEL" "${EXTRA[@]}" "${OPTS[@]}" &
+    "$LLAMA" -m "$MODEL" "${EXTRA[@]}" "${QWEN[@]}" "${OPTS[@]}" &
     CHILD=$!; echo "$CHILD" > "$DIR/data/.brain-pid"
     wait "$CHILD"; CODE=$?
     CHILD=""; rm -f "$DIR/data/.brain-pid"
@@ -109,7 +111,18 @@ while IFS= read -r MODEL; do
     if [ "$QUICK" -ge 2 ] && [ "${#EXTRA[@]}" -gt 0 ]; then
       echo "$(date) it won't start with the personality adapter (wrong base model?); trying without it"; EXTRA=(); QUICK=0; continue
     fi
-    if [ "$QUICK" -ge 2 ]; then echo "$(date) $(basename "$MODEL") keeps dying right away; trying a smaller model"; break; fi
+    if [ "$QUICK" -ge 2 ]; then
+      echo "$(date) $(basename "$MODEL") keeps dying right away; trying a smaller model"
+      # The one he picked in ⋯ (v2.07): back to the one before it, and the same note her app would show.
+      PREV="$(cat "$DIR/data/.brain-choice-prev" 2>/dev/null)"; NAMED="$(cfg localModel)"; NAMED="${NAMED/#\~/$HOME}"
+      if [ "$MODEL" = "$NAMED" ] && [ -f "$PREV" ] && [ "$PREV" != "$MODEL" ]; then
+        node -e 'const fs=require("fs"),[f,v]=process.argv.slice(1);let c={};try{c=JSON.parse(fs.readFileSync(f,"utf8"))}catch{}c.localModel=v;fs.writeFileSync(f,JSON.stringify(c,null,2)+"\n")' "$DIR/data/config.json" "$PREV"
+        rm -f "$DIR/data/.brain-choice-prev"
+        echo "The brain you picked wouldn't run on this phone, so she's back on the one before" > "$DIR/data/.brain-choice-note"
+        exec bash "$0"
+      fi
+      break
+    fi
     sleep 5
   done
 done < <(ordered)

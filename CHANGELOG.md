@@ -2,6 +2,14 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-11-25 · v2.07 · Pick my brain
+**New**
+- Under ⋯ there's an Offline brain choice now: Llama 3B (the one I've had) or Qwen 4B. Try each and keep the one you like. Qwen is about a third bigger, so it should follow along better, but it's slower to answer and leaves the phone less free memory.
+- robot-go downloads Qwen 4B once (about 2.6 GB). I stay on Llama until you pick Qwen.
+- The first time you pick Qwen, my app takes its own copy and starts it. The line under the choice shows how far along that is and says when I'm ready.
+- If Qwen won't run on this phone, I go back to Llama by myself and tell you why there.
+- Qwen likes to think out loud before it answers. I tell it not to, so you just get my answer.
+
 ## 2026-11-24 · v2.06 · I live in my own app now
 **Changed**
 - My server runs inside my own app now, not in Termux. Android closes Termux whenever it wants the memory, and it used to take me with it. Now when it does, I keep talking, thinking and listening.

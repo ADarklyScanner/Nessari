@@ -91,6 +91,9 @@ function plan() {
   if (!plain && has("--slot-save-path")) opts.push("--slot-save-path", "{saves}");
   if (!plain && has("--cache-ram")) opts.push("--cache-ram", "0");
   if (has("--poll <")) opts.push("--poll", "0");
+  // Qwen (v2.07): its own chat format, read from the model file, and its thinking out loud switched off, so she
+  // answers straight away (thinking would use up her room for an answer before a word of it was said).
+  if (model && thinks(model.name) && has("--jinja")) { opts.push("--jinja"); if (has("--reasoning-budget")) opts.push("--reasoning-budget", "0"); }
   const files = model ? [model] : [];
   const args = model ? ["-m", `{file:${model.name}}`] : [];
   const base = crypto.createHash("sha1").update(JSON.stringify([args, opts, files.map(f => [f.name, f.size, f.mtime])])).digest("hex").slice(0, 16);
@@ -101,6 +104,76 @@ function plan() {
   const key = crypto.createHash("sha1").update(JSON.stringify([base, lora && [lora.name, lora.size, lora.mtime], app?.program || 0, attempt])).digest("hex").slice(0, 16);
   return { prog, model, lora, files, args, key, base, threads: T };
 }
+
+// ---------------- which brain he picked (v2.07) ----------------
+// He picks one of the brain models on the phone in ⋯ (her server writes it into config.json as localModel, which
+// Termux's brain loop reads too). The one before is kept, so that if the new one won't run on this phone she goes
+// back to it by herself and says why, instead of being left without a brain.
+export const thinks = name => /qwen/i.test(String(name || ""));
+// Words as the brain writes them, with anything between <think> and </think> left out (a Qwen brain that thinks out
+// loud anyway, on a brain program too old to be told not to). Call with null at the end for what's left.
+export function thinkStripper() {
+  let inside = false, pend = "";
+  return w => {
+    const end = w === null; if (!end) pend += w;
+    let out = "";
+    for (;;) {
+      if (inside) {
+        const j = pend.indexOf("</think>");
+        if (j < 0) { pend = end ? "" : pend.slice(-7); return out; }
+        pend = pend.slice(j + 8).replace(/^\s+/, ""); inside = false; continue;
+      }
+      const i = pend.indexOf("<think>");
+      if (i >= 0) { out += pend.slice(0, i); pend = pend.slice(i + 7); inside = true; continue; }
+      let keep = 0; if (!end) for (let k = Math.min(6, pend.length); k > 0; k--) if ("<think>".startsWith(pend.slice(-k))) { keep = k; break; }
+      out += pend.slice(0, pend.length - keep); pend = pend.slice(pend.length - keep);
+      return out;
+    }
+  };
+}
+
+/** "Llama-3.2-3B-Instruct-abliterated.Q4_0.gguf" -> "Llama 3B"; "Huihui-Qwen3.5-4B-abliterated.Q4_K_S.gguf" -> "Qwen 4B". */
+export function label(name) {
+  name = path.basename(String(name || "")).replace(/\.gguf$/i, "");
+  const fam = (name.match(/qwen|llama|gemma|phi|mistral|aion/i) || [name.split(/[-_.]/)[0]])[0];
+  const size = (name.match(/(?:^|[-_.])(\d+(?:\.\d+)?)B(?=[-_.]|$)/i) || [])[1];
+  return (fam.charAt(0).toUpperCase() + fam.slice(1).toLowerCase()) + (size ? " " + size + "B" : "");
+}
+// (kept in a file: Termux's brain loop writes the same note when it is the one that had to go back)
+const NOTE = () => path.join(DATA, ".brain-choice-note");
+const choiceNote = () => { try { const st = fs.statSync(NOTE()); return now() - st.mtimeMs < 10 * 60000 ? fs.readFileSync(NOTE(), "utf8").trim() : ""; } catch { return ""; } };
+/** The brain models on the phone (in her app, or in Termux for her app to copy), and which one is picked. */
+export function brains() {
+  const all = models(), named = cfg("localModel"), last = readSmall(".brain-model");
+  const picked = (named && all.find(m => m.path === named)) || all[0] || null;
+  return { picked: picked?.name || "", running: last ? path.basename(last) : "", note: choiceNote(),
+    list: all.map(m => ({ name: m.name, label: label(m.name), mb: Math.round(m.size / 1048576), away: !!m.away })) };
+}
+/** He picked another one. Returns the error, or "" when it's set (her app or Termux moves to it by itself). */
+export function pick(name) {
+  const m = models().find(x => x.name === name);
+  if (!m) return "that brain isn't on this phone";
+  const was = brains().picked;
+  if (was === name) return "";
+  const before = models().find(x => x.name === was);
+  try { fs.writeFileSync(path.join(DATA, ".brain-choice-prev"), (before ? there(before.path) : "") + "\n"); } catch {}
+  deps.choose(there(m.path));
+  try { fs.rmSync(NOTE(), { force: true }); } catch {} bad = null;
+  say(`he picked ${label(name)} for her offline brain${was ? ` (it was ${label(was)})` : ""}`, false);
+  return "";
+}
+// The one he picked keeps dying: back to the one before, said once.
+function pickedFailed(model, why) {
+  const named = cfg("localModel"), prev = readSmall(".brain-choice-prev");
+  if (!named || path.basename(named) !== model.name || !prev || path.basename(prev) === model.name) return false;
+  deps.choose(prev);
+  try { fs.rmSync(path.join(DATA, ".brain-choice-prev"), { force: true }); } catch {}
+  const text = `${label(model.name)} wouldn't run on this phone${why ? ` (${why})` : ""}, so she's back on ${label(prev)}`;
+  try { fs.writeFileSync(NOTE(), text + "\n"); } catch {}
+  say(text, false);
+  return true;
+}
+export const stopTermux = () => stopTermuxBrain();
 
 // ---------------- what her app says, and what it is told ----------------
 export function parse(text) {
@@ -164,6 +237,7 @@ function answer(r) {
     const all = (r.log || "").trim().split("\n").filter(Boolean), errs = all.filter(l => /\bE\b|error|fail|cannot|can't|unable/i.test(l));
     const last = (errs.length ? errs : all).slice(-2).map(l => l.replace(/^[\d.]+\s+[A-Z]\s+/, "")).join(" / ").slice(0, 220);     // (the reason it gave, without its timestamps)
     if (p.lora) { noLora = p.base; say(`her brain won't start with her trained voice inside her app (${last || "no reason given"}); trying without it`, false); p = plan(); }
+    else if (pickedFailed(p.model, last)) { attempt++; return "run 0\n"; }
     else {
       bad = { base: p.base, until: now() + 30 * 60000, why: last || "exit " + r.lastExit }; attempt++;
       return off(`her brain keeps dying inside her app (exit ${r.lastExit}${last ? ": " + last : ""}), so it's back in Termux for the next half hour`);
