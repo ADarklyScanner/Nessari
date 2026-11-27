@@ -145,6 +145,26 @@ else
     [ -f "$DIR/data/logs/llama.log" ] && grep -v "^$" "$DIR/data/logs/llama.log" | tail -8 | sed 's/^/     /' | cut -c1-200
   else bad "Offline brain program not installed" "pkg install llama-cpp"; fi
 fi
+# --- offline brain choice (v2.09) ---
+# Which offline brain he picked under ⋯ > Offline brain (v2.07), the one actually running, and the last time a pick
+# wouldn't run and she went back to the one before. So a robot-send says which brain she was on.
+BRAINS=$(curl -s -m 4 http://127.0.0.1:3000/api/brain/models 2>/dev/null | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{const b=JSON.parse(d),n=x=>(b.list.find(m=>m.name===x)||{}).label||x;
+  const others=b.list.filter(m=>m.name!==b.picked).map(m=>m.label).join(", ");
+  console.log([n(b.picked),b.running?n(b.running):"",b.list.length,others,b.copying?`${n(b.copying.name)}\t${Math.round(b.copying.got*100/Math.max(1,b.copying.of))}`:"\t"].join("\t"))}catch{}})' 2>/dev/null)
+if [ -n "$BRAINS" ]; then
+  PICKED=$(printf '%s' "$BRAINS" | cut -f1); RUNNING=$(printf '%s' "$BRAINS" | cut -f2); COUNT=$(printf '%s' "$BRAINS" | cut -f3)
+  OTHERS=$(printf '%s' "$BRAINS" | cut -f4); COPYING=$(printf '%s' "$BRAINS" | cut -f5); COPIED=$(printf '%s' "$BRAINS" | cut -f6)
+  if [ "${COUNT:-0}" -ge 2 ]; then echo "   offline brain: $PICKED, picked under ⋯ ($OTHERS also on this phone)"
+  elif [ -n "$PICKED" ]; then echo "   offline brain: $PICKED (the only one on this phone)"; fi
+  if [ -n "$COPYING" ]; then echo "   her app is still getting $COPYING ready: ${COPIED}% copied"
+  elif [ -n "$PICKED" ] && [ -n "$RUNNING" ] && [ "$PICKED" != "$RUNNING" ]; then
+    warn "You picked $PICKED, but her brain is still running $RUNNING" "It moves over by itself within a few minutes. If it hasn't, type: robot-stop; robot"
+  fi
+fi
+if [ -s "$DIR/data/.brain-choice-note" ]; then
+  echo "   last switch back ($(date -r "$DIR/data/.brain-choice-note" '+%b %-d, %H:%M' 2>/dev/null)): $(head -c 200 "$DIR/data/.brain-choice-note")"
+fi
+# --- end offline brain choice ---
 HHOSTED=""
 if curl -s -m 3 -o /dev/null http://127.0.0.1:8081/health; then ok "Offline hearing is running (she understands speech with no internet)"
   # where it runs: inside her own app (fast cores while she's on the screen) or in Termux (hearhost.js)

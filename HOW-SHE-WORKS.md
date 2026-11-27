@@ -215,7 +215,7 @@ The offline brain gets a shortened version.
 - `robot-stop`: stop her.
 - `robot-go`: update everything in order.
 - `robot-update`: get the newest code.
-- `robot-doctor`: the check-up.
+- `robot-doctor`: the check-up. Since v2.09 it also says which offline brain was picked under ⋯, the one running, and the last switch back (`data/.brain-choice-note`), so a `robot-send` shows which brain she was on.
 - `robot-send`: send a log to the repo.
 - `robot-hand.js` (v2.06, not a command): hands her over to her app and copies her files back (`info`, `push [--live]`, `snapshot`, `stop`).
 - `termux-helper.js` (v2.06, not a command): Termux's helper for her app, on `:3002`, started by `robot`.

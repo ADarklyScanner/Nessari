@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-11-25 · v2.09 · My check-up knows my brain
+**Changed**
+- My check-up (robot-doctor, the one robot-send sends) now says which offline brain you picked under ⋯, which one is actually running, and the last time a pick wouldn't run and I went back to the one before. If my app is still copying a new brain in, it says how far along that is.
+
 ## 2026-11-25 · v2.08 · Enter is a new line
 **Changed**
 - In my chat box, Enter starts a new line now instead of sending. The box grows as you write, up to about five lines, then scrolls.
