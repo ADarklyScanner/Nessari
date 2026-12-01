@@ -25,6 +25,8 @@ import * as trips from "./trips.js";
 import * as hands from "./hands.js";
 import * as macro from "./macro.js";
 import * as look from "./look.js";
+import * as heard from "./heard.js";
+import * as self from "./self.js";
 hands.setup({ name: () => { try { const j = JSON.parse(fs.readFileSync(path.join(DATA, "personality.json"), "utf8")); return { name: j.name || "Nessari", heardAs: j.heardAs || "", extra: ["robot"] }; } catch { return { name: "Nessari" }; } } });
 import * as recap from "./recap.js";
 import * as friend from "./friend.js";
@@ -52,9 +54,14 @@ trips.at(path.join(DATA, "trips"), fs.existsSync(SHARED) ? path.join(SHARED, "Pi
 macro.setup({ shell: (c, ms) => phone.adbShell(c, ms), frontApp: () => phone.frontApp(), busy, trips, dataDir: DATA,
   scan: files => run("termux-media-scan", files, 15000), log: e => log(e) });
 // The phone as her (v2.18): morning hello, her tones, her lock-screen look, the recent-apps list, voice typing's fixes (look.js).
-look.setup({ shell: (c, ms) => phone.adbShell(c, ms), busy, dataDir: DATA, settings: () => savedSettings(), log: e => log(e), scan: files => run("termux-media-scan", files, 15000),
+look.setup({ shell: (c, ms) => phone.adbShell(c, ms), busy, dataDir: DATA, said: (k, t) => heard.add(k, t), settings: () => savedSettings(), log: e => log(e), scan: files => run("termux-media-scan", files, 15000),
   name: () => { try { const j = JSON.parse(fs.readFileSync(path.join(DATA, "personality.json"), "utf8")); return { name: j.name || "Nessari", heardAs: j.heardAs || "" }; } catch { return { name: "Nessari" }; } },
   weather: async () => { const r = await timedFetch(`http://127.0.0.1:${PORT}/api/weather`, {}, 12000); return r.ok ? r.json() : null; } });
+// v2.22: what she says out loud outside a talk (heard.js), and who she is and what changed in her (self.js)
+heard.setup({ dataDir: DATA });
+self.setup({ root: ROOT });
+busy.onSay((kind, text) => heard.add(kind, text));
+const herName = () => { try { return JSON.parse(fs.readFileSync(path.join(DATA, "personality.json"), "utf8")).name || "Nessari"; } catch { return "Nessari"; } };
 // his day's recap, every evening (recap.js): a notification from her app, or from Termux when her app isn't looking
 recap.setup({ dataDir: DATA, media: fs.existsSync(SHARED) ? [path.join(SHARED, "Pictures", "Nessari"), path.join(SHARED, "Recordings", "Nessari")] : [],
   notify: (title, words) => { if (!busy.tell(title, words)) run("termux-notification", ["--title", "Nessari: " + title, "--content", words, "--id", "nessari-recap"], 5000); } });
@@ -968,7 +975,7 @@ const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
 // Which page "/" opens: "classic" (the old Nessari, still the default) or "core" (the new one). Kept in data/ui.json.
 const UI_FILE = path.join(DATA, "ui.json");
 const uiNow = () => { try { return JSON.parse(fs.readFileSync(UI_FILE, "utf8")).ui === "core" ? "core" : "classic"; } catch { return "classic"; } };
-const mem = makeMemory({ dir: path.join(DATA, "core"), writeAtomic });
+const mem = makeMemory({ dir: path.join(DATA, "core"), writeAtomic, self: offline => self.selfText(herName(), { short: offline }) + "\n\n" + self.latest({ chars: offline ? 320 : 1600, n: offline ? 2 : 4 }) });
 // How long until her first word, every answer, both Nessaris: what robot-measure reads (kind "speed").
 function noteFirstWord(where, reqAt, firstAt, endAt, brain) {
   log({ kind: "speed", where, brain, firstMs: firstAt - reqAt, totalMs: endAt - reqAt, detail: `${where}: first word after ${((firstAt - reqAt) / 1000).toFixed(1)} s, whole answer ${((endAt - reqAt) / 1000).toFixed(1)} s (${brain})` });
@@ -1263,6 +1270,7 @@ const server = http.createServer(async (req, res) => {
     // "Ask Nessari" from any screen (hands.js): her app hears it, this works out what it is and does the switches
     if (p === "/api/hands" && (await hands.handle(p, req, res, { send, readBody, direct: (what, o) => phone.direct(what, o), macro: o => macro.start(o.project) })) !== false) return;
     if (p.startsWith("/api/macro/") && (await macro.handle(p, req, res, { send, readBody })) !== false) return;
+    if ((p === "/api/heard" || p === "/api/self") && (await (p === "/api/heard" ? heard : self).handle(req, res, p, { send, readBody })) !== false) return;
     if (["/api/hello/pickup", "/api/look/tones", "/api/look/lock", "/api/look/voice", "/api/look/state", "/api/phone/recents", "/api/hearfix"].includes(p) && (await look.handle(p, req, res, { send, readBody })) !== false) return;
     if (p === "/api/phone/direct" && req.method === "POST") {           // one command to Android: close what's in the background, the bloat back off, a switch
       const body = await readBody(req);
@@ -1401,14 +1409,18 @@ const server = http.createServer(async (req, res) => {
       const out = o => { try { res.write("data: " + JSON.stringify(o) + "\n\n"); } catch {} };
       out({ mood: feel.mood });
       let reply = "", brain = "offline", firstAt = 0, failed = "", ranOut = false;
-      const online = onlineBrains().length && await checkOnline() ? await coreOnline(mem.build({ persona: personaText(), room: 6000, sideChat, offline: false, text }).messages, gone.signal) : null;
+      // (v2.22) What she said out loud lately and the changelog lines that fit ride along. Something read from his
+      // notifications in the last quarter hour keeps the talk on the offline brain, when it's there: its words stay on the phone.
+      const keepHome = heard.freshPrivate() && (await localState()) !== "down";
+      const extra = off => [self.about(text, { chars: off ? 700 : 2000 }), heard.note({ online: !off })].filter(Boolean).join("; ");
+      const online = !keepHome && onlineBrains().length && await checkOnline() ? await coreOnline(mem.build({ persona: personaText(), room: 6000, sideChat, offline: false, text, extra: extra(false) }).messages, gone.signal) : null;
       if (online) { reply = online.text; brain = online.brain; firstAt = Date.now(); out({ w: reply }); }
       else {
         const maxTok = 200;
         if (tuning()) failed = "the offline brain is being tuned right now";
         else if (!(await waitForBrain(120000, gone.signal))) failed = "the offline brain isn't running";
         else {
-          const built = mem.build({ persona: personaText(), room: await coreRoom(CORE_TOK), sideChat, offline: true, text });
+          const built = mem.build({ persona: personaText(), room: await coreRoom(CORE_TOK), sideChat, offline: true, text, extra: extra(true) });
           const { r, error, notes } = await localChat({ messages: built.messages, max_tokens: maxTok }, true, gone.signal);
           if (error || !r?.body) failed = error || "empty answer";
           else {
@@ -1437,8 +1449,9 @@ const server = http.createServer(async (req, res) => {
       reply = reply.replace(/\[(mood|hands|effect|drive|part|stop)[^\]]*\]\s*/gi, "").trim();
       if (ranOut) reply = lastWholeSentence(reply);         // (she ran out of room mid-sentence: she ends where her last sentence did, like the classic page)
       if (!gone.signal.aborted) {
-        mem.addTurn("user", text, { sideChat });
-        if (reply) mem.addTurn("assistant", reply, { sideChat });
+        const priv = !online && heard.freshPrivate();      // (a turn that may hold words from his notifications: never handed to an online brain)
+        mem.addTurn("user", text, { sideChat, priv });
+        if (reply) mem.addTurn("assistant", reply, { sideChat, priv });
       }
       if (firstAt) noteFirstWord(sideChat ? "core side chat" : "core", reqAt, firstAt, Date.now(), brain);
       if (failed) log({ kind: "error", where: "core", detail: failed });

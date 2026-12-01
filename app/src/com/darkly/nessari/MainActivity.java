@@ -73,7 +73,7 @@ import java.util.Set;
  */
 public class MainActivity extends Activity {
     static final String HOME = "http://127.0.0.1:3000/";
-    static final String VERSION = "2.8";
+    static final String VERSION = "2.9";
     static volatile MainActivity live;          // (app 2.7: so her notification reader and morning hello can reach her page)
     static final String TERMUX_RUN = "com.termux.permission.RUN_COMMAND";
     static final int REQ_PERMS = 1, REQ_FILE = 2, REQ_TERMUX = 3;

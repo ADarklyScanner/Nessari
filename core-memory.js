@@ -66,7 +66,8 @@ export function readSummary(text) {
   return { summary, facts: facts.slice(0, 8) };
 }
 
-export function makeMemory({ dir, writeAtomic, now = () => Date.now() }) {
+// self(offline): her standing sense of herself and her latest updates (self.js), written into the notes with her personality.
+export function makeMemory({ dir, writeAtomic, now = () => Date.now(), self = () => "" }) {
   fs.mkdirSync(dir, { recursive: true });
   const file = n => path.join(dir, n);
   const read = (n, fb) => { try { return JSON.parse(fs.readFileSync(file(n), "utf8")); } catch { return fb; } };
@@ -114,8 +115,9 @@ export function makeMemory({ dir, writeAtomic, now = () => Date.now() }) {
       if (m.mood !== state.mood || m.why) { state.mood = m.mood; state.moodAt = now(); state.moodWhy = m.why; }
       return { mood: state.mood, why: state.moodWhy };
     },
-    addTurn(role, content, { sideChat = false } = {}) {
-      const turn = { role, content: String(content || "").slice(0, 4000), at: now() };
+    // priv: the turn was about something read from his notifications; an online brain never gets its words.
+    addTurn(role, content, { sideChat = false, priv = false } = {}) {
+      const turn = { role, content: String(content || "").slice(0, 4000), at: now(), ...(priv ? { priv: true } : {}) };
       if (sideChat) { side.turns.push(turn); side.turns = side.turns.slice(-60); write("side.json", side); return; }
       if (!chat.turns.length) { chat.start = turn.at; state.talkStart = turn.at; }
       chat.turns.push(turn); chat.turns = chat.turns.slice(-MAX_TURNS);
@@ -177,15 +179,16 @@ export function makeMemory({ dir, writeAtomic, now = () => Date.now() }) {
     // once and remembers it; anything that changes mid-talk rides on his message instead).
     //   persona  her personality (persona.md), cut to a share of the room
     //   room     how many characters of notes the brain has time to read (from the phone's measured speed)
-    build({ persona = "", room = 3200, sideChat = false, offline = true, text = "" } = {}) {
+    //   extra    what rides along with his message this once: what she just said out loud, the changelog lines that fit
+    build({ persona = "", room = 3200, sideChat = false, offline = true, text = "", extra = "" } = {}) {
       if (M.needsFreeze({ persona, room, offline })) M.freezeSystem({ persona, room, offline });
       const sys = chat.sys;                                    // (a side chat reads the same notes: the brain already holds them)
       const shown = new Set(chat.sysFacts || []);
       const recall = sideChat ? [] : M.pickFacts(text, { n: 2, chars: 260, exclude: shown }).filter(f => f.match > 0);
       for (const f of recall) { const real = facts.find(x => x.id === f.id); if (real) real.used++; }
       const gap = M.gapMs(), firstLine = !sideChat && !chat.turns.length && isFinite(gap) && gap >= TALK_GAP_MS;
-      const notes = [firstLine ? `it's been ${gapWords(gap)} since you last talked` : "", recall.length ? "you remember: " + recall.map(f => f.text).join("; ") : "", state.mood !== "calm" ? `you feel ${state.mood}${state.moodWhy ? " (" + state.moodWhy + ")" : ""}` : ""].filter(Boolean);
-      const turns = (sideChat ? side.turns : chat.turns).map(t => ({ role: t.role, content: t.content }));
+      const notes = [firstLine ? `it's been ${gapWords(gap)} since you last talked` : "", recall.length ? "you remember: " + recall.map(f => f.text).join("; ") : "", state.mood !== "calm" ? `you feel ${state.mood}${state.moodWhy ? " (" + state.moodWhy + ")" : ""}` : "", extra].filter(Boolean);
+      const turns = (sideChat ? side.turns : chat.turns).map(t => ({ role: t.role, content: t.priv && !offline ? PRIVATE_TURN[t.role] : t.content }));
       while (turns.length && turns[0].role !== "user") turns.shift();
       const user = { role: "user", content: notes.length ? `${text}\n(${notes.join("; ")})` : text };
       return { messages: [{ role: "system", content: sys }, ...turns, user], recall };
@@ -193,7 +196,7 @@ export function makeMemory({ dir, writeAtomic, now = () => Date.now() }) {
     // Whether the standing notes have to be written again: only between talks, when something in them changed
     // (a new summary, a fact learned or forgotten), or when her personality, her room or her brain changed.
     needsFreeze({ persona = "", room = 3200, offline = true } = {}) {
-      return !chat.sys || chat.sysRoom !== room || chat.sysOffline !== offline || chat.sysPersona !== hash(persona) || (chat.sysStale && !chat.turns.length);
+      return !chat.sys || chat.sysRoom !== room || chat.sysOffline !== offline || chat.sysPersona !== hash(persona) || chat.sysSelf !== hash(self(offline)) || (chat.sysStale && !chat.turns.length);
     },
     // The standing notes, written ahead of time (when a talk ends), so the brain can read them before he speaks.
     prepare(opts) { if (M.needsFreeze(opts)) M.freezeSystem(opts); return chat.sys; },
@@ -208,19 +211,20 @@ export function makeMemory({ dir, writeAtomic, now = () => Date.now() }) {
       const where = [known,
         lastWords ? `Last time: ${lastWords}` : "",
         lastWords ? "In your first reply of a new talk, pick up from last time in a few words, the way a friend would." : ""].filter(Boolean).join("\n");
-      const head = `${who}\n\n## How you talk\n${rules}\n\n## Where you two are\n${where}`;
+      const me = self(offline);
+      const head = `${who}${me ? "\n\n" + me : ""}\n\n## How you talk\n${rules}\n\n## Where you two are\n${where}`;
       const left = room - head.length - 40;
       const picked = left > 80 ? M.pickFacts("", { n: 8, chars: left }) : [];
       for (const f of picked) { const real = facts.find(x => x.id === f.id); if (real) real.used++; }
       chat.sys = picked.length ? `${head}\n\n## What you know about him\n${picked.map(f => "- " + f.text).join("\n")}` : head;
-      chat.sysRoom = room; chat.sysOffline = offline; chat.sysPersona = hash(persona); chat.sysStale = false; chat.sysFacts = picked.map(f => f.id);
+      chat.sysRoom = room; chat.sysOffline = offline; chat.sysPersona = hash(persona); chat.sysSelf = hash(me); chat.sysStale = false; chat.sysFacts = picked.map(f => f.id);
       write("chat.json", chat);
       return chat.sys;
     },
     // What she'd be asked to sum up a finished talk with (the brain's answer goes to readSummary, then recordTalk).
     summaryAsk(maxChars = 3000) {
       if (!closing) return null;
-      let lines = closing.turns.map(t => `${t.role === "user" ? "Him" : "You"}: ${t.content.replace(/\s+/g, " ")}`);
+      let lines = closing.turns.map(t => `${t.role === "user" ? "Him" : "You"}: ${(t.priv ? PRIVATE_TURN[t.role] : t.content).replace(/\s+/g, " ")}`);
       while (lines.join("\n").length > maxChars && lines.length > 2) lines.shift();
       return [{ role: "system", content: "You are Nessari, writing in your own diary about a talk you just had with him." },
         { role: "user", content: `${lines.join("\n")}\n\nWrite two parts, exactly like this:\nSUMMARY: two short sentences in your own voice about what you two talked about and how it went.\nFACTS: things he said about himself (his life, plans, likes, people), one per line starting with "- ", written as "He ...". Only what he actually said. Write "none" if there's nothing new.` }];
@@ -229,6 +233,8 @@ export function makeMemory({ dir, writeAtomic, now = () => Date.now() }) {
   return M;
 }
 
+// What an online brain (and her diary) gets in place of a turn about his notifications: never their words.
+export const PRIVATE_TURN = { user: "(he asked about something you read out from his phone's notifications; its words stay on the phone)", assistant: "(you answered about it; the words stay on the phone)" };
 const hash = s => { let h = 5381; s = String(s || ""); for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + ":" + s.length; };
 const cut = (t, n) => { t = String(t || "").trim(); if (t.length <= n) return t; const c = t.slice(0, n), e = Math.max(c.lastIndexOf(". "), c.lastIndexOf("\n")); return (e > n * 0.6 ? c.slice(0, e + 1) : c).trim(); };
 export const RULES = `- You're talking out loud with him. Keep it to one to three sentences unless he asks for more. No lists, no emoji, no stage directions.

@@ -29,6 +29,7 @@ export function needs(words, from = "Nessari", { tick = true } = {}) {
   const w = clip(words, 140); if (!w) throw new Error("Nothing to ask him for.");
   if (need) ended(need.id, "replaced");
   need = { id: ++seq, words: w, from: clip(from, 20) || "Nessari", since: Date.now(), tick: !!tick };
+  said("needs", need.from + " needs you: " + w);
   changed();
   return need.id;
 }
@@ -60,6 +61,7 @@ export async function until(id, ms) {
 export function tell(title, words) {
   const w = clip(words, 600); if (!w) return false;
   news = { id: ++seq, title: clip(title, 60) || "Nessari", words: w, at: Date.now() };
+  said("news", news.title + ": " + w);
   changed();
   return !!seen?.tells && Date.now() - seen.at < 90000;
 }
@@ -76,6 +78,10 @@ export function now() {
 // "Looking at the screen", "Opening Maps", "Waiting on you: tick when Termux is open", "Thinking", or when nothing is
 // going on, the idle words (her server says "Listening" while she listens for her name all the time).
 let idle = () => "Idle";
+// (v2.22) What her app is about to show him, so her brain knows she said it (server.js hands it to heard.js).
+let onSayFn = null;
+export function onSay(fn) { onSayFn = typeof fn === "function" ? fn : null; }
+function said(kind, text) { try { onSayFn?.(kind, text); } catch {} }
 export function setIdle(fn) { if (typeof fn === "function") idle = fn; }
 const ING = { open: "Opening", find: "Finding", check: "Checking", turn: "Turning", set: "Setting", send: "Sending", call: "Calling",
   play: "Playing", look: "Looking", search: "Searching", take: "Taking", read: "Reading", close: "Closing", start: "Starting",

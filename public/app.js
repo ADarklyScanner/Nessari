@@ -1743,7 +1743,8 @@ You're his companion and his helper. He built you to be useful and to be good co
     mem = localMemory(Math.max(0, status.localRoom - rules.length - agentLine.length - voice.length - job.length - bodyNow.length - tail.length - who.length - 120));
   }
   // In two parts for Claude (parts = true): what hardly ever changes, then what changes now and then, each cached on its own.
-  const head = `${who}\n\n${job}\n${voice ? "\n" + voice + "\n" : ""}\n## Rules\n${rules}${agentLine ? "\n" + agentLine : ""}\n${tail}`;
+  const me = selfNow.self ? (offline ? selfNow.selfOff || selfNow.self : selfNow.self).replace(/^You are \S+?\./, `You are ${personality?.name || "Nessari"}.`) + "\n\n" + (offline ? selfNow.latestOff : selfNow.latestOn) : "";
+  const head = `${who}${me ? "\n\n" + me.trim() : ""}\n\n${job}\n${voice ? "\n" + voice + "\n" : ""}\n## Rules\n${rules}${agentLine ? "\n" + agentLine : ""}\n${tail}`;
   const study = !offline && window.Study ? Study.context() : "";        // (the offline brain has no tools for her books)
   const shop = !offline && window.Hobbies?.context ? Hobbies.context() : "";
   const webNote = !offline && window.Web ? Web.context() : "";                    // (her reach onto the web)
@@ -1793,8 +1794,25 @@ function quickSenses() {
 }
 
 // Conversation survives reloads and restarts: saved to data/conversation.json
+// (v2.22) In place of a turn about something read from his notifications, for an online brain: never its words.
+const PRIVATE_TURN = { user: "(he asked about something you read out from his phone's notifications; its words stay on the phone)", assistant: "(you answered about it; the words stay on the phone)" };
+// The notes for this turn: { off: for the offline brain, on: for an online one, priv: something read from his
+// notifications in the last quarter hour }. Asked of her server on this phone; a second at most.
+async function turnNotes(text) {
+  const get = u => Promise.race([api(u), new Promise(r => setTimeout(() => r(null), 1500))]).catch(() => null);
+  const [h, off, on] = await Promise.all([get("/api/heard?since=0"), get("/api/self?offline=1&text=" + encodeURIComponent(text)), get("/api/self?text=" + encodeURIComponent(text))]);
+  const now = Date.now(), items = (h?.items || []).filter(i => now - i.at < 30 * 60000).slice(-3);
+  const ago = t => { const m = Math.round((now - t) / 60000); return m < 1 ? "just now" : m + " min ago"; };
+  const said = online => items.map(i => online && i.priv ? `you read out ${i.kind === "call" ? "an incoming call" : "a message"} from his phone (${ago(i.at)}; what it said stays on the phone)` : `you said out loud "${i.text}" (${ago(i.at)}${i.priv ? ", read from his phone's notifications" : ""})`).join("; ");
+  const join = (a, b) => [a, b ? "earlier, outside this talk: " + b + ". If he asks about it, that was you" : ""].filter(Boolean).join("; ");
+  if (off?.self) selfNow = { self: on?.self || off.self, selfOff: off.self, latestOff: off.latest || "", latestOn: on?.latest || selfNow.latestOn };
+  return { off: join(off?.about || "", said(false)), on: join(on?.about || "", said(true)), priv: items.some(i => i.priv && now - i.at < 15 * 60000) };
+}
+// Who she is and her latest updates (self.js), kept for her standing notes; refreshed with each of his turns.
+let selfNow = { self: "", latestOff: "", latestOn: "" };
+setTimeout(() => turnNotes("").catch(() => {}), 2000);
 function recentHistory(n) {
-  const h = history.filter(m => !m.old).slice(-n).map(m => ({ role: m.role, content: m.content }));
+  const h = history.filter(m => !m.old).slice(-n).map(m => ({ role: m.role, content: m.priv ? PRIVATE_TURN[m.role] : m.content }));
   while (h.length && h[0].role !== "user") h.shift();       // must start with something you said
   return h;
 }
@@ -1956,7 +1974,7 @@ function claudeHistory() {
   // Drop old messages 10 at a time (not 1 at a time), so the cached start stays the same longer.
   const live = history.filter(m => !m.old);
   const start = Math.max(0, Math.ceil((live.length - 100) / 10) * 10);
-  const h = live.slice(start).map(m => ({ role: m.role, content: m.content }));
+  const h = live.slice(start).map(m => ({ role: m.role, content: m.priv ? PRIVATE_TURN[m.role] : m.content }));
   while (h.length && h[0].role !== "user") h.shift();
   if (h.length) {
     const last = h[h.length - 1];
@@ -2337,6 +2355,9 @@ async function ask(userText, opts = {}) {
   // the first thing he says after hours away: she knows how long it's been and what you two talked about last
   const opening = real && window.Talk?.loaded ? Talk.opening(window.liveHistory().length > 6 || memory.split("\n").length > 3) : "";
   let brainText = userText + (opts.hint || "") + opening + (real && window.Talk ? Talk.nudge(userText) : "") + (real && window.Car?.diaryHint ? Car.diaryHint(userText) : "");
+  // (v2.22) What she said out loud lately (callers and texts she read from his notifications, her own notifications
+  // and pop-ups, the morning hello) and the changelog lines that fit what he asked: her server keeps both (heard.js, self.js).
+  const told = real ? await turnNotes(userText) : { off: "", on: "", priv: false };
   // a small "hmm" if the answer is taking a while, so she doesn't just sit there (the offline brain can be slow)
   const hum = opts.auto ? 0 : setTimeout(() => { if (gen === askGen && busy && !talking && !settings.muted) Abilities.sfx("hm"); }, 2800);          // notes for the brain only (how he said it), not shown in the chat
   busy = true; busySince = Date.now(); busyIsAuto = !!opts.auto; askAbort = new AbortController();
@@ -2385,10 +2406,11 @@ async function ask(userText, opts = {}) {
         reply = tidyTalk(window.Talk?.flavor ? Talk.flavor(personality, plain) : plain); brain = "none (did it herself)"; order = [];
       } else brainText += `\n(You just did this for him: ${intent.tool.replace(/_/g, " ")}. Result: ${out.slice(0, 700)}. Tell him the result in your own words, briefly.)`;
     }
+    if (told.priv && status.local) order = [];             // (something read from his notifications lately: the talk stays on the phone)
     for (const b of order) {
       if (!have[b] || !online) continue;
       $("#heard").textContent = `thinking (${NAMES[b]})…`;
-      try { reply = tidyTalk(await (b === "gemini" ? askGemini : askClaude)(brainText)); brain = b; break; }
+      try { reply = tidyTalk(await (b === "gemini" ? askGemini : askClaude)(brainText + (told.on ? `\n(${told.on})` : ""))); brain = b; break; }
       catch (e) {
         logEvent("error", { where: b, detail: e.message });
         window.Behaviors?.netFail();
@@ -2403,7 +2425,7 @@ async function ask(userText, opts = {}) {
     if (!brain) {
       setFaceState("offline", true); window.Face?.thinkStyle("local");
       $("#heard").textContent = "thinking with the offline brain…";
-      let localText = brainText;
+      let localText = brainText + (told.off ? `\n(${told.off})` : "");
       if (pendingImage) {                                   // the offline brain can't see: read whatever text is in the picture for it
         let read = ""; try { read = (await api("/api/ocr", { method: "POST", headers: { "content-type": "image/jpeg" }, body: await (await fetch("data:image/jpeg;base64," + pendingImage)).blob() })).text || ""; } catch {}
         localText += read.trim() ? `\n(He sent you a picture. Your offline brain can't see pictures, but the phone read the text in it: "${read.trim().replace(/\s+/g, " ").slice(0, 500)}". Tell him you can only read the words in it right now.)`
@@ -2456,12 +2478,13 @@ async function ask(userText, opts = {}) {
   else if (swapped) {}
   else if (opts.auto) { if (reply) history.push({ role: "user", content: "(" + (opts.note || "you spoke up on your own") + ")", auto: true }); }
   const exact = brain === "nessari-offline" && !opts.auto && !opts.quiet && !failed ? lastLocalExact : null;
+  const priv = told.priv && /offline/.test(brain || "") ? { priv: true } : {};
   if (failed || opts.auto || swapped) {}
-  else if (!opts.quiet) history.push(exact ? { role: "user", content: userText, x: exact.user } : { role: "user", content: userText + (opts.image ? " [he sent a picture with this]" : "") });
+  else if (!opts.quiet) history.push(exact ? { role: "user", content: userText, x: exact.user, ...priv } : { role: "user", content: userText + (opts.image ? " [he sent a picture with this]" : ""), ...priv });
   else if (reply) history.push({ role: "user", content: userText, auto: true });      // (a quiet note to her, like a body board connecting: kept with her answer, so the chat never has an answer to nothing)
   pendingImage = null;
   if (reply && !failed) {
-    if (!swapped) history.push(exact ? { role: "assistant", content: reply, x: exact.assistant } : { role: "assistant", content: (turnAside ? turnAside + " " : "") + reply });
+    if (!swapped) history.push(exact ? { role: "assistant", content: reply, x: exact.assistant, ...priv } : { role: "assistant", content: (turnAside ? turnAside + " " : "") + reply, ...priv });
     window.Mind?.onSheSaid(reply);
     if (settings.hands) window.Hands?.fromText(reply);            // a wave with "hi", a shrug with "I don't know"
     window.Variety?.record(reply, opts.topic || (opts.auto ? "auto" : "chat"));
@@ -2481,7 +2504,7 @@ async function ask(userText, opts = {}) {
   if (reply) window.lastSpokeAt = Date.now();
   if (reply && !failed) convo.asked = /\?["')\]]*\s*$/.test(reply);       // she asked him something: his answer is for her
   if (opts.auto && reply && !failed && convo.asked) { convo.open = true; convo.follows = 0; }     // (also when she asked out of the blue)
-  if (real && reply && !failed) window.Talk?.after(userText, reply);
+  if (real && reply && !failed && !priv.priv) window.Talk?.after(userText, reply);     // (her notes may be written by an online brain: not this one)
   if (gen === askGen) styleOnce = null;
 }
 let localSpoke = false;

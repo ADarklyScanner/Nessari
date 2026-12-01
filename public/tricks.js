@@ -715,7 +715,10 @@
   //   data/.whats-new.json   [{ version, title, at, items: [lines] }]   (newest first, 30 at most)
   const sectionsOf = text => text.split(/\n(?=## )/).filter(x => x.startsWith("## ")).map(x => {
     const head = x.match(/^## (.+)$/m)[1].trim(), parts = head.split(" · ");
-    const items = ((x.match(/\*\*New for me\*\*\n((?:- [^\n]*\n?)+)/) || [])[1] || "").split("\n").map(l => l.replace(/^- /, "").trim()).filter(Boolean);
+    // (v2.22) Entries stopped having a "New for me" list after v1.7x ("New", "Better", "Fixed" instead), so for weeks she
+    // found nothing new in any update and "what's new" answered with an old one. Now any entry's own lines count.
+    const forMe = ((x.match(/\*\*New for me\*\*\n((?:- [^\n]*\n?)+)/) || [])[1] || "").split("\n").map(l => l.replace(/^- /, "").trim()).filter(Boolean);
+    const items = forMe.length ? forMe : x.split("\n").filter(l => /^- /.test(l)).map(l => l.slice(2).trim()).filter(Boolean);
     return { head, version: parts[1] || head, title: parts.slice(2).join(" · ") || head, body: x, items };
   });
   let whatsNew = [];

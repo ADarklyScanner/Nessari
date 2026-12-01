@@ -208,6 +208,13 @@ final class Her {
     static final List<String> waiting = new ArrayList<>();
     static final Map<String, String> said = new HashMap<>();
     static int n;
+    /** (2.9) Tells her server on this phone what she just read out (kind: call or text), so her chat knows she said it.
+     *  It goes to 127.0.0.1 only: her server keeps it on the phone and never hands its words to an online brain. */
+    static void heard(final String kind, final String line) {
+        new Thread(new Runnable() { public void run() {
+            try { post("/api/heard", new org.json.JSONObject().put("kind", kind).put("text", line).toString(), 5000); } catch (Exception e) { }
+        } }).start();
+    }
     static synchronized void speak(Context c, String text) {
         final Context a = c.getApplicationContext();
         if (mine == null && !mineBad) {

@@ -52,17 +52,18 @@ public class Notes extends NotificationListenerService {
         AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
         if (am.getRingerMode() != AudioManager.RINGER_MODE_NORMAL) return;
         if (getCurrentInterruptionFilter() > NotificationListenerService.INTERRUPTION_FILTER_ALL) return;
-        String who = str(n.extras, Notification.EXTRA_TITLE), line;
+        String who = str(n.extras, Notification.EXTRA_TITLE), line, kind;
         if (Notification.CATEGORY_CALL.equals(n.category)) {
             if (!Her.on(this, "readCalls") || who.isEmpty() || (n.flags & Notification.FLAG_ONGOING_EVENT) == 0 || n.fullScreenIntent == null) return;
-            line = "Call from " + who + ".";
+            line = "Call from " + who + "."; kind = "call";
         } else if (isMessage(n)) {
             if (!Her.on(this, "readTexts") || who.isEmpty()) return;
             String words = newest(n);
-            line = !words.isEmpty() && (!Her.locked(this) || Her.on(this, "readLocked")) ? who + " says: " + clip(words, 240) : "A message from " + who + ".";
+            line = !words.isEmpty() && (!Her.locked(this) || Her.on(this, "readLocked")) ? who + " says: " + clip(words, 240) : "A message from " + who + "."; kind = "text";
         } else return;
         synchronized (read) { if (line.equals(read.get(s.getKey()))) return; read.put(s.getKey(), line); }
         Her.speak(this, line);
+        Her.heard(kind, line);
     }
     static String clip(String s, int max) { return s.length() <= max ? s : s.substring(0, max) + "…"; }
 

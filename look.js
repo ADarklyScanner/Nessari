@@ -42,6 +42,7 @@ export async function pickup(now = Date.now()) {
   const w = await d.weather().catch(() => null);
   const line = helloLine(now, w);
   d.log?.({ kind: "auto", where: "hello", detail: line });
+  d.said?.("hello", line);
   return { line };
 }
 

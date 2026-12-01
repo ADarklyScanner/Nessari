@@ -2,6 +2,15 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-01 · v2.22 · I know what I said, and who I am
+**Fixed**
+- When I read a caller or a text out loud, or show you one of my own notifications or pop-ups, I now know I said it. Ask "what was that?" or "what did they say?" and I can answer. What I read from your notifications stays on the phone: for a quarter of an hour afterwards I answer on my offline brain when it's there, and an online brain is never told who it was from or what it said.
+- "What's new" and questions about my updates work again. My changelog's entries stopped matching what I looked for, so I'd been finding nothing new in any update. Now I read every entry, my latest updates are in my notes, and when you ask about a change ("did your font change?") the entry that fits comes with your question.
+
+**Better**
+- I know who I am: Nessari, the phone's assistant in my own app, what I do on the phone, my colours and my own font.
+- Phone app 2.9 tells me what it reads out loud. Put it in with robot-app.
+
 ## 2026-12-01 · v2.21 · My own font
 **New**
 - My name, my headings (Hers, Most used, All apps), the titles on my pop-ups and on "Make the phone hers", my wake screen's clock, greeting and date, and the line on my wallpaper are now in Darkly Exchange, the font you made for me. Everything you read (our talk, notifications, settings) stays in the plain font.
