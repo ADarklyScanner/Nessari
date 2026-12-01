@@ -99,13 +99,18 @@
     for (let i = 0; i < 40 && ((typeof busy !== "undefined" && busy) || (typeof talking !== "undefined" && talking)); i++) await sleep(500);   // not over the top of whatever she's saying
     transcriptLine("bot", line); card(line);
     const answer = hear(60000, true);
+    // (he may be in another app now she's his home screen: her pop-up over it says Darkly is waiting on him, until he answers)
+    let need = null;
+    try { need = (await api("/api/busy/need", { method: "POST", body: JSON.stringify({ text: `a yes or no, on my screen, to ${what.replace(/[.]+$/, "")}`, from: "Darkly" }) })).id; } catch {}
     try { await speak(line); window.lastSpokeAt = Date.now(); } catch {}
-    return answer;
+    try { return await answer; }
+    finally { if (need) api("/api/busy/done", { method: "POST", body: JSON.stringify({ id: need }) }).catch(() => {}); }
   }
   const allowed = id => !!(settings.agentAllow && settings.agentAllow[id]);
   async function run(cmd) {
     const act = (A.status?.actions || []).find(a => a.id === cmd.actionId);
     if (!act || !DO[cmd.actionId]) return { ok: false, error: "The robot doesn't have that action." };
+    if (window.AgentNotHere?.[cmd.actionId]) return { ok: false, error: window.AgentNotHere[cmd.actionId] };   // (the new screen: not there yet, so he isn't asked)
     const needs = act.effect === "write" || act.alwaysConfirm || !!cmd.requiresConfirmation;     // (the phone's own list decides; the agent can ask for more caution, never less)
     const standing = allowed(act.id) && !act.alwaysConfirm && !cmd.requestedAfterReadingExternalContent;
     if (needs && !standing) {
@@ -318,7 +323,8 @@
     if (asks) { A.thread.until = Date.now() + 180000; chip(); }
     return `Darkly answered: ${full.slice(0, 1800)}${full.length > 1800 ? " … (the rest is in the chat for him)" : ""}\n(Tell him this in a sentence or two, in your own voice, and add nothing Darkly didn't say.${asks ? " It ended by asking him something: put that question to him. His answer goes to Darkly by itself; you don't send it." : ""})`;
   };
-  A.canPass = () => !!(A.status?.configured && status.online && navigator.onLine && (status.hasKey || status.geminiKeyCount > 0) && settings.brain !== "local");
+  // (not on the new screen: its brains have no ask_darkly tool, so "tell Darkly to fix that" goes as he said it)
+  A.canPass = () => !!(!window.Core && A.status?.configured && status.online && navigator.onLine && (status.hasKey || status.geminiKeyCount > 0) && settings.brain !== "local");
 
   // ---- on a schedule: "every two hours ask Darkly what's going on", "every weekday at 9 ask Darkly for the plan" ----
   // Her brains still can't message Darkly on their own. A schedule is his instruction, given once: the exact words

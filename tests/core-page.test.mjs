@@ -34,7 +34,7 @@ const LONG = "I think there may be a bit of confusion here! As a robot in a phon
   "However, it might be a hexadecimal code for a place in a digital system. In other words, it could be an address. " +
   "If I had to take a wild guess, it's a file.";
 
-function page({ chat = [], files = {}, reply = LONG, stream, settings = {}, ocr = "", drops = 0, dropAfter = 0, statusDown = 0 } = {}) {
+function page({ chat = [], files = {}, reply = LONG, stream, settings = {}, ocr = "", drops = 0, dropAfter = 0, statusDown = 0, darkly = null } = {}) {
   const els = {}, docListeners = {}, kept = [], camera = { opened: 0, stopped: 0 };
   const $ = sel => els[sel] || (els[sel] = element(sel.replace(/^#/, "")));
   const spoken = [], calls = [], sent = [];
@@ -59,18 +59,23 @@ function page({ chat = [], files = {}, reply = LONG, stream, settings = {}, ocr 
       if (f === "notes") return json({ items: Object.keys(files).filter(k => k.startsWith("notes/")).map(k => ({ name: k.slice(6) })) });
       return f in files ? json({ content: files[f] }) : new Response(JSON.stringify({ error: "not found" }), { status: 404 });
     }
+    // Darkly Agent's link, through her server (darkly.js): linked only when the test says so
+    if (darkly && u === "/api/darkly/status") return json({ configured: true, connected: true, host: "darkly.example", actions: [] });
+    if (darkly && u === "/api/darkly/ask") { darkly.asked.push(JSON.parse(opt.body).message); return json({ reply: darkly.reply }); }
+    if (darkly && u === "/api/darkly/next") return new Promise(() => {});          // (held open: Darkly hasn't asked for anything)
     if (u === "/api/core/turn") { kept.push(JSON.parse(opt.body)); return json({ ok: true }); }
     if (u === "/api/core/say") { sent.push(JSON.parse(opt.body).text); const breakAt = drops > 0 ? (drops--, 1 + dropAfter) : -1;
       return sse([{ mood: "calm" }, ...(stream || reply).split(/(?<= )/).map(w => ({ w })), { done: true, text: reply, mood: "calm", brain: "offline" }], opt.signal, breakAt); }
     return json({});
   };
   const ctx = {
-    document: { querySelector: $, createElement: () => element(""), hidden: false,
+    document: { querySelector: sel => sel === "#agentBox" ? null : $(sel), createElement: () => element(""), hidden: false,
       body: { appendChild: el => { if (el.src) vm.runInContext(fs.readFileSync(path.join(ROOT, "public", el.src), "utf8"), ctx, { filename: el.src }); } },
       addEventListener: (ev, f) => (docListeners[ev] ||= []).push(f) },
     localStorage: { getItem: () => null, setItem() {} },
     performance, requestAnimationFrame() {}, clearTimeout, fetch,
     setTimeout: (f, ms, ...a) => { const t = setTimeout(f, ms, ...a); t.unref?.(); return t; },   // (an alarm's next ring doesn't hold the tests open)
+    setInterval: (f, ms, ...a) => { const t = setInterval(f, ms, ...a); t.unref?.(); return t; }, clearInterval,
     Response, TextDecoder, TextEncoder, AbortController,
     URL, JSON, Math, Promise, Error, Uint8Array, Float32Array, Int16Array, ArrayBuffer, DataView, Set, Map,
     speechSynthesis: synth, SpeechSynthesisUtterance: Utterance, devicePixelRatio: 2, Blob,
@@ -378,4 +383,45 @@ test("the classic screen's two typing boxes take Enter as a new line too, and st
   assert.match(js, /if \(e\.key === "Enter" && \(e\.ctrlKey \|\| e\.metaKey\)\)/, "only Ctrl+Enter sends from the keyboard");
   const css = fs.readFileSync(path.join(ROOT, "public/style.css"), "utf8");
   assert.match(css, /\.line\.me\{[^}]*white-space:pre-line/, "his line breaks show in the chat");
+});
+
+// The Darkly Agent link on the new screen too (core/darkly.js loads the classic agent.js)
+test("the new screen loads the Darkly link, and it has its own switch under Add-ons", () => {
+  const html = fs.readFileSync(path.join(ROOT, "public/core/index.html"), "utf8");
+  assert.match(html, /<script src="\/core\/darkly\.js"><\/script>\s*<script src="\/agent\.js"><\/script>/, "the helpers first, then the link itself");
+});
+
+test("'ask Darkly …' on the new screen goes to Darkly, and her answer is what Darkly said", async () => {
+  const awake = setInterval(() => {}, 50);                    // (the page's own timers don't keep the test running)
+  try {
+  const darkly = { asked: [], reply: "The trader is **up $12** today." };
+  const p = page({ darkly, settings: { darkly: true } });
+  await sleep(40);
+  await p.ctx.Core.talk("ask Darkly how did the trader do");
+  assert.deepEqual(darkly.asked, ["how did the trader do"], "his words, as he said them");
+  assert.equal(p.$("#hers").textContent, "The trader is up $12 today.", "read as a sentence, without the screen's markup");
+  assert.equal(p.sent.length, 0, "no brain was asked");
+  } finally { clearInterval(awake); }
+});
+
+test("on the new screen, with the Darkly switch off, she says where to turn it on", async () => {
+  const awake = setInterval(() => {}, 50);                    // (the page's own timers don't keep the test running)
+  try {
+  const p = page({ darkly: { asked: [], reply: "x" }, settings: { darkly: false } });
+  await sleep(40);
+  assert.equal(await p.ctx.Quick.handle("ask Darkly how are the leads"), "Darkly Agent is switched off. Turn it on under ⋯, in Add-ons.");
+  await p.ctx.Addons.set("darkly", true);
+  assert.equal(p.settings().darkly, true, "the same setting the classic page's switch uses");
+  } finally { clearInterval(awake); }
+});
+
+test("on the new screen, what it can't do yet is turned down at once, without asking him", async () => {
+  const awake = setInterval(() => {}, 50);                    // (the page's own timers don't keep the test running)
+  try {
+  const p = page({ darkly: { asked: [], reply: "x" }, settings: { darkly: true } });
+  await sleep(40);
+  p.ctx.Agent.status.actions = [{ id: "robot.volume", effect: "write" }];
+  const out = await p.ctx.Agent.run({ id: "c1", actionId: "robot.volume", params: { percent: 40 } });
+  assert.deepEqual(JSON.parse(JSON.stringify(out)), { ok: false, error: "That's only on the classic Nessari screen for now." });
+  } finally { clearInterval(awake); }
 });

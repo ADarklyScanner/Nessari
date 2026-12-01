@@ -24,6 +24,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { makeBooks, nyNow, money, andList, tradeLine, filledOn, dayLine } from "./books.js";
+import * as busy from "./busy.js";
 export { nyNow, tradeLine, dayLine };
 
 const FILE = process.env.ROBOT_DARKLY_FILE || path.join(os.homedir(), ".robot-darkly");
@@ -294,7 +295,7 @@ export async function handle(p, req, res, { send, readBody, url }) {
   if (p === "/api/darkly/ask" && req.method === "POST") {  // "ask Darkly ...": his words go to the agent's own chat
     const b = await readBody(req, 16 * 1024), message = String(b.message || "").trim().slice(0, 2000);
     if (!message) return send(res, 400, { error: "Ask it what?" });
-    try { const r = await call("/chat", { method: "POST", body: { message }, ms: 150000, headers: { "x-session-id": "chat" } }); return send(res, 200, { reply: String(r.reply || ""), provider: r.provider || "" }); }
+    try { const r = await busy.during("Asking Darkly", "darkly", () => call("/chat", { method: "POST", body: { message }, ms: 150000, headers: { "x-session-id": "chat" } })); return send(res, 200, { reply: String(r.reply || ""), provider: r.provider || "" }); }
     catch (e) { return send(res, 502, { error: e.message }); }
   }
   if (p === "/api/darkly/readings" && req.method === "POST") {

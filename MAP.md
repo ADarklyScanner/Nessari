@@ -166,6 +166,7 @@ _Updated: 2026-10-15_
 ### Darkly Agent
 - **ask_darkly** : "ask Darkly …", or just say what you want from it; she asks first before anything that changes something
 - **Scheduled asks** : "every two hours ask Darkly what's going on", "what did Darkly say", "stop asking Darkly"
+- **On the new screen** `public/core/darkly.js` : the same link, switched on under ⋯ > Add-ons > Darkly Agent; watching the room, music, notifications and volume stay on the classic page
 - **Her books** `books.js` : "what am I holding", "is the trader running", "how are the leads", "am I beating the market", "what's the AI spend", "update your books"
 ### Herself
 - **self_check** : "systems check", "are you okay"

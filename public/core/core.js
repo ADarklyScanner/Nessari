@@ -386,7 +386,7 @@
       return { said: hers.textContent.trim(), note: note.hidden ? "" : note.textContent };
     }
   };
-  if (window.Quick) Quick.helpText = "Right away, with or without internet: timers, reminders and alarms; the time and date; sums and unit conversions; lists; notes, and finding them again; the flashlight and the phone's own switches. And you can just talk to me. The rest is on the classic Nessari, under ⋯.";
+  if (window.Quick) Quick.helpText = "Right away, with or without internet: timers, reminders and alarms; the time and date; sums and unit conversions; lists; notes, and finding them again; the flashlight and the phone's own switches; and, if Darkly Agent is linked, asking Darkly and what's going on with it. And you can just talk to me. The rest is on the classic Nessari, under ⋯.";
 
   /* ================= start ================= */
   // Opened while her brain is still loading (after an update or a restart it takes a minute or two): say so, and
