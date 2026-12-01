@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nessari's own app: a full-screen window onto her page (served by her server in Termux on this same phone),
-     holding the Android permissions itself so there is no browser in between asking, blocking or throttling. -->
+<!-- Nessari's own app: a full-screen window onto her page (served by her server on this same phone), holding the
+     Android permissions itself so there is no browser in between asking, blocking or throttling. Since 2.1 she can be
+     the phone's home screen too: Home brings her up, and her app drawer opens everything else. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.darkly.nessari" android:versionCode="11" android:versionName="2.0">
+    package="com.darkly.nessari" android:versionCode="12" android:versionName="2.1">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="33" />
 
     <uses-permission android:name="android.permission.INTERNET" />
@@ -26,6 +27,8 @@
         <intent><action android:name="android.speech.RecognitionService" /></intent>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
         <package android:name="com.termux" />
+        <!-- (2.1) the apps her drawer lists: everything that has an icon to open it -->
+        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
     </queries>
 
     <!-- extractNativeLibs: her offline brain is a program packed into this app as a library (robot-app adds it on
@@ -40,7 +43,19 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- (2.1) offered as the phone's home screen. Android asks him which home screen to use; nothing changes
+                 until he picks her (her drawer has a button that opens that choice). -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
+        <!-- (2.1) a Quick Settings tile: pull down from the top, even on the lock screen, and tap to bring her up -->
+        <service android:name=".Tile" android:exported="true" android:label="Nessari" android:icon="@drawable/tile"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
         <service android:name=".KeepAlive" android:exported="false" android:foregroundServiceType="microphone|camera" />
     </application>
 </manifest>

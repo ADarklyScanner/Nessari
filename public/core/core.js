@@ -377,7 +377,14 @@
   window.Core = {
     show, hush, speaking: () => speaking || queue.length > 0,
     // an alarm or a reminder: on the screen and read out whole, done when she's finished
-    speak: async text => { show(text); readOut(text); for (let i = 0; i < 3000 && (speaking || queue.length); i++) await new Promise(r => setTimeout(r, 100)); }
+    speak: async text => { show(text); readOut(text); for (let i = 0; i < 3000 && (speaking || queue.length); i++) await new Promise(r => setTimeout(r, 100)); },
+    // for Claude's link (claudelink.js): what he says to her goes in like a line of his, and her whole answer comes back
+    busy: () => !!talking,
+    talk: async text => {
+      await talk(text);
+      for (let i = 0; i < 600 && (speaking || queue.length); i++) await new Promise(r => setTimeout(r, 100));
+      return { said: hers.textContent.trim(), note: note.hidden ? "" : note.textContent };
+    }
   };
   if (window.Quick) Quick.helpText = "Right away, with or without internet: timers, reminders and alarms; the time and date; sums and unit conversions; lists; notes, and finding them again; the flashlight and the phone's own switches. And you can just talk to me. The rest is on the classic Nessari, under ⋯.";
 

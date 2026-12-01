@@ -2,6 +2,15 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-01 · v2.10 · I can be your home screen
+**New**
+- My app (2.1) can be the phone's home screen. Pick Nessari when Android asks which home screen to use, or tap Choose in my app drawer. Home then brings me up.
+- My app drawer: the button at the top left opens every app on the phone, with the ones you open most at the top and a search box. Tap an app to open it; press and hold for its Android settings.
+- Say or type "open YouTube" and I open it straight away, when the name only fits one app. "Show my apps" opens the drawer.
+- A Quick Settings tile brings me up from anywhere, the lock screen too.
+- If my server is down, the Apps button on my sleeping page still opens your apps.
+- Claude's link works on my new screen as well as the classic one.
+
 ## 2026-11-25 · v2.09 · My check-up knows my brain
 **Changed**
 - My check-up (robot-doctor, the one robot-send sends) now says which offline brain you picked under ⋯, which one is actually running, and the last time a pick wouldn't run and I went back to the one before. If my app is still copying a new brain in, it says how far along that is.

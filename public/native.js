@@ -188,4 +188,8 @@
   N.fullscreen = on => { try { A.fullscreen(!!on); } catch {} };
   // Android's Back button: close whatever is open on her page; with nothing open the app goes to the background.
   N.back = () => { try { return !!(window.onAppBack && window.onAppBack()); } catch { return false; } };
+  // (app 2.1) Home pressed while she is the home screen and already up: back to her face (home.js closes her drawer),
+  // and an app her drawer couldn't open.
+  N.home = () => { try { window.onAppHome?.(); } catch (e) { console.error(e); } };
+  N.appFailed = ev => { try { window.onAppFailed?.(ev); } catch {} };
 })();

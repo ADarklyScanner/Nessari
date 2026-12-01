@@ -79,9 +79,10 @@ function page({ chat = [], files = {}, reply = LONG, stream, settings = {}, ocr 
   };
   ctx.window = ctx;
   vm.createContext(ctx);
-  // the page's own scripts, in the order its HTML loads them (native.js is the Android app's bridge, not here)
+  // the page's own scripts, in the order its HTML loads them (native.js is the Android app's bridge, and claudelink.js
+  // waits on Claude's link for good, so neither is here; claudelink.js has its own test)
   const html = fs.readFileSync(path.join(ROOT, "public/core/index.html"), "utf8");
-  for (const [, src] of html.matchAll(/<script src="\/([^"]+)"><\/script>/g)) if (src !== "native.js") vm.runInContext(fs.readFileSync(path.join(ROOT, "public", src), "utf8"), ctx, { filename: src });
+  for (const [, src] of html.matchAll(/<script src="\/([^"]+)"><\/script>/g)) if (src !== "native.js" && src !== "claudelink.js") vm.runInContext(fs.readFileSync(path.join(ROOT, "public", src), "utf8"), ctx, { filename: src });
   const tap = () => (docListeners.pointerdown || []).forEach(f => f({}));
   return { $, spoken, calls, sent, ctx, kept, files, tap, camera, settings: () => settings, cancelled: () => cancelled };
 }

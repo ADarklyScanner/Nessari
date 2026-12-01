@@ -11,6 +11,9 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
+import android.util.Base64;
 import android.graphics.Color;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
@@ -48,6 +51,7 @@ import android.webkit.WebViewClient;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.util.ArrayList;
@@ -68,7 +72,7 @@ import java.util.Set;
  */
 public class MainActivity extends Activity {
     static final String HOME = "http://127.0.0.1:3000/";
-    static final String VERSION = "2.0";
+    static final String VERSION = "2.1";
     static final String TERMUX_RUN = "com.termux.permission.RUN_COMMAND";
     static final int REQ_PERMS = 1, REQ_FILE = 2, REQ_TERMUX = 3;
 
@@ -629,14 +633,33 @@ public class MainActivity extends Activity {
         if (focus && prefs.getBoolean("fullscreen", true)) fullscreen(true);
     }
 
+    /** Back with nothing left to close: she goes to the background, unless she is the phone's home screen (2.1),
+     *  where there is nothing behind her to go back to. */
+    void leave() { if (!isDefaultHome()) moveTaskToBack(true); }
+
+    /** (2.1) Is she the phone's home screen right now (picked by him in Android's home screen choice)? */
+    boolean isDefaultHome() {
+        try {
+            ResolveInfo r = getPackageManager().resolveActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY);
+            return r != null && r.activityInfo != null && getPackageName().equals(r.activityInfo.packageName);
+        } catch (Exception e) { return false; }
+    }
+
+    /** (2.1) Home pressed while she is up: her page closes her app drawer and anything else open (NessariNative.home). */
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        if (i != null && i.hasCategory(Intent.CATEGORY_HOME)) js("home", new JSONObject());
+    }
+
     @Override public void onBackPressed() {
-        if (web == null || !atHome) { moveTaskToBack(true); return; }
+        if (web == null || !atHome) { leave(); return; }
         // on one of her other pages (the tag sheet, the remote): Back returns to her face
         String at = web.getUrl();
         if (at != null && !at.equals(HOME) && web.canGoBack()) { web.goBack(); return; }
         // Let her page close whatever is open first; with nothing open, Back just puts her in the background (still running).
         web.evaluateJavascript("(window.NessariNative&&NessariNative.back&&NessariNative.back())?1:0", new ValueCallback<String>() {
-            public void onReceiveValue(String v) { if (!"1".equals(v)) moveTaskToBack(true); }
+            public void onReceiveValue(String v) { if (!"1".equals(v)) leave(); }
         });
     }
 
@@ -775,6 +798,56 @@ public class MainActivity extends Activity {
             ui.post(new Runnable() { public void run() { MainActivity.this.fullscreen(on); } });
         }
 
+        // ---- (2.1) her home screen: the apps on the phone, opening them, and being picked as the home screen ----
+        @JavascriptInterface public String apps() {
+            JSONArray a = new JSONArray();
+            try {
+                PackageManager pm = getPackageManager();
+                List<ResolveInfo> l = pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0);
+                for (ResolveInfo r : l) {
+                    if (r.activityInfo == null || getPackageName().equals(r.activityInfo.packageName)) continue;
+                    JSONObject o = new JSONObject();
+                    o.put("pkg", r.activityInfo.packageName);
+                    o.put("cls", r.activityInfo.name);
+                    o.put("label", String.valueOf(r.loadLabel(pm)));
+                    a.put(o);
+                }
+            } catch (Exception e) { }
+            return a.toString();
+        }
+        @JavascriptInterface public String appIcon(String pkg, String cls) {
+            try {
+                Drawable d = getPackageManager().getActivityIcon(new ComponentName(pkg, cls));
+                Bitmap b = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888);
+                d.setBounds(0, 0, 96, 96); d.draw(new Canvas(b));
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                b.compress(Bitmap.CompressFormat.PNG, 100, out); b.recycle();
+                return "data:image/png;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+            } catch (Exception e) { return ""; }
+        }
+        @JavascriptInterface public void openApp(final String pkg, final String cls) {
+            ui.post(new Runnable() { public void run() {
+                try {
+                    Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(new ComponentName(pkg, cls))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+                    startActivity(i);
+                } catch (Exception e) { js("appFailed", info(pkg, e)); }
+            } });
+        }
+        @JavascriptInterface public void appSettings(final String pkg) {
+            ui.post(new Runnable() { public void run() {
+                try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e) { }
+            } });
+        }
+        @JavascriptInterface public boolean isHome() { return isDefaultHome(); }
+        @JavascriptInterface public void chooseHome() {
+            ui.post(new Runnable() { public void run() {
+                try { startActivity(new Intent(Settings.ACTION_HOME_SETTINGS)); }
+                catch (Exception e) { try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Exception e2) { } }
+            } });
+        }
+        JSONObject info(String pkg, Exception e) { JSONObject o = new JSONObject(); try { o.put("pkg", pkg); o.put("error", String.valueOf(e.getMessage())); } catch (Exception x) { } return o; }
+
         @JavascriptInterface public void startHer() { ui.post(new Runnable() { public void run() { MainActivity.this.startHer(); } }); }
         @JavascriptInterface public void openTermux() { ui.post(new Runnable() { public void run() { MainActivity.this.openTermux(); } }); }
         // her senses (Senses.java)
@@ -813,5 +886,11 @@ public class MainActivity extends Activity {
         + "<p>She starts from Termux on this phone. I open her face the moment she answers.</p>"
         + "<div><button onclick='NessariApp.startHer()'>Wake her up</button><button onclick='NessariApp.openTermux()'>Open Termux</button></div>"
         + "<p id=n></p><p>Or open Termux yourself and type <code>robot</code></p>"
-        + "<script>function note(t){document.getElementById('n').textContent=t}</script>";
+        // (2.1) as the phone's home screen she must never leave him without his apps: they're here even while she sleeps
+        + "<div><button onclick='apps()'>Apps</button></div><div id=a></div>"
+        + "<style>#a{max-height:45vh;overflow:auto;width:100%;max-width:30em}#a button{display:block;width:100%;margin:6px 0;text-align:left}</style>"
+        + "<script>function note(t){document.getElementById('n').textContent=t}"
+        + "function apps(){var d=document.getElementById('a');d.innerHTML='';var l=[];try{l=JSON.parse(NessariApp.apps())}catch(e){}"
+        + "l.sort(function(x,y){return x.label.localeCompare(y.label)});l.forEach(function(x){var b=document.createElement('button');"
+        + "b.textContent=x.label;b.onclick=function(){NessariApp.openApp(x.pkg,x.cls)};d.appendChild(b)})}</script>";
 }
