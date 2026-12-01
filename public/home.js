@@ -33,9 +33,25 @@
   function load(force) {
     if (!force && apps.length && Date.now() - loadedAt < 30000) return apps;
     try { apps = JSON.parse(A.apps()) || []; } catch { apps = []; }
+    apps = named(apps);
     apps.sort((a, b) => a.label.localeCompare(b.label));
     loadedAt = Date.now();
     return apps;
+  }
+  // Two apps with the same name (Samsung's Gallery and Fossify's) get whose they are: "Gallery (Samsung)", "Gallery (Fossify)".
+  const MAKERS = { sec: "Samsung", samsung: "Samsung", google: "Google", fossify: "Fossify", simplemobiletools: "Simple", mozilla: "Mozilla", microsoft: "Microsoft" };
+  function maker(pkg) {
+    const p = String(pkg).split(".").filter(x => !/^(?:com|org|net|me|io|app|android|apps)$/.test(x));
+    for (const x of p) if (MAKERS[x]) return MAKERS[x];
+    return (p[0] || pkg).replace(/^./, c => c.toUpperCase());
+  }
+  function named(list) {
+    const by = {};
+    for (const a of list) (by[a.label.toLowerCase()] ||= []).push(a);
+    return list.map(a => { const same = by[a.label.toLowerCase()];
+      if (same.length < 2) return a;
+      const m = maker(a.pkg), clash = same.filter(x => maker(x.pkg) === m).length > 1;
+      return { ...a, label: `${a.label} (${clash ? a.pkg.split(".").pop() : m})` }; });
   }
   const isHome = () => { try { return !!A.isHome(); } catch { return false; } };
   const hers = () => HERS.map(h => { const a = apps.find(x => x.pkg === h.pkg); return a ? { ...a, label: h.name, real: a.label } : null; }).filter(Boolean);
@@ -76,7 +92,8 @@
     #drawer .setup .row{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid rgba(255,255,255,.08)}
     #drawer .setup .row span{flex:1}
     #drawer .setup .row small{display:block;opacity:.6}
-    #drawer .setup button.go{background:#e07ae0;color:#111;font-weight:600;border:0;white-space:nowrap}`;
+    #drawer .setup button.go{background:#e07ae0;color:#111;font-weight:600;border:0;white-space:nowrap}
+    #drawer .setup button.skip{border:0;background:none;color:inherit;opacity:.6;font:inherit;font-size:13px;padding:8px 4px}`;
   document.head.append(css);
 
   const btn = document.createElement("button");
@@ -135,7 +152,8 @@
     }
     const all = store.get("showAll", false), hid = hiddenPkgs(), shown = all ? apps : apps.filter(a => !hid.has(a.pkg));
     section("Hers", hers());
-    const most = shown.filter(a => counts[a.pkg]).sort((a, b) => counts[b.pkg] - counts[a.pkg]).slice(0, 8);
+    const herPkgs = new Set(HERS.map(h => h.pkg));
+    const most = shown.filter(a => counts[a.pkg] && !herPkgs.has(a.pkg)).sort((a, b) => counts[b.pkg] - counts[a.pkg]).slice(0, 8);
     section(most.length ? "Most used" : "", most);
     section("All apps", shown);
     const more = document.createElement("div"); more.className = "more";
@@ -154,31 +172,42 @@
   let recheck = 0;
   const hints = () => { hint.hidden = isHome(); pipHint.hidden = !pipOff(); setupCard(); };
   // (app 2.7) What makes the phone hers, each step a button; Android asks him on its own page for each, and nothing
-  // changes until he says yes there. A step goes from the list once it's done.
+  // changes until he says yes there. A step goes from the list once it's done (her app and her phone controls say
+  // which are), and each has a Skip for the ones he doesn't want.
   const setup = dr.querySelector(".setup");
-  let herState = {};
-  function setupCard() {
+  let herState = {}, phoneState = null, phoneAt = 0;
+  async function lookPhone() {                              // (her tones, her voice and her lock screen are the phone's own settings)
+    if (Date.now() - phoneAt < 15000) return; phoneAt = Date.now();
+    try { const r = await fetch("/api/look/state"); const j = await r.json(); phoneState = j && !j.error && "tts" in j ? j : null; } catch { phoneState = null; }
+    setupCard(true);
+  }
+  function setupCard(fromLook) {
     if (typeof A.her !== "function") { setup.hidden = true; return; }
+    if (!fromLook) lookPhone();
     try { herState = JSON.parse(A.her()) || {}; } catch { herState = {}; }
-    const s = herState, H = window.Hers || {};
+    const s = herState, P = phoneState, H = window.Hers || {};
+    const asked = k => store.get(k, false);
     const steps = [
-      !s.assistant && ["Her as the phone's assistant", "Holding Home, or swiping up from a bottom corner, brings her up.", "Choose", () => A.openSetting("assistant")],
-      !s.notes && ["Her notifications", "Her own notification panel, and callers and texts read out in her voice (on the phone only).", "Allow", () => A.openSetting("notes")],
-      !s.tts && ["Her voice for the phone", "Pick Nessari under Preferred engine: other apps then speak in her voice.", "Choose", () => A.openSetting("tts")],
-      !s.keys && ["Her voice typing", s.keysOn ? "It's on: pick it from the keyboard button when you'd rather talk." : "Switch on \"Nessari voice typing\" in the keyboard list.", s.keysOn ? "" : "Turn on", () => A.openSetting("keys")],
-      !store.get("wallpaperSet", false) && H.wallpaper && ["Her wallpaper", "Her colours and a line from her, on the home and lock screens.", "Set", () => H.wallpaper()],
-      !store.get("tonesAsked", false) && H.tones && ["Her ringtone and notification sound", "She'll ask on her pop-up before she changes them.", "Set", () => { store.set("tonesAsked", true); H.tones(); }],
-      !store.get("lockAsked", false) && H.lock && ["Her lock screen", "Message previews hidden there (it says only which app). She'll ask first.", "Set", () => { store.set("lockAsked", true); H.lock(); }],
-    ].filter(Boolean).filter(x => x[2]);
+      ["assistant", !s.assistant, "Her as the phone's assistant", "Holding Home, or swiping up from a bottom corner, brings her up.", "Choose", () => A.openSetting("assistant")],
+      ["notes", !s.notes, "Her notifications", "Her own notification panel, and callers and texts read out in her voice (on the phone only).", "Allow", () => A.openSetting("notes")],
+      ["tts", !s.tts && !P?.tts, "Her voice for the phone", "Other apps then speak in her voice. Samsung's list may not offer her: she can set it with your OK on her pop-up.", "Set it", () => H.voice ? H.voice() : A.openSetting("tts")],
+      ["keys", !s.keys, "Her voice typing", s.keysOn ? "It's on: pick it from the keyboard button when you'd rather talk." : "Switch on \"Nessari voice typing\" in the keyboard list.", s.keysOn ? "" : "Turn on", () => A.openSetting("keys")],
+      ["wallpaper", !s.wallpaper && !asked("wallpaperSet") && !!H.wallpaper, "Her wallpaper", "Her colours and a line from her, on the home and lock screens.", "Set", () => H.wallpaper()],
+      ["tones", (P ? !(P.ringtone && P.notification) : !asked("tonesAsked")) && !!H.tones, "Her ringtone and notification sound", "She'll ask on her pop-up before she changes them.", "Set", () => H.tones()],
+      ["lock", (P ? !P.lock : !asked("lockAsked")) && !!H.lock, "Her lock screen", "Message previews hidden there (it says only which app). She'll ask first.", "Set", () => H.lock()],
+    ].filter(x => x[1] && x[4] && !asked("skip." + x[0]));
     setup.hidden = !steps.length;
     if (!steps.length) return;
     setup.querySelector("summary").textContent = `Make the phone hers (${steps.length} left)`;
     const rows = setup.querySelector(".rows"); rows.textContent = "";
-    for (const [t, sub, b, go] of steps) {
+    for (const [id, , t, sub, b, go] of steps) {
       const r = document.createElement("div"); r.className = "row";
       const sp = document.createElement("span"); sp.textContent = t; const sm = document.createElement("small"); sm.textContent = sub; sp.append(sm);
-      const bt = document.createElement("button"); bt.type = "button"; bt.className = "go"; bt.textContent = b; bt.onclick = () => { try { go(); } catch {} setTimeout(setupCard, 500); };
-      r.append(sp, bt); rows.append(r);
+      const bt = document.createElement("button"); bt.type = "button"; bt.className = "go"; bt.textContent = b;
+      bt.onclick = () => { try { go(); } catch {} phoneAt = 0; setTimeout(setupCard, 500); };
+      const sk = document.createElement("button"); sk.type = "button"; sk.className = "skip"; sk.textContent = "Skip"; sk.setAttribute("aria-label", "Skip: " + t);
+      sk.onclick = () => { store.set("skip." + id, true); setupCard(true); };
+      r.append(sp, bt, sk); rows.append(r);
     }
   }
   function show() {

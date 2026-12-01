@@ -105,3 +105,37 @@ test("hers.js: the wallpaper is asked first; tones and the lock screen go throug
   assert.match(s, /\/api\/look\/tones/); assert.match(s, /\/api\/look\/lock/);
   assert.match(s, /geo:0,0\?q=/);
 });
+
+test("v2.20: her tones are found in the phone's media list however it writes the path", async () => {
+  assert.equal(look.idFrom("Row: 0 _id=12\nRow: 1 _id=40"), 40);
+  assert.equal(look.idFrom("No result found."), 0);
+  const cmds = [];
+  look.setup({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), "t2-")), settings: () => ({}), shell: async c => { cmds.push(c); return { out: c.startsWith("content query") ? "Row: 0 _id=7" : "" }; },
+    busy: { needs: () => 1, until: async () => "done" }, scan: async () => {} });
+  assert.match(await look.askTones(), /^Done/);
+  assert.ok(cmds.some(c => c.includes("_data LIKE '%/Ringtones/Nessari.wav'")));
+  assert.ok(cmds.some(c => c.includes("/storage/emulated/0/Notifications/Nessari.wav")));
+});
+test("v2.20: which phone steps are done, with Samsung's ?title= on a ringtone", async () => {
+  const vals = { "settings get secure tts_default_synth": "com.darkly.nessari", "settings get system ringtone": "content://media/external/audio/media/9?title=Nessari&canonical=1",
+    "settings get system notification_sound": "content://media/internal/audio/media/3", "settings get secure lock_screen_allow_private_notifications": "1" };
+  look.setup({ dataDir: os.tmpdir(), settings: () => ({}), busy: {}, shell: async c => ({ out: vals[c] ?? (c.startsWith("content query") ? "Row: 0 _id=9" : "") }) });
+  assert.deepEqual(await look.state(), { tts: true, ringtone: true, notification: false, lock: false });
+});
+test("v2.20: her voice is set as the phone's only after his tick, and only if her engine is on the phone", async () => {
+  const cmds = [];
+  let engines = "ServiceInfo:\n  packageName=com.samsung.SMT\n";
+  const set = until => look.setup({ dataDir: os.tmpdir(), settings: () => ({}), busy: { needs: () => 1, until: async () => until },
+    shell: async c => { cmds.push(c); return { out: c.startsWith("cmd package") ? engines : c === "settings get secure tts_default_synth" ? "com.darkly.nessari" : "" }; } });
+  set("done"); assert.match(await look.askVoice(), /no voice engine yet/); assert.ok(!cmds.some(c => c.startsWith("settings put")));
+  engines += "  packageName=com.darkly.nessari\n";
+  set("dismissed"); assert.match(await look.askVoice(), /left the phone's voice/); assert.ok(!cmds.some(c => c.startsWith("settings put")));
+  set("done"); assert.match(await look.askVoice(), /^Done/); assert.ok(cmds.includes("settings put secure tts_default_synth com.darkly.nessari"));
+});
+test("v2.20: every step can be skipped; Most used leaves out her apps; same-named apps say whose", () => {
+  const h = read("public/home.js");
+  assert.match(h, /store\.set\("skip\." \+ id, true\)/);
+  assert.match(h, /counts\[a\.pkg\] && !herPkgs\.has\(a\.pkg\)/);
+  assert.match(h, /fossify: "Fossify"/); assert.match(h, /sec: "Samsung"/);
+  assert.match(h, /\/api\/look\/state/);
+});

@@ -65,10 +65,48 @@ export function chime(notes, rate = 22050) {
 const E5 = 659.3, G5 = 784, A5 = 880, C6 = 1046.5, D6 = 1174.7, E6 = 1318.5;
 export const NOTE = () => chime([[E6, 0, 0.5], [C6, 0.14, 0.7]]);                                        // her "hm-hm": two falling notes
 export const RING = () => chime([E5, G5, C6, A5, D6, C6, G5, E6].map((f, i) => [f, i * 0.28, 1.1]).concat([[C6, 2.5, 1.6], [E6, 2.5, 1.6]]));   // a short tune, then a rest (Android repeats it)
-const TONES = [{ kind: "ringtone", dir: "/sdcard/Ringtones", file: "Nessari.wav", make: RING, keys: ["ringtone", "ringtone_2"] },
-               { kind: "notification", dir: "/sdcard/Notifications", file: "Nessari.wav", make: NOTE, keys: ["notification_sound"] }];
+// (the real path, as the phone's media list writes it: "/sdcard/…" never matched there, so the tones were never set)
+const STORE = "/storage/emulated/0";
+const TONES = [{ kind: "ringtone", dir: STORE + "/Ringtones", file: "Nessari.wav", make: RING, keys: ["ringtone", "ringtone_2"] },
+               { kind: "notification", dir: STORE + "/Notifications", file: "Nessari.wav", make: NOTE, keys: ["notification_sound"] }];
 const q = s => "'" + String(s).replace(/'/g, "'\\''") + "'";
 
+/** Asks the phone to add a file to its media list (three ways: Termux:API's scan, the media list's own scan call, the old broadcast). */
+async function listIt(file) {
+  try { await d.scan?.([file]); } catch {}
+  await d.shell(`content call --uri content://media/external/file --method scan_file --arg ${q(file)} >/dev/null 2>&1`);
+  await d.shell(`am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d ${q("file://" + file)} >/dev/null 2>&1`);
+}
+/** The file's address in the phone's media list ("" until it's listed). The newest row, if it's listed twice. */
+export function idFrom(out) { const ids = [...String(out || "").matchAll(/_id=(\d+)/g)].map(m => +m[1]); return ids.length ? Math.max(...ids) : 0; }
+async function uriOf(file) {
+  const tail = file.split("/").slice(-2).join("/");             // ("Ringtones/Nessari.wav", whichever way the phone writes the start)
+  const r = (await d.shell(`content query --uri content://media/external/audio/media --projection _id --where "_data LIKE '%/${tail}'"`)).out || "";
+  const id = idFrom(r);
+  return id ? "content://media/external/audio/media/" + id : "";
+}
+/** Which of her phone steps are already done (for her drawer's card): her voice as the phone's voice, her tones, her lock screen. */
+export async function state() {
+  const get = async k => ((await d.shell(`settings get ${k}`)).out || "").trim();
+  const [tts, ring, note, priv] = await Promise.all(["secure tts_default_synth", "system ringtone", "system notification_sound", "secure lock_screen_allow_private_notifications"].map(get));
+  const [ringU, noteU] = await Promise.all(TONES.map(t => uriOf(`${t.dir}/${t.file}`)));
+  const is = (v, u) => !!u && (v === u || v.startsWith(u + "?"));          // (Samsung adds ?title=… to what it sets)
+  return { tts: tts === "com.darkly.nessari", ringtone: is(ring, ringU), notification: is(note, noteU), lock: priv === "0" };
+}
+/** Is her voice engine on the phone at all (her app 2.7)? Android lists every text-to-speech engine it can use. */
+export async function engines() {
+  const out = (await d.shell("cmd package query-services -a android.intent.action.TTS_SERVICE", 15000)).out || "";
+  return [...new Set([...out.matchAll(/packageName=([\w.]+)/g)].map(m => m[1]))];
+}
+/** Her voice as the phone's text-to-speech voice, after his tick (for phones whose Settings list doesn't offer her). */
+export async function askVoice() {
+  const list = await engines();
+  if (list.length && !list.includes("com.darkly.nessari")) return "My app on the phone has no voice engine yet. Put in my newest app with robot-app first.";
+  if (!(await okFromHim("Make my voice the phone's text-to-speech voice (other apps then speak in it)? Tick to go ahead."))) return "I left the phone's voice as it is.";
+  await d.shell("settings put secure tts_default_synth com.darkly.nessari");
+  const now = ((await d.shell("settings get secure tts_default_synth")).out || "").trim();
+  return now === "com.darkly.nessari" ? "Done: the phone speaks in my voice now. Switch back any time in Settings > Text-to-speech." : "The phone didn't take it. In Settings > Text-to-speech, pick Nessari under Preferred engine.";
+}
 /** Puts her tones on the phone; with set (his tick), makes them the phone's sounds. */
 export async function tones({ set = false } = {}) {
   const done = [];
@@ -81,17 +119,16 @@ export async function tones({ set = false } = {}) {
     await d.shell(`mkdir -p ${q(t.dir)} && rm -f ${q(dest)}.b64`);
     for (let i = 0; i < b64.length; i += 60000) await d.shell(`printf %s ${q(b64.slice(i, i + 60000))} >> ${q(dest + ".b64")}`, 20000);
     await d.shell(`base64 -d ${q(dest + ".b64")} > ${q(dest)} && rm -f ${q(dest + ".b64")}`);
-    await d.shell(`am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d ${q("file://" + dest)} >/dev/null 2>&1`);
+    await listIt(dest);
     if (!set) { done.push(`${t.kind} saved`); continue; }
     let uri = "";
-    for (let k = 0; k < 6 && !uri; k++) {                     // (the media scan takes a moment)
-      const r = (await d.shell(`content query --uri content://media/external/audio/media --projection _id --where "_data='${dest}'"`)).out || "";
-      const m = r.match(/_id=(\d+)/); if (m) uri = "content://media/external/audio/media/" + m[1];
-      else await new Promise(z => setTimeout(z, 1500));
+    for (let k = 0; k < 12 && !uri; k++) {                    // (the phone's media list takes a moment to take it in)
+      uri = await uriOf(dest);
+      if (!uri) { if (k === 4) await listIt(dest); await new Promise(z => setTimeout(z, 1500)); }
     }
-    if (!uri) { done.push(`${t.kind} saved, but the phone hadn't listed it yet to set it`); continue; }
+    if (!uri) { done.push(`my ${t.kind === "ringtone" ? "ringtone" : "notification sound"} is in ${t.dir.split("/").pop()}, but the phone didn't list it in time to set it`); continue; }
     for (const k of t.keys) await d.shell(`settings put system ${k} ${q(uri)}`);
-    done.push(`${t.kind} set`);
+    done.push(`my ${t.kind === "ringtone" ? "ringtone" : "notification sound"} is set`);
   }
   return done;
 }
@@ -105,7 +142,7 @@ async function okFromHim(words) {
 export async function askTones() {
   if (!(await okFromHim("Make my sounds the phone's ringtone and notification sound? Tick to go ahead."))) { await tones({ set: false }).catch(() => {}); return "I left your sounds as they are. Mine are in Ringtones and Notifications if you want to pick them yourself."; }
   const r = await tones({ set: true });
-  return r.every(x => / set$/.test(x)) ? "Done: my ringtone and my notification sound are the phone's now." : "Partly: " + r.join("; ") + ".";
+  return r.every(x => / set$/.test(x)) ? "Done: my ringtone and my notification sound are the phone's now." : r.join("; ") + ". Ask me again in a minute, or pick it yourself in Settings > Sounds.";
 }
 export async function askLock() {
   if (!(await okFromHim("Hide message previews on the lock screen (it'll say only which app)? Tick to go ahead."))) return "I left the lock screen as it is.";
@@ -159,6 +196,8 @@ export async function handle(p, req, res, { send, readBody }) {
   try {
     if (p === "/api/hello/pickup" && req.method === "POST") return send(res, 200, await pickup());
     if (p === "/api/look/tones" && req.method === "POST") return send(res, 200, { said: await askTones() });
+    if (p === "/api/look/voice" && req.method === "POST") return send(res, 200, { said: await askVoice() });
+    if (p === "/api/look/state") return send(res, 200, await state());
     if (p === "/api/look/lock" && req.method === "POST") return send(res, 200, { said: await askLock() });
     if (p === "/api/phone/recents") return send(res, 200, { apps: await recents() });
     if (p === "/api/hearfix" && req.method === "POST") { const b = await readBody(req, 8192); return send(res, 200, { text: fix(b.text, d.name()) }); }

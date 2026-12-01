@@ -149,9 +149,13 @@
     window.Home?.mark?.("wallpaperSet"); window.Home?.recheck?.();
     return "Done: my wallpaper is on your home and lock screens.";
   }
+  // her voice as the phone's text-to-speech voice: through her phone controls (with his tick on her pop-up), since
+  // Samsung's own list may not offer her; without her phone controls, the phone's own Settings page
+  const voice = () => (post("/api/look/voice").then(r => { const s = r.said || ""; if (r.error || !s) { A.openSetting("tts"); tell("Pick Nessari under Preferred engine."); } else tell(s); window.Home?.recheck?.(); })
+    .catch(() => A.openSetting("tts")), "I've put the question on my pop-up.");
   const tones = () => { window.Home?.mark?.("tonesAsked"); return post("/api/look/tones").then(r => tell(r.said || "")).catch(() => tell("I couldn't reach my server for that.")), "I've put the question on my pop-up."; };
   const lock = () => { window.Home?.mark?.("lockAsked"); return post("/api/look/lock").then(r => tell(r.said || "")).catch(() => tell("I couldn't reach my server for that.")), "I've put the question on my pop-up."; };
-  window.Hers = { notes, recents, ask, wallpaper: () => wallpaper().then(tell), tones, lock };
+  window.Hers = { notes, recents, ask, wallpaper: () => wallpaper().then(tell), tones, lock, voice };
 
   // her voice for the phone (Voice.java) uses the Piper voice he picked for her
   fetch("/api/settings").then(r => r.json()).then(s => { const v = String(s?.piperVoice || "").replace(/^piper:/, ""); A.ttsVoice(v); }).catch(() => {});
@@ -173,6 +177,7 @@
       A.search(q, pkg("Browser")); return `Searching the web for ${q}.`;
     }
     if (/^(?:set|change|put)(?: up)? (?:your|her|the) wallpaper$|^(?:use )?your wallpaper$/.test(low)) { wallpaper().then(tell); return "Here's the question."; }
+    if (/^(?:set|use|make)(?: up)? your voice (?:for|as) the phone(?:'s voice)?$|^(?:make|set) the phone(?:'s)? (?:speak in|voice to) your voice$/.test(low)) return voice();
     if (/^(?:set|use|make)(?: up)? your (?:ringtone|ring tone|sounds|tones)(?: and (?:notification )?(?:sound|tone))?$|^(?:set|use) your notification (?:sound|tone)$/.test(low)) return tones();
     if (/^(?:hide|stop showing) (?:message )?previews on (?:the|my) lock ?screen$|^(?:set|do) (?:up )?(?:your|the) lock ?screen(?: look)?$/.test(low)) return lock();
     return null;

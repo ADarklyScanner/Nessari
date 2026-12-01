@@ -2,6 +2,15 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-01 · v2.20 · Finishing the phone's setup
+**Better**
+- Every step on "Make the phone hers" has a Skip, and the card sees the steps that are already done (my voice, my sounds, my lock screen) without asking you twice.
+- My voice for the phone: Samsung's text-to-speech list may not offer me, so "Set it" now asks on my pop-up and, when you tick, makes my voice the phone's with my phone controls. Without my phone controls on, it opens the Settings page as before.
+- "Most used" no longer repeats my apps, and two apps with the same name say whose they are: "Gallery (Samsung)" and "Gallery (Fossify)".
+
+**Fixed**
+- My ringtone and notification sound were saved but never set ("the phone hadn't listed it yet"): I looked for them under the wrong name for the phone's storage. Now I find them, and ask the phone to list them three ways.
+
 ## 2026-12-01 · v2.19 · The phone is me
 **New** (with my app 2.7: put it in with robot-app)
 - Make the phone mine, one step at a time: my app drawer has a "Make the phone hers" card, and each step opens the phone's own Settings page, where Android asks you. Nothing changes until you say yes there, and each step leaves the card once it's done.
