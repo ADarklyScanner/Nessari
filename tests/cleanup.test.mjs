@@ -49,3 +49,12 @@ test("robot-update says when her app is newer than the one on the phone, but not
   assert.match(read("app/src/com/darkly/nessari/Pip.java"), /&app=" \+ MainActivity\.VERSION/);
   assert.match(read("claude-link.js"), /app: busy\.appVersion\(\)/);
 });
+
+test("robot-dedicate never switches off the Samsung camera, Expert RAW or what they need, and puts back any it did", () => {
+  const s = read("scripts/robot-dedicate.sh");
+  const keep = s.match(/CAMERA_KEEP="([^"]+)"/)[1].split(/\s+/);
+  for (const k of ["com.sec.android.app.camera", "com.samsung.android.app.galaxyraw", "com.samsung.android.singletake.service"]) assert.ok(keep.includes(k), k);
+  assert.ok(s.indexOf("CAMERA_KEEP=") < s.indexOf("pm disable-user"), "the guard runs before anything is switched off");
+  assert.match(s, /pm enable "\$k"/);
+  assert.match(read("phone.js"), /"expert raw": "com\.samsung\.android\.app\.galaxyraw"/);
+});

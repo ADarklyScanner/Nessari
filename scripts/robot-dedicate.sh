@@ -121,7 +121,7 @@ echo "== Turning off what isn't hers (frees RAM, CPU and battery) =="
 # Left on, on purpose, because she uses them or you need them to look after her: Termux and its add-ons, her own
 # app, Chrome (her face if her app is ever missing, and her link to the body board), Android System WebView (draws
 # her page), Google's speech and voice services, Google Play services, the keyboard, the home screen, Settings,
-# Files, Gallery and Camera (her pictures), the Play Store (keeps WebView and the voices up to date), F-Droid
+# Files, Gallery, Camera and Expert RAW (her pictures, and his manual and RAW shots), the Play Store (keeps WebView and the voices up to date), F-Droid
 # (keeps Termux up to date), the phone and emergency parts, and Android's software update.
 # A name that isn't on this phone is skipped. Android refuses to switch off a few protected ones; those are skipped too.
 PKGS="
@@ -183,6 +183,18 @@ com.android.dreams.basic com.android.dreams.phototable com.android.wallpaper.liv
 com.android.bookmarkprovider com.android.providers.partnerbookmarks com.android.bips com.android.stk com.android.stk2
 com.microsoft.office.outlook com.skype.raider com.amazon.mShop.android.shopping com.amazon.appmanager
 "
+# Never switched off, whatever the lists above say (2026-12-01): he still needs Samsung's Camera (Pro mode's manual
+# controls) and Expert RAW, because other camera apps are held back on this phone. So the camera apps, the services
+# they work through, Single Take (one of the camera's own modes) and the Galaxy Store (Expert RAW is updated
+# there, and asks for it) stay on. Any of these an earlier robot-dedicate switched off is switched back on.
+CAMERA_KEEP="com.sec.android.app.camera com.samsung.android.app.galaxyraw com.samsung.android.camerasdkservice
+com.samsung.android.cameraxservice com.samsung.android.singletake.service com.sec.android.app.samsungapps"
+for k in $CAMERA_KEEP; do PKGS=$(echo "$PKGS" | tr ' ' '\n' | grep -vx "$k" | tr '\n' ' '); done
+if [ -f "$LIST" ]; then
+  for k in $CAMERA_KEEP; do
+    if grep -qx "$k" "$LIST"; then A pm enable "$k" >/dev/null && echo "  back on: $k (her camera needs it)"; sed -i "/^${k//./\\.}\$/d" "$LIST"; fi
+  done
+fi
 # The Google app goes too once she has her own app. (Without it she lives in Chrome, which hears through it.)
 [ -n "$HASAPP" ] && PKGS="$PKGS com.google.android.googlequicksearchbox"
 : > "$LIST.new"

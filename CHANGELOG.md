@@ -12,6 +12,7 @@ Newest first. She reads this herself after an update.
 - robot-go no longer downloads Qwen 4B: on this phone it was slower than Llama 3B, and 2.6 GB. "robot-brains get qwen" still gets it by hand.
 
 **Fixed**
+- Your Samsung Camera and Expert RAW are never switched off when you give me the phone (robot-dedicate), and neither is what they need: Single Take and the Galaxy Store, which keeps Expert RAW up to date. If an earlier robot-dedicate switched either of those two off, the next one switches it back on. "Open Expert RAW" (or "raw camera") opens it.
 - My phone controls come back by themselves. After a restart they only came back if something asked for them; now I look every minute. Inside my app they run through Termux, and when Termux was closed I told you to pair again, which wasn't it: now I say Termux is closed, and my app (2.6) starts Termux's helper again by itself within a few minutes. When Wireless debugging changes its port I find the new one, on this phone or at its Wi-Fi address, with no pairing.
 
 ## 2026-12-01 · v2.16 · A box to tick when you've done what I asked

@@ -92,7 +92,7 @@ async function screenshotB64() {
 }
 
 // ---------------- apps ----------------
-const KNOWN = { youtube: "com.google.android.youtube", chrome: "com.android.chrome", camera: "com.sec.android.app.camera",
+const KNOWN = { youtube: "com.google.android.youtube", chrome: "com.android.chrome", camera: "com.sec.android.app.camera", "expert raw": "com.samsung.android.app.galaxyraw", "raw camera": "com.samsung.android.app.galaxyraw",
   settings: "com.android.settings", gallery: "com.sec.android.gallery3d", photos: "com.google.android.apps.photos",
   maps: "com.google.android.apps.maps", "play store": "com.android.vending", spotify: "com.spotify.music", clock: "com.sec.android.app.clockpackage",
   calculator: "com.sec.android.app.popupcalculator", messages: "com.samsung.android.messaging", phone: "com.samsung.android.dialer",
