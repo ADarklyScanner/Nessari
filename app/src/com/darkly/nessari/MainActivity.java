@@ -57,6 +57,7 @@ import java.net.Socket;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Arrays;
 import java.util.Set;
 
 /**
@@ -72,7 +73,7 @@ import java.util.Set;
  */
 public class MainActivity extends Activity {
     static final String HOME = "http://127.0.0.1:3000/";
-    static final String VERSION = "2.4";
+    static final String VERSION = "2.5";
     static final String TERMUX_RUN = "com.termux.permission.RUN_COMMAND";
     static final int REQ_PERMS = 1, REQ_FILE = 2, REQ_TERMUX = 3;
 
@@ -473,6 +474,7 @@ public class MainActivity extends Activity {
             i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, partial);
             i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
             i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+            if (Build.VERSION.SDK_INT >= 33) i.putStringArrayListExtra("android.speech.extra.BIASING_STRINGS", new ArrayList<String>(Arrays.asList("Nessari", "Hey Nessari")));   // (2.5) lean toward her name, not "nasari"
             if (offline) i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
             // Listening all the time: ask for one long listen that hands over each sentence as it ends, rather than a
             // new listen (and a new beep) every couple of seconds. Not every service can; one that can't is noted and

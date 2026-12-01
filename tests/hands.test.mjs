@@ -39,3 +39,10 @@ test("the switches are done by her phone controls; anything else goes to her", a
   assert.equal(calls.length, 2);
   assert.equal(await handle("/api/hands", { method: "GET" }, {}, {}), false);
 });
+
+test("her name however the recognizer wrote it comes off first (v2.17)", () => {
+  assert.deepEqual(parse("Necessary, flashlight on"), { act: "torch", on: true });
+  assert.deepEqual(parse("Hey Nasari turn off the flashlight"), { act: "torch", on: false });
+  assert.equal(parse("what time is it Nessari").act, "time");
+  assert.equal(parse("is that necessary").act, "her");
+});

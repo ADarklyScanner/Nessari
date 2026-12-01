@@ -10,7 +10,9 @@
   "use strict";
   const FIXES = [
     ["amine", "anime"], ["amines", "anime"], ["an amine", "an anime"],            // (heard 2026-10-14: "Use your amine voice")
-    ["azazael", "Azazel"], ["azazell", "Azazel"], ["azazle", "Azazel"], ["azazal", "Azazel"]     // (her pet rock's name, spelled her way)
+    ["azazael", "Azazel"], ["azazell", "Azazel"], ["azazle", "Azazel"], ["azazal", "Azazel"],    // (her pet rock's name, spelled her way)
+    ["nasari", "Nessari"], ["nassari", "Nessari"], ["nesari", "Nessari"], ["nessary", "Nessari"], ["nesary", "Nessari"],
+    ["nazari", "Nessari"], ["nessarie", "Nessari"], ["ness ari", "Nessari"], ["nessa ray", "Nessari"]     // (her own name, as his phone writes it: v2.17)
   ];
   const KEY = "nessari-hear-fixes";
   const store = (() => { try { return typeof localStorage !== "undefined" ? localStorage : null; } catch { return null; } })();

@@ -28,9 +28,15 @@ export async function ensureAdb() {
   const r = await connectAdb({ waitMs: serial ? 12000 : 0, log: (m, fine) => { if (!fine) deps?.log?.({ kind: "auto", where: "phone", detail: "phone controls: " + m }); } });
   if (r.serial) { serial = r.serial; return serial; }
   serial = null;
-  throw new Error(r.seen
-    ? "Wireless debugging is on, but I'm not paired with it. Run robot-dedicate once (it pairs, and lets me reconnect by myself from then on)."
-    : "I can't reach my own phone controls. I need Wi-Fi or the hotspot for a moment after a restart to get them back; if that's on, run robot-dedicate once.");
+  throw new Error(whyNoAdb(r));
+}
+/** What to tell him when her phone controls can't be reached, from what connectAdb found. */
+export function whyNoAdb(r) {
+  if (r.termux === false) return "My phone controls run through Termux, and Termux is closed right now. My app starts it again by itself within a few minutes; opening Termux brings them back at once. Nothing needs pairing.";
+  if (r.seen && /authenticat|unauthori[sz]ed|not paired|pairing/i.test(r.refused || ""))
+    return "Wireless debugging is on, but it doesn't know me any more (it was unpaired). Run robot-dedicate once to pair again.";
+  if (r.seen) return "Wireless debugging is on and still paired, but it turned me away just now" + (r.refused ? ` ("${r.refused.replace(/\s+/g, " ").slice(0, 100)}")` : "") + ". I keep trying by myself every few minutes; switching Wireless debugging off and on again usually settles it.";
+  return "I can't reach my own phone controls. I need Wi-Fi or the hotspot for a moment after a restart to get them back; if that's on, run robot-dedicate once.";
 }
 // Are her phone controls up right now? For the chip on her face and "are your phone controls on": a connection
 // already held is checked with one quick command; without one, she tries to get them back at most every 5 minutes.

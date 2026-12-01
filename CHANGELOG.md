@@ -2,6 +2,15 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-01 · v2.17 · My name, my phone controls, and a shorter notification
+**Better**
+- I know my name however your phone writes it: "Nasari", "Nessary", "Nazari", "Ness ari", and at the start of what you say even "Necessary" ("Necessary, flashlight on" works; "is that necessary" is left alone). The same goes for "Ask Nessari". My app (2.5) also asks your phone's recognizer to lean toward "Nessari" (Android 13 and newer).
+- "Learn how I say your name" (or "train your name") has me ask for it three times and keep how your phone wrote it.
+- My notification is one short line saying what I'm doing: "Looking at the screen", "Opening Maps", "Waiting on you: …", "Thinking", or "Listening" when nothing's going on.
+
+**Fixed**
+- My phone controls come back by themselves. After a restart they only came back if something asked for them; now I look every minute. Inside my app they run through Termux, and when Termux was closed I told you to pair again, which wasn't it: now I say Termux is closed, and my app (2.5) starts Termux's helper again by itself within a few minutes. When Wireless debugging changes its port I find the new one, on this phone or at its Wi-Fi address, with no pairing.
+
 ## 2026-12-01 · v2.16 · A box to tick when you've done what I asked
 **New**
 - When Claude or I need you to do something, the amber pop-up now has a box. It breathes slowly while it waits for you; tick it when you're done, and whoever asked hears that you've done it and carries on. The ✕ still closes it without doing it. Needs my app 2.4.

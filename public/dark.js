@@ -110,6 +110,8 @@
   const heardAs = () => String((typeof personality !== "undefined" && personality?.heardAs) || "").split(",").map(s => s.trim()).filter(Boolean);
   D.heardAs = heardAs;
   D.saysName = text => {
+    // (v2.17) by how it sounds, wherever the recognizer put it: namehear.js, shared with "Ask Nessari"
+    if (window.NameHear) return NameHear.says(text, { name: herName(), heardAs: heardAs(), extra: ["robot"], wake: S().wake || "" });
     const words = String(text || "").toLowerCase().replace(/[^a-z' ]+/g, " ").split(/\s+/).filter(Boolean).map(sound);
     // learned ones, spaces out ("nestor e" -> "nestore"): the recognizer splits his way of saying it differently
     // each time, so they're matched against one, two or three words run together, a letter or two of slack
@@ -168,7 +170,7 @@
     }
     if (/\bhow (do|does) (i|he) (say|pronounce) your name\b/.test(low))
       return heardAs().length ? `I also answer to "${heardAs().join('", "')}".` : `Just ${herName()}, as it's spelled. "Learn how I say your name" teaches me yours.`;
-    if (/\b(learn|teach|listen to|get)\b.*\b(how|way) i (say|pronounce)\b.*\byour name\b|\b(learn|teach you) your name\b|\byou (don'?t|never|can'?t) (hear|understand|get|catch|recogni[sz]e) your (own )?name\b/.test(low)) {
+    if (/\b(learn|teach|listen to|get)\b.*\b(how|way) i (say|pronounce)\b.*\byour name\b|\b(learn|teach you|train|practi[cs]e) (on )?your name\b|\bsay (my|your) name three times\b|\bname training\b|\byou (don'?t|never|can'?t) (hear|understand|get|catch|recogni[sz]e) your (own )?name\b/.test(low)) {
       teach = { got: [], until: Date.now() + 60000 };
       askAgain(`Say my name the way you say it. Just my name.`);
       return "[quiet]";                                    // (she has just said what to do)

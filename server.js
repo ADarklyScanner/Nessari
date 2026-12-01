@@ -23,10 +23,11 @@ import * as web from "./web.js";
 import * as car from "./car.js";
 import * as trips from "./trips.js";
 import * as hands from "./hands.js";
+hands.setup({ name: () => { try { const j = JSON.parse(fs.readFileSync(path.join(DATA, "personality.json"), "utf8")); return { name: j.name || "Nessari", heardAs: j.heardAs || "", extra: ["robot"] }; } catch { return { name: "Nessari" }; } } });
 import * as recap from "./recap.js";
 import * as friend from "./friend.js";
 import { makeMemory, readSummary, TALK_GAP_MS } from "./core-memory.js";
-import { IN_APP, execFile as hostExecFile, here, termuxModels, helper } from "./inapp.js";
+import { IN_APP, execFile as hostExecFile, here, termuxModels, helper, helperUp } from "./inapp.js";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.ROBOT_DATA || path.join(ROOT, "data");
@@ -276,6 +277,7 @@ const markOffline = () => { onlineCache = { at: Date.now(), ok: false }; };
 // v2.0: she's offline first, so nothing leaves the phone just to see whether the internet is there. It's checked
 // only when he has picked an online brain that has a key, and then only at that brain's own address.
 function savedSettings() { try { return JSON.parse(fs.readFileSync(path.join(DATA, "settings.json"), "utf8")) || {}; } catch { return {}; } }
+busy.setIdle(() => savedSettings().listen === "always" ? "Listening" : "Idle");     // (her app's notification when nothing is going on)
 const BRAIN_ORDER = { auto: ["gemini", "claude"], "auto-claude": ["claude", "gemini"], gemini: ["gemini"], claude: ["claude"], local: [] };
 function onlineBrains() {
   const order = BRAIN_ORDER[savedSettings().brain || "local"] ?? [];
@@ -1730,6 +1732,22 @@ const killPiper = () => { try { if (piperProc && piperProc.exitCode == null) pip
 let piperIdleTimer = null;
 let piperUsedAt = 0;
 function piperIdle() { piperUsedAt = Date.now(); clearTimeout(piperIdleTimer); piperIdleTimer = setTimeout(() => { if (piperProc && piperProc.exitCode == null) { killPiper(); piperOk = 0; log({ kind: "auto", where: "piper voice", detail: "unloaded after 15 quiet minutes (to give the memory back)" }); } }, 15 * 60000); piperIdleTimer.unref?.(); }
+// Her phone controls (adb) come back by themselves (v2.17): after a restart they were only looked for again when
+// something needed them, so the chip on her face stayed off and Claude's link found them gone. Now she looks every
+// few minutes while they're down (phone.controls tries at most every 5 minutes), and says when they're back.
+// Inside her app, adb is Termux's (inapp.js): the moment Termux's helper is back (her app 2.5 starts it again by
+// itself), she tries at once rather than waiting out the five minutes.
+let controlsWere = null, termuxWas = null;
+async function keepControls() {
+  try {
+    const t = IN_APP ? await helperUp() : true, back = t && termuxWas === false;
+    termuxWas = t;
+    const c = await phone.controls(back && controlsWere === false);
+    if (c.up && controlsWere === false) log({ kind: "auto", where: "phone", detail: "phone controls back by themselves (" + c.how + ")" });
+    controlsWere = c.up;
+  } catch {}
+}
+setTimeout(keepControls, 20 * 1000).unref?.(); setInterval(keepControls, 60 * 1000).unref?.();   // (a cheap look: phone.controls itself tries again at most every 5 minutes)
 // Running short of memory. Android has been ending Termux (her server) for it, a few times a day, with her brain
 // holding about 2 GB inside her app. Every 30 seconds the phone's free memory is read; when it runs low she lets her
 // natural voice go early (it loads again the next time she speaks with it), and her log gets what was holding the

@@ -36,6 +36,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.Arrays;
 import org.json.JSONObject;
 
 /**
@@ -111,6 +112,7 @@ public class Listen extends Activity implements RecognitionListener {
             i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
             i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
             i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+            if (Build.VERSION.SDK_INT >= 33) i.putStringArrayListExtra("android.speech.extra.BIASING_STRINGS", new ArrayList<String>(Arrays.asList("Nessari", "Hey Nessari")));   // (2.5) lean toward her name, not "nasari"
             rec.startListening(i);
         } catch (Throwable t) { say("The phone's speech recognizer wouldn't start."); }
     }

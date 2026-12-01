@@ -5,6 +5,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
 import android.os.IBinder;
 import android.os.PowerManager;
@@ -17,6 +18,7 @@ public class KeepAlive extends Service {
         try { BrainHost.start(getFilesDir(), getCacheDir(), getApplicationInfo().nativeLibraryDir, MainActivity.VERSION); } catch (Throwable t) { }
         try { ServerHost.start(getFilesDir(), getCacheDir(), getApplicationInfo().nativeLibraryDir); } catch (Throwable t) { }
         try { Pip.start(this); } catch (Throwable t) { }                       // (the pop-up over other apps: app 2.2)
+        try { TermuxNudge.start(this); } catch (Throwable t) { }               // (Termux's helper, started again when it's gone: app 2.5)
         // keep the processor awake with the screen off, so she can still hear and think
         try {
             awake = ((PowerManager) getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nessari:awake");
@@ -26,20 +28,29 @@ public class KeepAlive extends Service {
     }
     /** Called again each time a permission is granted, so the microphone and camera stay hers in the background. */
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        try {
-            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-            NotificationChannel ch = new NotificationChannel("awake", "Nessari is awake", NotificationManager.IMPORTANCE_LOW);
-            ch.setShowBadge(false);
-            nm.createNotificationChannel(ch);
-            PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-            Notification n = new Notification.Builder(this, "awake")
-                .setContentTitle("Nessari is awake")
-                .setContentText("Listening for her name. Tap to see her.")
-                .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-                .setContentIntent(open).setOngoing(true).build();
-            startForeground(1, n);
-        } catch (Exception e) { }
+        try { startForeground(1, card(this, shown)); } catch (Exception e) { }
         return START_NOT_STICKY;
+    }
+    // Her ongoing notification is one short line saying what's going on (app 2.5): "Looking at the screen",
+    // "Waiting on you: …", "Thinking", "Listening". Her server works the line out (busy.js); Pip passes it on.
+    static volatile String shown = "Listening";
+    static Notification card(Context c, String line) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(NOTIFICATION_SERVICE);
+        NotificationChannel ch = new NotificationChannel("awake", "What Nessari is doing", NotificationManager.IMPORTANCE_LOW);
+        ch.setShowBadge(false);
+        nm.createNotificationChannel(ch);
+        PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        return new Notification.Builder(c, "awake")
+            .setContentTitle(line == null || line.isEmpty() ? "Listening" : line)
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setShowWhen(false).setOnlyAlertOnce(true)
+            .setContentIntent(open).setOngoing(true).build();
+    }
+    /** A new line, if it changed. */
+    static void say(Context c, String line) {
+        if (line == null || line.isEmpty() || line.equals(shown)) return;
+        shown = line;
+        try { ((NotificationManager) c.getSystemService(NOTIFICATION_SERVICE)).notify(1, card(c, line)); } catch (Exception e) { }
     }
     @Override public void onTaskRemoved(Intent root) { stopSelf(); }          // swiped away: nothing left to keep alive
     @Override public void onDestroy() { try { if (awake != null) awake.release(); } catch (Exception e) { } super.onDestroy(); }

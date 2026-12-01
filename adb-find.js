@@ -21,12 +21,17 @@
 //   exit 2: Wireless debugging is on, but this Termux isn't paired with it
 //   exit 1: nothing to connect to (Wireless debugging is off, or there's no Wi-Fi or hotspot)
 import net from "node:net";
+import os from "node:os";
 import fs from "node:fs";
 import path from "node:path";
 import { execFile } from "./inapp.js";            // (inside her app, Termux runs adb for her: see inapp.js)
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const HOST = "127.0.0.1";
+// Inside her app, adb is Termux's: her app asks Termux's helper to run it (inapp.js). With Termux closed it can't
+// run at all, and that is told apart from "not paired" (v2.17: after a restart it said "pair me again" when Termux
+// was simply closed, and Wireless debugging was already paired).
+const NO_TERMUX = /Termux isn't running/i;
 export const FIXED = "127.0.0.1:5555";
 const FROM = 30000, TO = 60999;          // Android picks from 32768-60999; a little below is included to be safe
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -45,9 +50,11 @@ const run = (cmd, args, ms) => new Promise(res => {
 });
 // A connection counts when a command goes there and back, not when adb merely lists it.
 async function answers(serial) { return (await run("adb", ["-s", serial, "shell", "echo", "ok"], 6000)).out.trim() === "ok"; }
+let lastDial = "";                                         // what adb said the last time a connection was refused
 async function dial(serial) {
   const c = await run("adb", ["connect", serial], 8000);
   if (/connected to/.test(c.out) && await answers(serial)) return true;
+  lastDial = (c.out + " " + c.err).trim();
   await run("adb", ["disconnect", serial], 4000);          // (don't leave a dead entry behind for "adb devices")
   return false;
 }
@@ -68,10 +75,10 @@ function hello() {
 const HELLO = hello();
 
 // One port: closed (null), or open and what it answered. Never throws.
-function knock(port, ms = 700) {
+function knock(port, ms = 700, host = HOST) {
   return new Promise(res => {
     let done = false, open = false;
-    const s = net.connect({ host: HOST, port });
+    const s = net.connect({ host, port });
     const end = kind => { if (done) return; done = true; s.destroy(); res(open ? { port, kind } : null); };
     s.setTimeout(ms, () => end("other"));
     s.once("connect", () => { open = true; s.write(HELLO); });
@@ -87,10 +94,10 @@ function knock(port, ms = 700) {
 }
 
 // Every open port in the range on this phone, Wireless debugging ports first.
-export async function openPorts(from = FROM, to = TO, atOnce = 200) {
+export async function openPorts(from = FROM, to = TO, atOnce = 200, host = HOST) {
   const found = [];
   let next = from;
-  const worker = async () => { while (next <= to) { const p = next++; const r = await knock(p); if (r) found.push(r); } };
+  const worker = async () => { while (next <= to) { const p = next++; const r = await knock(p, 700, host); if (r) found.push(r); } };
   await Promise.all(Array.from({ length: atOnce }, worker));
   const rank = { tls: 0, plain: 1, other: 2 };
   return found.sort((a, b) => rank[a.kind] - rank[b.kind] || a.port - b.port);
@@ -102,19 +109,31 @@ async function announced() {
   const hit = m.out.match(/_adb-tls-connect\._tcp\.?\s+([\d.]+:\d+)/) || m.out.match(/_adb-tls-connect[^\n]*?([\d.]+:\d+)/);
   return hit && await dial(hit[1]) ? hit[1] : null;
 }
+// This phone's own Wi-Fi or hotspot addresses (Settings shows Wireless debugging at one of them, like 10.0.0.5:41739).
+export function ownAddresses(ifs = os.networkInterfaces()) {
+  return Object.entries(ifs || {}).flatMap(([name, list]) => (list || []).filter(a => (a.family === "IPv4" || a.family === 4) && !a.internal && /^(wlan|swlan|ap|rndis|eth|en|wl)/i.test(name)).map(a => a.address));
+}
 // Wireless debugging by looking for it. seen: a Wireless debugging port was there (there but refusing = not paired).
-async function looked(log) {
-  const ports = await openPorts();
-  log(`open ports here: ${ports.map(p => p.port + (p.kind === "other" ? "" : " (" + p.kind + ")")).join(", ") || "none"}`, true);
-  // Ports that answered as adb first; a few others after, in case this phone's adb answers in a way not known here.
-  const tries = [...ports.filter(p => p.kind !== "other"), ...ports.filter(p => p.kind === "other").slice(0, 6)];
-  for (const { port } of tries) if (await dial(`${HOST}:${port}`)) return { serial: `${HOST}:${port}`, seen: true };
-  return { serial: null, seen: ports.some(p => p.kind === "tls") };
+// On this phone first (127.0.0.1); then, if nothing there answered, at the phone's own Wi-Fi address, where
+// Settings shows it (some phones only take Wireless debugging there).
+async function looked(log, hosts = [HOST, ...ownAddresses()]) {
+  let seen = false;
+  for (const host of [...new Set(hosts)]) {
+    const ports = await openPorts(FROM, TO, 200, host);
+    log(`open ports at ${host}: ${ports.map(p => p.port + (p.kind === "other" ? "" : " (" + p.kind + ")")).join(", ") || "none"}`, true);
+    // Ports that answered as adb first; a few others after, in case this phone's adb answers in a way not known here.
+    const tries = [...ports.filter(p => p.kind !== "other"), ...ports.filter(p => p.kind === "other").slice(0, 6)];
+    for (const { port } of tries) if (await dial(`${host}:${port}`)) return { serial: `${host}:${port}`, seen: true };
+    seen = seen || ports.some(p => p.kind === "tls");
+    if (ports.some(p => p.kind !== "other")) break;            // (an adb port was there and refused us: the next address is the same phone)
+  }
+  return { serial: null, seen };
 }
 
 // One pass. Returns { serial, seen }.
 async function once({ fixed, wifi, log }) {
   const d = await run("adb", ["devices"], 8000);
+  if (!d.ok && NO_TERMUX.test(d.err)) return { serial: null, seen: false, termux: false };
   if (!d.ok && /ENOENT|not found/i.test(d.err)) throw new Error("adb isn't installed. In Termux: pkg install android-tools");
   const rows = deviceRows(d.out);
   rows.sort((a, b) => (b[0] === FIXED) - (a[0] === FIXED));                       // the fixed port first, if it's among them
@@ -139,7 +158,7 @@ async function once({ fixed, wifi, log }) {
       if (!tls) { const r = await looked(log); tls = r.serial; seen = r.seen; }
     }
   }
-  if (!tls) return { serial: null, seen };
+  if (!tls) return { serial: null, seen, refused: seen ? lastDial.slice(0, 160) : "" };
   if (!toFixed) return { serial: tls, seen: true };
 
   // From now on: a fixed local port. Switching to it restarts Android's control service, so the connection we
@@ -162,11 +181,14 @@ async function once({ fixed, wifi, log }) {
 }
 
 // Connected to her own phone controls, one way or another. Returns { serial, seen }; serial is null when there
-// is nothing to connect to. waitMs keeps trying that long (for when the control service is restarting).
+// is nothing to connect to (termux: false when that's because Termux, which runs adb for her app, is closed;
+// refused: what adb said when Wireless debugging was there and turned us away). waitMs keeps trying that long
+// (for when the control service is restarting).
 // log(message, detail): detail is true for the fine print (which ports were open), worth showing only when asked.
 export async function connectAdb({ fixed = true, wifi = true, waitMs = 0, log = () => {} } = {}) {
   // The usual case, with nothing to wait for: already on the fixed port (or on anything, when that's all that's wanted).
   const d = await run("adb", ["devices"], 8000);
+  if (!d.ok && NO_TERMUX.test(d.err)) return { serial: null, seen: false, termux: false };
   if (!d.ok && /ENOENT|not found/i.test(d.err)) throw new Error("adb isn't installed. In Termux: pkg install android-tools");
   const up = deviceRows(d.out).filter(p => p[1] === "device").map(p => p[0]);
   const want = up.includes(FIXED) ? FIXED : (!fixed || fs.existsSync(NO_FIXED)) ? up[0] : null;
@@ -177,7 +199,7 @@ export async function connectAdb({ fixed = true, wifi = true, waitMs = 0, log = 
     const until = Date.now() + waitMs;
     for (;;) {
       const r = await once({ fixed, wifi, log });
-      if (r.serial || Date.now() >= until) return r;
+      if (r.serial || r.termux === false || Date.now() >= until) return r;
       await sleep(2000);
     }
   } finally { release(); }

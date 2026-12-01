@@ -68,7 +68,32 @@ export function now() {
   if (need && Date.now() - need.since > NEED_FOR) { ended(need.id, "expired"); need = null; gen++; }
   const list = [...jobs.values()], top = list[list.length - 1] || null;
   if (news && Date.now() - news.at > NEED_FOR) news = null;
-  return { gen, work: top ? { ...top, more: list.length - 1 } : null, need, news, seen };
+  const work = top ? { ...top, more: list.length - 1 } : null;
+  return { gen, work, need, news, seen, line: line({ work, need }, idle()) };
+}
+
+// ---- one short line for her app's ongoing notification (app 2.5): what's happening, in a few words ----
+// "Looking at the screen", "Opening Maps", "Waiting on you: tick when Termux is open", "Thinking", or when nothing is
+// going on, the idle words (her server says "Listening" while she listens for her name all the time).
+let idle = () => "Idle";
+export function setIdle(fn) { if (typeof fn === "function") idle = fn; }
+const ING = { open: "Opening", find: "Finding", check: "Checking", turn: "Turning", set: "Setting", send: "Sending", call: "Calling",
+  play: "Playing", look: "Looking", search: "Searching", take: "Taking", read: "Reading", close: "Closing", start: "Starting",
+  stop: "Stopping", show: "Showing", go: "Going", get: "Getting", write: "Writing", make: "Making", add: "Adding", move: "Moving",
+  copy: "Copying", save: "Saving", delete: "Deleting", reply: "Replying", text: "Texting", type: "Typing", scroll: "Scrolling", tap: "Tapping" };
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+const fit = (s, n) => (s = String(s || "").replace(/\s+/g, " ").trim().replace(/[.!]+$/, "")).length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, "") + "…" : s;
+/** The notification's line for a state: { work, need }. */
+export function line(state, idleWords = "Idle") {
+  const need = state?.need, work = state?.work;
+  if (need) return fit("Waiting on you: " + need.words, 44);
+  if (!work) return fit(idleWords || "Idle", 44);
+  let w = String(work.words || "Working").replace(/\s+/g, " ").trim()
+    .replace(/^(?:claude|nessari|she|her brain)(?: is|'s)\s+/i, "")
+    .replace(/^(?:claude:|nessari:)\s*/i, "");
+  const m = w.match(/^using the phone:\s*(.*)$/i);
+  if (m) { const v = m[1].trim().split(/\s+(?:and|then)\s+|[,;]/)[0].trim().split(/\s+/); const ing = ING[(v[0] || "").toLowerCase()]; w = ing ? [ing, ...v.slice(1)].join(" ") : "Using the phone"; }
+  return fit(cap(w), 44);
 }
 /** Her app's long look: answers at once if anything changed since gen, otherwise when it does (or after ms). */
 export function wait(since, ms = 25000) {

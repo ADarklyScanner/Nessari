@@ -8,8 +8,15 @@
 const SWITCH = "(?:the |my )?(wi-?fi|wi fi|bluetooth|mobile data|cellular data|data|airplane mode|flight mode|location|gps|dark mode|dark theme|night mode|do not disturb|dnd|battery saver|power saving(?: mode)?|auto[- ]?rotate|auto rotation|screen rotation|rotation)";
 const LIGHT = "(?:the )?(?:flash ?light|torch|flash)";
 
+import "./public/namehear.js";                      // (her name however the recognizer wrote it: "Nasari", "Necessary", ...)
+const NameHear = globalThis.NameHear;
+let hears = () => ({});                             // her name and the spellings he taught her (personality.json)
+export function setup({ name } = {}) { if (typeof name === "function") hears = name; }
+
 export function clean(text) {
-  return String(text || "").toLowerCase().replace(/[.!?,]+$/g, "").replace(/\s+/g, " ").trim()
+  let said = String(text || "");
+  try { said = NameHear.strip(said, hears() || {}); } catch {}
+  return said.toLowerCase().replace(/[.!?,]+$/g, "").replace(/\s+/g, " ").trim()
     .replace(/^(?:(?:hey|ok|okay|hi) )?nessari[, ]*/, "")
     .replace(/^(?:(?:please|can you|could you|would you|will you|just|go ahead and)[, ]+)+/, "")
     .replace(/[, ]+(?:please|for me|now|right now)$/g, "").trim();

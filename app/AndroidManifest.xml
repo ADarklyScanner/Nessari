@@ -3,7 +3,7 @@
      Android permissions itself so there is no browser in between asking, blocking or throttling. Since 2.1 she can be
      the phone's home screen too: Home brings her up, and her app drawer opens everything else. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.darkly.nessari" android:versionCode="15" android:versionName="2.4">
+    package="com.darkly.nessari" android:versionCode="16" android:versionName="2.5">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="33" />
 
     <uses-permission android:name="android.permission.INTERNET" />

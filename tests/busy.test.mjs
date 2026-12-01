@@ -74,3 +74,16 @@ test("his done box: ticking it tells whoever asked, and the ✕ says he didn't",
   link._setAsk(async () => { assert.equal(busy.now().need.tick, false, "his yes is asked on the screen: no box"); return false; });
   await link.run("phone_task", { goal: "send mom a text" });
 });
+
+test("her notification's one short line says what's going on (v2.17)", async () => {
+  const b = await import("../busy.js");
+  assert.equal(b.line({ work: { words: "Claude is looking at the screen" } }), "Looking at the screen");
+  assert.equal(b.line({ work: { words: "Using the phone: open Organic Maps and find coffee" } }), "Opening Organic Maps");
+  assert.equal(b.line({ work: { words: "Using the phone: maps please" } }), "Using the phone");
+  assert.equal(b.line({ work: { words: "Thinking" } }), "Thinking");
+  assert.match(b.line({ need: { words: "tick when you have opened Termux and typed robot-dedicate please" } }), /^Waiting on you: tick when .*…$/);
+  assert.ok(b.line({ need: { words: "x".repeat(200) } }).length <= 44);
+  assert.equal(b.line({}, "Listening"), "Listening");
+  b.setIdle(() => "Listening");
+  assert.equal(b.now().line, b.now().need ? b.now().line : b.now().work ? b.now().line : "Listening");
+});

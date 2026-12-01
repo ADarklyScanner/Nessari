@@ -90,6 +90,7 @@ public class Pip implements Runnable {
     final Runnable hide = new Runnable() { public void run() { remove(); } };
     void show(JSONObject s) {
         state = s;
+        if (s != null) KeepAlive.say(ctx, s.optString("line", ""));         // (2.5) her ongoing notification says what's going on
         JSONObject need = s == null ? null : s.optJSONObject("need"), work = s == null ? null : s.optJSONObject("work");
         ui.removeCallbacks(hide);
         JSONObject news = s == null ? null : s.optJSONObject("news");
