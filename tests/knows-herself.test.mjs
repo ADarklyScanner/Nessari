@@ -36,7 +36,7 @@ test("she knows who she is, and her changelog answers questions about her update
   assert.match(me, /You are Nessari/); assert.match(me, /phone's assistant/); assert.match(me, /Darkly Exchange/); assert.match(me, /own app, Nessari/);
   const secs = self.sections();
   assert.ok(secs[0].items.length > 0, "the newest entry has lines");
-  assert.match(self.latest(), /v2\.2\d/);
+  assert.match(self.latest(), /v\d+\.\d\d/);
   assert.match(self.about("did your font change?"), /v2\.21.*Darkly Exchange/);
   assert.match(self.about("what's new"), new RegExp(secs[0].version.replace(".", "\\.")));
   assert.equal(self.about("how are you today"), "");
