@@ -16,9 +16,9 @@ function el() {
 function run(app) {
   const body = el(), head = el(), before = [];
   const ctx = { document: { createElement: el, head, body, addEventListener() {}, hidden: false }, localStorage: { getItem: () => null, setItem() {} },
-    IntersectionObserver: class { observe() {} unobserve() {} }, Image: class {}, setTimeout, clearTimeout, Quick: { before }, NessariApp: app };
+    IntersectionObserver: class { observe() {} unobserve() {} }, Image: class {}, setTimeout, clearTimeout, setInterval, clearInterval, Quick: { before }, NessariApp: app };
   ctx.window = ctx; vm.createContext(ctx); vm.runInContext(src, ctx);
-  return { ctx, before, drawer: () => body.children.find(c => c.id === "drawer") };
+  return { ctx, before, head, drawer: () => body.children.find(c => c.id === "drawer") };
 }
 const APPS = [{ pkg: "com.google.android.youtube", cls: "Y", label: "YouTube" }, { pkg: "a.music", cls: "M", label: "YouTube Music" },
   { pkg: "com.spotify.music", cls: "S", label: "Spotify" }, { pkg: "x.cam1", cls: "C", label: "Camera" }, { pkg: "x.cam2", cls: "D", label: "Camera Pro" }];
@@ -46,4 +46,17 @@ test("in a browser, or her older app, nothing changes", () => {
   assert.equal(before.length, 0); assert.equal(drawer(), undefined);
   const old = run({ startHer() {} });
   assert.equal(old.before.length, 0);
+});
+
+test("the drawer's two offers go once he's said yes, also when he comes back from settings", async () => {
+  let home = false, pip = false;
+  const { before, drawer, head, ctx } = run({ apps: () => "[]", isHome: () => home, pipAllowed: () => pip, openApp() {}, appIcon: () => "", appSettings() {}, chooseHome() {}, allowPip() {} });
+  assert.match(head.children[0].textContent, /#drawer \.hint\[hidden\]\{display:none\}/, "hidden really hides (the hint's own display:flex used to win)");
+  await before[0]("show my apps", "show my apps");
+  const d = drawer(), homeHint = d.q[".hint"], pipHint = d.q[".hint.pip"];
+  assert.equal(homeHint.hidden, false); assert.equal(pipHint.hidden, false);
+  home = true; pip = true;                                        // (he said yes in Android's settings and came back)
+  await new Promise(r => setTimeout(r, 2300));
+  assert.equal(homeHint.hidden, true); assert.equal(pipHint.hidden, true);
+  ctx.onAppBack();
 });

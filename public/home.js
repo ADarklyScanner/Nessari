@@ -39,6 +39,7 @@
     #drawer input{flex:1;min-width:0;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:#151021;color:inherit;padding:0 14px;font:inherit}
     #drawer .x{height:44px;min-width:44px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:none;color:inherit;font-size:20px}
     #drawer .hint{margin:10px 2px 0;padding:10px 12px;border-radius:12px;background:#22163a;display:flex;gap:10px;align-items:center}
+    #drawer .hint[hidden]{display:none}
     #drawer .hint button{margin-left:auto;border:0;border-radius:10px;padding:8px 12px;background:#e07ae0;color:#111;font:inherit;font-weight:600}
     #drawer h3{margin:16px 4px 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.55;font-weight:600}
     #drawer .list{overflow-y:auto;flex:1;margin-top:4px;-webkit-overflow-scrolling:touch}
@@ -108,12 +109,17 @@
     section(most.length ? "Most used" : "", most);
     section(most.length ? "All apps" : "", apps);
   }
+  // The two offers (home screen, pop-ups over other apps) go once he's said yes in Android's settings. Android doesn't
+  // tell her page when he comes back from there, so while the drawer is open she looks again every couple of seconds.
+  let recheck = 0;
+  const hints = () => { hint.hidden = isHome(); pipHint.hidden = !pipOff(); };
   function show() {
     load(true); msg.textContent = ""; find.value = "";
-    hint.hidden = isHome(); pipHint.hidden = !pipOff();
+    hints();
     render(); dr.hidden = false; list.scrollTop = 0;
+    clearInterval(recheck); recheck = setInterval(() => { if (dr.hidden) clearInterval(recheck); else hints(); }, 2000);
   }
-  function hide() { dr.hidden = true; find.blur(); }
+  function hide() { dr.hidden = true; find.blur(); clearInterval(recheck); }
   function open(a) {
     counts[a.pkg] = (counts[a.pkg] || 0) + 1; store.set("counts", counts);
     try { A.openApp(a.pkg, a.cls); } catch { msg.textContent = "Couldn't open " + a.label + "."; return; }
@@ -126,7 +132,7 @@
   pipHint.querySelector("button").onclick = () => { try { A.allowPip(); } catch {} };
   find.addEventListener("input", () => { msg.textContent = ""; render(); });
   find.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); const first = list.querySelector(".app"); if (first) first.click(); } });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && !dr.hidden) { hint.hidden = isHome(); pipHint.hidden = !pipOff(); load(true); render(); } });   // (back from Settings, or an app was added)
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !dr.hidden) { hints(); load(true); render(); } });   // (back from Settings, or an app was added)
 
   // Back closes the drawer first; Home closes it and leaves her face showing.
   const prevBack = window.onAppBack;

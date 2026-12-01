@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-01 · v2.12 · The drawer's offers go once you've said yes
+**Fixed**
+- In my app drawer, "Make Nessari your home screen?" and "Let her pop up over other apps?" stayed up even after you'd said yes to them. Each one now goes away once it's done, and I look again every couple of seconds while the drawer is open, so it goes when you come back from Android's settings.
+
 ## 2026-12-01 · v2.11 · A pop-up when I'm busy or need you
 **New**
 - My app (2.2) shows a small pop-up at the top of the screen, over any app, while I'm working: thinking of an answer, Claude using the phone through his link (tapping, typing, opening an app), or a phone job. It goes away a moment after I'm done, and taps go straight through it.
