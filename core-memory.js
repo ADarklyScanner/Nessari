@@ -55,7 +55,9 @@ export function nextMood(prev = "calm", text = "", { gapMs = 0, newTalk = false,
 
 // ---- reading a summary the brain wrote ----
 export function readSummary(text) {
-  const s = String(text || "").replace(/\r/g, "");
+  // (brains often bold the labels: "**SUMMARY** ...", "### Facts:"; read them as the plain labels)
+  const s = String(text || "").replace(/\r/g, "").replace(/^[ \t]*#+[ \t]*/gm, "")
+    .replace(/\*{1,2}\s*(summary|facts)\s*:?\s*\*{1,2}\s*:?/gi, (_, w) => "\n" + w.toUpperCase() + ":").replace(/\*\*/g, "");
   const sm = s.match(/SUMMARY:\s*([\s\S]*?)(?:\n\s*FACTS:|$)/i);
   const fm = s.match(/FACTS:\s*([\s\S]*)$/i);
   const summary = (sm ? sm[1] : s.split(/\n\s*FACTS:/i)[0]).replace(/\s+/g, " ").trim().slice(0, 400);
@@ -148,6 +150,12 @@ export function makeMemory({ dir, writeAtomic, now = () => Date.now() }) {
       if (facts.length > MAX_FACTS) { facts.sort((a, b) => (b.used * 86400000 + b.at) - (a.used * 86400000 + a.at)); facts = facts.slice(0, MAX_FACTS); }
       write("facts.json", facts);
       return f;
+    },
+    // He put a fact right (tapped it in the ⋯ panel): same fact, his words.
+    fix(id, text) {
+      const t = String(text || "").replace(/\s+/g, " ").trim().slice(0, 300), f = facts.find(x => x.id === Number(id));
+      if (!f || t.length < 3) return null;
+      f.text = t; f.fixed = now(); write("facts.json", facts); chat.sysStale = true; return f;
     },
     forget(id) { const n = facts.length; facts = facts.filter(f => f.id !== Number(id)); if (facts.length !== n) { write("facts.json", facts); chat.sysStale = true; } return n !== facts.length; },
 

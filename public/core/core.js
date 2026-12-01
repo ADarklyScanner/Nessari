@@ -287,24 +287,47 @@
     $("#brain").value = st.brain || "local";
     const bits = [];
     if (st.talks) bits.push(`${st.talks} talk${st.talks === 1 ? "" : "s"} so far.`);
-    if (st.lastTalk?.summary) bits.push("Last time: " + st.lastTalk.summary);
+    if (st.lastTalk?.summary) bits.push("Last time: " + plain(st.lastTalk.summary));
     else if (st.waitingSummary) bits.push("She'll write up your last talk when she's free.");
     $("#where").textContent = bits.join(" ") || "Nothing yet. She'll remember as you talk.";
     $("#remBox").hidden = !(window.Quick?.reminders || []).length;      // (quick.js keeps the list in #remList up to date)
     const ul = $("#facts"); ul.textContent = "";
     for (const f of st.facts || []) {
       const li = document.createElement("li"), sp = document.createElement("span"), x = document.createElement("button");
-      sp.textContent = f.text; x.textContent = "✕"; x.setAttribute("aria-label", "Forget this");
+      sp.textContent = plain(f.text); sp.title = "Tap to change it"; x.textContent = "✕"; x.setAttribute("aria-label", "Forget this");
       x.onclick = async () => { li.remove(); await postJSON("/api/core/forget", { id: f.id }).catch(() => {}); };
+      // tap a fact to put it right: Enter or leaving the box keeps it, Escape puts it back as it was
+      sp.onclick = () => {
+        if (li.querySelector("input")) return;
+        const box = document.createElement("input"); box.type = "text"; box.value = sp.textContent; box.maxLength = 300; box.className = "fixfact";
+        let done = false;
+        const finish = async keep => {
+          if (done) return; done = true;
+          const t = box.value.trim();
+          if (keep && t && t !== sp.textContent) {
+            try { const r = await postJSON("/api/core/fix", { id: f.id, text: t }); sp.textContent = plain(r.text || t); } catch { tell("Couldn't change that one."); }
+          }
+          box.replaceWith(sp);
+        };
+        box.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); finish(true); } else if (e.key === "Escape") finish(false); };
+        box.onblur = () => finish(true);
+        sp.replaceWith(box); box.focus();
+      };
       li.append(sp, x); ul.append(li);
     }
+  }
+  // what a brain wrote, as plain words: no **bold**, # headings or "SUMMARY:" labels, and a summary stops where
+  // its list of facts begins (those are shown one by one below it)
+  function plain(t) {
+    return String(t || "").replace(/\*{0,2}\s*facts\s*\*{0,2}\s*:?[\s\S]*$/i, "").replace(/\*{0,2}\s*summary\s*\*{0,2}\s*:?/i, "")
+      .replace(/[*_#`]+/g, "").replace(/^\s*[-•]\s*/, "").replace(/\s+/g, " ").trim();
   }
   // Tap her words: the whole talk so far, his lines and hers, as a chat.
   const talkView = $("#talkView"), lines = $("#lines");
   async function openTalk() {
     let st; try { st = await getJSON("/api/core/state"); } catch { return; }
     const turns = (side ? st.side : st.chat) || [];
-    $("#talkTitle").textContent = side ? "Side chat" : "This talk";
+    $("#talkTitle").textContent = side ? "Off the record" : "This talk";
     lines.textContent = "";
     if (!turns.length) { const p = document.createElement("p"); p.className = "muted"; p.textContent = "Nothing said yet this talk."; lines.append(p); }
     for (const t of turns) { const p = document.createElement("p"); p.className = t.role === "user" ? "him" : "her"; p.textContent = t.content; lines.append(p); }
@@ -329,7 +352,7 @@
       for (const m of b.list) { const o = document.createElement("option"); o.value = m.name; o.textContent = m.label; modelSel.append(o); }
     }
     if (b.picked) modelSel.value = b.picked;
-    if (!watching) noteModel(b.note || (b.list.length === 1 && !/qwen/i.test(b.list[0].name) ? `Only ${b.list[0].label} is on this phone. The next robot-go brings Qwen 4B to try.` : ""));
+    if (!watching) noteModel(b.list.length >= 2 ? b.note || "" : "");
     return b;
   }
   async function watchBrain(name) {
@@ -365,10 +388,10 @@
   };
   const vo = $("#voice"); vo.checked = voiceOn; vo.onchange = () => { voiceOn = vo.checked; store.set("voice", voiceOn); if (!voiceOn) hush(); };
   const sd = $("#side"), sideTools = $("#sideTools");
-  const showSide = () => { sd.checked = side; sideTools.hidden = !side; $("#say").placeholder = side ? "Side chat (not remembered)" : "Say something"; };
+  const showSide = () => { sd.checked = side; sideTools.hidden = !side; $("#say").placeholder = side ? "Off the record" : "Say something"; };
   sd.onchange = () => { side = sd.checked; store.set("side", side); showSide(); };
-  $("#sideCopy").onclick = async () => { await postJSON("/api/core/side", { copy: true }).catch(() => {}); side = false; store.set("side", false); showSide(); tell("She'll remember that side chat now."); };
-  $("#sideClear").onclick = async () => { await postJSON("/api/core/side", {}).catch(() => {}); tell("Side chat cleared."); };
+  $("#sideCopy").onclick = async () => { await postJSON("/api/core/side", { copy: true }).catch(() => {}); side = false; store.set("side", false); showSide(); tell("She'll remember that chat now."); };
+  $("#sideClear").onclick = async () => { await postJSON("/api/core/side", {}).catch(() => {}); tell("Off-the-record chat wiped."); };
   showSide();
   $("#teach").onsubmit = async e => { e.preventDefault(); const t = $("#teachText").value.trim(); if (!t) return; $("#teachText").value = ""; await postJSON("/api/core/learn", { text: t }).catch(() => {}); fillPanel(); };
   $("#classic").onclick = async () => { hush(); await postJSON("/api/core/ui", { ui: "classic" }).catch(() => {}); location.href = "/"; };

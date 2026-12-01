@@ -1359,6 +1359,7 @@ const server = http.createServer(async (req, res) => {
         lastTalk: last, waitingSummary: !!mem.closing, facts: mem.facts.sort((a, b) => b.at - a.at), chat: mem.chat.slice(-30), side: mem.side.slice(-30), ui: uiNow(),
         brain: savedSettings().brain || "local", onlineBrains: onlineBrains(), local: (await localState()) === "ok" });
     }
+    if (p === "/api/core/fix" && req.method === "POST") { const b = await readBody(req, 4096); const f = mem.fix(b.id, b.text); return send(res, f ? 200 : 400, f || { error: "no such fact" }); }
     if (p === "/api/core/forget" && req.method === "POST") { const b = await readBody(req, 1024); return send(res, 200, { ok: mem.forget(b.id) }); }
     if (p === "/api/core/learn" && req.method === "POST") { const b = await readBody(req, 4096); const f = mem.learn(b.text); return send(res, f ? 200 : 400, f || { error: "too short" }); }
     if (p === "/api/core/side" && req.method === "POST") {

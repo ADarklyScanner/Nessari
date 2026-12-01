@@ -53,7 +53,7 @@ if [ -z "$(cfg localModel)" ]; then
   [ -f "$NOW" ] && set_model "$NOW"
 fi
 
-echo "Downloading Qwen 4B (about $QWEN_MB MB${HAVE_MB:+, $HAVE_MB MB already here}). This can take a while; if it stops, robot-go carries on from where it left off next time."
+echo "Downloading Qwen 4B (about $QWEN_MB MB${HAVE_MB:+, $HAVE_MB MB already here}). This can take a while; if it stops, run it again and it carries on from where it left off."
 if ! curl -fL --retry 3 --retry-delay 5 -C - --progress-bar -o "$FILE.part" "$QWEN_URL"; then
   echo "The download stopped ($(mb "$FILE.part") MB of about $QWEN_MB). Nothing else was changed."
   exit 1

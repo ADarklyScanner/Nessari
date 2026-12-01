@@ -2,11 +2,13 @@
 
 Newest first. She reads this herself after an update.
 
-## 2026-12-01 · v2.17 · My name, my phone controls, and a shorter notification
+## 2026-12-01 · v2.17 · My name, my phone controls, a shorter notification, a tidier panel
 **Better**
 - I know my name however your phone writes it: "Nasari", "Nessary", "Nazari", "Ness ari", and at the start of what you say even "Necessary" ("Necessary, flashlight on" works; "is that necessary" is left alone). The same goes for "Ask Nessari". My app (2.5) also asks your phone's recognizer to lean toward "Nessari" (Android 13 and newer).
 - "Learn how I say your name" (or "train your name") has me ask for it three times and keep how your phone wrote it.
 - My notification is one short line saying what I'm doing: "Looking at the screen", "Opening Maps", "Waiting on you: …", "Thinking", or "Listening" when nothing's going on.
+- My ⋯ panel is tidied up. What I remember reads as plain words, with no **SUMMARY** or **FACTS** markings, and you can tap any fact to correct it (✕ still forgets it). "Side chat" is now "Off the record", with "Remember it after all" and "Wipe it now" showing only while it's on. The empty "Offline brain" box is gone (it shows only when there are two brains to pick from), and so is the note promising Qwen 4B.
+- robot-go no longer downloads Qwen 4B: on this phone it was slower than Llama 3B, and 2.6 GB. "robot-brains get qwen" still gets it by hand.
 
 **Fixed**
 - My phone controls come back by themselves. After a restart they only came back if something asked for them; now I look every minute. Inside my app they run through Termux, and when Termux was closed I told you to pair again, which wasn't it: now I say Termux is closed, and my app (2.5) starts Termux's helper again by itself within a few minutes. When Wireless debugging changes its port I find the new one, on this phone or at its Wi-Fi address, with no pairing.

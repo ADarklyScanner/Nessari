@@ -36,6 +36,8 @@ input[type=text]:focus{border-color:var(--purple)}
 
 .panel{position:fixed;inset:0;background:rgba(5,2,10,.6);display:flex;align-items:flex-end;justify-content:center;z-index:5}
 .panel[hidden]{display:none}
+[hidden]{display:none!important}
+.fixfact{flex:1;min-width:0;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:6px 8px;font:inherit}
 .sheet{background:var(--panel);border:1px solid var(--line);border-bottom:0;border-radius:20px 20px 0 0;width:min(560px,100%);max-height:86vh;overflow:auto;padding:6px 16px calc(16px + env(safe-area-inset-bottom));animation:up .22s ease-out}
 @keyframes up{from{transform:translateY(24px);opacity:0}}
 .sheet header{display:flex;justify-content:space-between;align-items:center;padding:4px 0}
