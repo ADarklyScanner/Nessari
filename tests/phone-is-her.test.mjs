@@ -122,6 +122,21 @@ test("v2.20: which phone steps are done, with Samsung's ?title= on a ringtone", 
   look.setup({ dataDir: os.tmpdir(), settings: () => ({}), busy: {}, shell: async c => ({ out: vals[c] ?? (c.startsWith("content query") ? "Row: 0 _id=9" : "") }) });
   assert.deepEqual(await look.state(), { tts: true, ringtone: true, notification: false, lock: false });
 });
+test("v2.25: her tones count as set when the phone lists her file again under a newer number, or writes external_primary", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "t25-"));
+  let rows = "Row: 0 _id=7";
+  const vals = () => ({ "settings get secure tts_default_synth": "x", "settings get system ringtone": "content://media/external/audio/media/7",
+    "settings get system notification_sound": "content://media/external_primary/audio/media/8?title=Nessari&canonical=1", "settings get secure lock_screen_allow_private_notifications": "1" });
+  look.setup({ dataDir: dir, settings: () => ({}), busy: { needs: () => 1, until: async () => "done" }, scan: async () => {},
+    shell: async c => ({ out: vals()[c] ?? (/_id=8"/.test(c) ? "Row: 0 _data=/storage/emulated/0/Notifications/Nessari.wav" : c.startsWith("content query") ? rows : "") }) });
+  assert.match(await look.askTones(), /^Done/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, "tones", "set.json"), "utf8")), { ringtone: "content://media/external/audio/media/7", notification: "content://media/external/audio/media/7" });
+  rows = "Row: 0 _id=7\nRow: 1 _id=12";                            // (listed again, newer number: the old check said "not set")
+  const st = await look.state();
+  assert.equal(st.ringtone, true); assert.equal(st.notification, true, "Samsung's external_primary address, found by its path");
+  fs.rmSync(path.join(dir, "tones", "set.json")); rows = "No result found.";
+  assert.equal((await look.state()).ringtone, false, "someone else's sound is not hers");
+});
 test("v2.20: her voice is set as the phone's only after his tick, and only if her engine is on the phone", async () => {
   const cmds = [];
   let engines = "ServiceInfo:\n  packageName=com.samsung.SMT\n";

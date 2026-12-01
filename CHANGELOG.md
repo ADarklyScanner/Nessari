@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-01 · v2.25 · "Make the phone hers" knows when it's done
+**Fixed**
+- After I set my ringtone and notification sound, "Make the phone hers" kept offering them. I now remember what I set and recognise it however the phone lists it, so the step goes, and so does the lock-screen step once I've done it.
+- When no steps are left, the whole card goes.
+
 ## 2026-12-01 · v2.24 · My menu fits the screen
 **Fixed**
 - My menu could slide sideways, so the headings and the edge apps ran off the screen. Now every row fits the width: six of mine, four most used, five in All apps, with long names shortened with "…".

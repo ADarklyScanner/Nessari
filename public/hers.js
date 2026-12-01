@@ -157,8 +157,8 @@
   // Samsung's own list may not offer her; without her phone controls, the phone's own Settings page
   const voice = () => (post("/api/look/voice").then(r => { const s = r.said || ""; if (r.error || !s) { A.openSetting("tts"); tell("Pick Nessari under Preferred engine."); } else tell(s); window.Home?.recheck?.(); })
     .catch(() => A.openSetting("tts")), "I've put the question on my pop-up.");
-  const tones = () => { window.Home?.mark?.("tonesAsked"); return post("/api/look/tones").then(r => tell(r.said || "")).catch(() => tell("I couldn't reach my server for that.")), "I've put the question on my pop-up."; };
-  const lock = () => { window.Home?.mark?.("lockAsked"); return post("/api/look/lock").then(r => tell(r.said || "")).catch(() => tell("I couldn't reach my server for that.")), "I've put the question on my pop-up."; };
+  const tones = () => { window.Home?.mark?.("tonesAsked"); return post("/api/look/tones").then(r => { const s = r.said || ""; if (/^Done/.test(s)) window.Home?.mark?.("tonesSet"); tell(s); window.Home?.recheck?.(); }).catch(() => tell("I couldn't reach my server for that.")), "I've put the question on my pop-up."; };
+  const lock = () => { window.Home?.mark?.("lockAsked"); return post("/api/look/lock").then(r => { const s = r.said || ""; if (/^Done/.test(s)) window.Home?.mark?.("lockSet"); tell(s); window.Home?.recheck?.(); }).catch(() => tell("I couldn't reach my server for that.")), "I've put the question on my pop-up."; };
   window.Hers = { notes, recents, ask, wallpaper: () => wallpaper().then(tell), tones, lock, voice };
 
   // her voice for the phone (Voice.java) uses the Piper voice he picked for her

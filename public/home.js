@@ -225,6 +225,8 @@
     try { const r = await fetch("/api/look/state"); const j = await r.json(); phoneState = j && !j.error && "tts" in j ? j : null; } catch { phoneState = null; }
     setupCard(true);
   }
+  // (v2.25) A step she finishes from her chat ("Done: …") counts as done too, even if the phone's settings read
+  // differently a moment later, and the whole card goes once nothing is left.
   function setupCard(fromLook) {
     if (typeof A.her !== "function") { setup.hidden = true; return; }
     if (!fromLook) lookPhone();
@@ -237,8 +239,8 @@
       ["tts", !s.tts && !P?.tts, "Her voice for the phone", "Other apps then speak in her voice. Samsung's list may not offer her: she can set it with your OK on her pop-up.", "Set it", () => H.voice ? H.voice() : A.openSetting("tts")],
       ["keys", !s.keys, "Her voice typing", s.keysOn ? "It's on: pick it from the keyboard button when you'd rather talk." : "Switch on \"Nessari voice typing\" in the keyboard list.", s.keysOn ? "" : "Turn on", () => A.openSetting("keys")],
       ["wallpaper", !s.wallpaper && !asked("wallpaperSet") && !!H.wallpaper, "Her wallpaper", "Her colours and a line from her, on the home and lock screens.", "Set", () => H.wallpaper()],
-      ["tones", (P ? !(P.ringtone && P.notification) : !asked("tonesAsked")) && !!H.tones, "Her ringtone and notification sound", "She'll ask on her pop-up before she changes them.", "Set", () => H.tones()],
-      ["lock", (P ? !P.lock : !asked("lockAsked")) && !!H.lock, "Her lock screen", "Message previews hidden there (it says only which app). She'll ask first.", "Set", () => H.lock()],
+      ["tones", (P ? !(P.ringtone && P.notification) : !asked("tonesAsked")) && !asked("tonesSet") && !!H.tones, "Her ringtone and notification sound", "She'll ask on her pop-up before she changes them.", "Set", () => H.tones()],
+      ["lock", (P ? !P.lock : !asked("lockAsked")) && !asked("lockSet") && !!H.lock, "Her lock screen", "Message previews hidden there (it says only which app). She'll ask first.", "Set", () => H.lock()],
     ].filter(x => x[1] && x[4] && !asked("skip." + x[0]));
     setup.hidden = !steps.length;
     if (!steps.length) return;
@@ -296,7 +298,7 @@
   }
   window.Home = { show, hide, apps: () => load(true).map(a => a.label), open: name => { const a = best(name); if (a) open(a); return a ? a.label : ""; },
     pkgOf: name => HERS.find(h => norm(h.name) === norm(name))?.pkg || "", has: pkg => load(false).some(a => a.pkg === pkg),
-    mark: k => store.set(k, true), recheck: () => setupCard() };
+    mark: k => store.set(k, true), recheck: () => { phoneAt = 0; setupCard(); } };
   if (window.Quick?.before) Quick.before.push((text, low) => {
     if (/^(?:show|open)(?: me)? (?:my |the |all )?(?:apps|app drawer|drawer)$|^(?:app drawer|my apps|all apps)$/.test(low)) { show(); return "Here are your apps."; }
     const m = low.match(/^(?:open|launch|start|go to|bring up)(?: up)? (?:the |my )?(.{2,40}?)(?: app)?$/);

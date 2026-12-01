@@ -80,19 +80,34 @@ async function listIt(file) {
 }
 /** The file's address in the phone's media list ("" until it's listed). The newest row, if it's listed twice. */
 export function idFrom(out) { const ids = [...String(out || "").matchAll(/_id=(\d+)/g)].map(m => +m[1]); return ids.length ? Math.max(...ids) : 0; }
-async function uriOf(file) {
-  const tail = file.split("/").slice(-2).join("/");             // ("Ringtones/Nessari.wav", whichever way the phone writes the start)
-  const r = (await d.shell(`content query --uri content://media/external/audio/media --projection _id --where "_data LIKE '%/${tail}'"`)).out || "";
-  const id = idFrom(r);
-  return id ? "content://media/external/audio/media/" + id : "";
+const tailOf = file => file.split("/").slice(-2).join("/");    // ("Ringtones/Nessari.wav", whichever way the phone writes the start)
+async function idsOf(file) {
+  const r = (await d.shell(`content query --uri content://media/external/audio/media --projection _id --where "_data LIKE '%/${tailOf(file)}'"`)).out || "";
+  return [...String(r).matchAll(/_id=(\d+)/g)].map(m => +m[1]);
+}
+async function uriOf(file) { const id = Math.max(0, ...(await idsOf(file))); return id ? "content://media/external/audio/media/" + id : ""; }
+// (v2.25) What she put in the phone's settings for each tone, so her card knows it's done even when the media list
+// has since listed the file again under a newer number, or Samsung wrote the address its own way.
+const setFile = () => path.join(d.dataDir, "tones", "set.json");
+const readSet = () => { try { return JSON.parse(fs.readFileSync(setFile(), "utf8")) || {}; } catch { return {}; } };
+const base = v => String(v || "").split("?")[0].replace("/external_primary/", "/external/");
+/** Is the phone's sound setting v her tone? Her own value, any listing of her file, or a row whose path is her file. */
+export async function isHers(v, t, saved = readSet()) {
+  v = String(v || "").trim(); if (!v || v === "null" || /\/internal\//.test(v)) return false;
+  if (saved[t.kind] && base(v) === base(saved[t.kind])) return true;
+  const file = `${t.dir}/${t.file}`, id = +(base(v).match(/\/audio\/media\/(\d+)$/) || [])[1] || 0;
+  if (!id) return base(v).endsWith(tailOf(file));
+  if ((await idsOf(file)).includes(id)) return true;
+  const row = (await d.shell(`content query --uri content://media/external/audio/media --projection _data --where "_id=${id}"`)).out || "";
+  return row.includes(tailOf(file));
 }
 /** Which of her phone steps are already done (for her drawer's card): her voice as the phone's voice, her tones, her lock screen. */
 export async function state() {
   const get = async k => ((await d.shell(`settings get ${k}`)).out || "").trim();
   const [tts, ring, note, priv] = await Promise.all(["secure tts_default_synth", "system ringtone", "system notification_sound", "secure lock_screen_allow_private_notifications"].map(get));
-  const [ringU, noteU] = await Promise.all(TONES.map(t => uriOf(`${t.dir}/${t.file}`)));
-  const is = (v, u) => !!u && (v === u || v.startsWith(u + "?"));          // (Samsung adds ?title=… to what it sets)
-  return { tts: tts === "com.darkly.nessari", ringtone: is(ring, ringU), notification: is(note, noteU), lock: priv === "0" };
+  const saved = readSet();                                 // (Samsung adds ?title=… to what it sets, and may say external_primary)
+  const [ringtone, notification] = await Promise.all([isHers(ring, TONES[0], saved), isHers(note, TONES[1], saved)]);
+  return { tts: tts === "com.darkly.nessari", ringtone, notification, lock: priv === "0" };
 }
 /** Is her voice engine on the phone at all (her app 2.7)? Android lists every text-to-speech engine it can use. */
 export async function engines() {
@@ -129,6 +144,7 @@ export async function tones({ set = false } = {}) {
     }
     if (!uri) { done.push(`my ${t.kind === "ringtone" ? "ringtone" : "notification sound"} is in ${t.dir.split("/").pop()}, but the phone didn't list it in time to set it`); continue; }
     for (const k of t.keys) await d.shell(`settings put system ${k} ${q(uri)}`);
+    try { const sv = readSet(); sv[t.kind] = uri; fs.mkdirSync(path.dirname(setFile()), { recursive: true }); fs.writeFileSync(setFile(), JSON.stringify(sv)); } catch {}
     done.push(`my ${t.kind === "ringtone" ? "ringtone" : "notification sound"} is set`);
   }
   return done;

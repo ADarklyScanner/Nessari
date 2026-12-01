@@ -103,3 +103,17 @@ test("v2.24: the drawer never scrolls sideways, and Samsung's Gallery stays out 
   assert.equal(labels.filter(l => /^Gallery/.test(l)).length, 1); assert.ok(labels.includes("Gallery")); assert.ok(!labels.some(l => /Samsung|Fossify/.test(l)));
   ctx.onAppBack();
 });
+
+test("v2.25: a phone step she finished from her chat leaves the card, and the card goes when nothing is left", async () => {
+  const her = () => JSON.stringify({ assistant: true, notes: true, tts: true, keys: true, wallpaper: true });
+  const app = { apps: () => "[]", isHome: () => true, her, openApp() {}, appIcon: () => "", appSettings() {}, chooseHome() {}, openSetting() {} };
+  const open = async saved => { const r = run(app, saved); r.ctx.Hers = { tones() {}, lock() {} }; r.ctx.fetch = async () => { throw new Error("offline"); };
+    await r.before[0]("show my apps", "show my apps"); const s = r.drawer().q[".setup"]; r.ctx.onAppBack(); return s; };
+  const left = await open({ "nessari.home.tonesAsked": "true", "nessari.home.lockAsked": "true" });
+  assert.equal(left.hidden, true, "nothing left: the whole card goes");
+  const tones = await open({ "nessari.home.lockSet": "true" });
+  assert.equal(tones.hidden, false); assert.match(tones.q["summary"].textContent, /\(1 left\)/);
+  const done = await open({ "nessari.home.tonesSet": "true", "nessari.home.lockSet": "true" });
+  assert.equal(done.hidden, true, "her \"Done\" for the tones and the lock screen counts");
+  assert.match(fs.readFileSync(new URL("../public/hers.js", import.meta.url), "utf8"), /if \(\/\^Done\/\.test\(s\)\) window\.Home\?\.mark\?\.\("tonesSet"\)/);
+});
