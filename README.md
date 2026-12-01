@@ -67,6 +67,9 @@ stops her (`robot-stop`, which also stops her natural voice) and starts her agai
 personality and chats. Her page reloads itself a few seconds after the server restarts, so new things show up without
 closing her app (it waits while she's talking or on a ghost watch). After an update she reads `CHANGELOG.md` and tells you what's new.
 
+To try a branch that isn't merged yet: `robot-update <branch>`. The pick is kept in `~/.robot-branch`, so `robot-update` and
+`robot-go` stay on that branch from then on instead of putting main back. `robot-update main` goes back to main.
+
 ## Working with no internet
 
 Everything she needs runs on the phone:
