@@ -60,3 +60,29 @@ test("the drawer's two offers go once he's said yes, also when he comes back fro
   assert.equal(homeHint.hidden, true); assert.equal(pipHint.hidden, true);
   ctx.onAppBack();
 });
+
+test("v2.23: Hers 6 across, Most used 4, All apps 5; Samsung's Gallery kept out; × closes, 🔔 opens her notifications", async () => {
+  const apps = [{ pkg: "com.sec.android.gallery3d", cls: "G", label: "Gallery" }, { pkg: "org.fossify.gallery", cls: "F", label: "Gallery" },
+    { pkg: "app.organicmaps", cls: "O", label: "Organic Maps" }, ...APPS];
+  const { before, drawer, ctx } = run({ apps: () => JSON.stringify(apps), isHome: () => true, openApp() {}, appIcon: () => "", appSettings() {}, chooseHome() {} });
+  let notes = 0; ctx.Hers = { notes: () => notes++ };
+  await before[0]("show my apps", "show my apps");
+  const d = drawer(), list = d.q[".list"];
+  const grids = list.children.filter(c => /grid/.test(c.className)), heads = list.children.filter(c => !/grid/.test(c.className || "")).map(h => h.textContent);
+  assert.deepEqual(heads, ["Hers", "All apps"]);
+  assert.equal(grids[0].className, "grid hers"); assert.equal(grids[1].className, "grid");
+  const labels = grids[1].children.map(b => b.children.find(c => c.textContent)?.textContent);
+  assert.ok(labels.includes("Gallery"), "Fossify's is just Gallery"); assert.ok(!labels.some(l => /Samsung/.test(l)));
+  assert.equal(labels.filter(l => l === "Gallery").length, 1); assert.ok(!labels.includes("Organic Maps"));
+  assert.equal(await before[0]("open gallery", "open gallery"), "Opening Gallery.");
+  await before[0]("show my apps", "show my apps");
+  d.q[".x.close"].onclick(); assert.equal(d.hidden, true, "× closes the drawer");
+  await before[0]("show my apps", "show my apps");
+  d.q['[data-go="notes"]'].onclick(); assert.equal(notes, 1, "🔔 opens her notification panel"); assert.equal(d.hidden, true);
+  const css = run({ apps: () => "[]", openApp() {}, appIcon: () => "" }).head.children[0].textContent;
+  assert.match(css, /\.grid\{display:grid;grid-template-columns:repeat\(5,1fr\)/); assert.match(css, /\.grid\.hers\{grid-template-columns:repeat\(6,1fr\)\}/);
+  assert.match(css, /\.grid\.most\{grid-template-columns:repeat\(4,1fr\)\}/);
+  assert.match(src, /\.slice\(0, 4\);\s*section\(most\.length \? "Most used" : "", most, "most"\)/);
+  assert.doesNotMatch(src, /data-go="recents"/); assert.doesNotMatch(src, /className = "more"/);
+  assert.match(src, /"Show the apps behind hers"/); assert.match(src, /"Her icon style"/); assert.match(src, /textContent = "App menu"/);
+});

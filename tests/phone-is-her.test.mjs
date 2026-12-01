@@ -96,7 +96,7 @@ test("her drawer: her apps up top, the apps behind them hidden, Samsung's camera
   assert.match(h, /name: "Camera", pkg: "com\.sec\.android\.app\.camera", also/);
   assert.ok(!/name: "Camera", pkg: "com\.sec\.android\.app\.camera", hide/.test(h));
   assert.ok(!/name: "Expert RAW", pkg: "[^"]+", hide/.test(h));
-  assert.match(h, /Show all apps/);
+  assert.match(h, /Show the apps behind hers/);
   for (const f of ["public/index.html", "public/core/index.html"]) assert.match(read(f), /hers\.js/);
 });
 test("hers.js: the wallpaper is asked first; tones and the lock screen go through her pop-up", () => {

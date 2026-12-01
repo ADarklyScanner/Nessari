@@ -2,6 +2,16 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-01 · v2.23 · A tidier app menu
+**Better**
+- My apps sit in one row of six, smaller. Most used is one row of four, bigger. All apps is five across.
+- Samsung's Gallery stays on the phone but out of my menu, and Fossify's is just "Gallery".
+- My menu's two switches moved to my settings, under App menu: "Show the apps behind hers" and "Her icon style", each with what it does.
+- The recent-apps button is gone from my menu: the phone's own Recents button does the same. "Show my recent apps" still works.
+
+**Fixed**
+- × didn't close my menu, and 🔔 only closed it. Now × closes it and 🔔 opens my notification panel.
+
 ## 2026-12-01 · v2.22 · I know what I said, and who I am
 **Fixed**
 - When I read a caller or a text out loud, or show you one of my own notifications or pop-ups, I now know I said it. Ask "what was that?" or "what did they say?" and I can answer. What I read from your notifications stays on the phone: for a quarter of an hour afterwards I answer on my offline brain when it's there, and an online brain is never told who it was from or what it said.
