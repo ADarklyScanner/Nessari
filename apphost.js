@@ -35,8 +35,8 @@ export const isShared = (rel, size = 0) => {
   if (/(^|\/)\.[^/]*\.tmp$|\.tmp$|\.part$/.test(rel)) return false;
   return size <= 16 * 1024 * 1024;
 };
-// In her home: the keys for the online brains he may have set up (each only if he did), and the Darkly link.
-export const HOME_FILES = [".robot-key", ".robot-gemini-key", ".robot-darkly"];
+// In her home: the keys for the online brains he may have set up (each only if he did), the Darkly link and the Claude link.
+export const HOME_FILES = [".robot-key", ".robot-gemini-key", ".robot-darkly", ".robot-claude"];
 
 export function walk(dir, base = dir, out = []) {
   let items = []; try { items = fs.readdirSync(dir, { withFileTypes: true }); } catch { return out; }
