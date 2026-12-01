@@ -45,6 +45,8 @@ export function parse(text) {
   if ((m = s.match(new RegExp(`^(?:turn |switch |put )?${SWITCH} (on|off)$`)))) return { act: "switch", what: m[1], to: m[2] };
   if ((m = s.match(new RegExp(`^(enable|disable) ${SWITCH}$`)))) return { act: "switch", what: m[2], to: m[1] === "enable" ? "on" : "off" };
   if (/^(?:close|kill|clear|shut)(?: down| off)? (?:all |every |the |my |other |background |open |running )*(?:apps?|recents|recent apps)(?: in the background)?$|^(?:close|kill) everything$|^free up (?:some )?(?:ram|memory)$/.test(s)) return { act: "close_apps" };
+  // macro burst (v2.18): Open Camera for close-ups, its shots filed into the project's folder (macro.js)
+  if ((m = s.match(/^(?:start |open |do )?(?:a )?macro(?: burst| mode| shots?| photos?| session)(?: (?:for|on|into|of) (?:the |my )?(.{2,40}))?$/))) return { act: "macro", project: m[1] || "" };
   if ((m = s.match(/^(?:open|launch|bring up) (?:the |my )?(.{2,40}?)(?: app)?$/))) return { act: "open", app: m[1], text: String(text || "").trim() };   // (no app by that name: her app hands it to her)
   return { act: "her", text: String(text || "").trim() };
 }
@@ -52,13 +54,14 @@ export function parse(text) {
 const said = r => { const t = String(r || ""); return /^FAILED: /.test(t) ? t.replace(/^FAILED: /, "").replace(/^./, c => c.toUpperCase()) : t || "Done."; };
 
 /** POST /api/hands {text}: what her app should do, with the switches already done here. */
-export async function handle(p, req, res, { send, readBody, direct }) {
+export async function handle(p, req, res, { send, readBody, direct, macro }) {
   if (p !== "/api/hands" || req.method !== "POST") return false;
   const b = await readBody(req, 8192);
   const a = parse(b.text);
   try {
     if (a.act === "switch") return send(res, 200, { act: "said", said: said(await direct("set", { what: a.what, to: a.to })), did: a });
     if (a.act === "close_apps") return send(res, 200, { act: "said", said: said(await direct("close_apps", {})), did: a });
+    if (a.act === "macro" && macro) return send(res, 200, { act: "said", said: await macro({ project: a.project }), did: a });
   } catch (e) { return send(res, 200, { act: "said", said: "I couldn't reach my phone controls: " + e.message }); }
   return send(res, 200, a);
 }

@@ -70,6 +70,10 @@
 
   Quick.before.push(async (text, low) => {
     let m;
+    // macro burst (v2.18): Open Camera for close-ups; its shots go into the project's folder when he leaves it
+    if ((m = low.match(/^(?:start |open |do )?(?:a )?macro(?: burst| mode| shots?| photos?| session)(?: (?:for|on|into|of) (?:the |my )?(.{2,40}?))?[.!]?$/)))
+      return (await req("/api/macro/start", { project: m[1] || "" })).said;
+    if (/^(?:file|save|put away|sort)(?: (?:the|my))? (?:macro )?(?:shots|photos|pictures)(?: away)?[.!]?$/.test(low)) return (await req("/api/macro/file", {})).said;
     if ((m = text.match(/^(?:start|begin|new)(?: a)?(?: new)? trip(?:(?: called| named| to| for|:)\s*(.+))?$/i))) {
       const r = await req("/api/trips/start", { name: (m[1] || "").replace(/[.!]+$/, "") });
       cur = r.trip;

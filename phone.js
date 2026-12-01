@@ -107,6 +107,9 @@ async function screenshotB64() {
   return r.ok && r.out.length > 1000 ? r.out.toString("base64") : null;
 }
 
+/** One shell command on the phone through her phone controls (macro.js files the camera's shots with it). */
+export async function adbShell(cmd, ms = 15000) { await ensureAdb(); return await shell(cmd, ms); }
+
 // ---------------- apps ----------------
 const KNOWN = { youtube: "com.google.android.youtube", chrome: "com.android.chrome", camera: "com.sec.android.app.camera", "expert raw": "com.samsung.android.app.galaxyraw", "raw camera": "com.samsung.android.app.galaxyraw",
   settings: "com.android.settings", gallery: "com.sec.android.gallery3d", photos: "com.google.android.apps.photos",
