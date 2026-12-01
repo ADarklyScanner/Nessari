@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-01 · v2.30 · Gemini talks with the new keys
+**Fixed**
+- Google took the new "AQ." Gemini key but turned down every chat ("Missing or invalid Authorization header"), because I asked Gemini through its OpenAI-style address, which won't take those keys. With an "AQ." key I now ask Gemini through Google's own address, the way Google's docs show: my words, pictures, tools and their results all go across. Older "AIza" keys go as before.
+
 ## 2026-12-01 · v2.29 · I can reach Google again
 **Fixed**
 - Inside my app I couldn't check any website's certificate ("unable to get local issuer certificate"), so Gemini and Claude were never reached. I now use Android's own list of trusted authorities, with every check still on. If something on the phone gets between me and Google, the Gemini key test names who signed the certificate it was shown (PCAPdroid by name).

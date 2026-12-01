@@ -20,9 +20,15 @@ test("the Gemini key: saved after Google takes it, never shown again, only from 
     seen.push({ url: q.url, key: q.headers["x-goog-api-key"], bearer: q.headers.authorization });
     if (busy) { s.writeHead(429, { "content-type": "application/json" }); return s.end('[{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"Quota exceeded for this project."}}]'); }
     const key = q.headers["x-goog-api-key"] || (q.headers.authorization || "").replace(/^Bearer /, ""), aqBearer = /^Bearer AQ\./.test(q.headers.authorization || "");
+    // (v2.30, as on his phone: the OpenAI-style address wants an Authorization header, which an "AQ." key can't be)
+    if (q.url.startsWith("/openai/") && !q.headers.authorization) { s.writeHead(400, { "content-type": "application/json" }); return s.end('[{"error":{"code":400,"message":"Missing or invalid Authorization header.","status":"INVALID_ARGUMENT"}}]'); }
     const ok = [GOOD, AQ].includes(key) && !aqBearer;
-    s.writeHead(ok ? 200 : aqBearer ? 401 : 400, { "content-type": "application/json" });
-    s.end(!ok ? '{"error":{}}' : q.url.startsWith("/models") ? '{"models":[{"name":"models/gemini-2.5-flash","supportedGenerationMethods":["generateContent"]}]}' : '{"choices":[{"message":{"content":"Hi"}}]}');
+    let body = ""; q.on("data", c => body += c); q.on("end", () => {
+      if (ok && q.url.includes(":generateContent")) seen[seen.length - 1].body = JSON.parse(body);
+      s.writeHead(ok ? 200 : aqBearer ? 401 : 400, { "content-type": "application/json" });
+      s.end(!ok ? '{"error":{}}' : q.url.includes(":generateContent") ? '{"candidates":[{"content":{"role":"model","parts":[{"text":"Hi"}]},"finishReason":"STOP"}]}'
+        : q.url.startsWith("/models") ? '{"models":[{"name":"models/gemini-2.5-flash","supportedGenerationMethods":["generateContent"]}]}' : '{"choices":[{"message":{"content":"Hi"}}]}');
+    });
   });
   await new Promise(r => google.listen(0, "127.0.0.1", r));
   fs.writeFileSync(path.join(D, "config.json"), JSON.stringify({ localUrl: "http://127.0.0.1:9", whisperUrl: "http://127.0.0.1:9" }));
@@ -55,6 +61,17 @@ test("the Gemini key: saved after Google takes it, never shown again, only from 
     assert.equal(aq.status, 200, aqText); assert.match(aqText, /test chat with Gemini worked/); assert.ok(!aqText.includes("AQ."));
     assert.ok(fs.readFileSync(file, "utf8").split("\n").includes(AQ));
     assert.ok(seen.length >= 2 && seen.every(x => x.key === AQ && !x.bearer), "the key in x-goog-api-key only, for the model list and the chat");
+    assert.ok(seen.some(x => x.url === "/models/gemini-2.5-flash:generateContent"), "(v2.30) an \"AQ.\" key's test chat goes to Google's own address");
+    assert.ok(!seen.some(x => x.url.startsWith("/openai/")), "never to the OpenAI-style one, which turns it down");
+    // (v2.30) and her talks with that key go the same way: OpenAI-style in and out for her pages
+    seen.length = 0;
+    const talk = await (await fetch(BASE + "/api/gemini", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ messages: [{ role: "system", content: "Be her." }, { role: "user", content: "Hello?" }] }) })).json();
+    assert.equal(talk.choices[0].message.content, "Hi");
+    const g = seen.find(x => x.url.includes(":generateContent"));
+    assert.equal(g.key, AQ); assert.equal(g.bearer, undefined);
+    assert.deepEqual(g.body.systemInstruction, { parts: [{ text: "Be her." }] }); assert.deepEqual(g.body.contents, [{ role: "user", parts: [{ text: "Hello?" }] }]);
+    assert.equal(g.body.generationConfig.maxOutputTokens, 1500); assert.equal(g.body.generationConfig.thinkingConfig.thinkingBudget, 512);
     assert.equal((await (await fetch(BASE + "/api/status")).json()).geminiKeyCount, 1);
     // (v2.28) "Test the key": the saved key checked again, and what really went wrong, never "no internet?" for everything
     busy = true;

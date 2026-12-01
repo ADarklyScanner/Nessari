@@ -7,6 +7,7 @@
 
 import "./certs.js";                           // (first: who to trust online inside her app, before any secure connection)
 import { issuerOf } from "./certs.js";
+import { geminiChat } from "./gemini-native.js";
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -157,6 +158,8 @@ const GEMINI_KEY_RE = /^[\w.-]{30,}$/;
 // Google reads it as a sign-in token and turns it down. "AIza" keys go as before. The model list always uses the header.
 export const geminiAuth = key => /^AQ\./.test(key) ? { "x-goog-api-key": key } : { authorization: "Bearer " + key };
 const geminiKeyHeader = key => ({ "x-goog-api-key": key });
+// (v2.30) One chat with Gemini, OpenAI-style in and out: "AQ." keys go to Google's own address, older keys as before.
+const askGemini = (key, model, body, ms = 90000) => geminiChat({ fetch: timedFetch, base: GEMINI_BASE, key, model, body, ms });
 // Only her own page may change it: a JSON request from her own address (a web page elsewhere can't send one).
 const fromHerPage = req => /^application\/json\b/i.test(req.headers["content-type"] || "") &&
   (!req.headers.origin || /^http:\/\/(127\.0\.0\.1|localhost|\[::1\]):\d+$/.test(req.headers.origin) && Number(req.headers.origin.split(":").pop()) === PORT);
@@ -226,8 +229,7 @@ async function probeGemini(key) {
   try {
     geminiModelList = null;
     const model = (await geminiModels(key))[0] || "gemini-2.5-flash";
-    const r = await timedFetch(`${GEMINI_BASE}/openai/chat/completions`, { method: "POST", headers: { ...geminiAuth(key), "content-type": "application/json" },
-      body: JSON.stringify({ model, messages: [{ role: "user", content: "Say hi." }], max_tokens: 5 }) }, 20000);
+    const r = await askGemini(key, model, { messages: [{ role: "user", content: "Say hi." }], max_tokens: 5 }, 20000);
     if (r.ok) out.talks = true; else { out.talks = [400, 401, 403, 404].includes(r.status) ? false : null; out.chatWhy = await whyNot(r, null, key); }
   } catch (e) { out.chatWhy = await whyNot(null, e, key, 20000); }
   return out;
@@ -1232,14 +1234,10 @@ const server = http.createServer(async (req, res) => {
         const i = (activeGemini + tries) % keys.length;
         const models = await geminiModels(keys[i]);
         for (const [mi, model] of models.entries()) {
-          const call = extra => timedFetch(`${GEMINI_BASE}/openai/chat/completions`, {
-            method: "POST",
-            headers: { ...geminiAuth(keys[i]), "content-type": "application/json" },
-            body: JSON.stringify({ model, max_tokens: 1500, ...body, ...extra })
-          }, 90000);
+          const call = extra => askGemini(keys[i], model, { max_tokens: 1500, ...body, ...extra }, 90000);
           r = await call({ reasoning_effort: "low" });            // keep thinking short: she's talking out loud
           text = await r.text();
-          if (r.status === 400 && /reasoning/i.test(text)) { r = await call({}); text = await r.text(); }
+          if (r.status === 400 && /reasoning|thinking/i.test(text)) { r = await call({}); text = await r.text(); }
           if (r.ok) {
             if (i !== activeGemini) { log({ kind: "key", detail: `Switched to Gemini key #${i + 1}` }); activeGemini = i; }
             if (mi > 0) log({ kind: "brain", detail: `Gemini ${models[0]} was busy; answered with ${model}` });
@@ -1828,7 +1826,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 const PORT = Number(process.env.PORT) || config().port;
-phone.init({ dataDir: DATA, apiKeys, geminiKeys, geminiModels, timedFetch, log, writeAtomic, config: () => ({ ...config(), port: PORT }), GEMINI_BASE, geminiAuth,
+phone.init({ dataDir: DATA, apiKeys, geminiKeys, geminiModels, timedFetch, log, writeAtomic, config: () => ({ ...config(), port: PORT }), GEMINI_BASE, geminiAuth, askGemini,
   CLAUDE_URL: process.env.ROBOT_CLAUDE_URL || "https://api.anthropic.com/v1/messages" });
 // Listens on all interfaces so the optional remote page works; everything except /remote is refused
 // for other devices (see the isLocal check at the top of the handler).
