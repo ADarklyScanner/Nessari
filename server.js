@@ -22,6 +22,7 @@ import * as library from "./library.js";
 import * as web from "./web.js";
 import * as car from "./car.js";
 import * as trips from "./trips.js";
+import * as hands from "./hands.js";
 import * as friend from "./friend.js";
 import { makeMemory, readSummary, TALK_GAP_MS } from "./core-memory.js";
 import { IN_APP, execFile as hostExecFile, here, termuxModels, helper } from "./inapp.js";
@@ -1243,6 +1244,8 @@ const server = http.createServer(async (req, res) => {
       if (p === "/api/brain/tune" && req.method === "POST") return send(res, 200, await host.tune(benchOnce, async () => (await localState(0)) === "ok"));
       if (await host.handle(req, res, url, send)) return;
     }
+    // "Ask Nessari" from any screen (hands.js): her app hears it, this works out what it is and does the switches
+    if (p === "/api/hands" && (await hands.handle(p, req, res, { send, readBody, direct: (what, o) => phone.direct(what, o) })) !== false) return;
     if (p === "/api/phone/direct" && req.method === "POST") {           // one command to Android: close what's in the background, the bloat back off, a switch
       const body = await readBody(req);
       return send(res, 200, { result: await phone.direct(String(body.do || ""), { what: body.what, to: body.to }) });

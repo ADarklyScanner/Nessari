@@ -2,6 +2,13 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-01 · v2.14 · Ask me from any screen
+**New**
+- My app (2.3) has "Ask Nessari": say one thing to me over whatever app is in front, and that app stays where it was. Open it from my second Quick Settings tile, from its own icon, or with a double press of the side key once you set that up (Settings > Advanced features > Side button > Double press > Open app > Ask Nessari).
+- It does the phone's own things at once, with no signal: "flashlight on", "louder", "mute", "how's my battery", "what time is it", "open Organic Maps", "go home", "battery saver on", "turn off Wi-Fi", "close all apps".
+- "Call back my last missed call" tells you who it was and waits for your yes, said or tapped, every time. "Who called me" just tells you. Android asks you once whether I may see your call log and place calls.
+- Anything else ("start a trip called Red Rock", a question) brings me up and I answer it the usual way.
+
 ## 2026-12-01 · v2.13 · Trips: notes, photos and spots kept together
 **New**
 - Say "start a trip called Red Rock" and everything after goes on that trip until you say "end the trip": "note the trail forks here", "mark this spot as the camp", "take a photo of the arch". Each one gets where you were from the phone's GPS, which needs no signal.

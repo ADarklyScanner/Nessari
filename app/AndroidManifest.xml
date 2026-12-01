@@ -3,7 +3,7 @@
      Android permissions itself so there is no browser in between asking, blocking or throttling. Since 2.1 she can be
      the phone's home screen too: Home brings her up, and her app drawer opens everything else. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.darkly.nessari" android:versionCode="13" android:versionName="2.2">
+    package="com.darkly.nessari" android:versionCode="14" android:versionName="2.3">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="33" />
 
     <uses-permission android:name="android.permission.INTERNET" />
@@ -18,6 +18,10 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- (2.3) "Ask Nessari": calling back his last missed call. Android asks him for each of these the first time, and every
+         call still waits for his yes. -->
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -54,6 +58,28 @@
         </activity>
         <!-- (2.1) a Quick Settings tile: pull down from the top, even on the lock screen, and tap to bring her up -->
         <service android:name=".Tile" android:exported="true" android:label="Nessari" android:icon="@drawable/tile"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <!-- (2.3) "Ask Nessari": one spoken command over whatever app is in front. Its own icon (Samsung's side key can
+             open it on a double press), her second tile, and offered when Android asks for an assistant app. -->
+        <activity android:name=".Listen" android:exported="true" android:label="Ask Nessari" android:icon="@drawable/icon"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" android:taskAffinity="" android:excludeFromRecents="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VOICE_COMMAND" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <service android:name=".ListenTile" android:exported="true" android:label="Ask Nessari" android:icon="@drawable/tile"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>

@@ -192,4 +192,12 @@
   // and an app her drawer couldn't open.
   N.home = () => { try { window.onAppHome?.(); } catch (e) { console.error(e); } };
   N.appFailed = ev => { try { window.onAppFailed?.(ev); } catch {} };
+  // (2.3) what he said to "Ask Nessari" over another app, when it was for her: answered here as if said to her.
+  // false until her page is ready for it (her app tries again).
+  N.say = ev => {
+    const t = String(ev?.text || "").trim(); if (!t) return true;
+    if (window.Core?.talk) { window.Core.talk(t); return true; }
+    if (typeof window.ask === "function") { window.ask(t); return true; }
+    return false;
+  };
 })();

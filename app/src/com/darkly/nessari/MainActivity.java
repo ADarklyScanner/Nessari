@@ -72,7 +72,7 @@ import java.util.Set;
  */
 public class MainActivity extends Activity {
     static final String HOME = "http://127.0.0.1:3000/";
-    static final String VERSION = "2.2";
+    static final String VERSION = "2.3";
     static final String TERMUX_RUN = "com.termux.permission.RUN_COMMAND";
     static final int REQ_PERMS = 1, REQ_FILE = 2, REQ_TERMUX = 3;
 
@@ -112,6 +112,7 @@ public class MainActivity extends Activity {
         try { BrainHost.start(getFilesDir(), getCacheDir(), getApplicationInfo().nativeLibraryDir, VERSION); } catch (Throwable t) { }
         // and her server too, once robot-app has packed it in (see ServerHost): Android closing Termux no longer takes it along
         try { ServerHost.start(getFilesDir(), getCacheDir(), getApplicationInfo().nativeLibraryDir); } catch (Throwable t) { }
+        sayFrom(getIntent());
         Window w = getWindow();
         w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
@@ -653,6 +654,24 @@ public class MainActivity extends Activity {
         super.onNewIntent(i);
         setIntent(i);
         if (i != null && i.hasCategory(Intent.CATEGORY_HOME)) js("home", new JSONObject());
+        sayFrom(i);
+    }
+
+    /** (2.3) Something he said to "Ask Nessari" that wasn't one of the phone's own things (Listen.java): her page answers
+     *  it as if he'd said it to her. Her page may still be starting, so it is handed over once she's ready for it. */
+    void sayFrom(Intent i) {
+        final String text = i == null ? null : i.getStringExtra("say");
+        if (text == null || text.trim().length() == 0) return;
+        i.removeExtra("say");
+        final long until = System.currentTimeMillis() + 60000;
+        ui.post(new Runnable() { public void run() {
+            final Runnable again = this;
+            if (System.currentTimeMillis() > until) return;
+            if (web == null || !atHome) { ui.postDelayed(again, 700); return; }
+            web.evaluateJavascript("(window.NessariNative&&NessariNative.say&&NessariNative.say(" + obj("text", text).toString() + "))?1:0", new ValueCallback<String>() {
+                public void onReceiveValue(String v) { if (!"1".equals(v)) ui.postDelayed(again, 700); }
+            });
+        } });
     }
 
     @Override public void onBackPressed() {
