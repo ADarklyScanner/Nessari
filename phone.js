@@ -10,6 +10,7 @@ import { execFile } from "./inapp.js";            // (inside her app, Termux run
 import fs from "node:fs";
 import path from "node:path";
 import { connectAdb } from "./adb-find.js";
+import * as busy from "./busy.js";
 
 let deps = null;                 // { apiKeys, geminiKeys, geminiModels, timedFetch, log, config, GEMINI_BASE, CLAUDE_URL }
 export function init(d) { deps = d; }
@@ -581,7 +582,12 @@ function notify(text) {
 }
 const unnotify = () => execFile("termux-notification-remove", ["nessari-phone"], () => {});
 
-export async function runTask(goal, { maxSteps = 25, returnToFace = true } = {}) {
+// A phone job shows in her app's pop-up while it runs (busy.js).
+export async function runTask(goal, opts = {}) {
+  if (task?.state === "running") return { ok: false, text: "FAILED: I'm already in the middle of using the phone." };
+  return busy.during("Using the phone: " + String(goal).replace(/\s+/g, " ").trim().slice(0, 60), "phone", () => runTaskNow(goal, opts));
+}
+async function runTaskNow(goal, { maxSteps = 25, returnToFace = true } = {}) {
   if (task?.state === "running") return { ok: false, text: "FAILED: I'm already in the middle of using the phone." };
   task = { goal: String(goal).slice(0, 500), steps: [], state: "running", result: null, cancel: false };
   const t0 = Date.now();

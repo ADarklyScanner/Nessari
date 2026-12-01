@@ -29,6 +29,7 @@ import https from "node:https";
 import http from "node:http";
 import tls from "node:tls";
 import { execFile, IN_APP, HELPER } from "./inapp.js";
+import * as busy from "./busy.js";
 
 const FILE = () => process.env.ROBOT_CLAUDE_FILE || path.join(os.homedir(), ".robot-claude");
 const IDLE = 20000, MAX_BACKOFF = 300000, PAGE_WAIT = 12000, PAUSE = 120000;
@@ -115,6 +116,24 @@ async function tick() {
   }
 }
 
+// What Claude is doing, in a few words, for her app's pop-up (busy.js).
+const shortText = (v, n = 40) => { const t = String(v ?? "").replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
+export function doing(tool, a = {}) {
+  switch (tool) {
+    case "phone_look": return "Claude is looking at the screen";
+    case "phone_tap": return a.long ? "Claude is pressing and holding" : "Claude is tapping";
+    case "phone_type": return `Claude is typing "${shortText(a.text, 30)}"`;
+    case "phone_swipe": return "Claude is scrolling";
+    case "phone_key": return `Claude is pressing ${shortText(a.key, 12) || "a key"}`;
+    case "phone_open_app": return `Claude is opening ${shortText(a.app, 30) || "an app"}`;
+    case "phone_task": return `Claude asked her to: ${shortText(a.goal, 50)}`;
+    case "nessari_chat": return "Claude is talking to her";
+    case "nessari_say": return "Claude asked her to say something";
+    case "phone_needs_you": return "Claude needs you";
+    default: return "Claude is using the phone";
+  }
+}
+
 async function doCommand(cmd) {
   st.asked++; st.current = cmd.tool;
   const what = `${cmd.tool}${cmd.args && Object.keys(cmd.args).length ? " " + JSON.stringify(cmd.args).slice(0, 140) : ""}`;
@@ -122,7 +141,7 @@ async function doCommand(cmd) {
   let out;
   try {
     if (Date.now() < st.pausedUntil) throw new Error(`He pressed STOP on the phone, so nothing new is done for ${Math.ceil((st.pausedUntil - Date.now()) / 1000)} s more.`);
-    out = { ok: true, result: await run(cmd.tool, cmd.args || {}) };
+    out = { ok: true, result: await busy.during(doing(cmd.tool, cmd.args || {}), "claude", () => run(cmd.tool, cmd.args || {})) };
   } catch (e) { out = { ok: false, error: String(e.message || e).slice(0, 900) }; }
   st.current = null; st.done++;
   st.log.unshift({ at: Date.now(), what: cmd.tool, outcome: out.ok ? "done" : out.error }); st.log = st.log.slice(0, 20);
@@ -147,7 +166,8 @@ function ask(question) {
   });
 }
 async function askFirst(question) {
-  const ok = await ask(question);
+  const need = busy.needs("Claude is asking for your yes (on the screen)", "Claude");
+  let ok; try { ok = await ask(question); } finally { busy.done(need); }
   deps.log({ kind: "auto", where: "claude link", detail: `asked him: ${question} → ${ok === null ? "couldn't ask" : ok ? "yes" : "no"}` });
   if (ok === null) throw new Error("This needs his yes on the phone, and the phone couldn't ask him (Termux and Termux:API have to be running). Nothing was done.");
   return ok;
@@ -193,6 +213,15 @@ export async function run(tool, a) {
       // A goal that names paying, sending, deleting... would let her press those buttons, so he's asked first.
       if (phone.risky(goal) && !(await askFirst(`Claude wants Nessari to: ${goal}. Go ahead?`))) return NO;
       return await phone.runTask(goal, { maxSteps: Math.min(40, Number(a.maxSteps) || 25) });
+    }
+    case "phone_needs_you": {
+      // Something only he can do (send a screenshot, type in Termux, give a key): a pop-up on the phone that stays
+      // until he closes it or Claude says it's done. Asking him for nothing, it only tells him.
+      if (a.done) return busy.done(a.id) ? "Cleared the pop-up on the phone." : "There was no pop-up up on the phone to clear.";
+      const id = busy.needs(a.text, "Claude"), s = busy.now().seen;
+      const shown = !s || Date.now() - s.at > 90000 ? "her app isn't showing pop-ups (it needs app 2.2 open or awake), so he may not see it"
+        : s.how === "overlay" ? "it shows over whatever app he has open" : "it shows as a notification (pop-ups over other apps aren't allowed for her app yet)";
+      return { id, shown: shown };
     }
     case "phone_stop": { const stopped = phone.stop(); try { deps.stopCar?.(); } catch {} return stopped ? "Stopped her phone task." : "Nothing was running on the phone."; }
     case "nessari_chat": case "nessari_say": case "nessari_do":

@@ -58,9 +58,11 @@
   dr.id = "drawer"; dr.hidden = true;
   dr.innerHTML = `<div class="top"><input id="appFind" type="search" placeholder="Find an app" autocomplete="off" enterkeyhint="go"><button class="x" aria-label="Close">×</button></div>
     <div class="hint" hidden><span>Make Nessari your home screen?</span><button type="button">Choose</button></div>
+    <div class="hint pip" hidden><span>Let her pop up over other apps when she's busy or needs you?</span><button type="button">Allow</button></div>
     <div class="msg"></div><div class="list"></div>`;
   document.body.append(btn, dr);
-  const find = dr.querySelector("#appFind"), list = dr.querySelector(".list"), hint = dr.querySelector(".hint"), msg = dr.querySelector(".msg");
+  const find = dr.querySelector("#appFind"), list = dr.querySelector(".list"), hint = dr.querySelector(".hint"), pipHint = dr.querySelector(".hint.pip"), msg = dr.querySelector(".msg");
+  const pipOff = () => { try { return typeof A.pipAllowed === "function" && !A.pipAllowed(); } catch { return false; } };   // (app 2.2: "Appear on top")
 
   // icons are asked of Android only as they scroll into sight
   const icons = new Map();
@@ -108,7 +110,7 @@
   }
   function show() {
     load(true); msg.textContent = ""; find.value = "";
-    hint.hidden = isHome();
+    hint.hidden = isHome(); pipHint.hidden = !pipOff();
     render(); dr.hidden = false; list.scrollTop = 0;
   }
   function hide() { dr.hidden = true; find.blur(); }
@@ -121,9 +123,10 @@
   btn.onclick = show;
   dr.querySelector(".x").onclick = hide;
   hint.querySelector("button").onclick = () => { try { A.chooseHome(); } catch {} };
+  pipHint.querySelector("button").onclick = () => { try { A.allowPip(); } catch {} };
   find.addEventListener("input", () => { msg.textContent = ""; render(); });
   find.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); const first = list.querySelector(".app"); if (first) first.click(); } });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && !dr.hidden) { hint.hidden = isHome(); load(true); render(); } });   // (back from Settings, or an app was added)
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !dr.hidden) { hint.hidden = isHome(); pipHint.hidden = !pipOff(); load(true); render(); } });   // (back from Settings, or an app was added)
 
   // Back closes the drawer first; Home closes it and leaves her face showing.
   const prevBack = window.onAppBack;

@@ -16,6 +16,7 @@ public class KeepAlive extends Service {
         super.onCreate();
         try { BrainHost.start(getFilesDir(), getCacheDir(), getApplicationInfo().nativeLibraryDir, MainActivity.VERSION); } catch (Throwable t) { }
         try { ServerHost.start(getFilesDir(), getCacheDir(), getApplicationInfo().nativeLibraryDir); } catch (Throwable t) { }
+        try { Pip.start(this); } catch (Throwable t) { }                       // (the pop-up over other apps: app 2.2)
         // keep the processor awake with the screen off, so she can still hear and think
         try {
             awake = ((PowerManager) getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nessari:awake");

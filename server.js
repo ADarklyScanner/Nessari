@@ -16,6 +16,7 @@ import * as host from "./brainhost.js";
 import * as ears from "./hearhost.js";
 import * as darkly from "./darkly.js";
 import * as claudeLink from "./claude-link.js";
+import * as busy from "./busy.js";
 import * as lookups from "./lookups.js";
 import * as library from "./library.js";
 import * as web from "./web.js";
@@ -1011,9 +1012,12 @@ async function coreOnline(messages, signal) {
   return null;
 }
 
+const THINKING = new Set(["/api/core/say", "/api/local-stream", "/api/local", "/api/claude", "/api/gemini"]);
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
   const p = url.pathname;
+  // Her brain at work (her own, Claude's or Gemini's): shown in her app's pop-up over other apps until the answer's done (busy.js).
+  if (req.method === "POST" && THINKING.has(p)) { const end = busy.begin(p === "/api/core/say" ? "Thinking of an answer" : "Thinking", "think"); res.once("close", end); res.once("finish", end); }
   try {
     // Anything not from this phone may ONLY use the remote page, and only if remote is switched on with a PIN.
     if (!isLocal(req)) {
@@ -1507,6 +1511,8 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith("/api/darkly/")) return darkly.handle(p, req, res, { send, readBody, url });
     // ---- the Claude link: Claude drives this phone and talks to her (claude-link.js). Only from this phone. ----
     if (p.startsWith("/api/claude-link/")) return claudeLink.handle(p, req, res, { send, readBody, url });
+    // ---- what she's doing and what she needs from him, for her app's pop-up (busy.js). Only from this phone. ----
+    if (p.startsWith("/api/busy") && (await busy.handle(p, req, res, { send, readBody, url })) !== false) return;
 
     // ---- weather (Open-Meteo: free, no key) and look-ups (Wikipedia). Both need internet; neither needs an account. ----
     if (p === "/api/weather/place" && req.method === "POST") {

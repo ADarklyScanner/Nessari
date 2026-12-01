@@ -2,6 +2,13 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-01 · v2.11 · A pop-up when I'm busy or need you
+**New**
+- My app (2.2) shows a small pop-up at the top of the screen, over any app, while I'm working: thinking of an answer, Claude using the phone through his link (tapping, typing, opening an app), or a phone job. It goes away a moment after I'm done, and taps go straight through it.
+- When Claude or I need you to do something we can't (your yes to a tap, a screenshot to send, something to type in Termux), an amber pop-up says what in a few words and buzzes once. It stays until you close it with its ✕, or until whoever asked says it's done.
+- Claude can raise that one himself from his chat (phone_needs_you).
+- Pop-ups over other apps need "Appear on top". My app drawer has an Allow button for it. Until then, a need shows as a notification and work as a short note at the bottom of the screen.
+
 ## 2026-12-01 · v2.10 · I can be your home screen
 **New**
 - My app (2.1) can be the phone's home screen. Pick Nessari when Android asks which home screen to use, or tap Choose in my app drawer. Home then brings me up.

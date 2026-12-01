@@ -72,7 +72,7 @@ import java.util.Set;
  */
 public class MainActivity extends Activity {
     static final String HOME = "http://127.0.0.1:3000/";
-    static final String VERSION = "2.1";
+    static final String VERSION = "2.2";
     static final String TERMUX_RUN = "com.termux.permission.RUN_COMMAND";
     static final int REQ_PERMS = 1, REQ_FILE = 2, REQ_TERMUX = 3;
 
@@ -103,6 +103,9 @@ public class MainActivity extends Activity {
     int srPick, srFails;           // which of the candidates is in use, and hard failures in a row
     boolean srLive, muted;
 
+    // (2.2) while her own screen is in front, her pop-up leaves "working" to her face (Pip.java)
+    @Override protected void onResume() { super.onResume(); Pip.herScreen = true; Pip.again(); }
+    @Override protected void onPause() { Pip.herScreen = false; Pip.again(); super.onPause(); }
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         // her offline brain runs as a child of this app from here on (see BrainHost): on the fast cores while she is on the screen
@@ -844,6 +847,14 @@ public class MainActivity extends Activity {
             ui.post(new Runnable() { public void run() {
                 try { startActivity(new Intent(Settings.ACTION_HOME_SETTINGS)); }
                 catch (Exception e) { try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Exception e2) { } }
+            } });
+        }
+        // (2.2) her pop-up over other apps (Pip.java) needs "Appear on top", which only he can switch on
+        @JavascriptInterface public boolean pipAllowed() { return Pip.allowed(MainActivity.this); }
+        @JavascriptInterface public void allowPip() {
+            ui.post(new Runnable() { public void run() {
+                try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); }
+                catch (Exception e) { try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); } catch (Exception e2) { } }
             } });
         }
         JSONObject info(String pkg, Exception e) { JSONObject o = new JSONObject(); try { o.put("pkg", pkg); o.put("error", String.valueOf(e.getMessage())); } catch (Exception x) { } return o; }
