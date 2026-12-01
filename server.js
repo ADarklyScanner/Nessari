@@ -24,6 +24,7 @@ import * as car from "./car.js";
 import * as trips from "./trips.js";
 import * as hands from "./hands.js";
 import * as macro from "./macro.js";
+import * as look from "./look.js";
 hands.setup({ name: () => { try { const j = JSON.parse(fs.readFileSync(path.join(DATA, "personality.json"), "utf8")); return { name: j.name || "Nessari", heardAs: j.heardAs || "", extra: ["robot"] }; } catch { return { name: "Nessari" }; } } });
 import * as recap from "./recap.js";
 import * as friend from "./friend.js";
@@ -50,6 +51,10 @@ trips.at(path.join(DATA, "trips"), fs.existsSync(SHARED) ? path.join(SHARED, "Pi
 // Macro burst (v2.18): Open Camera for close-ups, its shots filed into the project's own folder when he leaves it.
 macro.setup({ shell: (c, ms) => phone.adbShell(c, ms), frontApp: () => phone.frontApp(), busy, trips, dataDir: DATA,
   scan: files => run("termux-media-scan", files, 15000), log: e => log(e) });
+// The phone as her (v2.18): morning hello, her tones, her lock-screen look, the recent-apps list, voice typing's fixes (look.js).
+look.setup({ shell: (c, ms) => phone.adbShell(c, ms), busy, dataDir: DATA, settings: () => savedSettings(), log: e => log(e),
+  name: () => { try { const j = JSON.parse(fs.readFileSync(path.join(DATA, "personality.json"), "utf8")); return { name: j.name || "Nessari", heardAs: j.heardAs || "" }; } catch { return { name: "Nessari" }; } },
+  weather: async () => { const r = await timedFetch(`http://127.0.0.1:${PORT}/api/weather`, {}, 12000); return r.ok ? r.json() : null; } });
 // his day's recap, every evening (recap.js): a notification from her app, or from Termux when her app isn't looking
 recap.setup({ dataDir: DATA, media: fs.existsSync(SHARED) ? [path.join(SHARED, "Pictures", "Nessari"), path.join(SHARED, "Recordings", "Nessari")] : [],
   notify: (title, words) => { if (!busy.tell(title, words)) run("termux-notification", ["--title", "Nessari: " + title, "--content", words, "--id", "nessari-recap"], 5000); } });
@@ -1258,6 +1263,7 @@ const server = http.createServer(async (req, res) => {
     // "Ask Nessari" from any screen (hands.js): her app hears it, this works out what it is and does the switches
     if (p === "/api/hands" && (await hands.handle(p, req, res, { send, readBody, direct: (what, o) => phone.direct(what, o), macro: o => macro.start(o.project) })) !== false) return;
     if (p.startsWith("/api/macro/") && (await macro.handle(p, req, res, { send, readBody })) !== false) return;
+    if (["/api/hello/pickup", "/api/look/tones", "/api/look/lock", "/api/phone/recents", "/api/hearfix"].includes(p) && (await look.handle(p, req, res, { send, readBody })) !== false) return;
     if (p === "/api/phone/direct" && req.method === "POST") {           // one command to Android: close what's in the background, the bloat back off, a switch
       const body = await readBody(req);
       return send(res, 200, { result: await phone.direct(String(body.do || ""), { what: body.what, to: body.to }) });

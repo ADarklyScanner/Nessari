@@ -4,6 +4,11 @@
    open. A long press opens that app's Android settings. Saying or typing "open <app>" opens it straight away when the
    name is clear, without the phone controls; "show my apps" opens the drawer.
 
+   (app 2.7) The phone as her: her own apps at the top (Maps, Files, Browser, Camera, Expert RAW, Macro), the open-source
+   apps behind them kept out of the list below unless he asks for "Show all apps", every icon in her style, buttons
+   for her notifications and recent apps, and a card of the steps that make the phone hers, each gone once it's done.
+   Samsung's Camera and Expert RAW stay as they are: "Camera" opens Samsung's.
+
    Only in her own app 2.1 or newer (window.NessariApp.apps); in a browser or an older app, nothing here runs.
    Used by both her screens: the new one (core) and the classic one. */
 (() => {
@@ -14,6 +19,15 @@
                   set: (k, v) => { try { localStorage.setItem("nessari.home." + k, JSON.stringify(v)); } catch {} } };
   const norm = s => String(s || "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 
+  // Her apps: what he calls them, and the app behind each. hide: kept out of "All apps" (still in "Show all apps").
+  const HERS = [
+    { name: "Maps", pkg: "app.organicmaps", hide: true, also: ["map", "the map", "organic maps", "navigation"] },
+    { name: "Files", pkg: "me.zhanghai.android.files", hide: true, also: ["file manager", "my files", "material files"] },
+    { name: "Browser", pkg: "org.mozilla.fennec_fdroid", hide: true, also: ["web browser", "the web", "internet", "fennec", "firefox"] },
+    { name: "Camera", pkg: "com.sec.android.app.camera", also: ["the camera", "samsung camera"] },
+    { name: "Expert RAW", pkg: "com.samsung.android.app.galaxyraw", also: ["raw", "raw camera", "expert raw camera"] },
+    { name: "Macro", pkg: "net.sourceforge.opencamera", hide: true, also: ["macro camera", "open camera", "close up camera"] },
+  ];
   let apps = [], loadedAt = 0;
   const counts = store.get("counts", {});
   function load(force) {
@@ -24,6 +38,9 @@
     return apps;
   }
   const isHome = () => { try { return !!A.isHome(); } catch { return false; } };
+  const hers = () => HERS.map(h => { const a = apps.find(x => x.pkg === h.pkg); return a ? { ...a, label: h.name, real: a.label } : null; }).filter(Boolean);
+  const hiddenPkgs = () => new Set(HERS.filter(h => h.hide).map(h => h.pkg));
+  const styled = () => store.get("styled", true) && typeof A.appIconStyled === "function";
 
   // ---- the drawer ----
   const css = document.createElement("style");
@@ -49,7 +66,17 @@
     #drawer .app img,#drawer .app span.ph{width:48px;height:48px;border-radius:12px}
     #drawer .app span.ph{background:rgba(255,255,255,.08)}
     #drawer .app em{font-style:normal;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    #drawer .msg{margin:8px 4px;color:#fd8;min-height:1em}`;
+    #drawer .msg{margin:8px 4px;color:#fd8;min-height:1em}
+    #drawer .top .x.t{font-size:17px}
+    #drawer .more{display:flex;gap:8px;justify-content:center;margin:14px 0 6px}
+    #drawer .more button,#drawer .setup button.go{border:1px solid rgba(224,122,224,.45);border-radius:10px;padding:8px 12px;background:none;color:inherit;font:inherit}
+    #drawer .setup{margin:10px 2px 0;border-radius:12px;background:#22163a;padding:4px 12px}
+    #drawer .setup[hidden]{display:none}
+    #drawer .setup summary{padding:8px 0;cursor:pointer;color:#e07ae0;font-weight:600}
+    #drawer .setup .row{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid rgba(255,255,255,.08)}
+    #drawer .setup .row span{flex:1}
+    #drawer .setup .row small{display:block;opacity:.6}
+    #drawer .setup button.go{background:#e07ae0;color:#111;font-weight:600;border:0;white-space:nowrap}`;
   document.head.append(css);
 
   const btn = document.createElement("button");
@@ -57,9 +84,10 @@
   btn.innerHTML = "<i>" + "<b></b>".repeat(9) + "</i>";
   const dr = document.createElement("div");
   dr.id = "drawer"; dr.hidden = true;
-  dr.innerHTML = `<div class="top"><input id="appFind" type="search" placeholder="Find an app" autocomplete="off" enterkeyhint="go"><button class="x" aria-label="Close">×</button></div>
+  dr.innerHTML = `<div class="top"><input id="appFind" type="search" placeholder="Find an app" autocomplete="off" enterkeyhint="go"><button class="x t" data-go="notes" aria-label="Notifications" title="Notifications">🔔</button><button class="x t" data-go="recents" aria-label="Recent apps" title="Recent apps">⧉</button><button class="x" aria-label="Close">×</button></div>
     <div class="hint" hidden><span>Make Nessari your home screen?</span><button type="button">Choose</button></div>
     <div class="hint pip" hidden><span>Let her pop up over other apps when she's busy or needs you?</span><button type="button">Allow</button></div>
+    <details class="setup" hidden><summary></summary><div class="rows"></div></details>
     <div class="msg"></div><div class="list"></div>`;
   document.body.append(btn, dr);
   const find = dr.querySelector("#appFind"), list = dr.querySelector(".list"), hint = dr.querySelector(".hint"), pipHint = dr.querySelector(".hint.pip"), msg = dr.querySelector(".msg");
@@ -73,7 +101,7 @@
       const el = e.target, key = el.dataset.pkg + "/" + el.dataset.cls;
       seen.unobserve(el);
       let src = icons.get(key);
-      if (src === undefined) { try { src = A.appIcon(el.dataset.pkg, el.dataset.cls) || ""; } catch { src = ""; } icons.set(key, src); }
+      if (src === undefined) { try { src = (styled() ? A.appIconStyled(el.dataset.pkg, el.dataset.cls) : A.appIcon(el.dataset.pkg, el.dataset.cls)) || ""; } catch { src = ""; } icons.set(key, src); }
       if (src) { const img = new Image(); img.alt = ""; img.src = src; el.replaceWith(img); }
     }
   }, { root: list, rootMargin: "200px" });
@@ -101,18 +129,58 @@
     list.textContent = "";
     const q = norm(find.value);
     if (q) {
-      const hits = apps.filter(a => norm(a.label).includes(q)).sort((a, b) => (norm(b.label).startsWith(q) - norm(a.label).startsWith(q)) || a.label.localeCompare(b.label));
+      const hits = [...hers().filter(a => norm(a.label).includes(q)), ...apps.filter(a => norm(a.label).includes(q))].sort((a, b) => (norm(b.label).startsWith(q) - norm(a.label).startsWith(q)) || a.label.localeCompare(b.label));
       if (hits.length) section("", hits); else msg.textContent = "No app called that.";
       return;
     }
-    const most = apps.filter(a => counts[a.pkg]).sort((a, b) => counts[b.pkg] - counts[a.pkg]).slice(0, 8);
+    const all = store.get("showAll", false), hid = hiddenPkgs(), shown = all ? apps : apps.filter(a => !hid.has(a.pkg));
+    section("Hers", hers());
+    const most = shown.filter(a => counts[a.pkg]).sort((a, b) => counts[b.pkg] - counts[a.pkg]).slice(0, 8);
     section(most.length ? "Most used" : "", most);
-    section(most.length ? "All apps" : "", apps);
+    section("All apps", shown);
+    const more = document.createElement("div"); more.className = "more";
+    const b1 = document.createElement("button"); b1.type = "button"; b1.textContent = all ? "Hide the apps behind hers" : "Show all apps";
+    b1.onclick = () => { store.set("showAll", !all); render(); };
+    more.append(b1);
+    if (typeof A.appIconStyled === "function") {
+      const b2 = document.createElement("button"); b2.type = "button"; b2.textContent = store.get("styled", true) ? "Apps' own icons" : "Her icon style";
+      b2.onclick = () => { store.set("styled", !store.get("styled", true)); icons.clear(); render(); };
+      more.append(b2);
+    }
+    list.append(more);
   }
   // The two offers (home screen, pop-ups over other apps) go once he's said yes in Android's settings. Android doesn't
   // tell her page when he comes back from there, so while the drawer is open she looks again every couple of seconds.
   let recheck = 0;
-  const hints = () => { hint.hidden = isHome(); pipHint.hidden = !pipOff(); };
+  const hints = () => { hint.hidden = isHome(); pipHint.hidden = !pipOff(); setupCard(); };
+  // (app 2.7) What makes the phone hers, each step a button; Android asks him on its own page for each, and nothing
+  // changes until he says yes there. A step goes from the list once it's done.
+  const setup = dr.querySelector(".setup");
+  let herState = {};
+  function setupCard() {
+    if (typeof A.her !== "function") { setup.hidden = true; return; }
+    try { herState = JSON.parse(A.her()) || {}; } catch { herState = {}; }
+    const s = herState, H = window.Hers || {};
+    const steps = [
+      !s.assistant && ["Her as the phone's assistant", "Holding Home, or swiping up from a bottom corner, brings her up.", "Choose", () => A.openSetting("assistant")],
+      !s.notes && ["Her notifications", "Her own notification panel, and callers and texts read out in her voice (on the phone only).", "Allow", () => A.openSetting("notes")],
+      !s.tts && ["Her voice for the phone", "Pick Nessari under Preferred engine: other apps then speak in her voice.", "Choose", () => A.openSetting("tts")],
+      !s.keys && ["Her voice typing", s.keysOn ? "It's on: pick it from the keyboard button when you'd rather talk." : "Switch on \"Nessari voice typing\" in the keyboard list.", s.keysOn ? "" : "Turn on", () => A.openSetting("keys")],
+      !store.get("wallpaperSet", false) && H.wallpaper && ["Her wallpaper", "Her colours and a line from her, on the home and lock screens.", "Set", () => H.wallpaper()],
+      !store.get("tonesAsked", false) && H.tones && ["Her ringtone and notification sound", "She'll ask on her pop-up before she changes them.", "Set", () => { store.set("tonesAsked", true); H.tones(); }],
+      !store.get("lockAsked", false) && H.lock && ["Her lock screen", "Message previews hidden there (it says only which app). She'll ask first.", "Set", () => { store.set("lockAsked", true); H.lock(); }],
+    ].filter(Boolean).filter(x => x[2]);
+    setup.hidden = !steps.length;
+    if (!steps.length) return;
+    setup.querySelector("summary").textContent = `Make the phone hers (${steps.length} left)`;
+    const rows = setup.querySelector(".rows"); rows.textContent = "";
+    for (const [t, sub, b, go] of steps) {
+      const r = document.createElement("div"); r.className = "row";
+      const sp = document.createElement("span"); sp.textContent = t; const sm = document.createElement("small"); sm.textContent = sub; sp.append(sm);
+      const bt = document.createElement("button"); bt.type = "button"; bt.className = "go"; bt.textContent = b; bt.onclick = () => { try { go(); } catch {} setTimeout(setupCard, 500); };
+      r.append(sp, bt); rows.append(r);
+    }
+  }
   function show() {
     load(true); msg.textContent = ""; find.value = "";
     hints();
@@ -127,6 +195,8 @@
   }
 
   btn.onclick = show;
+  dr.querySelector('[data-go="notes"]').onclick = () => { hide(); window.Hers?.notes?.(); };
+  dr.querySelector('[data-go="recents"]').onclick = () => { hide(); window.Hers?.recents?.(); };
   dr.querySelector(".x").onclick = hide;
   hint.querySelector("button").onclick = () => { try { A.chooseHome(); } catch {} };
   pipHint.querySelector("button").onclick = () => { try { A.allowPip(); } catch {} };
@@ -148,9 +218,13 @@
     const q = norm(name).replace(/^(?:the|my) /, "").replace(/ app$/, "");
     if (!q) return null;
     const list = load(false);
+    const h = HERS.find(x => norm(x.name) === q || x.also.includes(q));
+    if (h) { const a = list.find(x => x.pkg === h.pkg); if (a) return { ...a, label: h.name }; }
     return list.find(a => norm(a.label) === q) || (() => { const s = list.filter(a => norm(a.label).startsWith(q)); return s.length === 1 ? s[0] : null; })();
   }
-  window.Home = { show, hide, apps: () => load(true).map(a => a.label), open: name => { const a = best(name); if (a) open(a); return a ? a.label : ""; } };
+  window.Home = { show, hide, apps: () => load(true).map(a => a.label), open: name => { const a = best(name); if (a) open(a); return a ? a.label : ""; },
+    pkgOf: name => HERS.find(h => norm(h.name) === norm(name))?.pkg || "", has: pkg => load(false).some(a => a.pkg === pkg),
+    mark: k => store.set(k, true), recheck: () => setupCard() };
   if (window.Quick?.before) Quick.before.push((text, low) => {
     if (/^(?:show|open)(?: me)? (?:my |the |all )?(?:apps|app drawer|drawer)$|^(?:app drawer|my apps|all apps)$/.test(low)) { show(); return "Here are your apps."; }
     const m = low.match(/^(?:open|launch|start|go to|bring up)(?: up)? (?:the |my )?(.{2,40}?)(?: app)?$/);

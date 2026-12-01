@@ -73,7 +73,8 @@ import java.util.Set;
  */
 public class MainActivity extends Activity {
     static final String HOME = "http://127.0.0.1:3000/";
-    static final String VERSION = "2.6";
+    static final String VERSION = "2.7";
+    static volatile MainActivity live;          // (app 2.7: so her notification reader and morning hello can reach her page)
     static final String TERMUX_RUN = "com.termux.permission.RUN_COMMAND";
     static final int REQ_PERMS = 1, REQ_FILE = 2, REQ_TERMUX = 3;
 
@@ -105,7 +106,7 @@ public class MainActivity extends Activity {
     boolean srLive, muted;
 
     // (2.2) while her own screen is in front, her pop-up leaves "working" to her face (Pip.java)
-    @Override protected void onResume() { super.onResume(); Pip.herScreen = true; Pip.again(); }
+    @Override protected void onResume() { super.onResume(); Pip.herScreen = true; Pip.again(); js("locked", obj("locked", Her.locked(this))); }
     @Override protected void onPause() { Pip.herScreen = false; Pip.again(); super.onPause(); }
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -114,6 +115,9 @@ public class MainActivity extends Activity {
         // and her server too, once robot-app has packed it in (see ServerHost): Android closing Termux no longer takes it along
         try { ServerHost.start(getFilesDir(), getCacheDir(), getApplicationInfo().nativeLibraryDir); } catch (Throwable t) { }
         sayFrom(getIntent());
+        live = this;
+        Notes.changed = new Runnable() { public void run() { js("notes", new JSONObject()); } };
+        wakeFrom(getIntent());
         Window w = getWindow();
         w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
@@ -657,6 +661,14 @@ public class MainActivity extends Activity {
         setIntent(i);
         if (i != null && i.hasCategory(Intent.CATEGORY_HOME)) js("home", new JSONObject());
         sayFrom(i);
+        wakeFrom(i);
+    }
+    /** (2.7) Her wake screen: brought up over the lock screen when it turned on (KeepAlive). Her page shows her face and
+     *  the time, and no message words while the phone is locked. The lock itself is Android's, and stays. */
+    void wakeFrom(Intent i) {
+        if (i == null || !i.getBooleanExtra("wake", false)) return;
+        i.removeExtra("wake");
+        js("wake", obj("locked", Her.locked(this)));
     }
 
     /** (2.3) Something he said to "Ask Nessari" that wasn't one of the phone's own things (Listen.java): her page answers
@@ -880,6 +892,55 @@ public class MainActivity extends Activity {
         }
         JSONObject info(String pkg, Exception e) { JSONObject o = new JSONObject(); try { o.put("pkg", pkg); o.put("error", String.valueOf(e.getMessage())); } catch (Exception x) { } return o; }
 
+        // (2.7) the phone as her: see Her.java, Notes.java
+        @JavascriptInterface public String her() {
+            JSONObject o = new JSONObject();
+            try {
+                Context c = MainActivity.this;
+                o.put("assistant", Her.assistant(c)); o.put("notes", Her.notes(c)); o.put("notesLive", Notes.live != null);
+                o.put("tts", Her.tts(c)); o.put("keysOn", Her.keysOn(c)); o.put("keys", Her.keysChosen(c)); o.put("locked", Her.locked(c));
+                o.put("home", isDefaultHome()); o.put("pip", Pip.allowed(c));
+                for (String k : Her.CHOICES) o.put(k, Her.on(c, k));
+            } catch (Exception e) { }
+            return o.toString();
+        }
+        @JavascriptInterface public void openSetting(final String which) { ui.post(new Runnable() { public void run() { Her.openSetting(MainActivity.this, which); } }); }
+        @JavascriptInterface public void choose(String k, boolean on) { if (Arrays.asList(Her.CHOICES).contains(k)) Her.prefs(MainActivity.this).edit().putBoolean(k, on).apply(); }
+        @JavascriptInterface public void ttsVoice(String name) { Her.prefs(MainActivity.this).edit().putString("ttsVoice", name == null ? "" : name).apply(); }
+        @JavascriptInterface public boolean locked() { return Her.locked(MainActivity.this); }
+        @JavascriptInterface public String notes() { return Notes.list(MainActivity.this, Her.locked(MainActivity.this) && !Her.on(MainActivity.this, "showLocked")); }
+        @JavascriptInterface public boolean openNote(String key) { return !Her.locked(MainActivity.this) && Notes.open(key); }
+        @JavascriptInterface public boolean dismissNote(String key) { return Notes.dismiss(key); }
+        /** Her wallpaper on the home and lock screens, with one line from her. Her page asks him first. */
+        @JavascriptInterface public String wallpaper(String line) { return Her.setWallpaper(MainActivity.this, line); }
+        @JavascriptInterface public String appIconStyled(String pkg, String cls) { return Her.styledIcon(MainActivity.this, pkg, cls, 120); }
+        /** Opens a place, a search or a page in one of her apps (Maps, Browser), or whatever opens it if that app is gone. */
+        @JavascriptInterface public void view(final String uri, final String pkg) {
+            ui.post(new Runnable() { public void run() {
+                Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(uri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (pkg != null && !pkg.isEmpty()) try { startActivity(new Intent(i).setPackage(pkg)); return; } catch (Exception e) { }
+                try { startActivity(i); } catch (Exception e) { js("appFailed", info(pkg, e)); }
+            } });
+        }
+        /** A web search in one of her apps (the Browser). */
+        @JavascriptInterface public void search(final String words, final String pkg) {
+            ui.post(new Runnable() { public void run() {
+                Intent i = new Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY, words).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (pkg != null && !pkg.isEmpty()) try { startActivity(new Intent(i).setPackage(pkg)); return; } catch (Exception e) { }
+                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://duckduckgo.com/?q=" + Uri.encode(words))).setPackage(pkg == null || pkg.isEmpty() ? null : pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+                catch (Exception e) { try { startActivity(i); } catch (Exception e2) { js("appFailed", info(pkg, e2)); } }
+            } });
+        }
+        @JavascriptInterface public void openPkg(final String pkg) {
+            ui.post(new Runnable() { public void run() {
+                try { Intent i = getPackageManager().getLaunchIntentForPackage(pkg); if (i == null) throw new Exception("not installed"); startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+                catch (Exception e) { js("appFailed", info(pkg, e)); }
+            } });
+        }
+        @JavascriptInterface public String label(String pkg) { return Notes.label(MainActivity.this, pkg); }
+        @JavascriptInterface public String pkgIcon(String pkg) {
+            try { Intent i = getPackageManager().getLaunchIntentForPackage(pkg); if (i == null || i.getComponent() == null) return ""; return Her.styledIcon(MainActivity.this, pkg, i.getComponent().getClassName(), 120); } catch (Exception e) { return ""; }
+        }
         @JavascriptInterface public void startHer() { ui.post(new Runnable() { public void run() { MainActivity.this.startHer(); } }); }
         @JavascriptInterface public void openTermux() { ui.post(new Runnable() { public void run() { MainActivity.this.openTermux(); } }); }
         // her senses (Senses.java)
@@ -895,6 +956,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         gone = true;
+        if (live == this) { live = null; Notes.changed = null; }
         unhush.run();
         dropRecognizer();
         try { senses.on(false); senses.direction(false); } catch (Exception e) { }

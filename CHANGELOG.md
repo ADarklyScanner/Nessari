@@ -2,6 +2,26 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-01 · v2.19 · The phone is me
+**New** (with my app 2.7: put it in with robot-app)
+- Make the phone mine, one step at a time: my app drawer has a "Make the phone hers" card, and each step opens the phone's own Settings page, where Android asks you. Nothing changes until you say yes there, and each step leaves the card once it's done.
+  - Me as the phone's assistant: holding Home (or, with gestures, swiping up from a bottom corner) brings me up.
+  - My notifications: my own notification panel (🔔 in the drawer, or "show my notifications"), and callers and texts read out in my voice. It all stays on the phone. I don't read with the ringer off or Do not disturb on, and with the phone locked I say who a text is from but not what it says, unless you choose otherwise.
+  - My voice for the whole phone: pick Nessari as the text-to-speech engine and other apps speak in my natural voice, made on the phone.
+  - My voice typing: switch on "Nessari voice typing" in the keyboard list, and pick it from the keyboard button when you'd rather talk. It listens straight away, writes my name right, and types where the cursor is; the keyboard button goes back to FUTO.
+  - My wallpaper on the home and lock screens, my colours with a line from me. I ask before I change it.
+  - My ringtone and notification sound, made on the phone. My pop-up asks before I set them; say no and they're still in Ringtones and Notifications for you to pick yourself.
+  - My lock screen: message previews hidden there, so it says only which app. My pop-up asks first. The shortcuts are yours to take off in Settings > Lock screen > Shortcuts.
+- My apps: Maps, Files, Browser, Camera, Expert RAW and Macro at the top of the drawer. Maps is Organic Maps, Files is Material Files, Browser is Fennec, and Macro is Open Camera for close-ups. The apps behind them stay out of the list unless you tap "Show all apps". Camera is still Samsung's, and Expert RAW stays as it is.
+- "Navigate to the library" opens Maps on it (pick the route there), "show the lake on the map", and "search the web for rock tumblers" opens the Browser.
+- My recent-apps switcher: ⧉ in the drawer, or "show recent apps" (it needs my phone controls).
+- One icon style: every app's icon drawn my way, on my round plate. "Apps' own icons" in the drawer switches back.
+- My wake screen (off unless you turn it on): when the screen comes on, I'm there over the lock screen with the time and how many notifications. The lock stays; you unlock as usual, and nothing of what your messages say shows while it's locked.
+- A morning hello: the first time you unlock the phone in the morning I say good morning, the day and the weather.
+- "Ask Nessari" in the menu when you select text in any app: add a question, or just ask.
+- Nessari in the share sheet: ask me about what you shared, or put it on the trip. A picture goes on the trip (I can't look at a shared picture from there yet).
+- My widget: my name and what I'm doing, with a mic to ask me something. Samsung's lock screen probably won't take it; the home screen does.
+
 ## 2026-12-01 · v2.18 · Errands from your other phone
 **New**
 - Ask Claude from your main phone to get something done on this one, and I do it here while you're away from it. Claude can see how far I've got (how many steps, the last one) while I work, and can still look at the screen or stop me; other taps wait until I'm done.

@@ -3,7 +3,7 @@
      Android permissions itself so there is no browser in between asking, blocking or throttling. Since 2.1 she can be
      the phone's home screen too: Home brings her up, and her app drawer opens everything else. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.darkly.nessari" android:versionCode="17" android:versionName="2.6">
+    package="com.darkly.nessari" android:versionCode="18" android:versionName="2.7">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="33" />
 
     <uses-permission android:name="android.permission.INTERNET" />
@@ -24,6 +24,8 @@
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
+    <!-- (2.7) her wallpaper, set only when he asks for it in her drawer -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
@@ -34,6 +36,16 @@
         <package android:name="com.termux" />
         <!-- (2.1) the apps her drawer lists: everything that has an icon to open it -->
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
+        <!-- (2.7) her apps (Maps, Files, Browser, Macro) and the cameras she leaves as they are -->
+        <package android:name="app.organicmaps" />
+        <package android:name="me.zhanghai.android.files" />
+        <package android:name="org.mozilla.fennec_fdroid" />
+        <package android:name="net.sourceforge.opencamera" />
+        <package android:name="com.sec.android.app.camera" />
+        <package android:name="com.samsung.android.app.galaxyraw" />
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="geo" /></intent>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
+        <intent><action android:name="android.intent.action.WEB_SEARCH" /></intent>
     </queries>
 
     <!-- extractNativeLibs: her offline brain is a program packed into this app as a library (robot-app adds it on
@@ -86,5 +98,55 @@
         <!-- (2.4) the "Done" button on her needs-you notification -->
         <receiver android:name=".Done" android:exported="false" />
         <service android:name=".KeepAlive" android:exported="false" android:foregroundServiceType="microphone|camera" />
+
+        <!-- (2.7) the phone as her. Each of these does nothing until he switches it on in the phone's Settings; her drawer
+             has a button for each that opens the right page. -->
+        <!-- her notification panel and her reading of callers and texts (Settings > Notification access) -->
+        <service android:name=".Notes" android:exported="true" android:label="Nessari"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
+        </service>
+        <!-- her voice as the phone's text-to-speech (Settings > Text-to-speech) -->
+        <service android:name=".Voice" android:exported="true" android:label="Nessari">
+            <intent-filter><action android:name="android.intent.action.TTS_SERVICE" /><category android:name="android.intent.category.DEFAULT" /></intent-filter>
+            <meta-data android:name="android.speech.tts" android:resource="@xml/tts_engine" />
+        </service>
+        <activity android:name=".VoiceData" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true">
+            <intent-filter><action android:name="android.speech.tts.engine.CHECK_TTS_DATA" /><category android:name="android.intent.category.DEFAULT" /></intent-filter>
+            <intent-filter><action android:name="android.speech.tts.engine.GET_SAMPLE_TEXT" /><category android:name="android.intent.category.DEFAULT" /></intent-filter>
+        </activity>
+        <!-- her voice typing (Settings > Keyboard list) -->
+        <service android:name=".Keys" android:exported="true" android:label="Nessari voice typing"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter><action android:name="android.view.InputMethod" /></intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/method" />
+        </service>
+        <!-- "Ask Nessari" in the menu over selected text, and Nessari in the share sheet -->
+        <activity android:name=".Ask" android:exported="true" android:label="Ask Nessari" android:icon="@drawable/icon"
+            android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar" android:excludeFromRecents="true" android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".Share" android:exported="true" android:label="Nessari" android:icon="@drawable/icon"
+            android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar" android:excludeFromRecents="true" android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
+        <!-- her widget (home screen; lock screens that take widgets) -->
+        <receiver android:name=".Widget" android:exported="true" android:label="Nessari">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget" />
+        </receiver>
     </application>
 </manifest>

@@ -1,0 +1,107 @@
+// The phone as her (v2.19, app 2.7): morning hello, her tones, recent apps, voice typing's fixes, and the pieces of her
+// app that make the phone hers. Her cameras (Samsung Camera, Expert RAW) stay as they are.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import * as look from "../look.js";
+
+const read = f => fs.readFileSync(new URL("../" + f, import.meta.url), "utf8");
+const at = (h, d = 1) => new Date(2026, 11, d, h, 5).getTime();
+
+test("the morning hello: first pickup between 5 and noon, once a day", () => {
+  assert.equal(look.due(at(7), ""), true);
+  assert.equal(look.due(at(4), ""), false);
+  assert.equal(look.due(at(13), ""), false);
+  assert.equal(look.due(at(9), "2026-12-1"), false);
+  assert.equal(look.due(at(9, 2), "2026-12-1"), true);
+});
+test("her hello says the day, and the weather when she has it", () => {
+  assert.equal(look.helloLine(at(7), null), "Good morning. It's Tuesday, December 1.");
+  const w = { place: "Reno", unit: "°F", now: { temp: 34, sky: "Clear" }, days: [{ hi: 48, rain: 60 }] };
+  assert.equal(look.helloLine(at(7), w), "Good morning. It's Tuesday, December 1. Reno: 34°F and clear, up to 48 today, with a 60% chance of rain.");
+});
+test("pickup says it once, and not when he turned it off", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hello-"));
+  let settings = {};
+  look.setup({ dataDir: dir, settings: () => settings, weather: async () => null, shell: async () => ({}), busy: {} });
+  assert.match((await look.pickup(at(8))).line, /^Good morning/);
+  assert.equal((await look.pickup(at(9))).line, "");
+  settings = { hello: false };
+  assert.equal((await look.pickup(at(8, 2))).line, "");
+});
+test("her tones are real WAVs", () => {
+  for (const b of [look.NOTE(), look.RING()]) {
+    assert.equal(b.toString("ascii", 0, 4), "RIFF"); assert.equal(b.toString("ascii", 8, 15), "WAVEfmt");
+    assert.equal(b.readUInt16LE(34), 16); assert.equal(b.readUInt32LE(40), b.length - 44);
+  }
+  assert.ok(look.RING().length > look.NOTE().length);
+});
+test("tones are set only after his tick", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tones-")), cmds = [];
+  look.setup({ dataDir: dir, settings: () => ({}), weather: async () => null,
+    shell: async c => { cmds.push(c); return { out: c.startsWith("content query") ? "Row: 0 _id=42" : "" }; },
+    busy: { needs: () => 1, until: async () => "dismissed" } });
+  assert.match(await look.askTones(), /left your sounds/);
+  assert.ok(!cmds.some(c => c.startsWith("settings put")));
+  cmds.length = 0;
+  look.setup({ dataDir: dir, settings: () => ({}), weather: async () => null,
+    shell: async c => { cmds.push(c); return { out: c.startsWith("content query") ? "Row: 0 _id=42" : "" }; },
+    busy: { needs: () => 1, until: async () => "done" } });
+  assert.match(await look.askTones(), /^Done/);
+  assert.ok(cmds.includes("settings put system ringtone 'content://media/external/audio/media/42'"));
+  assert.ok(cmds.includes("settings put system notification_sound 'content://media/external/audio/media/42'"));
+});
+test("the lock screen is changed only after his tick, and never unlocked", async () => {
+  const cmds = [];
+  look.setup({ dataDir: os.tmpdir(), settings: () => ({}), shell: async c => { cmds.push(c); return {}; }, busy: { needs: () => 1, until: async () => "closed" } });
+  assert.match(await look.askLock(), /left the lock screen/); assert.equal(cmds.length, 0);
+  look.setup({ dataDir: os.tmpdir(), settings: () => ({}), shell: async c => { cmds.push(c); return {}; }, busy: { needs: () => 1, until: async () => "done" } });
+  await look.askLock();
+  assert.ok(cmds.includes("settings put secure lock_screen_allow_private_notifications 0"));
+  assert.ok(!cmds.some(c => /keyguard|dismiss|lockscreen\.disabled|locksettings/i.test(c)));
+});
+test("recent apps: newest first, once each, without her or the launcher", () => {
+  const out = "  realActivity={com.whatsapp/com.whatsapp.Main}\n  realActivity={com.darkly.nessari/.MainActivity}\n  realActivity={org.mozilla.fennec_fdroid/x.Y}\n  realActivity={com.whatsapp/z}";
+  assert.deepEqual(look.recentsFrom(out, ["com.darkly.nessari"]), ["com.whatsapp", "org.mozilla.fennec_fdroid"]);
+});
+test("voice typing: her name and the known mishearings put right", () => {
+  assert.equal(look.fix("necessary, what time is it", { name: "Nessari" }), "Nessari, what time is it");
+  assert.equal(look.fix("is that necessary", { name: "Nessari" }), "is that necessary");
+});
+
+test("her app 2.7 declares each piece, and each waits for him in Settings", () => {
+  const m = read("app/AndroidManifest.xml");
+  for (const [cls, needle] of [["Notes", "BIND_NOTIFICATION_LISTENER_SERVICE"], ["Voice", "android.intent.action.TTS_SERVICE"], ["Keys", "BIND_INPUT_METHOD"],
+                               ["Ask", "android.intent.action.PROCESS_TEXT"], ["Share", "android.intent.action.SEND"], ["Widget", "APPWIDGET_UPDATE"]]) {
+    assert.ok(m.includes(`android:name=".${cls}"`), cls); assert.ok(m.includes(needle), needle);
+    assert.ok(fs.existsSync(new URL(`../app/src/com/darkly/nessari/${cls}.java`, import.meta.url)), cls + ".java");
+  }
+  assert.match(m, /SET_WALLPAPER/);
+  for (const x of ["xml/tts_engine.xml", "xml/method.xml", "xml/widget.xml", "layout/widget.xml"]) assert.ok(fs.existsSync(new URL("../app/res/" + x, import.meta.url)), x);
+});
+test("nothing of his messages leaves the phone, and the lock stays", () => {
+  const notes = read("app/src/com/darkly/nessari/Notes.java"), her = read("app/src/com/darkly/nessari/Her.java"), all = fs.readdirSync(new URL("../app/src/com/darkly/nessari/", import.meta.url)).map(f => read("app/src/com/darkly/nessari/" + f)).join("\n");
+  assert.ok(!/http|URL\(/.test(notes), "Notes.java talks to nothing");
+  assert.match(her, /KEY_FEATURE_NETWORK_SYNTHESIS, "false"/);
+  assert.match(her, /127\.0\.0\.1/); assert.ok(!/https?:\/\/(?!127\.0\.0\.1)[a-z]/i.test(her.replace(/xmlns[^>]*/g, "")));
+  assert.ok(!/requestDismissKeyguard|disableKeyguard|newKeyguardLock/.test(all), "she never dismisses the lock screen");
+  assert.match(notes, /readLocked/);
+});
+test("her drawer: her apps up top, the apps behind them hidden, Samsung's cameras left as they are", () => {
+  const h = read("public/home.js");
+  for (const [name, pkg] of [["Maps", "app.organicmaps"], ["Files", "me.zhanghai.android.files"], ["Browser", "org.mozilla.fennec_fdroid"], ["Macro", "net.sourceforge.opencamera"]])
+    assert.match(h, new RegExp(`name: "${name}", pkg: "${pkg.replace(/\./g, "\\.")}", hide: true`));
+  assert.match(h, /name: "Camera", pkg: "com\.sec\.android\.app\.camera", also/);
+  assert.ok(!/name: "Camera", pkg: "com\.sec\.android\.app\.camera", hide/.test(h));
+  assert.ok(!/name: "Expert RAW", pkg: "[^"]+", hide/.test(h));
+  assert.match(h, /Show all apps/);
+  for (const f of ["public/index.html", "public/core/index.html"]) assert.match(read(f), /hers\.js/);
+});
+test("hers.js: the wallpaper is asked first; tones and the lock screen go through her pop-up", () => {
+  const s = read("public/hers.js");
+  assert.match(s, /await ask\(`Put my wallpaper/);
+  assert.match(s, /\/api\/look\/tones/); assert.match(s, /\/api\/look\/lock/);
+  assert.match(s, /geo:0,0\?q=/);
+});

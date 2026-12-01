@@ -96,8 +96,11 @@
   const SKIP = /^(?:com\.termux|com\.darkly\.nessari|android$|com\.android\.(?:systemui|providers|settings|shell|bluetooth)|com\.samsung\.android\.(?:lool|sm|scloud|game|app\.smartcapture|mdx|bixby|spay|forest)|com\.sec\.android|com\.google\.android\.(?:gms|googlequicksearchbox|apps\.wellbeing|as\b|setupwizard)|com\.spotify|com\.google\.android\.apps\.youtube\.music|com\.sec\.android\.app\.music)/;
   const appName = pkg => APPS[pkg] || (String(pkg || "").split(".").filter(s => !/^(?:com|org|net|io|android|app|apps|google|samsung|mobile|client)$/.test(s)).pop() || "an app").replace(/^./, c => c.toUpperCase());
   const tidy = s => String(s || "").replace(/\s+/g, " ").replace(/https?:\/\/\S+/g, "a link").trim();
+  // (app 2.7) her own app's notification access first (Notes.java: no Termux needed), else Termux:API's
+  const fromApp = () => { const A = window.NessariApp; try { if (!A?.her || !JSON.parse(A.her()).notesLive) return null;
+    return JSON.parse(A.notes()).filter(n => !n.mine).map(n => ({ packageName: n.pkg, title: n.title, content: n.text, key: n.key })); } catch { return null; } };
   async function notes() {
-    const list = (await hw("notifications")).result;
+    const list = fromApp() || (await hw("notifications")).result;
     return (Array.isArray(list) ? list : []).filter(n => !SKIP.test(n.packageName || "") && (tidy(n.title) || tidy(n.content)) && !/\d+\s?%|downloading|uploading|is running|running in the background|charging|usb/i.test((n.title || "") + " " + (n.content || "")))
       .map(n => ({ app: appName(n.packageName), title: tidy(n.title).slice(0, 80), text: tidy(n.content).slice(0, 160), sig: [n.key || n.id, n.title, n.content].join("|") }));
   }
