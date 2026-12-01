@@ -171,15 +171,18 @@ export async function run(tool, a) {
       return await phone.step(step, { allowed });
     }
     case "phone_type": {
-      if (a.enter && CHATTY.test(phone.lastApp() || (await phone.look()).app || "")) {
-        if (!(await askFirst(`Type "${String(a.text || "").slice(0, 120)}" and press Enter in ${phone.lastApp() || "this app"}? Enter may send it.`))) return NO;
+      const app = a.enter ? await phone.frontApp() : "";
+      if (a.enter && (!app || CHATTY.test(app))) {
+        if (!(await askFirst(`Type "${String(a.text || "").slice(0, 120)}" and press Enter in ${app || "this app"}? Enter may send it.`))) return NO;
       }
       return await phone.step({ action: "type", index: a.index, text: a.text, enter: !!a.enter });
     }
     case "phone_swipe": return await phone.step({ action: "swipe", direction: a.direction });
     case "phone_key": {
-      if (a.key === "enter" && CHATTY.test(phone.lastApp() || "")) {
-        if (!(await askFirst(`Press Enter in ${phone.lastApp()}? It may send something.`))) return NO;
+      // (asked of Android now: a tap since the last look throws that look away, and Enter was let through unasked)
+      const app = a.key === "enter" ? await phone.frontApp() : "";
+      if (a.key === "enter" && (!app || CHATTY.test(app))) {
+        if (!(await askFirst(`Press Enter in ${app || "this app"}? It may send something.`))) return NO;
       }
       return await phone.step({ action: "key", key: a.key });
     }

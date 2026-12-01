@@ -130,3 +130,13 @@ test("Termux's helper sends only the link's own check-ins, to the address in Ter
   assert.equal(r.status, 409); assert.match(r.j.error, /isn't set up/);
   srv.close();
 });
+
+test("the app in front is read from Android, and search boxes count as text fields", async () => {
+  const phone = await import("../phone.js");
+  assert.equal(phone.focusedPkg("  mCurrentFocus=Window{1a2b u0 com.whatsapp/com.whatsapp.Conversation}\n  mFocusedApp=ActivityRecord{9 u0 com.whatsapp/.Conversation t5}"), "com.whatsapp");
+  assert.equal(phone.focusedPkg("  mCurrentFocus=Window{1a2b u0 PopupWindow:abc}\n  mFocusedApp=ActivityRecord{9 u0 com.google.android.gm/.ConversationListActivityGmail t5}"), "com.google.android.gm");
+  assert.equal(phone.focusedPkg("nothing here"), "");
+  assert.ok(phone.isField("android.widget.EditText"));
+  assert.ok(phone.isField("android.widget.AutoCompleteTextView"), "My Files' search box");
+  assert.ok(!phone.isField("android.widget.TextView"));
+});

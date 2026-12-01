@@ -56,6 +56,9 @@ async function screenSize() {
   if (m) screen = { w: +m[1], h: +m[2] };
 }
 
+// A box you type into. Search boxes are often AutoCompleteTextView (Samsung's My Files, Settings search), which
+// isn't an EditText by name, so Claude was told it wasn't a text field.
+export const isField = cls => /EditText|AutoCompleteTextView|SearchAutoComplete|TextInput/.test(String(cls || ""));
 // Read what's on screen: every visible element with text/description, as a numbered list.
 async function readScreen() {
   await shell("uiautomator dump /sdcard/.nessari-ui.xml >/dev/null 2>&1", 20000);
@@ -69,7 +72,7 @@ async function readScreen() {
     const label = (a.text || a["content-desc"] || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#10;/g, " ").trim();
     const id = (a["resource-id"] || "").split("/").pop();
     const clickable = a.clickable === "true" || a["long-clickable"] === "true";
-    const editable = /EditText/.test(a.class || "");
+    const editable = isField(a.class);
     if (!label && !clickable && !editable) continue;
     els.push({ label: label.slice(0, 80), id, clickable, editable, checked: a.checked === "true" ? true : undefined,
       cx: Math.round((x1 + x2) / 2), cy: Math.round((y1 + y2) / 2), box: [x1, y1, x2, y2] });
@@ -104,7 +107,19 @@ async function openApp(name) {
   const pkg = await findPackage(name);
   if (!pkg) return `FAILED: couldn't find an app called "${name}".`;
   const r = await shell(`monkey -p ${pkg} -c android.intent.category.LAUNCHER 1`);
-  return /Events injected: 1/.test(r.out) ? `Opened ${name} (${pkg}).` : `FAILED: couldn't open ${pkg}.`;
+  if (/Events injected: 1/.test(r.out + " " + r.err)) return `Opened ${name} (${pkg}).`;
+  // Why not: an app that isn't there, or was switched off when the phone was slimmed down, is said plainly
+  // (Clock and Calculator on the S22 were), instead of "couldn't open". Otherwise its launcher screen is started directly.
+  if (!/package:/.test((await shell(`pm path ${pkg}`, 8000)).out)) return `FAILED: ${name} (${pkg}) isn't installed on this phone.`;
+  if ((await shell(`pm list packages -d ${pkg}`, 8000)).out.split("\n").some(l => l.trim() === "package:" + pkg))
+    return `FAILED: ${name} (${pkg}) is switched off on this phone (disabled). Turning it back on is his call.`;
+  const comp = (await shell(`cmd package resolve-activity --brief -c android.intent.category.LAUNCHER ${pkg}`, 8000)).out.trim().split("\n").pop().trim();
+  if (/^[\w.]+\/[\w.$]+$/.test(comp)) {
+    const s = await shell(`am start -n ${comp}`, 10000);
+    if (!/\b(?:Error|Exception)\b|does not exist/i.test(s.out + " " + s.err)) return `Opened ${name} (${pkg}).`;
+    return `FAILED: couldn't open ${pkg}: ${(s.err || s.out).trim().split("\n").pop().slice(0, 160)}`;
+  }
+  return `FAILED: couldn't open ${pkg}: it has no screen to open from the home screen.`;
 }
 // Her own app, when she has one (robot-app). Asked of Android, and remembered for a minute.
 const APP = "com.darkly.nessari";
@@ -433,11 +448,19 @@ const lookShape = s => ({ app: s.pkg, screen: { ...screen }, elements: s.els.map
   tap: e.clickable || undefined, field: e.editable || undefined, on: e.checked, x: e.cx, y: e.cy })) });
 export async function look() {
   await ensureAdb(); await screenSize();
-  const s = await readScreen(); lastLook = s;
+  const s = await readScreen(); lastLook = s; if (s.pkg && s.pkg !== "?") seenPkg = s.pkg;
   return lookShape(s);
 }
 export const risky = label => RISKY.test(String(label || ""));
-export const lastApp = () => lastLook?.pkg || "";
+// The app in front: lastApp() is the last one seen (cheap, for the link's check-in); frontApp() asks Android now,
+// for the "Enter may send it" check, which mustn't go by a look that a tap since then has thrown away.
+let seenPkg = "";
+export const lastApp = () => lastLook?.pkg || seenPkg;
+export const focusedPkg = out => (String(out || "").match(/mCurrentFocus=Window\{[^}]*?\bu\d+ ([\w.]+)\//) || String(out || "").match(/mFocusedApp=\S*\{[^}]*?\bu\d+ ([\w.]+)\//) || [])[1] || "";
+export async function frontApp() {
+  try { await ensureAdb(); const p = focusedPkg((await shell("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'", 8000)).out); if (p) seenPkg = p; return p || lastApp(); }
+  catch { return lastApp(); }
+}
 /** What a step would touch: the element by its number in the last look, or the smallest one under x,y (read fresh
  *  when there is no look to go by). { el, app } or { error }. */
 export async function target(a) {
