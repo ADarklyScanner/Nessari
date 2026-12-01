@@ -15,6 +15,8 @@ echo "== Nessari check-up =="
 
 # --- install ---
 [ -d "$DIR" ] && ok "Installed in ~/robot" || bad "Not installed" "Run the install command again."
+BR=$(head -1 "$HOME/.robot-branch" 2>/dev/null | tr -d '[:space:]'); [ -n "$BR" ] || BR=main
+echo "   code: branch $BR, $(git -C "$HOME/darkly-robot" log --oneline -1 2>/dev/null | cut -c1-70) (robot-branch says what else could change it)"
 command -v node >/dev/null && ok "Node $(node -v)" || bad "Node is missing" "pkg install nodejs-lts"
 
 # --- server ---
