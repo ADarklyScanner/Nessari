@@ -619,7 +619,7 @@
 
     // ---- what can you do ----
     if (/^(?:what can you (?:do|help (?:me )?with)|what do you do|what are you good for|help|what are your (?:skills|abilities))$/.test(low))
-      return Q.helpText || "Right away, with or without internet: timers, reminders and alarms; the time and date; sums and unit conversions; lists, and walking you through one step by step; notes and voice memos, and finding them again; where you left things; reading out whatever you hold up; your music; a rundown of your day; the flashlight, the volume and the screen's brightness; reading the phone's notifications; and watching the room while you're out. With internet, the weather, and looking things up. And you can just talk to me.";
+      return Q.helpText || "Right away, with or without internet: timers, reminders and alarms; the time and date; sums and unit conversions; lists, and walking you through one step by step; notes and voice memos, and finding them again; where you left things; reading out whatever you hold up; your music; a rundown of your day; the flashlight, the volume and the screen's brightness; reading the phone's notifications; opening your apps, Maps directions and web searches; trips, with notes, spots and photos; and watching the room while you're out. With internet, the weather, and looking things up. And you can just talk to me.";
     { const r = await phoneDirect(low); if (r) return r; }
     for (const job of Q.after) { const r = await job(text, low, raw); if (r) return r; }
     return null;
