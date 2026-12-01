@@ -101,7 +101,7 @@
     const answer = hear(60000, true);
     // (he may be in another app now she's his home screen: her pop-up over it says Darkly is waiting on him, until he answers)
     let need = null;
-    try { need = (await api("/api/busy/need", { method: "POST", body: JSON.stringify({ text: `a yes or no, on my screen, to ${what.replace(/[.]+$/, "")}`, from: "Darkly" }) })).id; } catch {}
+    try { need = (await api("/api/busy/need", { method: "POST", body: JSON.stringify({ text: `a yes or no, on my screen, to ${what.replace(/[.]+$/, "")}`, from: "Darkly", tick: false }) })).id; } catch {}
     try { await speak(line); window.lastSpokeAt = Date.now(); } catch {}
     try { return await answer; }
     finally { if (need) api("/api/busy/done", { method: "POST", body: JSON.stringify({ id: need }) }).catch(() => {}); }
