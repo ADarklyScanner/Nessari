@@ -43,7 +43,7 @@ export function conf() {
   } catch { return null; }
 }
 
-const st = { ok: false, lastOk: 0, lastError: "", fails: 0, asked: 0, done: 0, pausedUntil: 0, current: null,
+const st = { ok: false, lastOk: 0, lastError: "", fails: 0, asked: 0, done: 0, pausedUntil: 0, current: null, bg: null,
   toPage: [], waiters: [], pageAt: 0, inFlight: new Map(), log: [] };
 let deps = { log: () => {}, hw: () => null, version: "" }, timer = null, started = false;
 
@@ -101,7 +101,7 @@ function info() {
   const b = deps.hw?.()?.battery || {};
   return { battery: b.percentage ?? null, charging: b.status ? /charging|full/i.test(b.status) : null, herAppOpen: pageOpen(),
     frontApp: phone.lastApp() || null, paused: Date.now() < st.pausedUntil, version: deps.version || null,
-    app: busy.appVersion() };   // (version: her code; app: her Android app, as it says itself)
+    app: busy.appVersion(), task: phone.progress() };   // (version: her code; app: her Android app, as it says itself)
 }
 
 async function tick() {
@@ -109,6 +109,11 @@ async function tick() {
   try {
     const r = await call("/api/device/next", { info: info() });
     st.ok = true; st.lastOk = Date.now(); st.lastError = ""; st.fails = 0;
+    if (r.command && BACKGROUND.has(r.command.tool) && !st.bg) {           // a whole job: it runs while the link keeps checking in,
+      st.bg = r.command.args?.goal || r.command.tool;                     // so link_result can say how far it's got and phone_stop gets through
+      doCommand(r.command).finally(() => { st.bg = null; });
+      return 0;
+    }
     if (r.command) { await doCommand(r.command); return 0; }                  // straight back for the next one
     return Math.max(800, Math.min(30000, Number(r.pollMs) || IDLE));
   } catch (e) {
@@ -181,7 +186,14 @@ const NO = "He said no on the phone (or didn't answer within a minute), so it wa
 const why = a => a.why ? ` (${String(a.why).slice(0, 120)})` : "";
 
 // ---- what each request does ----
+// A phone job (phone_task) runs in the background (v2.18). Meanwhile the steps that would get in its way are turned
+// away; looking, the pop-up, stopping and talking to her still work.
+export const BACKGROUND = new Set(["phone_task"]);
+const IN_THE_WAY = new Set(["phone_tap", "phone_type", "phone_swipe", "phone_key", "phone_open_app", "phone_task"]);
+export function _setBg(goal) { st.bg = goal; }                           // (tests)
 export async function run(tool, a) {
+  if (st.bg && IN_THE_WAY.has(tool))
+    throw new Error(`She's in the middle of a phone job ("${shortText(st.bg, 80)}"). link_result on its id says how far she's got; phone_stop stops it.`);
   switch (tool) {
     case "phone_look": return await phone.look();
     case "phone_tap": {

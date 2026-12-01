@@ -140,3 +140,13 @@ test("the app in front is read from Android, and search boxes count as text fiel
   assert.ok(phone.isField("android.widget.AutoCompleteTextView"), "My Files' search box");
   assert.ok(!phone.isField("android.widget.TextView"));
 });
+
+test("while a phone job runs, steps that would get in its way are turned away; stopping and looking still go through (v2.18)", async () => {
+  assert.ok(link.BACKGROUND.has("phone_task"));
+  link._setBg("order more coffee filters");
+  try {
+    for (const tool of ["phone_tap", "phone_type", "phone_swipe", "phone_key", "phone_open_app", "phone_task"])
+      await assert.rejects(link.run(tool, { goal: "x", index: 1, text: "a", direction: "up", key: "back", app: "maps" }), /middle of a phone job \("order more coffee filters"\).*phone_stop/s, tool);
+    assert.match(await link.run("phone_stop", {}), /Nothing was running|Stopped/);
+  } finally { link._setBg(null); }
+});

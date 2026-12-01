@@ -524,6 +524,7 @@ Reply with ONLY one JSON object, no other text:
 {"action":"open_app","app":"youtube"} | {"action":"tap","index":12} | {"action":"tap","x":540,"y":1200} | {"action":"long_press","index":3}
 {"action":"type","index":4,"text":"cats","enter":true} | {"action":"swipe","direction":"up|down|left|right"} | {"action":"key","key":"back|home|recents|enter|volume_up|volume_down|play_pause"}
 {"action":"wait","seconds":2} | {"action":"done","summary":"what you did, one or two sentences in your own voice"} | {"action":"ask","question":"what you need him to decide"}
+{"action":"hand","text":"what only he can do, in a few words: sign in to Amazon, solve the check on the screen"} (a step that needs his own hands: signing in, a password or code, a check that he's human, a box only he may tick. It pops up on his phone and waits; when he ticks done you get the screen again and carry on. Never type a password or code yourself.)
 Done at once, with no tapping: {"action":"direct","do":"close_apps"} (closes every app but you, the ones that came with the phone too, and puts you back on the screen) | {"action":"direct","do":"trim"} (switches the bloat apps back off) | {"action":"direct","do":"set","what":"wifi|bluetooth|mobile data|airplane mode|location|dark mode|do not disturb|battery saver|auto rotate","to":"on|off"}
 Battery saver, power saving, a lighter performance profile and "optimize" buttons slow the processor your own brain runs on: never turn one on, by a switch or by tapping, unless he asked for exactly that.
 When one of those covers a step, use it. Never tap through Recents or Settings for something they do, and never tap "Close all" in Recents or swipe your own app (Nessari) or Termux away there: that closes you.
@@ -594,8 +595,33 @@ async function replay(r, goal) {
 const screenSig = s => s.pkg + "|" + s.els.map(e => e.label || e.id).join("|").slice(0, 600);
 
 // ---------------- the task loop ----------------
-let task = null;                 // { goal, steps:[], state, result, cancel }
-export function status() { return task ? { goal: task.goal, state: task.state, steps: task.steps.slice(-30), result: task.result } : { state: "idle" }; }
+let task = null;                 // { goal, steps:[], state, result, cancel, waiting }
+export function status() { return task ? { goal: task.goal, state: task.state, steps: task.steps.slice(-30), result: task.result, waitingOnHim: task.waiting || undefined } : { state: "idle" }; }
+/** How far a running job has got, in a few words, for the link's check-in (Claude's link_result and link_status). */
+export function progress() {
+  if (!task || task.state !== "running") return null;
+  const l = task.steps[task.steps.length - 1];
+  return { goal: task.goal.slice(0, 120), steps: task.steps.length, last: l ? `${l.action} → ${String(l.result).slice(0, 100)}` : "starting",
+    waitingOnHim: task.waiting || undefined };
+}
+// A step only he can do (v2.18): her pop-up asks him with a box to tick, and the job waits (up to HAND_MIN minutes,
+// not counted in its own time) and carries on when he ticks it. Closing it, or no answer, ends the job there.
+export const HAND_MIN = 10;
+async function handOver(text) {
+  const words = String(text || "").replace(/\s+/g, " ").trim().slice(0, 120) || "Something on the screen only you can do";
+  task.waiting = words; notify("waiting on you: " + words);
+  const id = busy.needs(words, "Nessari"), t = Date.now();
+  let how = "up";
+  try {
+    while (!task.cancel && Date.now() - t < HAND_MIN * 60000) { how = await busy.until(id, 4000); if (how !== "up") break; }
+  } finally { if (busy.outcome(id) === "up") busy.done(id); task.waiting = null; }
+  if (task.cancel) throw new Error("stopped");
+  const waited = Date.now() - t;
+  if (how === "done") return { ok: true, waited, said: `He did it (${words}).` };
+  return { ok: false, waited, said: how === "up" || how === "expired"
+    ? `I asked him to ${words} and waited ${HAND_MIN} minutes, but he didn't tick it, so I stopped there.`
+    : `I asked him to ${words}, and he closed the pop-up without ticking it, so I stopped there.` };
+}
 export function stop() { if (task && task.state === "running") { task.cancel = true; return true; } return false; }
 
 function notify(text) {
@@ -612,7 +638,7 @@ export async function runTask(goal, opts = {}) {
 async function runTaskNow(goal, { maxSteps = 25, returnToFace = true } = {}) {
   if (task?.state === "running") return { ok: false, text: "FAILED: I'm already in the middle of using the phone." };
   task = { goal: String(goal).slice(0, 500), steps: [], state: "running", result: null, cancel: false };
-  const t0 = Date.now();
+  let t0 = Date.now();
   try {
     await ensureAdb(); await screenSize();
     // The parts that are one command to Android are done first, at once. If that was all of it, no brain is asked.
@@ -674,6 +700,12 @@ async function runTaskNow(goal, { maxSteps = 25, returnToFace = true } = {}) {
         break;
       }
       if (a.action === "ask") { task.state = "needs_you"; task.result = a.question || "I need you to decide something."; break; }
+      if (a.action === "hand") {
+        const h = await handOver(a.text);
+        task.steps.push({ action: "hand", result: h.said }); deps.log({ kind: "phone", detail: "handed him a step: " + h.said });
+        if (!h.ok) { task.state = "needs_you"; task.result = h.said; break; }
+        t0 += h.waited; lastSig = null; i--; continue;                  // (his step doesn't use up one of hers)
+      }
       notify(`${a.action}${a.app ? " " + a.app : ""}${a.text ? ` "${a.text}"` : ""}${Number.isInteger(a.index) && s.els[a.index] ? ` "${s.els[a.index].label}"` : ""}`);
       const r = await act(a, s, task.goal);
       if (!/^(FAILED|BLOCKED)/.test(r) && a.action !== "wait") {             // keep the working steps, described by WHAT was tapped

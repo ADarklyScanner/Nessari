@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-01 · v2.18 · Errands from your other phone
+**New**
+- Ask Claude from your main phone to get something done on this one, and I do it here while you're away from it. Claude can see how far I've got (how many steps, the last one) while I work, and can still look at the screen or stop me; other taps wait until I'm done.
+- When a step needs your own hands (signing in, a password or code, a "prove you're human" check), I don't guess and I never type a password: my pop-up asks you, with a box to tick. Tick it when you've done it and I carry on from there. I wait up to 10 minutes, and that time doesn't count against me. Close it instead and I stop there and say so.
+
 ## 2026-12-01 · v2.17 · My name, my phone controls, a shorter notification, a tidier panel
 **Better**
 - I know my name however your phone writes it: "Nasari", "Nessary", "Nazari", "Ness ari", and at the start of what you say even "Necessary" ("Necessary, flashlight on" works; "is that necessary" is left alone). The same goes for "Ask Nessari". My app (2.6) also asks your phone's recognizer to lean toward "Nessari" (Android 13 and newer).
