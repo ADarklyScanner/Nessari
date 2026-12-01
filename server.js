@@ -222,21 +222,29 @@ async function whyNot(r, e, key, ms) {
 async function probeGemini(key) {
   const out = { works: null, talks: null, why: "", chatWhy: "" };
   try {
-    const r = await timedFetch(`${GEMINI_BASE}/models?pageSize=1`, { headers: geminiKeyHeader(key) }, 15000);
+    const r = await timedFetch(`${GEMINI_BASE}/models?pageSize=1`, { headers: geminiKeyHeader(key) }, 10000);
     if (r.ok) out.works = true; else { out.works = [400, 401, 403].includes(r.status) ? false : null; out.why = await whyNot(r, null, key); }
-  } catch (e) { out.why = await whyNot(null, e, key, 15000); }
+  } catch (e) { out.why = await whyNot(null, e, key, 10000); }
   if (!out.works) return out;
   try {
     geminiModelList = null;
-    const model = (await geminiModels(key))[0] || "gemini-2.5-flash";
-    const r = await askGemini(key, model, { messages: [{ role: "user", content: "Say hi." }], max_tokens: 5 }, 20000);
-    if (r.ok) out.talks = true; else { out.talks = [400, 401, 403, 404].includes(r.status) ? false : null; out.chatWhy = await whyNot(r, null, key); }
-  } catch (e) { out.chatWhy = await whyNot(null, e, key, 20000); }
+    // (v2.31) a short wait for each, and only two: a busy Gemini means the key works, and his test shouldn't take a minute
+    for (const model of (await geminiModels(key)).slice(0, 2)) {
+      try {
+        const r = await askGemini(key, model, { messages: [{ role: "user", content: "Say hi." }], max_tokens: 5 }, 10000);
+        if (r.ok) { out.talks = true; out.chatWhy = ""; break; }
+        out.talks = [400, 401, 403, 404].includes(r.status) ? false : geminiBusy(r.status) || r.status === 429 ? "busy" : null;
+        out.chatWhy = await whyNot(r, null, key);
+        if (out.talks !== "busy") break;
+      } catch (e) { out.talks = "busy"; out.chatWhy = await whyNot(null, e, key, 10000); }
+    }
+  } catch (e) { out.chatWhy = await whyNot(null, e, key, 10000); }
   return out;
 }
 const probeWords = c => c.works === true
   ? (c.talks === true ? "Google took the key, and a test chat with Gemini worked."
     : c.talks === false ? `Google took the key, but turned down a test chat (${c.chatWhy}). Tell Claude this line, and the way she asks Gemini can be changed to suit this key.`
+    : c.talks === "busy" ? `Google took the key, and it works. Gemini is just busy right now (${c.chatWhy}); a chat with her then goes to her next brain.`
     : `Google took the key; the test chat didn't finish (${c.chatWhy}).`)
   : c.works === false ? `Google turned the key down (${c.why}).`
   : `I couldn't check it with Google (${c.why}).`;
@@ -259,7 +267,10 @@ async function geminiModels(key) {
       .map(m => String(m.name).replace(/^models\//, ""));
     const byVersion = re => names.map(n => [n, n.match(re)]).filter(([, m]) => m)
       .sort((a, b) => parseFloat(b[1][1]) - parseFloat(a[1][1])).map(([n]) => n);
-    list = [...byVersion(/^gemini-(\d+(?:\.\d+)?)-flash$/), ...byVersion(/^gemini-(\d+(?:\.\d+)?)-flash-lite$/)];
+    // (v2.31) newest Flash, then newest Flash-Lite (lighter, so seldom as busy), then the next of each: a busy Flash
+    // is followed by a Flash-Lite at once, not by three older Flash models that are busy too
+    const flash = byVersion(/^gemini-(\d+(?:\.\d+)?)-flash$/), lite = byVersion(/^gemini-(\d+(?:\.\d+)?)-flash-lite$/);
+    list = [flash[0], lite[0], flash[1], lite[1]].filter(Boolean);
     for (const alias of ["gemini-flash-latest", "gemini-flash-lite-latest"]) if (names.includes(alias) && !list.length) list.push(alias);
   } catch {}
   if (!list.length) list = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
@@ -1228,13 +1239,16 @@ const server = http.createServer(async (req, res) => {
       if (!keys.length) return send(res, 400, { error: "No Gemini key. Paste one in her settings, under Gemini key." });
       const body = await readBody(req);
       if (activeGemini >= keys.length) activeGemini = 0;
-      let r, text, done = false;
+      let r, text, done = false, busyTries = 0;
       keyLoop:
       for (let tries = 0; tries < keys.length; tries++) {
         const i = (activeGemini + tries) % keys.length;
         const models = await geminiModels(keys[i]);
         for (const [mi, model] of models.entries()) {
-          const call = extra => askGemini(keys[i], model, { max_tokens: 1500, ...body, ...extra }, 90000);
+          // (v2.31) a model that doesn't answer in 45 s counts as busy, like Google's 503, and the next is tried
+          const call = extra => askGemini(keys[i], model, { max_tokens: 1500, ...body, ...extra }, 45000)
+            .catch(e => { if (e.name !== "AbortError" && !/abort/i.test(e.message)) throw e;
+              const t = JSON.stringify({ error: { message: `Gemini ${model} didn't answer within 45 seconds` } }); return { ok: false, status: 504, text: async () => t }; });
           r = await call({ reasoning_effort: "low" });            // keep thinking short: she's talking out loud
           text = await r.text();
           if (r.status === 400 && /reasoning|thinking/i.test(text)) { r = await call({}); text = await r.text(); }
@@ -1248,6 +1262,8 @@ const server = http.createServer(async (req, res) => {
           // (429: this model's daily or per-minute allowance is used up. Each model has its own, so the next one may still
           // answer. v1.72: her own remarks go to Gemini now too, which uses the allowance up faster.)
           if (!geminiBusy(r.status) && r.status !== 429) break;         // not "busy" or "used up": another model won't help
+          // (v2.31) two busy models in a row: Gemini is busy all over, so she goes to her next brain instead of waiting on more
+          if (geminiBusy(r.status) && ++busyTries >= 2) break keyLoop;
         }
         if (!geminiKeyProblem(r.status, text)) break;
       }

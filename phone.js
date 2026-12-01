@@ -544,10 +544,13 @@ async function think(messages) {
     const msgs = [{ role: "system", content: SYSTEM }, ...messages.map(m => ({ role: m.role,
       content: m.image ? [{ type: "text", text: m.text }, { type: "image_url", image_url: { url: "data:image/png;base64," + m.image } }] : m.text }))];
     const ask = { messages: msgs, max_tokens: 600, reasoning_effort: "low" };
-    const r = await (deps.askGemini ? deps.askGemini(key, models[0], ask, 60000)       // (v2.30: "AQ." keys go Google's own way)
-      : deps.timedFetch(`${deps.GEMINI_BASE}/openai/chat/completions`, { method: "POST", headers: { authorization: "Bearer " + key, "content-type": "application/json" },
-        body: JSON.stringify({ model: models[0], ...ask }) }, 60000)).catch(() => null);
-    if (r?.ok) { const j = JSON.parse(await r.text()); return j.choices?.[0]?.message?.content || ""; }
+    for (const model of models.slice(0, 2)) {                                        // (v2.31: a busy Flash, then a Flash-Lite)
+      const r = await (deps.askGemini ? deps.askGemini(key, model, ask, 45000)       // (v2.30: "AQ." keys go Google's own way)
+        : deps.timedFetch(`${deps.GEMINI_BASE}/openai/chat/completions`, { method: "POST", headers: { authorization: "Bearer " + key, "content-type": "application/json" },
+          body: JSON.stringify({ model, ...ask }) }, 45000)).catch(() => null);
+      if (r?.ok) { const j = JSON.parse(await r.text()); return j.choices?.[0]?.message?.content || ""; }
+      if (r && ![429, 500, 503, 504].includes(r.status)) break;
+    }
   }
   for (const key of deps.apiKeys()) {
     const msgs = messages.map(m => ({ role: m.role, content: m.image

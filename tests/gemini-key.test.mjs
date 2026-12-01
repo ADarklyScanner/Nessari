@@ -15,7 +15,7 @@ const AQ = "AQ.AbTESTnewkey-0123456789abcdefghijklmnopqrstuvwx_yz";
 
 test("the Gemini key: saved after Google takes it, never shown again, only from her page, removable", async () => {
   const H = fs.mkdtempSync(path.join(os.tmpdir(), "nessari-gkey-")), D = path.join(H, "data"); fs.mkdirSync(D);
-  const seen = []; let busy = false;
+  const seen = []; let busy = false, chatBusy = false;
   const google = http.createServer((q, s) => {                // (Google: the key in x-goog-api-key; an "AQ." key as a Bearer token is turned down)
     seen.push({ url: q.url, key: q.headers["x-goog-api-key"], bearer: q.headers.authorization });
     if (busy) { s.writeHead(429, { "content-type": "application/json" }); return s.end('[{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"Quota exceeded for this project."}}]'); }
@@ -25,9 +25,10 @@ test("the Gemini key: saved after Google takes it, never shown again, only from 
     const ok = [GOOD, AQ].includes(key) && !aqBearer;
     let body = ""; q.on("data", c => body += c); q.on("end", () => {
       if (ok && q.url.includes(":generateContent")) seen[seen.length - 1].body = JSON.parse(body);
+      if (ok && chatBusy && q.url.includes(":generateContent")) { s.writeHead(503, { "content-type": "application/json" }); return s.end('{"error":{"code":503,"status":"UNAVAILABLE","message":"This model is currently experiencing high demand."}}'); }
       s.writeHead(ok ? 200 : aqBearer ? 401 : 400, { "content-type": "application/json" });
       s.end(!ok ? '{"error":{}}' : q.url.includes(":generateContent") ? '{"candidates":[{"content":{"role":"model","parts":[{"text":"Hi"}]},"finishReason":"STOP"}]}'
-        : q.url.startsWith("/models") ? '{"models":[{"name":"models/gemini-2.5-flash","supportedGenerationMethods":["generateContent"]}]}' : '{"choices":[{"message":{"content":"Hi"}}]}');
+        : q.url.startsWith("/models") ? JSON.stringify({ models: ["gemini-2.5-flash", "gemini-3.6-flash", "gemini-3.1-flash-lite", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.5-flash"].map(n => ({ name: "models/" + n, supportedGenerationMethods: ["generateContent"] })) }) : '{"choices":[{"message":{"content":"Hi"}}]}');
     });
   });
   await new Promise(r => google.listen(0, "127.0.0.1", r));
@@ -61,7 +62,7 @@ test("the Gemini key: saved after Google takes it, never shown again, only from 
     assert.equal(aq.status, 200, aqText); assert.match(aqText, /test chat with Gemini worked/); assert.ok(!aqText.includes("AQ."));
     assert.ok(fs.readFileSync(file, "utf8").split("\n").includes(AQ));
     assert.ok(seen.length >= 2 && seen.every(x => x.key === AQ && !x.bearer), "the key in x-goog-api-key only, for the model list and the chat");
-    assert.ok(seen.some(x => x.url === "/models/gemini-2.5-flash:generateContent"), "(v2.30) an \"AQ.\" key's test chat goes to Google's own address");
+    assert.ok(seen.some(x => x.url === "/models/gemini-3.8-flash:generateContent"), "(v2.30) an \"AQ.\" key's test chat goes to Google's own address");
     assert.ok(!seen.some(x => x.url.startsWith("/openai/")), "never to the OpenAI-style one, which turns it down");
     // (v2.30) and her talks with that key go the same way: OpenAI-style in and out for her pages
     seen.length = 0;
@@ -71,7 +72,17 @@ test("the Gemini key: saved after Google takes it, never shown again, only from 
     const g = seen.find(x => x.url.includes(":generateContent"));
     assert.equal(g.key, AQ); assert.equal(g.bearer, undefined);
     assert.deepEqual(g.body.systemInstruction, { parts: [{ text: "Be her." }] }); assert.deepEqual(g.body.contents, [{ role: "user", parts: [{ text: "Hello?" }] }]);
-    assert.equal(g.body.generationConfig.maxOutputTokens, 1500); assert.equal(g.body.generationConfig.thinkingConfig.thinkingBudget, 512);
+    assert.equal(g.body.generationConfig.maxOutputTokens, 1500); assert.deepEqual(g.body.generationConfig.thinkingConfig, { thinkingLevel: "low" });
+    // (v2.31) Gemini busy ("high demand"): newest Flash, then a Flash-Lite at once, and then she goes on to her next brain
+    chatBusy = true; seen.length = 0;
+    const b = await fetch(BASE + "/api/gemini", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ messages: [{ role: "user", content: "Hello?" }] }) });
+    assert.equal(b.status, 503); assert.match((await b.json()).error, /high demand/);
+    assert.deepEqual(seen.filter(x => x.url.includes(":generateContent")).map(x => x.url), ["/models/gemini-3.8-flash:generateContent", "/models/gemini-3.5-flash-lite:generateContent"]);
+    seen.length = 0;
+    const tb = await (await fetch(BASE + "/api/gemini-key", { method: "POST", headers: { "content-type": "application/json" }, body: '{"check":true}' })).json();
+    assert.equal(tb.ok, true); assert.match(tb.said, /Google took the key, and it works\. Gemini is just busy right now \(Google answered 503 UNAVAILABLE: This model is currently experiencing high demand\.\)/);
+    assert.equal(seen.filter(x => x.url.includes(":generateContent")).length, 2, "two short tries, not a minute of them");
+    chatBusy = false;
     assert.equal((await (await fetch(BASE + "/api/status")).json()).geminiKeyCount, 1);
     // (v2.28) "Test the key": the saved key checked again, and what really went wrong, never "no internet?" for everything
     busy = true;

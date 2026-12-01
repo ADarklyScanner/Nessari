@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-01 · v2.31 · When Gemini is busy
+**Better**
+- "Test the key" takes seconds now, not a minute. A busy Gemini ("high demand") means the key works, and the test says so.
+- When Gemini's newest Flash is busy, I ask its lighter Flash-Lite right away, and if that's busy too I go to my next brain instead of waiting on more. A Gemini model that hasn't answered in 45 seconds counts as busy.
+
 ## 2026-12-01 · v2.30 · Gemini talks with the new keys
 **Fixed**
 - Google took the new "AQ." Gemini key but turned down every chat ("Missing or invalid Authorization header"), because I asked Gemini through its OpenAI-style address, which won't take those keys. With an "AQ." key I now ask Gemini through Google's own address, the way Google's docs show: my words, pictures, tools and their results all go across. Older "AIza" keys go as before.
