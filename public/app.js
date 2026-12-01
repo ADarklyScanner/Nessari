@@ -3261,6 +3261,7 @@ function scrollChat() { const t = $("#transcript"); requestAnimationFrame(() => 
 
 function transcriptLine(who, text, { keep = true, why = "" } = {}) {
   if (who === "bot" && keep) keepOwnLine(text, why);
+  if (who === "bot") window.__claudeHears?.(text);                               // (Claude asked her something: claudelink.js collects her answer)
   // what she does (tool calls, messages to Darkly, notes) folds to one line; a tap opens it
   let d;
   if (who === "act") { d = document.createElement("details"); d.className = "line act"; const sm = document.createElement("summary"); sm.textContent = text; d.append(sm); }
@@ -3741,6 +3742,33 @@ function stopLive(session) { const pc = lives[session]; if (pc) { pc.close(); pc
 // Checked every second or so only while someone has the remote page open; otherwise a glance every few seconds
 // (it used to ask, and send a full report, 50 times a minute around the clock).
 let remoteWatched = false, remoteReportAt = 0;
+// One remote-page action (also what Claude's link asks for: claudelink.js). Throws if it fails.
+async function remoteCommand(c) {
+  if (c.cmd === "say") await speak(String(c.arg || ""));
+  else if (c.cmd === "ask") ask(String(c.arg || ""));
+  else if (c.cmd === "trick") Tricks.runTrick(c.arg);
+  else if (c.cmd === "sfx") Abilities.sfx(c.arg);
+  else if (c.cmd === "song") playSong({ song: c.arg });
+  else if (c.cmd === "effect") Face.effect(c.arg, 8);
+  else if (c.cmd === "gesture") Face.gesture(c.arg);
+  else if (c.cmd === "mood") setMood(c.arg);
+  else if (c.cmd === "vibrate") Abilities.vibrate(c.arg);
+  else if (c.cmd === "hands") window.Hands?.gesture(c.arg);
+  else if (c.cmd === "move") { const r = String(await window.Stick?.move?.(c.arg) || "").slice(0, 120); transcriptLine("act", r); return r; }
+  else if (c.cmd === "voice") { settings.voiceStyle = c.arg; saveSettings(); }
+  else if (c.cmd === "photo") { const data = await snapshot(); await fetch("/api/remote/photo", { method: "PUT", body: await (await fetch("data:image/jpeg;base64," + data)).blob() }); }
+  else if (c.cmd === "save_photo") { const r = await takePhoto("remote"); transcriptLine("act", r); return r; }
+  else if (c.cmd === "stop") stopAll("remote");
+  else if (c.cmd === "rtc_start") startLive(c.arg?.session, { audio: c.arg?.audio !== false }).catch(e => logEvent("error", { where: "live video", detail: e.message }));
+  else if (c.cmd === "rtc_stop") stopLive(c.arg?.session);
+  else if (c.cmd === "camera") { const r = "Switched to " + await switchCamera(c.arg); transcriptLine("act", r); return r; }
+  else throw new Error(`She doesn't know "${c.cmd}".`);
+  return "done";
+}
+// What the remote page (and Claude) can pick from.
+const remoteLists = () => ({ tricks: Tricks.list(), sfx: Abilities.sfxList, songs: Abilities.songList, effects: Face.effects, gestures: Face.gestures, moods: MOOD_NAMES, voices: Object.keys(VOICE_STYLES),
+  vibes: Abilities.vibeList, hands: window.Hands?.list || [], moves: window.Stick?.moveList?.() || [] });
+
 async function remoteTick() {
   if (!status.remote) return;
   let cmds = [];
@@ -3748,24 +3776,7 @@ async function remoteTick() {
   for (const c of cmds) {
     try {
       transcriptLine("act", `remote: ${c.cmd} ${c.arg ?? ""}`);
-      if (c.cmd === "say") await speak(String(c.arg || ""));
-      else if (c.cmd === "ask") ask(String(c.arg || ""));
-      else if (c.cmd === "trick") Tricks.runTrick(c.arg);
-      else if (c.cmd === "sfx") Abilities.sfx(c.arg);
-      else if (c.cmd === "song") playSong({ song: c.arg });
-      else if (c.cmd === "effect") Face.effect(c.arg, 8);
-      else if (c.cmd === "gesture") Face.gesture(c.arg);
-      else if (c.cmd === "mood") setMood(c.arg);
-      else if (c.cmd === "vibrate") Abilities.vibrate(c.arg);
-      else if (c.cmd === "hands") window.Hands?.gesture(c.arg);
-      else if (c.cmd === "move") transcriptLine("act", String(await window.Stick?.move?.(c.arg) || "").slice(0, 120));
-      else if (c.cmd === "voice") { settings.voiceStyle = c.arg; saveSettings(); }
-      else if (c.cmd === "photo") { const data = await snapshot(); await fetch("/api/remote/photo", { method: "PUT", body: await (await fetch("data:image/jpeg;base64," + data)).blob() }); }
-      else if (c.cmd === "save_photo") transcriptLine("act", await takePhoto("remote"));
-      else if (c.cmd === "stop") stopAll("remote");
-      else if (c.cmd === "rtc_start") startLive(c.arg?.session, { audio: c.arg?.audio !== false }).catch(e => logEvent("error", { where: "live video", detail: e.message }));
-      else if (c.cmd === "rtc_stop") stopLive(c.arg?.session);
-      else if (c.cmd === "camera") transcriptLine("act", "Switched to " + await switchCamera(c.arg));
+      await remoteCommand(c);
     } catch (e) { logEvent("error", { where: "remote", detail: e.message }); }
   }
   if (!remoteWatched && !cmds.length && Date.now() - remoteReportAt < 60000) return;
@@ -3774,8 +3785,7 @@ async function remoteTick() {
     mood, said: $("#said").textContent.slice(0, 300), battery: battery ? Math.round(battery.level * 100) : null, charging: battery?.charging,
     brain: $("#chipBrain").textContent, body: $("#chipBody").textContent, busy,
     cameras: await listCameras(), cameraId: settings.cameraId || camStream?.getVideoTracks()[0]?.getSettings?.().deviceId || "", watching: Object.keys(lives).length,
-    lists: { tricks: Tricks.list(), sfx: Abilities.sfxList, songs: Abilities.songList, effects: Face.effects, gestures: Face.gestures, moods: MOOD_NAMES, voices: Object.keys(VOICE_STYLES),
-      vibes: Abilities.vibeList, hands: window.Hands?.list || [], moves: window.Stick?.moveList?.() || [] }
+    lists: remoteLists()
   }) }).catch(() => {});
 }
 (async function remoteLoop() { try { await remoteTick(); } catch {} setTimeout(remoteLoop, remoteWatched ? 1200 : 6000); })();

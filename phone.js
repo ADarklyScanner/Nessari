@@ -423,6 +423,54 @@ async function act(a, s, goal) {
   }
 }
 
+// ---------------- one step at a time, for a driver from outside (claude-link.js) ----------------
+// Claude drives the phone the way she does: look at the screen, then one tap or swipe or bit of typing. Its numbers
+// point into the last look, and any step that changes the screen throws that look away, so a stale number is never
+// tapped. The guardrails are hers: act() blocks a risky tap unless it was allowed, and claude-link.js only allows it
+// after he said yes on the phone.
+let lastLook = null;
+const lookShape = s => ({ app: s.pkg, screen: { ...screen }, elements: s.els.map((e, i) => ({ i, label: e.label || undefined, id: e.id || undefined,
+  tap: e.clickable || undefined, field: e.editable || undefined, on: e.checked, x: e.cx, y: e.cy })) });
+export async function look() {
+  await ensureAdb(); await screenSize();
+  const s = await readScreen(); lastLook = s;
+  return lookShape(s);
+}
+export const risky = label => RISKY.test(String(label || ""));
+export const lastApp = () => lastLook?.pkg || "";
+/** What a step would touch: the element by its number in the last look, or the smallest one under x,y (read fresh
+ *  when there is no look to go by). { el, app } or { error }. */
+export async function target(a) {
+  if (Number.isInteger(a.index)) {
+    if (!lastLook) return { error: "FAILED: look at the screen first, then use a number from that look (the screen changed since the last one)." };
+    const el = lastLook.els[a.index];
+    return el ? { el, app: lastLook.pkg } : { error: `FAILED: there's no element ${a.index} in the last look.` };
+  }
+  if (Number.isFinite(a.x) && Number.isFinite(a.y)) {
+    await ensureAdb(); await screenSize();
+    const s = lastLook || await readScreen();
+    const under = s.els.filter(e => a.x >= e.box[0] && a.x <= e.box[2] && a.y >= e.box[1] && a.y <= e.box[3])
+      .sort((p, q) => (p.box[2] - p.box[0]) * (p.box[3] - p.box[1]) - (q.box[2] - q.box[0]) * (q.box[3] - q.box[1]));
+    return { el: under.find(e => e.label) || under[0] || null, app: s.pkg };
+  }
+  return { el: null, app: lastLook?.pkg || "" };
+}
+/** One action, as act() does it for her own phone tasks. allowed: he said yes to this risky element on the phone. */
+export async function step(a, { allowed = false } = {}) {
+  await ensureAdb(); await screenSize();
+  const t = await target(a);
+  if (t.error) return t.error;
+  const s = { els: lastLook?.els || [], pkg: t.app || lastLook?.pkg || "" };
+  const goal = allowed && t.el ? t.el.label : "";
+  let r;
+  if ((a.action === "tap" || a.action === "long_press") && t.el && !allowedByGoal(t.el.label, goal))       // (a point on a risky button counts as that button)
+    r = `BLOCKED: "${t.el.label}" looks like it spends money, sends something or deletes something. It needs his yes on the phone.`;
+  else r = await act(a, s, goal);
+  if (!/^(?:BLOCKED|FAILED)/.test(r) && a.action !== "wait") lastLook = null;
+  deps?.log?.({ kind: "phone", detail: "Claude: " + r.slice(0, 160) });
+  return r;
+}
+
 // ---------------- the brain call (Claude or Gemini, whichever works) ----------------
 const SYSTEM = `You are Nessari, operating the Android phone you live on, step by step, to do what he asked.
 Each turn you get the current app, a numbered list of on-screen elements (with text, whether clickable/editable, and center coordinates) and usually a screenshot.

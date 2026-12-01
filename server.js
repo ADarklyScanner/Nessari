@@ -15,6 +15,7 @@ import * as phone from "./phone.js";
 import * as host from "./brainhost.js";
 import * as ears from "./hearhost.js";
 import * as darkly from "./darkly.js";
+import * as claudeLink from "./claude-link.js";
 import * as lookups from "./lookups.js";
 import * as library from "./library.js";
 import * as web from "./web.js";
@@ -1212,7 +1213,7 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       return send(res, 200, await phone.runTask(body.goal, { maxSteps: Math.min(40, body.maxSteps || 25) }));
     }
-    if (p === "/api/phone/stop" && req.method === "POST") { car.stop(); return send(res, 200, { stopped: phone.stop() }); }
+    if (p === "/api/phone/stop" && req.method === "POST") { car.stop(); claudeLink.pause(); return send(res, 200, { stopped: phone.stop() }); }
     if (p === "/api/phone/busiest" && req.method === "POST") {         // what is using the processor right now, written in her log with what she was doing (her page asks: eyes open, eyes resting)
       const body = await readBody(req), b = await phone.busiest().catch(() => null);
       if (b && b.top.length) log({ kind: "heat", detail: `${String(body.note || "now").slice(0, 80)}: ${b.top.map(x => `${x[0]} ${x[1]}%`).join(", ")} of one core${b.app?.length ? ` (inside her app: ${b.app.map(x => `${x[0]} ${x[1]}%`).join(", ")})` : ""}${b.temp != null ? `; battery ${b.temp}°C` : ""}${b.caps.length ? `, processor allowed ${b.caps.join("/")}%` : ""}` });
@@ -1504,6 +1505,8 @@ const server = http.createServer(async (req, res) => {
 
     // ---- Darkly Agent: it asks her for things, she asks it things (darkly.js). Only from this phone. ----
     if (p.startsWith("/api/darkly/")) return darkly.handle(p, req, res, { send, readBody, url });
+    // ---- the Claude link: Claude drives this phone and talks to her (claude-link.js). Only from this phone. ----
+    if (p.startsWith("/api/claude-link/")) return claudeLink.handle(p, req, res, { send, readBody, url });
 
     // ---- weather (Open-Meteo: free, no key) and look-ups (Wikipedia). Both need internet; neither needs an account. ----
     if (p === "/api/weather/place" && req.method === "POST") {
@@ -1690,6 +1693,7 @@ phone.init({ dataDir: DATA, apiKeys, geminiKeys, geminiModels, timedFetch, log, 
 // Listens on all interfaces so the optional remote page works; everything except /remote is refused
 // for other devices (see the isLocal check at the top of the handler).
 darkly.init({ log, hw: () => hwCache.data, dataDir: DATA, writeAtomic, on: () => savedSettings().darkly === true });
+claudeLink.init({ log, hw: () => hwCache.data, stopCar: () => car.stop(), version: (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).version; } catch { return ""; } })() });
 friend.init({ dataDir: DATA, log, config }); friend.start();
 host.init({ dataDir: DATA, log, config, tuning, choose: chooseBrain, busy: () => inFlight > 0 || streaming > 0 || !!warmAbort,
   fresh: () => { speed = { read: 0, write: 0, basis: 0, model: "" }; benchedFor = ""; localStateCache = { at: 0, value: "" }; cacheSys = ""; try { fs.rmSync(path.join(DATA, ".brain-speed.json"), { force: true }); } catch {} } });
