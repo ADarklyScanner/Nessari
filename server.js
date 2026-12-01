@@ -5,6 +5,8 @@
 // - Reads and writes the robot's own files (personality, memory, body, logs)
 // No npm packages needed. Node 22+.
 
+import "./certs.js";                           // (first: who to trust online inside her app, before any secure connection)
+import { issuerOf } from "./certs.js";
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -201,6 +203,11 @@ async function whyNot(r, e, key, ms) {
     const c = e.cause || {};
     why = e.name === "AbortError" || /abort/i.test(e.message) ? `Google didn't answer within ${ms / 1000} seconds`
       : `couldn't reach Google: ${[c.code, c.message || e.message].filter(Boolean).join(", ")}`;
+    if (/CERT|ISSUER|SELF_SIGNED/i.test(c.code || "")) {               // (v2.29: who's in the way, by name)
+      const who = await issuerOf(new URL(GEMINI_BASE).hostname).catch(() => null);
+      if (who && /pcapdroid/i.test(who.issuer + " " + who.root)) why += ". PCAPdroid is decrypting this phone's traffic: turn off its TLS decryption (or leave Nessari out of it) and test again";
+      else if (who && who.issuer) why += `. The certificate this phone was shown is signed by ${who.issuer}${who.root && who.root !== who.issuer ? " (root " + who.root + ")" : ""}`;
+    }
   } else {
     let j = {}; try { j = JSON.parse(await r.text()); } catch {}
     const g = (Array.isArray(j) ? j[0] : j)?.error || {};

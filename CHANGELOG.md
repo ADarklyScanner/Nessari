@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-01 · v2.29 · I can reach Google again
+**Fixed**
+- Inside my app I couldn't check any website's certificate ("unable to get local issuer certificate"), so Gemini and Claude were never reached. I now use Android's own list of trusted authorities, with every check still on. If something on the phone gets between me and Google, the Gemini key test names who signed the certificate it was shown (PCAPdroid by name).
+
 ## 2026-12-01 · v2.28 · The real reason, and the truth
 **Fixed**
 - When my Gemini key couldn't be checked, I said "no internet?" whatever went wrong. Now I say what really happened: Google's own answer, or why it couldn't be reached. A new "Test the key" button checks the saved key again.
