@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-01 · v2.24 · My menu fits the screen
+**Fixed**
+- My menu could slide sideways, so the headings and the edge apps ran off the screen. Now every row fits the width: six of mine, four most used, five in All apps, with long names shortened with "…".
+- Samsung's Gallery stays out of my menu even with "Show the apps behind hers" on, and Fossify's is always just "Gallery".
+
 ## 2026-12-01 · v2.23 · A tidier app menu
 **Better**
 - My apps sit in one row of six, smaller. Most used is one row of four, bigger. All apps is five across.

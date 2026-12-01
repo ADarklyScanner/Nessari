@@ -28,15 +28,15 @@
     { name: "Expert RAW", pkg: "com.samsung.android.app.galaxyraw", also: ["raw", "raw camera", "expert raw camera"] },
     { name: "Macro", pkg: "net.sourceforge.opencamera", hide: true, also: ["macro camera", "open camera", "close up camera"] },
   ];
-  // Apps kept out of the drawer though they stay on the phone (still there with "Show the apps behind hers" in her
-  // settings). Samsung's Gallery stays installed in case other things need it; Fossify's is "Gallery".
+  // Apps always kept out of the drawer though they stay on the phone (v2.24: even with "Show the apps behind hers" on).
+  // Samsung's Gallery stays installed in case other things need it; Fossify's is just "Gallery".
   const KEEP_OUT = ["com.sec.android.gallery3d"];
   let apps = [], loadedAt = 0;
   const counts = store.get("counts", {});
   function load(force) {
     if (!force && apps.length && Date.now() - loadedAt < 30000) return apps;
     try { apps = JSON.parse(A.apps()) || []; } catch { apps = []; }
-    apps = named(apps, store.get("showAll", false) ? new Set() : hiddenPkgs());
+    apps = named(apps.filter(a => !KEEP_OUT.includes(a.pkg)), store.get("showAll", false) ? new Set() : hiddenPkgs());
     apps.sort((a, b) => a.label.localeCompare(b.label));
     loadedAt = Date.now();
     return apps;
@@ -72,7 +72,7 @@
       border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(20,16,30,.55);display:grid;place-items:center;opacity:.6;padding:0}
     #homeBtn:active{opacity:1}
     #homeBtn i{display:grid;grid-template-columns:repeat(3,5px);gap:4px}#homeBtn i b{width:5px;height:5px;border-radius:50%;background:#efe6fa}
-    #drawer{position:fixed;inset:0;z-index:9001;background:rgba(8,6,14,.96);color:#efe6fa;display:flex;flex-direction:column;
+    #drawer{position:fixed;inset:0;z-index:9001;background:rgba(8,6,14,.96);color:#efe6fa;display:flex;flex-direction:column;overflow-x:hidden;box-sizing:border-box;width:100vw;max-width:100vw;
       padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));font:15px/1.3 system-ui,sans-serif}
     #drawer[hidden]{display:none}
     #drawer .top{display:flex;gap:8px;align-items:center}
@@ -82,17 +82,17 @@
     #drawer .hint[hidden]{display:none}
     #drawer .hint button{margin-left:auto;border:0;border-radius:10px;padding:8px 12px;background:#e07ae0;color:#111;font:inherit;font-weight:600}
     #drawer h3{margin:16px 4px 6px;font:700 13px "Darkly Exchange",system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
-    #drawer .list{overflow-y:auto;flex:1;margin-top:4px;-webkit-overflow-scrolling:touch}
-    #drawer .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px 2px}
-    #drawer .grid.hers{grid-template-columns:repeat(6,1fr)}
-    #drawer .grid.most{grid-template-columns:repeat(4,1fr)}
-    #drawer .app{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 2px;border-radius:14px;border:0;background:none;color:inherit;font:inherit;font-size:12px}
+    #drawer .list{overflow-y:auto;overflow-x:hidden;flex:1;min-width:0;margin-top:4px;-webkit-overflow-scrolling:touch;overscroll-behavior-x:none;touch-action:pan-y}
+    #drawer .grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px 2px;width:100%;max-width:100%}
+    #drawer .grid.hers{grid-template-columns:repeat(6,minmax(0,1fr))}
+    #drawer .grid.most{grid-template-columns:repeat(4,minmax(0,1fr))}
+    #drawer .app{min-width:0;max-width:100%;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 2px;border-radius:14px;border:0;background:none;color:inherit;font:inherit;font-size:12px}
     #drawer .app:active{background:rgba(255,255,255,.08)}
     #drawer .app img,#drawer .app span.ph{width:44px;height:44px;border-radius:12px}
     #drawer .hers .app{font-size:11px;gap:4px;padding:6px 0}#drawer .hers .app img,#drawer .hers .app span.ph{width:38px;height:38px}
     #drawer .most .app{font-size:13px}#drawer .most .app img,#drawer .most .app span.ph{width:58px;height:58px;border-radius:14px}
     #drawer .app span.ph{background:rgba(255,255,255,.08)}
-    #drawer .app em{font-style:normal;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    #drawer .app em{font-style:normal;display:block;width:100%;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
     #drawer .msg{margin:8px 4px;color:#fd8;min-height:1em}
     #drawer .top .x.t{font-size:17px}
     #drawer .setup button.go{border:1px solid rgba(224,122,224,.45);border-radius:10px;padding:8px 12px;background:none;color:inherit;font:inherit}
@@ -176,7 +176,7 @@
   // (v2.23) The drawer's two switches live in her settings now, under "App menu" (both her screens), not under All apps.
   function settingsRows(make) {
     const rows = [
-      ["showAll", false, "Show the apps behind hers", "Organic Maps, Material Files, Fennec, Open Camera and Samsung's Gallery under All apps too. Off: only her names for them (Maps, Files, Browser, Macro), and Fossify's Gallery as Gallery."],
+      ["showAll", false, "Show the apps behind hers", "Organic Maps, Material Files, Fennec and Open Camera under All apps too. Off: only her names for them (Maps, Files, Browser, Macro), and Fossify's Gallery as Gallery."],
       ...(typeof A.appIconStyled === "function" ? [["styled", true, "Her icon style", "Every app's icon on her round plate. Off: each app's own icon."]] : []),
     ];
     for (const [k, d, title, sub] of rows) {
@@ -289,7 +289,7 @@
   function best(name) {
     const q = norm(name).replace(/^(?:the|my) /, "").replace(/ app$/, "");
     if (!q) return null;
-    const hid = store.get("showAll", false) ? new Set() : new Set(KEEP_OUT), list = load(false).filter(a => !hid.has(a.pkg));
+    const list = load(false);
     const h = HERS.find(x => norm(x.name) === q || x.also.includes(q));
     if (h) { const a = list.find(x => x.pkg === h.pkg); if (a) return { ...a, label: h.name }; }
     return list.find(a => norm(a.label) === q) || (() => { const s = list.filter(a => norm(a.label).startsWith(q)); return s.length === 1 ? s[0] : null; })();

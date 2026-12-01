@@ -13,9 +13,9 @@ function el() {
     addEventListener(ev, f) { (e.on[ev] ||= []).push(f); }, querySelector: s => (e.q[s] ||= el()), q: {} };
   return e;
 }
-function run(app) {
+function run(app, saved = {}) {
   const body = el(), head = el(), before = [];
-  const ctx = { document: { createElement: el, head, body, addEventListener() {}, hidden: false }, localStorage: { getItem: () => null, setItem() {} },
+  const ctx = { document: { createElement: el, head, body, addEventListener() {}, hidden: false }, localStorage: { getItem: k => k in saved ? saved[k] : null, setItem() {} },
     IntersectionObserver: class { observe() {} unobserve() {} }, Image: class {}, setTimeout, clearTimeout, setInterval, clearInterval, Quick: { before }, NessariApp: app };
   ctx.window = ctx; vm.createContext(ctx); vm.runInContext(src, ctx);
   return { ctx, before, head, drawer: () => body.children.find(c => c.id === "drawer") };
@@ -80,9 +80,26 @@ test("v2.23: Hers 6 across, Most used 4, All apps 5; Samsung's Gallery kept out;
   await before[0]("show my apps", "show my apps");
   d.q['[data-go="notes"]'].onclick(); assert.equal(notes, 1, "🔔 opens her notification panel"); assert.equal(d.hidden, true);
   const css = run({ apps: () => "[]", openApp() {}, appIcon: () => "" }).head.children[0].textContent;
-  assert.match(css, /\.grid\{display:grid;grid-template-columns:repeat\(5,1fr\)/); assert.match(css, /\.grid\.hers\{grid-template-columns:repeat\(6,1fr\)\}/);
-  assert.match(css, /\.grid\.most\{grid-template-columns:repeat\(4,1fr\)\}/);
+  assert.match(css, /\.grid\{display:grid;grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/); assert.match(css, /\.grid\.hers\{grid-template-columns:repeat\(6,minmax\(0,1fr\)\)\}/);
+  assert.match(css, /\.grid\.most\{grid-template-columns:repeat\(4,minmax\(0,1fr\)\)\}/);
   assert.match(src, /\.slice\(0, 4\);\s*section\(most\.length \? "Most used" : "", most, "most"\)/);
   assert.doesNotMatch(src, /data-go="recents"/); assert.doesNotMatch(src, /className = "more"/);
   assert.match(src, /"Show the apps behind hers"/); assert.match(src, /"Her icon style"/); assert.match(src, /textContent = "App menu"/);
+});
+
+test("v2.24: the drawer never scrolls sideways, and Samsung's Gallery stays out even with the apps behind hers shown", async () => {
+  const css = run({ apps: () => "[]", openApp() {}, appIcon: () => "" }).head.children[0].textContent;
+  assert.doesNotMatch(css, /repeat\(\d,1fr\)/, "a plain 1fr column grows to its longest label and pushes the row off the screen");
+  assert.match(css, /#drawer \.list\{[^}]*overflow-x:hidden/); assert.match(css, /#drawer\{[^}]*overflow-x:hidden/);
+  assert.match(css, /#drawer \.app\{min-width:0/); assert.match(css, /#drawer \.app em\{[^}]*width:100%[^}]*text-overflow:ellipsis/);
+  const apps = [{ pkg: "com.sec.android.gallery3d", cls: "G", label: "Gallery" }, { pkg: "org.fossify.gallery", cls: "F", label: "Gallery" },
+    { pkg: "app.organicmaps", cls: "O", label: "Organic Maps" }, ...APPS];
+  const { before, drawer, ctx } = run({ apps: () => JSON.stringify(apps), isHome: () => true, openApp() {}, appIcon: () => "", appSettings() {}, chooseHome() {} },
+    { "nessari.home.showAll": "true" });
+  await before[0]("show my apps", "show my apps");
+  const grids = drawer().q[".list"].children.filter(c => /grid/.test(c.className));
+  const labels = grids[grids.length - 1].children.map(b => b.children.find(c => c.textContent)?.textContent);
+  assert.ok(labels.includes("Organic Maps"), "the switch still shows the apps behind hers");
+  assert.equal(labels.filter(l => /^Gallery/.test(l)).length, 1); assert.ok(labels.includes("Gallery")); assert.ok(!labels.some(l => /Samsung|Fossify/.test(l)));
+  ctx.onAppBack();
 });
