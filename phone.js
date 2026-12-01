@@ -58,9 +58,23 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const q = s => "'" + String(s).replace(/'/g, "'\\''") + "'";
 
 let screen = { w: 1080, h: 2340 };
+// The screen as taps see it. "wm size" always says portrait (1080x2340), but turned sideways the phone's taps,
+// swipes and on-screen elements go by 2340x1080: taps past x=1080 were refused as off-screen and swipes went
+// the wrong way. So the turn is read too (90 or 270 degrees swaps them), and an override size wins.
+export function screenFrom(out) {
+  const t = String(out || "");
+  const sizes = [...t.matchAll(/(\d{3,5})x(\d{3,5})/g)], m = (t.match(/Override size:\s*(\d+)x(\d+)/) || sizes[sizes.length - 1]);
+  if (!m) return null;
+  let w = +m[1], h = +m[2];
+  const r = t.match(/mCurrentRotation=(?:ROTATION_)?(\d+)/) || t.match(/SurfaceOrientation:\s*(\d)/) || t.match(/\brotation="(\d)"/);
+  const turn = r ? +r[1] : 0;                                     // (0-3, or 0/90/180/270)
+  if (turn === 1 || turn === 3 || turn === 90 || turn === 270) [w, h] = [Math.max(w, h), Math.min(w, h)];
+  else if (r) [w, h] = [Math.min(w, h), Math.max(w, h)];
+  return { w, h };
+}
 async function screenSize() {
-  const r = await shell("wm size"); const m = r.out.match(/(\d+)x(\d+)\s*$/m);
-  if (m) screen = { w: +m[1], h: +m[2] };
+  const r = await shell("wm size; dumpsys window displays | grep -m1 -oE 'mCurrentRotation=[A-Z_0-9]+'; dumpsys input | grep -m1 -oE 'SurfaceOrientation: [0-9]'");
+  const s = screenFrom(r.out); if (s) screen = s;
 }
 
 // A box you type into. Search boxes are often AutoCompleteTextView (Samsung's My Files, Settings search), which
@@ -71,6 +85,8 @@ async function readScreen() {
   await shell("uiautomator dump /sdcard/.nessari-ui.xml >/dev/null 2>&1", 20000);
   const x = (await shell("cat /sdcard/.nessari-ui.xml", 10000)).out;
   const pkg = (x.match(/package="([^"]+)"/) || [])[1] || "?";
+  const turned = x.match(/<hierarchy[^>]*\brotation="(\d)"/);           // (the look itself says which way up it was)
+  if (turned) screen = screenFrom(`${screen.w}x${screen.h} rotation="${turned[1]}"`) || screen;
   const els = [];
   for (const m of x.matchAll(/<node ([^>]+?)\/?>/g)) {
     const a = {}; for (const kv of m[1].matchAll(/([\w-]+)="([^"]*)"/g)) a[kv[1]] = kv[2];
