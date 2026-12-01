@@ -142,14 +142,19 @@ function geminiKeys() {
   try {
     for (const line of fs.readFileSync(path.join(os.homedir(), ".robot-gemini-key"), "utf8").split(/\r?\n/)) {
       const k = line.trim();
-      if (/^[\w-]{30,}$/.test(k) && !keys.includes(k)) keys.push(k);         // only real-looking keys; stray text is ignored
+      if (GEMINI_KEY_RE.test(k) && !keys.includes(k)) keys.push(k);         // only real-looking keys; stray text is ignored
     }
   } catch {}
   return keys;
 }
 let activeGemini = 0;
 const GEMINI_KEY_FILE = () => path.join(os.homedir(), ".robot-gemini-key");
-const GEMINI_KEY_RE = /^[\w-]{30,}$/;
+// (v2.27) Old keys start "AIza"; AI Studio's keys since May 2026 are "auth keys" that start "AQ." (with a dot).
+const GEMINI_KEY_RE = /^[\w.-]{30,}$/;
+// For her chats an "AQ." key goes in Google's own x-goog-api-key header (AI Studio's documented way): as a Bearer token
+// Google reads it as a sign-in token and turns it down. "AIza" keys go as before. The model list always uses the header.
+export const geminiAuth = key => /^AQ\./.test(key) ? { "x-goog-api-key": key } : { authorization: "Bearer " + key };
+const geminiKeyHeader = key => ({ "x-goog-api-key": key });
 // Only her own page may change it: a JSON request from her own address (a web page elsewhere can't send one).
 const fromHerPage = req => /^application\/json\b/i.test(req.headers["content-type"] || "") &&
   (!req.headers.origin || /^http:\/\/(127\.0\.0\.1|localhost|\[::1\]):\d+$/.test(req.headers.origin) && Number(req.headers.origin.split(":").pop()) === PORT);
@@ -167,18 +172,25 @@ async function geminiKeyRoute(req, res) {
   if (req.method !== "POST") return send(res, 405, { error: "GET, POST or DELETE" });
   let key = "";
   try { key = String((await readBody(req, 4096)).key || "").trim(); } catch {}
-  if (!GEMINI_KEY_RE.test(key)) return send(res, 400, { error: "That doesn't look like a Gemini API key. In Google AI Studio, copy the whole key (it usually starts with AIza)." });
+  if (!GEMINI_KEY_RE.test(key)) return send(res, 400, { error: "That doesn't look like a Gemini API key. In Google AI Studio, copy the whole key (it starts with AQ. or AIza)." });
   let works = null;                                         // (true: Google took it; null: couldn't ask, e.g. no internet)
-  try { const r = await timedFetch(`${GEMINI_BASE}/models?pageSize=1&key=${encodeURIComponent(key)}`, {}, 8000); works = r.ok ? true : [400, 401, 403].includes(r.status) ? false : null; } catch {}
+  try { const r = await timedFetch(`${GEMINI_BASE}/models?pageSize=1`, { headers: geminiKeyHeader(key) }, 8000); works = r.ok ? true : [400, 401, 403].includes(r.status) ? false : null; } catch {}
   if (works === false) return send(res, 400, { error: "Google turned that key down. Check you copied all of it, or make a new one in Google AI Studio." });
   const tmp = path.join(path.dirname(file), ".robot-gemini-key.tmp");          // (written readable by her alone from the start)
   fs.rmSync(tmp, { force: true });
   fs.writeFileSync(tmp, `# Gemini key, set in her settings ${new Date().toISOString().slice(0, 10)}\n${key}\n`, { mode: 0o600 });
   fs.renameSync(tmp, file);
   fresh();
-  log({ kind: "key", detail: "Gemini key saved in her settings" + (works ? " (Google accepted it)" : " (not checked: no answer from Google)") });
+  let talks = null;                                         // (a one-word test chat, the way her talks go: true, false or unknown)
+  if (works) try {
+    const model = (await geminiModels(key))[0];
+    if (model) { const r = await timedFetch(`${GEMINI_BASE}/openai/chat/completions`, { method: "POST", headers: { ...geminiAuth(key), "content-type": "application/json" },
+      body: JSON.stringify({ model, messages: [{ role: "user", content: "Say hi." }], max_tokens: 5 }) }, 20000); talks = r.ok ? true : [400, 401, 403].includes(r.status) ? false : null; }
+  } catch {}
+  log({ kind: "key", detail: "Gemini key saved in her settings" + (works ? " (Google accepted it" + (talks === false ? ", but turned down a test chat" : talks ? ", and a test chat worked" : "") + ")" : " (not checked: no answer from Google)") });
   const using = (BRAIN_ORDER[savedSettings().brain || "local"] || []).includes("gemini");
-  return send(res, 200, { ok: true, checked: works === true, said: (works ? "Saved, and Google accepted it." : "Saved. I couldn't check it with Google just now (no internet?).") +
+  if (talks === false) return send(res, 200, { ok: true, checked: true, talks: false, said: "Saved, and Google accepted the key, but turned down a test chat with it. Tell Claude, and the way she asks Gemini can be changed to suit this key." });
+  return send(res, 200, { ok: true, checked: works === true, talks, said: (works ? (talks ? "Saved, and a test chat with Gemini worked." : "Saved, and Google accepted it.") : "Saved. I couldn't check it with Google just now (no internet?).") +
     (using ? " Gemini is one of her online brains now." : " To use it, set Brain to \"Gemini, then Claude, then offline\".") });
 }
 const GEMINI_BASE = process.env.ROBOT_GEMINI_URL || "https://generativelanguage.googleapis.com/v1beta";
@@ -193,7 +205,7 @@ async function geminiModels(key) {
   if (geminiModelList) return geminiModelList;
   let list = [];
   try {
-    const r = await timedFetch(`${GEMINI_BASE}/models?pageSize=200&key=${encodeURIComponent(key)}`, {}, 8000);
+    const r = await timedFetch(`${GEMINI_BASE}/models?pageSize=200`, { headers: geminiKeyHeader(key) }, 8000);
     const j = await r.json();
     const names = (j.models || [])
       .filter(m => (m.supportedGenerationMethods || []).includes("generateContent"))
@@ -1177,7 +1189,7 @@ const server = http.createServer(async (req, res) => {
         for (const [mi, model] of models.entries()) {
           const call = extra => timedFetch(`${GEMINI_BASE}/openai/chat/completions`, {
             method: "POST",
-            headers: { authorization: "Bearer " + keys[i], "content-type": "application/json" },
+            headers: { ...geminiAuth(keys[i]), "content-type": "application/json" },
             body: JSON.stringify({ model, max_tokens: 1500, ...body, ...extra })
           }, 90000);
           r = await call({ reasoning_effort: "low" });            // keep thinking short: she's talking out loud
@@ -1771,7 +1783,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 const PORT = Number(process.env.PORT) || config().port;
-phone.init({ dataDir: DATA, apiKeys, geminiKeys, geminiModels, timedFetch, log, writeAtomic, config: () => ({ ...config(), port: PORT }), GEMINI_BASE,
+phone.init({ dataDir: DATA, apiKeys, geminiKeys, geminiModels, timedFetch, log, writeAtomic, config: () => ({ ...config(), port: PORT }), GEMINI_BASE, geminiAuth,
   CLAUDE_URL: process.env.ROBOT_CLAUDE_URL || "https://api.anthropic.com/v1/messages" });
 // Listens on all interfaces so the optional remote page works; everything except /remote is refused
 // for other devices (see the isLocal check at the top of the handler).

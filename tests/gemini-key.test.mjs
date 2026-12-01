@@ -11,10 +11,18 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const GOOD = "AIzaTESTgoodkey_0123456789abcdefghijkl", BAD = "AIzaTESTbadkey__0123456789abcdefghijkl";
+const AQ = "AQ.AbTESTnewkey-0123456789abcdefghijklmnopqrstuvwx_yz";
 
 test("the Gemini key: saved after Google takes it, never shown again, only from her page, removable", async () => {
   const H = fs.mkdtempSync(path.join(os.tmpdir(), "nessari-gkey-")), D = path.join(H, "data"); fs.mkdirSync(D);
-  const google = http.createServer((q, s) => { const ok = new URL(q.url, "http://x").searchParams.get("key") === GOOD; s.writeHead(ok ? 200 : 400, { "content-type": "application/json" }); s.end(ok ? '{"models":[]}' : '{"error":{}}'); });
+  const seen = [];
+  const google = http.createServer((q, s) => {                // (Google: the key in x-goog-api-key; an "AQ." key as a Bearer token is turned down)
+    seen.push({ url: q.url, key: q.headers["x-goog-api-key"], bearer: q.headers.authorization });
+    const key = q.headers["x-goog-api-key"] || (q.headers.authorization || "").replace(/^Bearer /, ""), aqBearer = /^Bearer AQ\./.test(q.headers.authorization || "");
+    const ok = [GOOD, AQ].includes(key) && !aqBearer;
+    s.writeHead(ok ? 200 : aqBearer ? 401 : 400, { "content-type": "application/json" });
+    s.end(!ok ? '{"error":{}}' : q.url.startsWith("/models") ? '{"models":[{"name":"models/gemini-2.5-flash","supportedGenerationMethods":["generateContent"]}]}' : '{"choices":[{"message":{"content":"Hi"}}]}');
+  });
   await new Promise(r => google.listen(0, "127.0.0.1", r));
   fs.writeFileSync(path.join(D, "config.json"), JSON.stringify({ localUrl: "http://127.0.0.1:9", whisperUrl: "http://127.0.0.1:9" }));
   const PORT = 30000 + Math.floor(Math.random() * 20000), BASE = `http://127.0.0.1:${PORT}`, file = path.join(H, ".robot-gemini-key");
@@ -31,7 +39,7 @@ test("the Gemini key: saved after Google takes it, never shown again, only from 
     const bad = await post(BAD); assert.equal(bad.status, 400); assert.match((await bad.json()).error, /turned that key down/);
     assert.equal(fs.existsSync(file), false, "a key Google turns down isn't kept");
     const ok = await post(GOOD), okText = await ok.text();
-    assert.equal(ok.status, 200); assert.match(okText, /Saved, and Google accepted it/); assert.ok(!okText.includes(GOOD.slice(4, 12)), "the key never comes back");
+    assert.equal(ok.status, 200); assert.match(okText, /Saved, and a test chat with Gemini worked/); assert.ok(!okText.includes(GOOD.slice(4, 12)), "the key never comes back");
     assert.ok(fs.readFileSync(file, "utf8").split("\n").includes(GOOD));
     assert.equal(fs.statSync(file).mode & 0o777, 0o600);
     const got = await (await fetch(BASE + "/api/gemini-key")).text();
@@ -40,6 +48,13 @@ test("the Gemini key: saved after Google takes it, never shown again, only from 
     assert.equal((await fetch(BASE + "/api/gemini-key", { method: "DELETE", headers: { origin: "https://elsewhere.example", "content-type": "application/json" } })).status, 403);
     const del = await (await fetch(BASE + "/api/gemini-key", { method: "DELETE", headers: { "content-type": "application/json" } })).json();
     assert.equal(del.ok, true); assert.equal(fs.existsSync(file), false);
+    // (v2.27) AI Studio's new keys start "AQ.": taken, checked in Google's x-goog-api-key header, never sent as a Bearer token
+    seen.length = 0;
+    const aq = await post(AQ), aqText = await aq.text();
+    assert.equal(aq.status, 200, aqText); assert.match(aqText, /test chat with Gemini worked/); assert.ok(!aqText.includes("AQ."));
+    assert.ok(fs.readFileSync(file, "utf8").split("\n").includes(AQ));
+    assert.ok(seen.length >= 2 && seen.every(x => x.key === AQ && !x.bearer), "the key in x-goog-api-key only, for the model list and the chat");
+    assert.equal((await (await fetch(BASE + "/api/status")).json()).geminiKeyCount, 1);
   } finally { srv.kill(); google.close(); fs.rmSync(H, { recursive: true, force: true }); }
 });
 

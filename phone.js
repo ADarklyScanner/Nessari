@@ -544,7 +544,7 @@ async function think(messages) {
     const msgs = [{ role: "system", content: SYSTEM }, ...messages.map(m => ({ role: m.role,
       content: m.image ? [{ type: "text", text: m.text }, { type: "image_url", image_url: { url: "data:image/png;base64," + m.image } }] : m.text }))];
     const r = await deps.timedFetch(`${deps.GEMINI_BASE}/openai/chat/completions`, { method: "POST",
-      headers: { authorization: "Bearer " + key, "content-type": "application/json" },
+      headers: { ...(deps.geminiAuth ? deps.geminiAuth(key) : { authorization: "Bearer " + key }), "content-type": "application/json" },
       body: JSON.stringify({ model: models[0], messages: msgs, max_tokens: 600, reasoning_effort: "low" }) }, 60000).catch(() => null);
     if (r?.ok) { const j = await r.json(); return j.choices?.[0]?.message?.content || ""; }
   }

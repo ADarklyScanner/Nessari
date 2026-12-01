@@ -269,9 +269,9 @@ KN=0; for K in $CLAUDE; do KN=$((KN+1))
   elif [ -z "$OUT" ]; then warn "Claude key #$KN: no answer" "Is the internet on?"
   else warn "Claude key #$KN: $(echo "$OUT" | head -c 160)"; fi
 done
-GEM=$(grep -E '^[A-Za-z0-9_-]{30,}$' "$HOME/.robot-gemini-key" 2>/dev/null)
+GEM=$(grep -E '^[A-Za-z0-9_.-]{30,}$' "$HOME/.robot-gemini-key" 2>/dev/null)
 KN=0; for K in $GEM; do KN=$((KN+1))
-  CODE=$(curl -s -m 15 -o /dev/null -w '%{http_code}' "https://generativelanguage.googleapis.com/v1beta/models?key=$K")
+  CODE=$(curl -s -m 15 -o /dev/null -w '%{http_code}' -H "x-goog-api-key: $K" "https://generativelanguage.googleapis.com/v1beta/models")
   case "$CODE" in
     200) ok "Gemini key #$KN $(mask "$K") works";;
     400|401|403) bad "Gemini key #$KN $(mask "$K") is invalid" "Make a new one at aistudio.google.com";;

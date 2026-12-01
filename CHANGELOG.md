@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-01 · v2.27 · Google's new Gemini keys
+**Fixed**
+- My Gemini key field turned down Google's new keys, the ones that start "AQ." (AI Studio makes only those now). It takes them, sends them to Google the way Google's docs say (in its own key header, not as a sign-in token), and tries a one-word test chat when you save, so you know straight away whether Gemini answers with it.
+
 ## 2026-12-01 · v2.26 · A place for my Gemini key
 **New**
 - My settings have a Gemini key field: on the classic screen under the Brain tab, on the new screen under ⋯. Paste a key from Google AI Studio and I check it with Google, keep it on this phone only and never show it again. Remove takes it off.
