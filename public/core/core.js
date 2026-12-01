@@ -389,6 +389,23 @@
   if (window.Quick) Quick.helpText = "Right away, with or without internet: timers, reminders and alarms; the time and date; sums and unit conversions; lists; notes, and finding them again; the flashlight and the phone's own switches. And you can just talk to me. The rest is on the classic Nessari, under ⋯.";
 
   /* ================= start ================= */
+  // Opened while her brain is still loading (after an update or a restart it takes a minute or two): say so, and
+  // take the line down once it's up. It used to be said once and left there, so she looked stuck on "starting"
+  // long after she could answer. Anything else she has said in the meantime is left alone.
+  const STARTING = "Her offline brain is still starting.";
+  async function waitForBrain() {
+    tell(STARTING);
+    for (let i = 0; i < 200; i++) {                                // (every 3 s, for up to 10 minutes)
+      await new Promise(r => setTimeout(r, 3000));
+      if (note.textContent !== STARTING) return;                  // (he said something, or she has something else to say)
+      let st = null; try { st = await getJSON("/api/core/state"); } catch {}
+      if (st && (st.local || (st.onlineBrains || []).length)) {
+        if (note.textContent === STARTING) { tell("Her offline brain is ready."); setTimeout(() => { if (note.textContent === "Her offline brain is ready.") tell(""); }, 4000); }
+        return;
+      }
+    }
+    if (note.textContent === STARTING) tell("Her offline brain hasn't come up after 10 minutes. In Termux run: robot-doctor");
+  }
   (async () => {
     try { settings = await getJSON("/api/settings"); } catch {}
     if (settings.muted) { voiceOn = store.get("voice", false); vo.checked = voiceOn; }
@@ -398,7 +415,7 @@
       face.mood = st.mood || "calm";
       const last = (st.chat || []).filter(m => m.role === "assistant").pop();
       if (last && st.gap != null && st.gap < 30 * 60000) show(last.content);   // carry on where they were
-      if (!st.local && !(st.onlineBrains || []).length) tell("Her offline brain is still starting.");
+      if (!st.local && !(st.onlineBrains || []).length) waitForBrain();
     } catch {}
     if (piperName()) fetch("/api/tts/warm", { method: "POST" }).catch(() => {});        // her natural voice takes a moment to load the first time
   })();
