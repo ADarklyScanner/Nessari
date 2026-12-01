@@ -80,6 +80,19 @@ export async function handle(req, res) {
       });
       return;
     }
+    if (p === "/claude-link" && req.method === "POST") {      // the Claude link's check-in, when her app can't get out itself (claude-link.js)
+      const { path: rel, body: payload } = await body(req);
+      if (!["/api/device/next", "/api/device/result"].includes(rel)) { json(res, 403, { error: "not one of the link's addresses" }); return; }
+      let lines = []; try { lines = fs.readFileSync(path.join(HOME, ".robot-claude"), "utf8").split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith("#")); } catch {}
+      const url = (lines[0] || "").replace(/\/+$/, ""), pass = lines[1] || "";
+      if (!/^https:\/\/[^\s/]+$/.test(url) || pass.length < 12) { json(res, 409, { error: "~/.robot-claude in Termux isn't set up" }); return; }
+      try {
+        const r = await fetch(url + rel, { method: "POST", headers: { "x-link-passcode": pass, "content-type": "application/json" },
+          body: JSON.stringify(payload || {}), signal: AbortSignal.timeout(25000) });
+        json(res, 200, { status: r.status, text: await r.text() });
+      } catch (e) { json(res, 502, { error: [e.cause?.code, e.cause?.message || e.message].filter(Boolean).join(": ").slice(0, 240) }); }
+      return;
+    }
     if (p === "/brain" && req.method === "POST") {             // start Termux's brain (and hearing, unless her app runs it)
       const { hearingInApp } = await body(req);
       const env = { ...process.env, ...(hearingInApp ? { NESSARI_HEARING_IN_APP: "1" } : {}) };

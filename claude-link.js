@@ -25,7 +25,10 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import * as phone from "./phone.js";
-import { execFile } from "./inapp.js";
+import https from "node:https";
+import http from "node:http";
+import tls from "node:tls";
+import { execFile, IN_APP, HELPER } from "./inapp.js";
 
 const FILE = () => process.env.ROBOT_CLAUDE_FILE || path.join(os.homedir(), ".robot-claude");
 const IDLE = 20000, MAX_BACKOFF = 300000, PAGE_WAIT = 12000, PAUSE = 120000;
@@ -50,18 +53,45 @@ export function kick() { schedule(0); }
 /** His STOP: nothing new is taken for two minutes (what's already running is stopped by phone.stop and the page). */
 export function pause(ms = PAUSE) { st.pausedUntil = Date.now() + ms; }
 
+// One request to the relay. Her server may be running inside her app, where Termux's node can't read Termux's own
+// list of who to trust online, so the relay's certificate is checked against node's own list (tls.rootCertificates).
+// If her app still can't get through, Termux's helper sends it for her (it reads ~/.robot-claude in Termux itself).
+function post(url, headers, data, ms) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url), secure = u.protocol === "https:";
+    const req = (secure ? https : http).request(u, { method: "POST", timeout: ms, ...(secure ? { ca: tls.rootCertificates } : {}),
+      headers: { ...headers, "content-length": Buffer.byteLength(data) } }, res => {
+      let text = ""; res.setEncoding("utf8"); res.on("data", c => { text += c; }); res.on("end", () => resolve({ status: res.statusCode, text })); res.on("error", reject);
+    });
+    req.on("timeout", () => req.destroy(Object.assign(new Error("the relay took too long to answer"), { code: "ETIMEDOUT" })));
+    req.on("error", reject); req.end(data);
+  });
+}
+const errWords = e => [e.code || e.cause?.code, e.cause?.message || e.message].filter(Boolean).join(": ").slice(0, 240);
+async function viaTermux(pathname, body, ms) {
+  const r = await fetch(HELPER + "/claude-link", { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ path: pathname, body: body || {} }), signal: AbortSignal.timeout(ms + 5000) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(r.status === 404 ? "Termux's helper is older than the link (run robot-stop; robot)" : j.error || `Termux's helper answered ${r.status}`);
+  return j;
+}
 async function call(pathname, body, ms = 15000) {
   const c = conf(); if (!c) throw new Error("The Claude link isn't set up on this phone (~/.robot-claude).");
-  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
-  try {
-    const r = await fetch(c.url + pathname, { method: "POST", signal: ctl.signal,
-      headers: { "x-link-passcode": c.passcode, "content-type": "application/json" }, body: JSON.stringify(body || {}) });
-    const text = await r.text(); let j = {}; try { j = JSON.parse(text); } catch {}
-    if (r.status === 401) throw new Error("The relay refused the passcode.");
-    if (!r.ok && r.status !== 410) throw new Error(j.error || (/<html/i.test(text) ? "The relay answered with a web page: is the Nessari Link project public?" : `The relay answered ${r.status}`));
-    return j;
-  } catch (e) { throw new Error(e.name === "AbortError" ? "The relay took too long to answer." : /fetch failed|ENOTFOUND|ECONN|EAI_AGAIN/i.test(String(e.message) + String(e.cause?.code || "")) ? "Couldn't reach the relay (no internet, or the address is wrong)." : e.message); }
-  finally { clearTimeout(t); }
+  let r, direct = "";
+  if (!(IN_APP && st.via === "termux" && Date.now() - st.viaAt < 10 * 60000)) {         // (her app tries again itself every ten minutes)
+    try { r = await post(c.url + pathname, { "x-link-passcode": c.passcode, "content-type": "application/json" }, JSON.stringify(body || {}), ms); st.via = "direct"; }
+    catch (e) { direct = errWords(e); }
+  } else direct = st.directError;
+  if (!r && IN_APP) {
+    try { r = await viaTermux(pathname, body, ms); if (st.via !== "termux") st.viaAt = Date.now(); st.via = "termux"; st.directError = direct; }
+    catch (e) { throw new Error(`Couldn't reach the relay from her app (${direct}) or through Termux (${errWords(e)}).`); }
+  }
+  if (!r) throw new Error(`Couldn't reach the relay (${direct}).`);
+  let j = {}; try { j = JSON.parse(r.text); } catch {}
+  if (r.status === 401) throw new Error("The relay refused the passcode.");
+  if ((r.status < 200 || r.status >= 300) && r.status !== 410)
+    throw new Error(j.error || (/<html/i.test(r.text) ? "The relay answered with a web page: is the Nessari Link project public?" : `The relay answered ${r.status}`));
+  return j;
 }
 
 // A little about the phone, sent with each check-in, so Claude's link_status can say how she is without asking.
@@ -189,7 +219,7 @@ function flush() {
 export function status() {
   const c = conf();
   return { configured: !!c, host: c ? new URL(c.url).host : "", connected: !!c && st.ok, lastOk: st.lastOk, lastError: st.lastError,
-    asked: st.asked, done: st.done, current: st.current, paused: Date.now() < st.pausedUntil, log: st.log.slice(0, 8) };
+    via: st.via || "", asked: st.asked, done: st.done, current: st.current, paused: Date.now() < st.pausedUntil, log: st.log.slice(0, 8) };
 }
 
 // The routes her page uses (only from this phone: the server refuses outside callers before this).

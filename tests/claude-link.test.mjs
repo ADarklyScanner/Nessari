@@ -108,3 +108,25 @@ test("requests come from the relay, answers go back, and STOP pauses it", async 
   relay.close(); page.closeAllConnections?.(); page.close();
   fs.rmSync(FILE, { force: true });
 });
+
+test("an unreachable relay says why, in the link's status", async () => {
+  const s = http.createServer(); await new Promise(r => s.listen(0, "127.0.0.1", r)); const port = s.address().port; s.close();
+  fs.writeFileSync(FILE, `http://127.0.0.1:${port}\nlong-enough-passcode-123\n`);
+  link.pause(0); link.kick();
+  for (let i = 0; i < 60 && !link.status().lastError; i++) await sleep(50);
+  assert.match(link.status().lastError, /Couldn't reach the relay \(ECONNREFUSED/);
+  link.pause(1e9); fs.rmSync(FILE, { force: true });
+});
+
+test("Termux's helper sends only the link's own check-ins, to the address in Termux's own file", async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "nessari-helper-home-"));
+  const prev = process.env.HOME; process.env.HOME = home;
+  const helper = await import("../scripts/termux-helper.js?link");
+  process.env.HOME = prev;
+  const srv = http.createServer((req, res) => helper.handle(req, res)); await new Promise(r => srv.listen(0, "127.0.0.1", r));
+  const ask = b => fetch(`http://127.0.0.1:${srv.address().port}/claude-link`, { method: "POST", body: JSON.stringify(b) }).then(async r => ({ status: r.status, j: await r.json() }));
+  assert.equal((await ask({ path: "/api/anything", body: {} })).status, 403);
+  const r = await ask({ path: "/api/device/next", body: {} });
+  assert.equal(r.status, 409); assert.match(r.j.error, /isn't set up/);
+  srv.close();
+});
