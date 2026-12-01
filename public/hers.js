@@ -23,7 +23,7 @@
       padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));font:15px/1.35 system-ui,sans-serif}
     .hersPane[hidden]{display:none}
     .hersPane .top{display:flex;align-items:center;gap:8px}
-    .hersPane h2{flex:1;margin:0 4px;font-size:18px;color:#e07ae0;font-weight:600}
+    .hersPane h2{flex:1;margin:0 4px;font:700 19px "Darkly Exchange",system-ui,sans-serif;color:#e07ae0}
     .hersPane .x{height:44px;min-width:44px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:none;color:inherit;font-size:20px}
     .hersPane .body{overflow-y:auto;flex:1;margin-top:10px}
     .hersPane .note{display:flex;gap:10px;align-items:flex-start;padding:10px;border-radius:14px;background:#151021;margin-bottom:8px}
@@ -42,8 +42,10 @@
     .hersWake{position:fixed;inset:0;z-index:9003;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:calc(40px + env(safe-area-inset-bottom));
       background:radial-gradient(circle at 50% 38%,rgba(224,122,224,.25),transparent 60%),linear-gradient(#0b0812,#22163a);color:#efe6fa;font:15px system-ui,sans-serif;pointer-events:none}
     .hersWake[hidden]{display:none}
-    .hersWake .clock{font-size:64px;font-weight:200;letter-spacing:.02em}
-    .hersWake .day{opacity:.75;margin-top:4px}
+    .hersWake .name{font:700 15px "Darkly Exchange",system-ui,sans-serif;letter-spacing:.3em;color:#e07ae0;margin-bottom:10px}
+    .hersWake .clock{font:400 66px "Darkly Exchange",system-ui,sans-serif;letter-spacing:.02em}
+    .hersWake .greet{font:700 20px "Darkly Exchange",system-ui,sans-serif;margin-top:6px}
+    .hersWake .day{font:400 15px "Darkly Exchange",system-ui,sans-serif;opacity:.75;margin-top:4px}
     .hersWake .count{margin-top:14px;opacity:.8}
     .hersWake .hint{margin-top:22px;opacity:.5;font-size:13px}
     .hersAsk{position:fixed;inset:0;z-index:9010;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:20px}
@@ -125,12 +127,14 @@
 
   // ---- her wake screen (over the lock screen; the lock stays) ----
   const wake = document.createElement("div"); wake.className = "hersWake"; wake.hidden = true;
-  wake.innerHTML = `<div class="clock"></div><div class="day"></div><div class="count"></div><div class="hint">Unlock as usual. She's here.</div>`;
+  wake.innerHTML = `<div class="name">NESSARI</div><div class="clock"></div><div class="greet"></div><div class="day"></div><div class="count"></div><div class="hint">Unlock as usual. She's here.</div>`;
   document.body.append(wake);
   let wakeTimer = 0;
   function drawWake() {
     const d = new Date();
     wake.querySelector(".clock").textContent = d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    const h = d.getHours();
+    wake.querySelector(".greet").textContent = h < 5 ? "Up late?" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
     wake.querySelector(".day").textContent = d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
     let n = 0; try { n = (JSON.parse(A.notes()) || []).length; } catch {}
     wake.querySelector(".count").textContent = n ? `${n} notification${n === 1 ? "" : "s"}` : "";

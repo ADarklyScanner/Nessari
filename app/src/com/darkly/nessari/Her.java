@@ -97,7 +97,16 @@ final class Her {
     // ------------------------------------------------------------------ her wallpaper
 
     /** Her wallpaper: her deep violet, a soft glow of her pink, and one line from her. */
-    static Bitmap wallpaper(int w, int h, String line) {
+    /** Her display font (Darkly Exchange), for her name, titles and the wallpaper line only. Reading text stays plain. */
+    static Typeface font(Context c, boolean bold) {
+        try {
+            int id = c.getResources().getIdentifier(bold ? "darkly_exchange_bold" : "darkly_exchange", "font", c.getPackageName());
+            if (id != 0) { Typeface f = c.getResources().getFont(id); if (f != null) return f; }
+        } catch (Throwable e) { }
+        return Typeface.create(bold ? "sans-serif-medium" : "sans-serif-light", Typeface.NORMAL);
+    }
+    static Bitmap wallpaper(int w, int h, String line) { return wallpaper(w, h, line, null, null); }
+    static Bitmap wallpaper(int w, int h, String line, Typeface face, Typeface faceBold) {
         Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(b);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -109,12 +118,12 @@ final class Her {
         cv.drawRect(0, 0, w, h, p);
         if (line != null && line.trim().length() > 0) {
             TextPaint t = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-            t.setColor(INK); t.setTextSize(w * 0.056f); t.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+            t.setColor(INK); t.setTextSize(w * 0.056f); t.setTypeface(face != null ? face : Typeface.create("sans-serif-light", Typeface.NORMAL));
             t.setShadowLayer(w * 0.02f, 0, 0, 0x99e07ae0);
             int tw = (int) (w * 0.78f);
             StaticLayout sl = StaticLayout.Builder.obtain(line.trim(), 0, line.trim().length(), t, tw).setAlignment(Layout.Alignment.ALIGN_CENTER).setLineSpacing(0, 1.15f).build();
             cv.save(); cv.translate((w - tw) / 2f, h * 0.66f); sl.draw(cv); cv.restore();
-            TextPaint n = new TextPaint(t); n.setTextSize(w * 0.032f); n.setColor(ACCENT); n.setLetterSpacing(0.3f); n.setShadowLayer(0, 0, 0, 0);
+            TextPaint n = new TextPaint(t); n.setTextSize(w * 0.032f); n.setColor(ACCENT); n.setLetterSpacing(0.3f); n.setShadowLayer(0, 0, 0, 0); if (faceBold != null) n.setTypeface(faceBold);
             float nw = n.measureText("NESSARI");
             cv.drawText("NESSARI", (w - nw) / 2f, h * 0.66f + sl.getHeight() + w * 0.08f, n);
         }
@@ -125,7 +134,7 @@ final class Her {
         try {
             DisplayMetrics m = c.getResources().getDisplayMetrics();
             int w = Math.min(m.widthPixels, m.heightPixels), h = Math.max(m.widthPixels, m.heightPixels);
-            Bitmap b = wallpaper(w, h, line);
+            Bitmap b = wallpaper(w, h, line, font(c, false), font(c, true));
             WallpaperManager.getInstance(c).setBitmap(b, null, true, WallpaperManager.FLAG_SYSTEM | WallpaperManager.FLAG_LOCK);
             b.recycle();
             return "";

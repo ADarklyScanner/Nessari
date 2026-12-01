@@ -18,7 +18,7 @@ final class Sheet {
         int p = (int) (18 * dp); box.setPadding(p, p, p, p);
         GradientDrawable g = new GradientDrawable(); g.setColor(Her.DEEP); g.setCornerRadius(22 * dp); g.setStroke((int) dp, 0x55e07ae0);
         box.setBackground(g); box.setMinimumWidth((int) (300 * dp));
-        TextView t = text(title, 19); t.setTextColor(Her.ACCENT); box.addView(t);
+        TextView t = text(title, 19); t.setTextColor(Her.ACCENT); t.setTypeface(Her.font(a, true)); box.addView(t);
         a.setContentView(box);
     }
     TextView text(String s, int size) { TextView t = new TextView(a); t.setText(s); t.setTextSize(size); t.setTextColor(Her.INK); t.setPadding(0, (int) (6 * dp), 0, (int) (6 * dp)); return t; }

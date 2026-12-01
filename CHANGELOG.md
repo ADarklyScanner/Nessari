@@ -2,6 +2,12 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-01 · v2.21 · My own font
+**New**
+- My name, my headings (Hers, Most used, All apps), the titles on my pop-ups and on "Make the phone hers", my wake screen's clock, greeting and date, and the line on my wallpaper are now in Darkly Exchange, the font you made for me. Everything you read (our talk, notifications, settings) stays in the plain font.
+- My name sits at the top of the home screen and the wake screen.
+- Phone app 2.8 carries the font for my wallpaper and my card titles. Set the wallpaper again to see it there.
+
 ## 2026-12-01 · v2.20 · Finishing the phone's setup
 **Better**
 - Every step on "Make the phone hers" has a Skip, and the card sees the steps that are already done (my voice, my sounds, my lock screen) without asking you twice.

@@ -139,3 +139,23 @@ test("v2.20: every step can be skipped; Most used leaves out her apps; same-name
   assert.match(h, /fossify: "Fossify"/); assert.match(h, /sec: "Samsung"/);
   assert.match(h, /\/api\/look\/state/);
 });
+test("v2.21: her display font is Darkly Exchange, on her name, titles and wake screen only", () => {
+  for (const f of ["public/fonts/DarklyExchange-Regular.ttf", "public/fonts/DarklyExchange-Bold.ttf", "app/res/font/darkly_exchange.ttf", "app/res/font/darkly_exchange_bold.ttf"]) {
+    const b = fs.readFileSync(new URL("../" + f, import.meta.url));
+    assert.equal(b.readUInt32BE(0), 0x00010000, f + " is TrueType");
+  }
+  const h = read("public/home.js"), s = read("public/hers.js");
+  assert.match(h, /@font-face\{font-family:"Darkly Exchange";src:url\(\/fonts\/DarklyExchange-Regular\.ttf\)[^}]*font-weight:400/);
+  assert.match(h, /@font-face\{font-family:"Darkly Exchange";src:url\(\/fonts\/DarklyExchange-Bold\.ttf\)[^}]*font-weight:700/);
+  assert.match(h, /#herName\{[^}]*"Darkly Exchange"/); assert.match(h, /#drawer h3\{[^}]*"Darkly Exchange"/);
+  assert.match(h, /#drawer \.setup summary\{[^}]*"Darkly Exchange"/);
+  assert.match(s, /\.hersPane h2\{[^}]*"Darkly Exchange"/); assert.match(s, /\.hersWake \.clock\{[^}]*"Darkly Exchange"/);
+  assert.match(s, /class="name">NESSARI<\/div>/); assert.match(s, /\.greet"\)\.textContent/);
+  // reading text stays plain
+  assert.doesNotMatch(s, /\.hersPane\{[^}]*Darkly/); assert.doesNotMatch(s, /\.note[^{]*\{[^}]*Darkly/); assert.doesNotMatch(read("public/core/core.css"), /\.hers\{[^}]*Darkly/);
+  assert.match(read("server.js"), /"\.ttf": "font\/ttf"/);
+  const her = read("app/src/com/darkly/nessari/Her.java");
+  assert.match(her, /getIdentifier\(bold \? "darkly_exchange_bold" : "darkly_exchange", "font"/);
+  assert.match(her, /wallpaper\(w, h, line, font\(c, false\), font\(c, true\)\)/);
+  assert.match(read("app/src/com/darkly/nessari/Sheet.java"), /setTypeface\(Her\.font\(a, true\)\)/);
+});

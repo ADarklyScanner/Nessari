@@ -962,7 +962,7 @@ async function readHardware(nobatt = false, nosens = false) {
   return hwCache.data;
 }
 
-const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json", ".mjs": "text/javascript", ".wasm": "application/wasm", ".task": "application/octet-stream", ".tflite": "application/octet-stream" };
+const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json", ".mjs": "text/javascript", ".wasm": "application/wasm", ".task": "application/octet-stream", ".tflite": "application/octet-stream", ".ttf": "font/ttf" };
 
 // ---- v2.0: the new core (core-memory.js, public/core/). Built next to the classic Nessari, picked in Settings ----
 // Which page "/" opens: "classic" (the old Nessari, still the default) or "core" (the new one). Kept in data/ui.json.

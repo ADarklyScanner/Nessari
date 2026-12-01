@@ -41,6 +41,7 @@ input[type=text]:focus{border-color:var(--purple)}
 .sheet{background:var(--panel);border:1px solid var(--line);border-bottom:0;border-radius:20px 20px 0 0;width:min(560px,100%);max-height:86vh;overflow:auto;padding:6px 16px calc(16px + env(safe-area-inset-bottom));animation:up .22s ease-out}
 @keyframes up{from{transform:translateY(24px);opacity:0}}
 .sheet header{display:flex;justify-content:space-between;align-items:center;padding:4px 0}
+.sheet header b{font-family:"Darkly Exchange",system-ui,sans-serif;font-weight:700;font-size:18px;letter-spacing:.06em;color:var(--purple,#e07ae0)}
 .sheet section{border-top:1px solid var(--line);padding:12px 0}
 .sheet h3{margin:0 0 6px;font-size:15px;font-weight:600}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0}

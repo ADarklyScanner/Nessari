@@ -61,6 +61,10 @@
   // ---- the drawer ----
   const css = document.createElement("style");
   css.textContent = `
+    @font-face{font-family:"Darkly Exchange";src:url(/fonts/DarklyExchange-Regular.ttf) format("truetype");font-weight:400;font-display:swap}
+    @font-face{font-family:"Darkly Exchange";src:url(/fonts/DarklyExchange-Bold.ttf) format("truetype");font-weight:700;font-display:swap}
+    #herName{position:fixed;left:50%;transform:translateX(-50%);top:calc(20px + env(safe-area-inset-top));z-index:1;pointer-events:none;
+      font:700 15px "Darkly Exchange",system-ui,sans-serif;letter-spacing:.3em;color:#e07ae0;opacity:.9;white-space:nowrap}
     #homeBtn{position:fixed;left:calc(10px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));z-index:9000;width:42px;height:42px;
       border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(20,16,30,.55);display:grid;place-items:center;opacity:.6;padding:0}
     #homeBtn:active{opacity:1}
@@ -74,7 +78,7 @@
     #drawer .hint{margin:10px 2px 0;padding:10px 12px;border-radius:12px;background:#22163a;display:flex;gap:10px;align-items:center}
     #drawer .hint[hidden]{display:none}
     #drawer .hint button{margin-left:auto;border:0;border-radius:10px;padding:8px 12px;background:#e07ae0;color:#111;font:inherit;font-weight:600}
-    #drawer h3{margin:16px 4px 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.55;font-weight:600}
+    #drawer h3{margin:16px 4px 6px;font:700 13px "Darkly Exchange",system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
     #drawer .list{overflow-y:auto;flex:1;margin-top:4px;-webkit-overflow-scrolling:touch}
     #drawer .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 4px}
     #drawer .app{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 2px;border-radius:14px;border:0;background:none;color:inherit;font:inherit;font-size:12px}
@@ -88,13 +92,18 @@
     #drawer .more button,#drawer .setup button.go{border:1px solid rgba(224,122,224,.45);border-radius:10px;padding:8px 12px;background:none;color:inherit;font:inherit}
     #drawer .setup{margin:10px 2px 0;border-radius:12px;background:#22163a;padding:4px 12px}
     #drawer .setup[hidden]{display:none}
-    #drawer .setup summary{padding:8px 0;cursor:pointer;color:#e07ae0;font-weight:600}
+    #drawer .setup summary{padding:8px 0;cursor:pointer;color:#e07ae0;font-family:"Darkly Exchange",system-ui,sans-serif;font-weight:700}
     #drawer .setup .row{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid rgba(255,255,255,.08)}
     #drawer .setup .row span{flex:1}
     #drawer .setup .row small{display:block;opacity:.6}
     #drawer .setup button.go{background:#e07ae0;color:#111;font-weight:600;border:0;white-space:nowrap}
     #drawer .setup button.skip{border:0;background:none;color:inherit;opacity:.6;font:inherit;font-size:13px;padding:8px 4px}`;
   document.head.append(css);
+
+  // her name on the home screen, in her display font (reading text stays in the plain font)
+  const herName = document.createElement("div");
+  herName.id = "herName"; herName.textContent = "NESSARI"; herName.setAttribute("aria-hidden", "true");
+  document.body.append(herName);
 
   const btn = document.createElement("button");
   btn.id = "homeBtn"; btn.title = "Apps"; btn.setAttribute("aria-label", "Apps");
