@@ -40,5 +40,11 @@ else
   echo "Couldn't reach GitHub. Is the internet on?"; exit 1
 fi
 bash "$SRC/install.sh" --quick && robot-stop; robot
+# Her app isn't part of an update: say so when this copy brings a newer one than robot-app last put in.
+# (robot-go installs it itself, so it isn't said there.)
+WANT=$(cat "$HOME/robot/app/version" 2>/dev/null); HAS=$(cat "$HOME/robot/data/.app-version" 2>/dev/null)
+if [ -z "$NESSARI_GO" ] && [ -f "$HOME/robot/data/.app" ] && [ -n "$WANT" ] && [ "$WANT" != "$HAS" ]; then
+  echo; echo "Her app $WANT is new${HAS:+ (the one on the phone is $HAS)}. Put it in with: robot-app"
+fi
 exit
 }

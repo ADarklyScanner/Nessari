@@ -29,3 +29,23 @@ test("the ⋯ panel: hidden means hidden, no stale robot-go advice, plain words 
   assert.match(read("public/core/core.js"), /\/api\/core\/fix/);
   assert.doesNotMatch(read("scripts/robot-go.sh"), /robot-brains.sh" get qwen/);
 });
+
+test("an update doesn't tell him to restart her (it already does), and Qwen isn't offered", () => {
+  const inst = read("install.sh");
+  assert.doesNotMatch(inst, /qwen/i);
+  assert.match(inst, /--quick" \] && export NESSARI_QUICK=1/);
+  for (const f of ["scripts/robot-vision-download.sh", "scripts/robot-hearing-setup.sh"]) {
+    const s = read(f);
+    assert.match(s, /NESSARI_QUICK/, f);
+    for (const line of s.split("\n").filter(l => /robot-stop; robot/.test(l))) assert.match(line, /NESSARI_QUICK|else/, f);
+  }
+});
+
+test("robot-update says when her app is newer than the one on the phone, but not inside robot-go", () => {
+  const up = read("scripts/robot-update.sh"), go = read("scripts/robot-go.sh");
+  assert.match(up, /app\/version/); assert.match(up, /\.app-version/); assert.match(up, /robot-app/);
+  assert.match(up, /NESSARI_GO/); assert.match(go, /export NESSARI_GO=1/);
+  assert.ok(go.indexOf("export NESSARI_GO=1") < go.indexOf("robot-update.sh"));
+  assert.match(read("app/src/com/darkly/nessari/Pip.java"), /&app=" \+ MainActivity\.VERSION/);
+  assert.match(read("claude-link.js"), /app: busy\.appVersion\(\)/);
+});

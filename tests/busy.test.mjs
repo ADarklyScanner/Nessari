@@ -87,3 +87,12 @@ test("her notification's one short line says what's going on (v2.17)", async () 
   b.setIdle(() => "Listening");
   assert.equal(b.now().line, b.now().need ? b.now().line : b.now().work ? b.now().line : "Listening");
 });
+
+test("her app says its own version with each look, and only a version is kept (v2.17, app 2.6)", () => {
+  busy.shownBy("overlay", true, "2.6");
+  assert.equal(busy.appVersion(), "2.6");
+  busy.shownBy("overlay", true, "<b>nope</b>");
+  assert.equal(busy.appVersion(), null);
+  busy.shownBy("overlay", true);                  // (an app older than 2.6 says nothing)
+  assert.equal(busy.appVersion(), null);
+});

@@ -100,7 +100,8 @@ const pageOpen = () => st.waiters.length > 0 || Date.now() - st.pageAt < 5000;
 function info() {
   const b = deps.hw?.()?.battery || {};
   return { battery: b.percentage ?? null, charging: b.status ? /charging|full/i.test(b.status) : null, herAppOpen: pageOpen(),
-    frontApp: phone.lastApp() || null, paused: Date.now() < st.pausedUntil, version: deps.version || null };
+    frontApp: phone.lastApp() || null, paused: Date.now() < st.pausedUntil, version: deps.version || null,
+    app: busy.appVersion() };   // (version: her code; app: her Android app, as it says itself)
 }
 
 async function tick() {

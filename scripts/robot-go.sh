@@ -26,6 +26,7 @@ front() {
 ( while sleep 10; do front; done ) & KEEPER=$!
 trap 'kill $KEEPER 2>/dev/null' EXIT
 
+export NESSARI_GO=1   # (robot-update then leaves out "run robot-app": step 2 does it)
 say "1/5 Getting her newest version (robot-update)"
 step bash "$DIR/robot-update.sh" || { echo "robot-update didn't finish (internet?). Stopping here; nothing else was changed." | tee -a "$LOG"; exit 1; }
 

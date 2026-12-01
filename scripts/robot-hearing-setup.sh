@@ -24,4 +24,4 @@ else
   get() { curl -fL --retry 3 -o "$HOME/models/$1.part" "$HF/$1" && mv "$HOME/models/$1.part" "$HOME/models/$1"; }
   get ggml-base.en-q5_1.bin || get ggml-base.en.bin || get ggml-tiny.en.bin || { rm -f "$HOME"/models/*.part; echo "Couldn't download the hearing model. Run robot-hearing-setup again when the internet is on."; exit 1; }
 fi
-echo "Offline hearing is installed. Restart her: robot-stop; robot"
+if [ -n "$NESSARI_QUICK" ]; then echo "Offline hearing is installed."; else echo "Offline hearing is installed. Restart her: robot-stop; robot"; fi   # (robot-update restarts her itself)

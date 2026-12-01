@@ -4,6 +4,8 @@ set -e
 SRC="$(cd "$(dirname "$0")" && pwd)"
 DEST="$HOME/robot"
 BIN="$PREFIX/bin"
+# An update (robot-update): it restarts her itself, so the setup scripts below don't tell him to.
+[ "$1" = "--quick" ] && export NESSARI_QUICK=1
 
 if [ "$1" != "--quick" ]; then
 echo "== Installing packages (a few minutes on a fresh phone) =="
@@ -107,7 +109,7 @@ echo "  robot-app         install her own Android app, so she doesn't need Chrom
 echo "  robot-voice       use the voice adapter you trained for her offline brain (training/README.md); robot-voice off takes it off"
 echo "  robot-speed       find out what is slowing her offline brain (times it several ways; about 4 minutes)"
 echo "  robot-measure     how she's doing: time from hello to her first word, free memory, restarts in the last day (sent with robot-send)"
-echo "  robot-brains      the offline brains on this phone; robot-brains get qwen downloads Qwen 4B to try (pick it in ⋯)"
+echo "  robot-brains      the offline brains on this phone, and which one she uses"
 echo "  robot-piper       her natural voice: installs it and downloads voices (once, about 320 MB)"
 echo "  robot-tune        find the fastest setting for the offline brain on this phone (once, about 3 minutes)"
 echo "  robot-brain-build build the offline brain for this phone's own processor and keep it if it's faster (once, 20-30 minutes)"

@@ -106,12 +106,15 @@ export function wait(since, ms = 25000) {
   });
 }
 /** How her app shows it (overlay: over other apps; note: as a notification), so the link can tell Claude. */
-export function shownBy(how, tells = false) { if (how) seen = { how: clip(how, 20), at: Date.now(), tells: !!tells }; }   // (tells: her app 2.4 and newer shows news too)
+export function shownBy(how, tells = false, app = "") { if (how) seen = { how: clip(how, 20), at: Date.now(), tells: !!tells, app: /^[0-9][0-9.]{0,9}$/.test(app || "") ? app : null }; }   // (tells: her app 2.4 and newer shows news too)
+
+/** Her app's version, as her app itself said in the last few minutes (2.6 and newer say it); null if it hasn't. */
+export const appVersion = () => (seen?.app && Date.now() - seen.at < 300000 ? seen.app : null);
 
 // ---- the server's side: the routes ----
 export async function handle(p, req, res, { send, readBody, url }) {
   if (p === "/api/busy" && req.method === "GET") {
-    shownBy(url.searchParams.get("shown"), url.searchParams.get("tells") === "1");
+    shownBy(url.searchParams.get("shown"), url.searchParams.get("tells") === "1", url.searchParams.get("app"));
     return send(res, 200, await wait(url.searchParams.get("gen") ?? -1, Math.min(25000, Number(url.searchParams.get("wait")) || 25000)));
   }
   if (p === "/api/busy/done" && req.method === "POST") { const b = await readBody(req, 1024); return send(res, 200, { cleared: done(b.id, b.how || "closed") }); }   // (her app: how is done or dismissed; 2.2 sends none)

@@ -36,6 +36,8 @@ for f in text_wasm_internal text_wasm_nosimd_internal text_wasm_module_internal;
 done
 get "$M/text_embedder/universal_sentence_encoder/float32/latest/universal_sentence_encoder.tflite" "$T/universal_sentence_encoder.tflite" \
   || get "$M/text_embedder/universal_sentence_encoder/float32/1/universal_sentence_encoder.tflite" "$T/universal_sentence_encoder.tflite"
-ls "$DEST/vision_bundle.mjs" "$DEST/face_landmarker.task" "$DEST/gesture_recognizer.task" >/dev/null 2>&1 \
-  && echo "Vision ready. Reload her face (or run robot-stop; robot)." \
-  || echo "Some vision files didn't download. Run robot-vision-download again when the internet is on."
+if ls "$DEST/vision_bundle.mjs" "$DEST/face_landmarker.task" "$DEST/gesture_recognizer.task" >/dev/null 2>&1; then
+  if [ -n "$NESSARI_QUICK" ]; then echo "Vision ready."; else echo "Vision ready. Reload her face (or run robot-stop; robot)."; fi   # (robot-update restarts her itself)
+else
+  echo "Some vision files didn't download. Run robot-vision-download again when the internet is on."
+fi

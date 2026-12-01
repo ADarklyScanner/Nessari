@@ -75,7 +75,7 @@ public class Pip implements Runnable {
         for (;;) {
             try {
                 String how = allowed(ctx) ? "overlay" : "note";
-                final JSONObject j = new JSONObject(http("GET", server + "/api/busy?gen=" + gen + "&shown=" + how + "&tells=1", null, 35000));
+                final JSONObject j = new JSONObject(http("GET", server + "/api/busy?gen=" + gen + "&shown=" + how + "&tells=1&app=" + MainActivity.VERSION, null, 35000));
                 gen = j.optLong("gen", -1);
                 ui.post(new Runnable() { public void run() { show(j); } });
             } catch (Throwable e) {                                   // her server isn't up (yet): nothing to show
