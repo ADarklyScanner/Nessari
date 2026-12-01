@@ -99,8 +99,12 @@
     for (let i = 0; i < 40 && ((typeof busy !== "undefined" && busy) || (typeof talking !== "undefined" && talking)); i++) await sleep(500);   // not over the top of whatever she's saying
     transcriptLine("bot", line); card(line);
     const answer = hear(60000, true);
+    // (he may be in another app now she's his home screen: her pop-up over it says Darkly is waiting on him, until he answers)
+    let need = null;
+    try { need = (await api("/api/busy/need", { method: "POST", body: JSON.stringify({ text: `a yes or no, on my screen, to ${what.replace(/[.]+$/, "")}`, from: "Darkly" }) })).id; } catch {}
     try { await speak(line); window.lastSpokeAt = Date.now(); } catch {}
-    return answer;
+    try { return await answer; }
+    finally { if (need) api("/api/busy/done", { method: "POST", body: JSON.stringify({ id: need }) }).catch(() => {}); }
   }
   const allowed = id => !!(settings.agentAllow && settings.agentAllow[id]);
   async function run(cmd) {
