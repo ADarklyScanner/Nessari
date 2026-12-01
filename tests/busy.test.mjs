@@ -53,3 +53,24 @@ test("waiting for his yes shows as a need, and goes when he answers", async () =
   assert.match(await link.run("phone_task", { goal: "send mom a text" }), /said no/);
   assert.match(during.words, /yes/); assert.equal(busy.now().need, null);
 });
+
+test("his done box: ticking it tells whoever asked, and the ✕ says he didn't", async () => {
+  busy.shownBy("overlay", true);
+  const r = await link.run("phone_needs_you", { text: "Send Claude a screenshot" });
+  assert.equal(busy.now().need.tick, true, "a needs-you pop-up has the box");
+  assert.match(r.then, /ticks its box/);
+  assert.equal((await link.run("phone_needs_you", { id: r.id, check: true })).state, "up");
+  const waiting = link.run("phone_needs_you", { id: r.id, check: true, wait: 5 });
+  setTimeout(() => busy.done(r.id, "done"), 50);                 // (he ticks it on the phone)
+  const w = await waiting;
+  assert.equal(w.state, "done"); assert.equal(w.said, "He ticked it: done.");
+  const r2 = await link.run("phone_needs_you", { text: "Type robot-update in Termux" });
+  busy.done(r2.id, "dismissed");
+  assert.match((await link.run("phone_needs_you", { id: r2.id, check: true })).said, /without ticking done/);
+  const a = busy.needs("one"), b = busy.needs("two");
+  assert.equal(busy.outcome(a), "replaced"); busy.done(b);
+  assert.equal(busy.outcome(b), "cleared");
+  assert.equal(busy.outcome(99999), "unknown");
+  link._setAsk(async () => { assert.equal(busy.now().need.tick, false, "his yes is asked on the screen: no box"); return false; });
+  await link.run("phone_task", { goal: "send mom a text" });
+});

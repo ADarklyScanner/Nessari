@@ -149,6 +149,10 @@ async function doCommand(cmd) {
   catch (e) { deps.log({ kind: "error", where: "claude link", detail: "couldn't report back: " + e.message }); }
 }
 
+const SAID = { up: "Still waiting: the pop-up is up on the phone.", done: "He ticked it: done.", dismissed: "He closed it without ticking done.",
+  closed: "He closed it (her older app has no done box, so it may or may not be done).", cleared: "It was cleared from this side.",
+  replaced: "A newer pop-up took its place before he answered.", expired: "Nobody answered it in six hours.", unknown: "No such pop-up on the phone." };
+
 // ---- his yes, on the phone ----
 // A dialog over whatever is on the screen (Termux:API), so it works while Claude has another app open. No answer in
 // a minute, or no way to ask, is a no.
@@ -166,7 +170,7 @@ function ask(question) {
   });
 }
 async function askFirst(question) {
-  const need = busy.needs("Claude is asking for your yes (on the screen)", "Claude");
+  const need = busy.needs("Claude is asking for your yes (on the screen)", "Claude", { tick: false });
   let ok; try { ok = await ask(question); } finally { busy.done(need); }
   deps.log({ kind: "auto", where: "claude link", detail: `asked him: ${question} → ${ok === null ? "couldn't ask" : ok ? "yes" : "no"}` });
   if (ok === null) throw new Error("This needs his yes on the phone, and the phone couldn't ask him (Termux and Termux:API have to be running). Nothing was done.");
@@ -216,12 +220,17 @@ export async function run(tool, a) {
     }
     case "phone_needs_you": {
       // Something only he can do (send a screenshot, type in Termux, give a key): a pop-up on the phone that stays
-      // until he closes it or Claude says it's done. Asking him for nothing, it only tells him.
+      // until he ticks it done, closes it, or Claude says it's done. Asking him for nothing, it only tells him.
+      // check: how it went (wait: up to 18 s for him, within the link's 20 s).
       if (a.done) return busy.done(a.id) ? "Cleared the pop-up on the phone." : "There was no pop-up up on the phone to clear.";
+      if (a.check) {
+        const how = a.wait ? await busy.until(a.id, Math.min(18, Number(a.wait) || 0) * 1000) : busy.outcome(a.id);
+        return { id: Number(a.id), state: how, said: SAID[how] || SAID.unknown };
+      }
       const id = busy.needs(a.text, "Claude"), s = busy.now().seen;
       const shown = !s || Date.now() - s.at > 90000 ? "her app isn't showing pop-ups (it needs app 2.2 open or awake), so he may not see it"
         : s.how === "overlay" ? "it shows over whatever app he has open" : "it shows as a notification (pop-ups over other apps aren't allowed for her app yet)";
-      return { id, shown: shown };
+      return { id, shown, then: s?.tells ? "He ticks its box when he's done: check with phone_needs_you {id, check: true, wait: 15}." : "Her app is older than 2.4, so it has only a close button: closing it may not mean done." };
     }
     case "phone_stop": { const stopped = phone.stop(); try { deps.stopCar?.(); } catch {} return stopped ? "Stopped her phone task." : "Nothing was running on the phone."; }
     case "nessari_chat": case "nessari_say": case "nessari_do":

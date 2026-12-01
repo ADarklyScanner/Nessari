@@ -48,13 +48,13 @@ public class Pip implements Runnable {
     final Context ctx;
     final Handler ui = new Handler(Looper.getMainLooper());
     final String server = "http://127.0.0.1:3000";
-    long gen = -1, needShown = 0, lastToast = 0;
+    long gen = -1, needShown = 0, lastToast = 0, newsShown = -1;
     String toasted = "";
     JSONObject state;
     WindowManager wm;
     LinearLayout pill;
     View dot;
-    TextView words, close;
+    TextView words, close, box;
     WindowManager.LayoutParams lp;
     boolean added, isNeed;
 
@@ -75,7 +75,7 @@ public class Pip implements Runnable {
         for (;;) {
             try {
                 String how = allowed(ctx) ? "overlay" : "note";
-                final JSONObject j = new JSONObject(http("GET", server + "/api/busy?gen=" + gen + "&shown=" + how, null, 35000));
+                final JSONObject j = new JSONObject(http("GET", server + "/api/busy?gen=" + gen + "&shown=" + how + "&tells=1", null, 35000));
                 gen = j.optLong("gen", -1);
                 ui.post(new Runnable() { public void run() { show(j); } });
             } catch (Throwable e) {                                   // her server isn't up (yet): nothing to show
@@ -92,11 +92,19 @@ public class Pip implements Runnable {
         state = s;
         JSONObject need = s == null ? null : s.optJSONObject("need"), work = s == null ? null : s.optJSONObject("work");
         ui.removeCallbacks(hide);
+        JSONObject news = s == null ? null : s.optJSONObject("news");
+        if (news != null && news.optLong("id") != newsShown) {
+            // (2.4) something to tell him (his day's recap): once, as a notification. One from before her app started is not news.
+            boolean old = newsShown == -1 && System.currentTimeMillis() - news.optLong("at") > 120000;
+            newsShown = news.optLong("id");
+            if (!old) tellNote(news.optString("title", "Nessari"), news.optString("words"));
+        } else if (news == null && newsShown == -1 && s != null) newsShown = 0;
         if (need != null) {
             long id = need.optLong("id");
             String text = need.optString("from", "Nessari") + " needs you: " + need.optString("words");
-            if (id != needShown) { needShown = id; buzz(); if (!allowed(ctx)) note(text); }
-            if (allowed(ctx)) put(text, true, id); else remove();
+            boolean tick = need.optBoolean("tick", true);
+            if (id != needShown) { needShown = id; buzz(); if (!allowed(ctx)) note(text, tick ? id : 0); }
+            if (allowed(ctx)) put(text, true, id, tick); else remove();
             return;
         }
         if (needShown != 0) { needShown = 0; unnote(); }
@@ -128,6 +136,12 @@ public class Pip implements Runnable {
         dot.setBackground(d);
         LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(dp(8), dp(8)); dl.rightMargin = dp(8);
         pill.addView(dot, dl);
+        // (2.4) a needs-you pop-up's box: empty while it waits for him, ticked when he says he's done it
+        box = new TextView(ctx);
+        box.setText("☐"); box.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+        box.setPadding(dp(2), 0, dp(10), 0);
+        box.setContentDescription("Done");
+        pill.addView(box);
         words = new TextView(ctx);
         words.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         words.setMaxLines(2); words.setEllipsize(TextUtils.TruncateAt.END);
@@ -143,7 +157,8 @@ public class Pip implements Runnable {
         lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
         lp.y = dp(34);
     }
-    void put(String text, boolean need, final long id) {
+    void put(String text, boolean need, final long id) { put(text, need, id, false); }
+    void put(String text, boolean need, final long id, final boolean tick) {
         try {
             if (pill == null) build();
             isNeed = need;
@@ -156,12 +171,22 @@ public class Pip implements Runnable {
             words.setTextColor(need ? Color.parseColor("#1A1200") : Color.parseColor("#EFE6FA"));
             close.setTextColor(Color.parseColor("#1A1200"));
             close.setVisibility(need ? View.VISIBLE : View.GONE);
+            box.setText("☐"); box.setTextColor(Color.parseColor("#1A1200"));
+            box.setVisibility(need && tick ? View.VISIBLE : View.GONE);
+            if (need && tick && box.getAnimation() == null) {                // (a slow breath: it's waiting on him)
+                AlphaAnimation w = new AlphaAnimation(1f, 0.45f); w.setDuration(1100); w.setRepeatMode(Animation.REVERSE); w.setRepeatCount(Animation.INFINITE);
+                box.startAnimation(w);
+            }
+            box.setOnClickListener(need && tick ? new View.OnClickListener() { public void onClick(View v) {
+                box.clearAnimation(); box.setText("☑");
+                ui.postDelayed(new Runnable() { public void run() { remove(); cleared(id, "done"); } }, 450);
+            } } : null);
             dot.setVisibility(need ? View.GONE : View.VISIBLE);
             if (!need && dot.getAnimation() == null) {
                 AlphaAnimation a = new AlphaAnimation(1f, 0.25f); a.setDuration(700); a.setRepeatMode(Animation.REVERSE); a.setRepeatCount(Animation.INFINITE);
                 dot.startAnimation(a);
             } else if (need) dot.clearAnimation();
-            close.setOnClickListener(need ? new View.OnClickListener() { public void onClick(View v) { remove(); cleared(id); } } : null);
+            close.setOnClickListener(need ? new View.OnClickListener() { public void onClick(View v) { remove(); cleared(id, "dismissed"); } } : null);
             // Working: taps go straight through it to the app underneath (Claude may be tapping there). Needs you: its close button works.
             lp.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                 | (need ? 0 : WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
@@ -170,25 +195,43 @@ public class Pip implements Runnable {
     }
     void remove() {
         if (!added) return;
-        try { dot.clearAnimation(); wm.removeView(pill); } catch (Throwable t) { }
+        try { dot.clearAnimation(); box.clearAnimation(); wm.removeView(pill); } catch (Throwable t) { }
         added = false; isNeed = false;
     }
-    void cleared(final long id) {
+    void cleared(final long id, final String how) {
         needShown = 0;
-        new Thread(new Runnable() { public void run() { try { http("POST", server + "/api/busy/done", "{\"id\":" + id + "}", 8000); } catch (Throwable t) { } } }).start();
+        new Thread(new Runnable() { public void run() { done(id, how); } }).start();
+    }
+    /** He's done it (how "done") or closed it ("dismissed"): her server tells whoever asked. */
+    static void done(long id, String how) {
+        try { http("POST", "http://127.0.0.1:3000/api/busy/done", "{\"id\":" + id + ",\"how\":\"" + how + "\"}", 8000); } catch (Throwable t) { }
     }
 
     // ---------------- without "Appear on top": a notification that pops up ----------------
-    void note(String text) {
+    void note(String text, long id) {
         try {
             NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
             NotificationChannel ch = new NotificationChannel("needs", "When she needs you", NotificationManager.IMPORTANCE_HIGH);
             nm.createNotificationChannel(ch);
             PendingIntent open = PendingIntent.getActivity(ctx, 2, new Intent(ctx, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-            Notification n = new Notification.Builder(ctx, "needs").setContentTitle("Nessari: you're needed").setContentText(text)
+            Notification.Builder b = new Notification.Builder(ctx, "needs").setContentTitle("Nessari: you're needed").setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text)).setSmallIcon(android.R.drawable.ic_dialog_info)
-                .setContentIntent(open).setAutoCancel(true).build();
-            nm.notify(7, n);
+                .setContentIntent(open).setAutoCancel(true);
+            if (id != 0) {                                                       // (2.4) the same "done" as the pop-up's box
+                PendingIntent did = PendingIntent.getBroadcast(ctx, 4, new Intent(ctx, Done.class).putExtra("id", id), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+                b.addAction(new Notification.Action.Builder(null, "☑ Done", did).build());
+            }
+            nm.notify(7, b.build());
+        } catch (Throwable t) { }
+    }
+    void tellNote(String title, String text) {
+        try {
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            nm.createNotificationChannel(new NotificationChannel("news", "Her recaps and hellos", NotificationManager.IMPORTANCE_DEFAULT));
+            PendingIntent open = PendingIntent.getActivity(ctx, 3, new Intent(ctx, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            nm.notify(8, new Notification.Builder(ctx, "news").setContentTitle("Nessari: " + title).setContentText(text)
+                .setStyle(new Notification.BigTextStyle().bigText(text)).setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentIntent(open).setAutoCancel(true).build());
         } catch (Throwable t) { }
     }
     void unnote() { try { ((NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(7); } catch (Throwable t) { } }

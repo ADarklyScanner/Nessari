@@ -23,6 +23,7 @@ import * as web from "./web.js";
 import * as car from "./car.js";
 import * as trips from "./trips.js";
 import * as hands from "./hands.js";
+import * as recap from "./recap.js";
 import * as friend from "./friend.js";
 import { makeMemory, readSummary, TALK_GAP_MS } from "./core-memory.js";
 import { IN_APP, execFile as hostExecFile, here, termuxModels, helper } from "./inapp.js";
@@ -44,6 +45,10 @@ function mediaDir(kind) {
   return base;
 }
 trips.at(path.join(DATA, "trips"), fs.existsSync(SHARED) ? path.join(SHARED, "Pictures", "Nessari") : "");
+// his day's recap, every evening (recap.js): a notification from her app, or from Termux when her app isn't looking
+recap.setup({ dataDir: DATA, media: fs.existsSync(SHARED) ? [path.join(SHARED, "Pictures", "Nessari"), path.join(SHARED, "Recordings", "Nessari")] : [],
+  notify: (title, words) => { if (!busy.tell(title, words)) run("termux-notification", ["--title", "Nessari: " + title, "--content", words, "--id", "nessari-recap"], 5000); } });
+recap.start();
 async function readRaw(req, limit) {
   let size = 0; const chunks = [];
   for await (const c of req) { size += c.length; if (size > limit) throw new Error("File too large"); chunks.push(c); }
@@ -1509,6 +1514,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
 
+    if (p.startsWith("/api/recap") && (await recap.handle(p, req, res, { send, readBody, url })) !== false) return;
     // ---- his trips (trips.js): notes, photos and spots kept together, each with where he was ----
     if (p.startsWith("/api/trips") && (await trips.handle(p, req, res, { send, readBody, readRaw, url, scan: f => run("termux-media-scan", [f], 5000) })) !== false) return;
 

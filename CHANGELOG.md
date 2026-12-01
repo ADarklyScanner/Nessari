@@ -2,9 +2,20 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-01 · v2.16 · A box to tick when you've done what I asked
+**New**
+- When Claude or I need you to do something, the amber pop-up now has a box. It breathes slowly while it waits for you; tick it when you're done, and whoever asked hears that you've done it and carries on. The ✕ still closes it without doing it. Needs my app 2.4.
+- When pop-ups over other apps aren't allowed, the notification has a "Done" button that does the same.
+
+## 2026-12-01 · v2.15 · Your day, every evening
+**New**
+- Every evening at 9 I put your day in a few lines: the notes you made, the photos and voice memos you took, your trips. It comes as a notification from my app (2.4), and is kept in my files under recaps/.
+- "Recap my day" or "what did I do yesterday" asks for it any time. "Send my recap at 10 PM" changes the time, and "turn off the daily recap" stops it. A quiet day sends nothing.
+- No brain and no internet needed.
+
 ## 2026-12-01 · v2.14 · Ask me from any screen
 **New**
-- My app (2.3) has "Ask Nessari": say one thing to me over whatever app is in front, and that app stays where it was. Open it from my second Quick Settings tile, from its own icon, or with a double press of the side key once you set that up (Settings > Advanced features > Side button > Double press > Open app > Ask Nessari).
+- My app (2.3 and newer) has "Ask Nessari": say one thing to me over whatever app is in front, and that app stays where it was. Open it from my second Quick Settings tile, from its own icon, or with a double press of the side key once you set that up (Settings > Advanced features > Side button > Double press > Open app > Ask Nessari).
 - It does the phone's own things at once, with no signal: "flashlight on", "louder", "mute", "how's my battery", "what time is it", "open Organic Maps", "go home", "battery saver on", "turn off Wi-Fi", "close all apps".
 - "Call back my last missed call" tells you who it was and waits for your yes, said or tapped, every time. "Who called me" just tells you. Android asks you once whether I may see your call log and place calls.
 - Anything else ("start a trip called Red Rock", a question) brings me up and I answer it the usual way.

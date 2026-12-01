@@ -3,7 +3,7 @@
      Android permissions itself so there is no browser in between asking, blocking or throttling. Since 2.1 she can be
      the phone's home screen too: Home brings her up, and her app drawer opens everything else. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.darkly.nessari" android:versionCode="14" android:versionName="2.3">
+    package="com.darkly.nessari" android:versionCode="15" android:versionName="2.4">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="33" />
 
     <uses-permission android:name="android.permission.INTERNET" />
@@ -83,6 +83,8 @@
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
+        <!-- (2.4) the "Done" button on her needs-you notification -->
+        <receiver android:name=".Done" android:exported="false" />
         <service android:name=".KeepAlive" android:exported="false" android:foregroundServiceType="microphone|camera" />
     </application>
 </manifest>
