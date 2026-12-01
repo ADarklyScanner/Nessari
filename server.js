@@ -21,6 +21,7 @@ import * as lookups from "./lookups.js";
 import * as library from "./library.js";
 import * as web from "./web.js";
 import * as car from "./car.js";
+import * as trips from "./trips.js";
 import * as friend from "./friend.js";
 import { makeMemory, readSummary, TALK_GAP_MS } from "./core-memory.js";
 import { IN_APP, execFile as hostExecFile, here, termuxModels, helper } from "./inapp.js";
@@ -41,6 +42,7 @@ function mediaDir(kind) {
   fs.mkdirSync(base, { recursive: true });
   return base;
 }
+trips.at(path.join(DATA, "trips"), fs.existsSync(SHARED) ? path.join(SHARED, "Pictures", "Nessari") : "");
 async function readRaw(req, limit) {
   let size = 0; const chunks = [];
   for await (const c of req) { size += c.length; if (size > limit) throw new Error("File too large"); chunks.push(c); }
@@ -1503,6 +1505,9 @@ const server = http.createServer(async (req, res) => {
       if (!ROUTINE_FILE.test(String(body.path))) log({ kind: "file", action: body.append ? "append" : "write", path: body.path });
       return send(res, 200, { ok: true });
     }
+
+    // ---- his trips (trips.js): notes, photos and spots kept together, each with where he was ----
+    if (p.startsWith("/api/trips") && (await trips.handle(p, req, res, { send, readBody, readRaw, url, scan: f => run("termux-media-scan", [f], 5000) })) !== false) return;
 
     // ---- the toy car (car.js): the WL Tech FPV car, over its own Wi-Fi ----
     if (p.startsWith("/api/car/")) return car.handle(p, req, res, { send, readBody });

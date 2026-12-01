@@ -25,7 +25,7 @@ command -v tesseract >/dev/null 2>&1 || pkg install -y tesseract >/dev/null 2>&1
 
 echo "== Copying robot to $DEST =="
 mkdir -p "$DEST"
-cp -r "$SRC/server.js" "$SRC/core-memory.js" "$SRC/phone.js" "$SRC/brainhost.js" "$SRC/hearhost.js" "$SRC/inapp.js" "$SRC/apphost.js" "$SRC/adb-find.js" "$SRC/darkly.js" "$SRC/claude-link.js" "$SRC/busy.js" "$SRC/books.js" "$SRC/lookups.js" "$SRC/library.js" "$SRC/web.js" "$SRC/car.js" "$SRC/friend.js" "$SRC/library" "$SRC/piper_tts.py" "$SRC/package.json" "$SRC/public" "$SRC/firmware" "$SRC/README.md" "$SRC/CHANGELOG.md" "$DEST/"
+cp -r "$SRC/server.js" "$SRC/core-memory.js" "$SRC/phone.js" "$SRC/brainhost.js" "$SRC/hearhost.js" "$SRC/inapp.js" "$SRC/apphost.js" "$SRC/adb-find.js" "$SRC/darkly.js" "$SRC/claude-link.js" "$SRC/busy.js" "$SRC/trips.js" "$SRC/books.js" "$SRC/lookups.js" "$SRC/library.js" "$SRC/web.js" "$SRC/car.js" "$SRC/friend.js" "$SRC/library" "$SRC/piper_tts.py" "$SRC/package.json" "$SRC/public" "$SRC/firmware" "$SRC/README.md" "$SRC/CHANGELOG.md" "$DEST/"
 mkdir -p "$DEST/data/logs" "$HOME/models"
 for f in config.json body.json persona.md memory.md; do
   [ -f "$DEST/data/$f" ] || cp "$SRC/data/$f" "$DEST/data/$f"     # never overwrite her existing files

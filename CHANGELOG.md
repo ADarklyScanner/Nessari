@@ -2,6 +2,13 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-01 · v2.13 · Trips: notes, photos and spots kept together
+**New**
+- Say "start a trip called Red Rock" and everything after goes on that trip until you say "end the trip": "note the trail forks here", "mark this spot as the camp", "take a photo of the arch". Each one gets where you were from the phone's GPS, which needs no signal.
+- "How's the trip going" tells you how long, what's on it and roughly how far apart your spots are, with your last notes. "Where am I" gives your coordinates. "List my trips" names them.
+- Each trip is in my files under trips/, with a log you can read, and its photos are also in the phone's gallery under Pictures/Nessari when Termux can see your storage.
+- With no trip on, "note" and "take a photo" work the way they always have.
+
 ## 2026-12-01 · v2.12 · The drawer's offers go once you've said yes
 **Fixed**
 - In my app drawer, "Make Nessari your home screen?" and "Let her pop up over other apps?" stayed up even after you'd said yes to them. Each one now goes away once it's done, and I look again every couple of seconds while the drawer is open, so it goes when you come back from Android's settings.
