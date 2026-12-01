@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-01 · v2.26 · A place for my Gemini key
+**New**
+- My settings have a Gemini key field: on the classic screen under the Brain tab, on the new screen under ⋯. Paste a key from Google AI Studio and I check it with Google, keep it on this phone only and never show it again. Remove takes it off.
+- With a key saved and Brain set to "Gemini, then Claude, then offline", Gemini is one of my online brains.
+
 ## 2026-12-01 · v2.25 · "Make the phone hers" knows when it's done
 **Fixed**
 - After I set my ringtone and notification sound, "Make the phone hers" kept offering them. I now remember what I set and recognise it however the phone lists it, so the step goes, and so does the lock-screen step once I've done it.

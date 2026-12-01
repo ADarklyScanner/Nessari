@@ -148,6 +148,39 @@ function geminiKeys() {
   return keys;
 }
 let activeGemini = 0;
+const GEMINI_KEY_FILE = () => path.join(os.homedir(), ".robot-gemini-key");
+const GEMINI_KEY_RE = /^[\w-]{30,}$/;
+// Only her own page may change it: a JSON request from her own address (a web page elsewhere can't send one).
+const fromHerPage = req => /^application\/json\b/i.test(req.headers["content-type"] || "") &&
+  (!req.headers.origin || /^http:\/\/(127\.0\.0\.1|localhost|\[::1\]):\d+$/.test(req.headers.origin) && Number(req.headers.origin.split(":").pop()) === PORT);
+async function geminiKeyRoute(req, res) {
+  const file = GEMINI_KEY_FILE();
+  const savedHere = () => { try { return fs.readFileSync(file, "utf8").split(/\r?\n/).some(l => GEMINI_KEY_RE.test(l.trim())); } catch { return false; } };
+  const fresh = () => { geminiModelList = null; geminiModelCache = null; activeGemini = 0; };
+  if (req.method === "GET") return send(res, 200, { saved: savedHere(), count: geminiKeys().length, fromEnv: !!process.env.GEMINI_API_KEY });
+  if (!fromHerPage(req)) return send(res, 403, { error: "Change the Gemini key from her own settings." });
+  if (req.method === "DELETE") {
+    fs.rmSync(file, { force: true }); fresh();
+    log({ kind: "key", detail: "Gemini key removed in her settings" });
+    return send(res, 200, { ok: true, said: "Removed. Gemini is off until you paste a key again." });
+  }
+  if (req.method !== "POST") return send(res, 405, { error: "GET, POST or DELETE" });
+  let key = "";
+  try { key = String((await readBody(req, 4096)).key || "").trim(); } catch {}
+  if (!GEMINI_KEY_RE.test(key)) return send(res, 400, { error: "That doesn't look like a Gemini API key. In Google AI Studio, copy the whole key (it usually starts with AIza)." });
+  let works = null;                                         // (true: Google took it; null: couldn't ask, e.g. no internet)
+  try { const r = await timedFetch(`${GEMINI_BASE}/models?pageSize=1&key=${encodeURIComponent(key)}`, {}, 8000); works = r.ok ? true : [400, 401, 403].includes(r.status) ? false : null; } catch {}
+  if (works === false) return send(res, 400, { error: "Google turned that key down. Check you copied all of it, or make a new one in Google AI Studio." });
+  const tmp = path.join(path.dirname(file), ".robot-gemini-key.tmp");          // (written readable by her alone from the start)
+  fs.rmSync(tmp, { force: true });
+  fs.writeFileSync(tmp, `# Gemini key, set in her settings ${new Date().toISOString().slice(0, 10)}\n${key}\n`, { mode: 0o600 });
+  fs.renameSync(tmp, file);
+  fresh();
+  log({ kind: "key", detail: "Gemini key saved in her settings" + (works ? " (Google accepted it)" : " (not checked: no answer from Google)") });
+  const using = (BRAIN_ORDER[savedSettings().brain || "local"] || []).includes("gemini");
+  return send(res, 200, { ok: true, checked: works === true, said: (works ? "Saved, and Google accepted it." : "Saved. I couldn't check it with Google just now (no internet?).") +
+    (using ? " Gemini is one of her online brains now." : " To use it, set Brain to \"Gemini, then Claude, then offline\".") });
+}
 const GEMINI_BASE = process.env.ROBOT_GEMINI_URL || "https://generativelanguage.googleapis.com/v1beta";
 
 // Gemini models to try, best first: newest stable Flash, older Flash versions, then Flash-Lite.
@@ -1127,10 +1160,13 @@ const server = http.createServer(async (req, res) => {
         model: config().claudeModel, piper: piperVoices(), host: IN_APP ? "app" : "termux", boot: BOOT_ID, time: new Date().toISOString(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
     }
 
+    // ---- (v2.26) his Gemini key, pasted in her settings: kept on this phone only, never sent back to the page ----
+    if (p === "/api/gemini-key") return await geminiKeyRoute(req, res);
+
     // ---- online brain #2: Gemini (OpenAI-style chat format) ----
     if (p === "/api/gemini" && req.method === "POST") {
       const keys = geminiKeys();
-      if (!keys.length) return send(res, 400, { error: "No Gemini key. Put it in ~/.robot-gemini-key" });
+      if (!keys.length) return send(res, 400, { error: "No Gemini key. Paste one in her settings, under Gemini key." });
       const body = await readBody(req);
       if (activeGemini >= keys.length) activeGemini = 0;
       let r, text, done = false;

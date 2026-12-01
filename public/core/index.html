@@ -53,6 +53,18 @@
       </div>
     </section>
 
+    <section>
+      <h3>Gemini key</h3>
+      <p id="gkState" class="muted"></p>
+      <form id="gkForm" class="teach" autocomplete="off">
+        <input id="gkInput" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your Gemini API key" aria-label="Gemini API key">
+        <button type="submit">Save</button>
+      </form>
+      <button type="button" id="gkClear" hidden>Remove the key</button>
+      <p id="gkMsg" class="muted" aria-live="polite"></p>
+      <p class="muted">Free from Google AI Studio (Get API key). It stays on this phone only and is never shown again.</p>
+    </section>
+
     <section id="remBox" hidden>
       <h3>Timers and reminders</h3>
       <div id="remList" class="facts"></div>
@@ -96,6 +108,7 @@
 <script src="/agent.js"></script>
 <script src="/home.js"></script>
 <script src="/hers.js"></script>
+<script src="/brainkey.js"></script>
 <script src="/trips.js"></script>
 <script src="/recap.js"></script>
 <script src="/claudelink.js"></script>

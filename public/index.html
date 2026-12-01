@@ -349,6 +349,17 @@
       <div class="row"><button id="btnTryCore">Try the new Nessari</button><span class="muted">A lighter Nessari built for talking and remembering. You can switch back any time.</span></div>
       <label class="pick"><span><b>Her own chatter</b></span><select id="setChatter"><option value="offline">Offline brain</option><option value="brain">Same as above</option></select></label>
     </div>
+    <h3>Gemini key</h3>
+    <div class="group">
+      <p class="muted" id="gkState"></p>
+      <form id="gkForm" class="row" autocomplete="off">
+        <input id="gkInput" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" placeholder="Paste your Gemini API key" aria-label="Gemini API key" style="flex:1;min-width:0">
+        <button type="submit">Save</button>
+        <button type="button" id="gkClear" class="ghost" hidden>Remove</button>
+      </form>
+      <p class="muted" id="gkMsg" aria-live="polite"></p>
+      <p class="muted">Free from Google AI Studio (Get API key). It stays on this phone only and is never shown again.</p>
+    </div>
     <h3>Conversation</h3>
     <div class="group">
       <div class="row"><button id="btnForget" class="ghost">Clear conversation</button></div>
@@ -461,6 +472,7 @@
 <script src="claudelink.js"></script>
 <script src="home.js"></script>
 <script src="hers.js"></script>
+<script src="brainkey.js"></script>
 <script src="trips.js"></script>
 <script src="recap.js"></script>
 <script src="day.js"></script>

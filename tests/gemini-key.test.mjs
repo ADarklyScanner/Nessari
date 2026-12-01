@@ -1,0 +1,54 @@
+// (v2.26) His Gemini key, pasted in her settings: checked with Google, kept on this phone only (~/.robot-gemini-key,
+// readable by her alone), never sent back to the page, changeable only from her own page, and removable.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import http from "node:http";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const GOOD = "AIzaTESTgoodkey_0123456789abcdefghijkl", BAD = "AIzaTESTbadkey__0123456789abcdefghijkl";
+
+test("the Gemini key: saved after Google takes it, never shown again, only from her page, removable", async () => {
+  const H = fs.mkdtempSync(path.join(os.tmpdir(), "nessari-gkey-")), D = path.join(H, "data"); fs.mkdirSync(D);
+  const google = http.createServer((q, s) => { const ok = new URL(q.url, "http://x").searchParams.get("key") === GOOD; s.writeHead(ok ? 200 : 400, { "content-type": "application/json" }); s.end(ok ? '{"models":[]}' : '{"error":{}}'); });
+  await new Promise(r => google.listen(0, "127.0.0.1", r));
+  fs.writeFileSync(path.join(D, "config.json"), JSON.stringify({ localUrl: "http://127.0.0.1:9", whisperUrl: "http://127.0.0.1:9" }));
+  const PORT = 30000 + Math.floor(Math.random() * 20000), BASE = `http://127.0.0.1:${PORT}`, file = path.join(H, ".robot-gemini-key");
+  const env = { ...process.env, HOME: H, ROBOT_DATA: D, PORT: String(PORT), ROBOT_GEMINI_URL: `http://127.0.0.1:${google.address().port}` };
+  delete env.ANTHROPIC_API_KEY; delete env.GEMINI_API_KEY; delete env.NESSARI_HOST;
+  const srv = spawn(process.execPath, [path.join(ROOT, "server.js")], { env, stdio: "ignore" });
+  const post = (key, h = {}) => fetch(BASE + "/api/gemini-key", { method: "POST", headers: { "content-type": "application/json", origin: BASE, ...h }, body: JSON.stringify({ key }) });
+  try {
+    for (let i = 0; i < 100; i++) { try { await fetch(BASE + "/api/status"); break; } catch { await new Promise(r => setTimeout(r, 100)); } }
+    assert.deepEqual(await (await fetch(BASE + "/api/gemini-key")).json(), { saved: false, count: 0, fromEnv: false });
+    assert.equal((await post(GOOD, { origin: "https://elsewhere.example" })).status, 403, "a web page elsewhere can't set it");
+    assert.equal((await fetch(BASE + "/api/gemini-key", { method: "POST", headers: { "content-type": "text/plain" }, body: JSON.stringify({ key: GOOD }) })).status, 403);
+    assert.equal((await post("hello")).status, 400);
+    const bad = await post(BAD); assert.equal(bad.status, 400); assert.match((await bad.json()).error, /turned that key down/);
+    assert.equal(fs.existsSync(file), false, "a key Google turns down isn't kept");
+    const ok = await post(GOOD), okText = await ok.text();
+    assert.equal(ok.status, 200); assert.match(okText, /Saved, and Google accepted it/); assert.ok(!okText.includes(GOOD.slice(4, 12)), "the key never comes back");
+    assert.ok(fs.readFileSync(file, "utf8").split("\n").includes(GOOD));
+    assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+    const got = await (await fetch(BASE + "/api/gemini-key")).text();
+    assert.deepEqual(JSON.parse(got), { saved: true, count: 1, fromEnv: false }); assert.ok(!got.includes("AIza"));
+    assert.equal((await (await fetch(BASE + "/api/status")).json()).geminiKeyCount, 1, "Gemini is one of her online brains now");
+    assert.equal((await fetch(BASE + "/api/gemini-key", { method: "DELETE", headers: { origin: "https://elsewhere.example", "content-type": "application/json" } })).status, 403);
+    const del = await (await fetch(BASE + "/api/gemini-key", { method: "DELETE", headers: { "content-type": "application/json" } })).json();
+    assert.equal(del.ok, true); assert.equal(fs.existsSync(file), false);
+  } finally { srv.kill(); google.close(); fs.rmSync(H, { recursive: true, force: true }); }
+});
+
+test("both her settings pages have the Gemini key field, masked, run by brainkey.js", () => {
+  for (const [f, s] of [["public/index.html", 'src="brainkey.js"'], ["public/core/index.html", 'src="/brainkey.js"']]) {
+    const html = fs.readFileSync(path.join(ROOT, f), "utf8");
+    assert.match(html, /<h3>Gemini key<\/h3>/); assert.match(html, /<input id="gkInput" type="password"/); assert.ok(html.includes(s));
+    assert.match(html, /id="gkClear"/);
+  }
+  const js = fs.readFileSync(path.join(ROOT, "public/brainkey.js"), "utf8");
+  assert.match(js, /"Content-Type": "application\/json"/); assert.match(js, /input\.value = ""/);
+});
