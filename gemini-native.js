@@ -56,8 +56,17 @@ export function toNative(body = {}, model = "") {
     if (/gemini-3/.test(model)) gc.thinkingConfig = { thinkingLevel: e === "high" ? "high" : "low" };
     else if (/2\.5/.test(model)) gc.thinkingConfig = { thinkingBudget: { low: 512, medium: 4096, high: 16384 }[e] ?? 512 };
   }
+  // (v2.32) Google counts Gemini's thinking inside maxOutputTokens, so a 400-token answer that first thought for 400
+  // tokens was cut off mid-sentence. The room asked for is the room for her words: her thinking gets room on top.
+  if (gc.maxOutputTokens != null) gc.maxOutputTokens += thinkRoom(model, gc.thinkingConfig);
   if (Object.keys(gc).length) out.generationConfig = gc;
   return out;
+}
+/** Room for a model's thinking, on top of the room for its answer: none for models that don't think. */
+export function thinkRoom(model = "", think) {
+  if (!/gemini-(2\.5|[3-9])|gemini-.*-latest/.test(model)) return 0;
+  if (think?.thinkingBudget != null) return think.thinkingBudget;
+  return think?.thinkingLevel === "low" ? 2048 : 8192;
 }
 
 const FINISH = { STOP: "stop", MAX_TOKENS: "length", SAFETY: "content_filter", RECITATION: "content_filter", PROHIBITED_CONTENT: "content_filter", BLOCKLIST: "content_filter", SPII: "content_filter" };
@@ -82,7 +91,8 @@ export function fromNative(j = {}, model = "") {
 /** One chat with Gemini, OpenAI-style in and out, whichever kind of key. Gives back { ok, status, text() }. */
 export async function geminiChat({ fetch: f, base, key, model, body, ms = 90000 }) {
   if (!isAuthKey(key)) {
-    const r = await f(`${base}/openai/chat/completions`, { method: "POST", headers: { authorization: "Bearer " + key, "content-type": "application/json" }, body: JSON.stringify({ model, ...body }) }, ms);
+    const room = body.max_tokens != null ? { max_tokens: body.max_tokens + (body.reasoning_effort === "low" ? Math.min(2048, thinkRoom(model, { thinkingBudget: 1024 })) : thinkRoom(model)) } : {};   // (the same, Google's OpenAI-style way: "low" thinks up to 1,024)
+    const r = await f(`${base}/openai/chat/completions`, { method: "POST", headers: { authorization: "Bearer " + key, "content-type": "application/json" }, body: JSON.stringify({ model, ...body, ...room }) }, ms);
     const t = await r.text(); return { ok: r.ok, status: r.status, text: async () => t };
   }
   const r = await f(`${base}/models/${encodeURIComponent(model)}:generateContent`, { method: "POST", headers: { "x-goog-api-key": key, "content-type": "application/json" }, body: JSON.stringify(toNative(body, model)) }, ms);

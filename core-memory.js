@@ -196,7 +196,7 @@ export function makeMemory({ dir, writeAtomic, now = () => Date.now(), self = ()
     // Whether the standing notes have to be written again: only between talks, when something in them changed
     // (a new summary, a fact learned or forgotten), or when her personality, her room or her brain changed.
     needsFreeze({ persona = "", room = 3200, offline = true } = {}) {
-      return !chat.sys || chat.sysRoom !== room || chat.sysOffline !== offline || chat.sysPersona !== hash(persona) || chat.sysSelf !== hash(self(offline)) || (chat.sysStale && !chat.turns.length);
+      return !chat.sys || chat.sysRoom !== room || chat.sysOffline !== offline || chat.sysPersona !== hash(persona) || chat.sysSelf !== hash(self(offline)) || chat.sysRules !== hash(RULES) || (chat.sysStale && !chat.turns.length);
     },
     // The standing notes, written ahead of time (when a talk ends), so the brain can read them before he speaks.
     prepare(opts) { if (M.needsFreeze(opts)) M.freezeSystem(opts); return chat.sys; },
@@ -217,7 +217,7 @@ export function makeMemory({ dir, writeAtomic, now = () => Date.now(), self = ()
       const picked = left > 80 ? M.pickFacts("", { n: 8, chars: left }) : [];
       for (const f of picked) { const real = facts.find(x => x.id === f.id); if (real) real.used++; }
       chat.sys = picked.length ? `${head}\n\n## What you know about him\n${picked.map(f => "- " + f.text).join("\n")}` : head;
-      chat.sysRoom = room; chat.sysOffline = offline; chat.sysPersona = hash(persona); chat.sysSelf = hash(me); chat.sysStale = false; chat.sysFacts = picked.map(f => f.id);
+      chat.sysRoom = room; chat.sysOffline = offline; chat.sysPersona = hash(persona); chat.sysSelf = hash(me); chat.sysRules = hash(RULES); chat.sysStale = false; chat.sysFacts = picked.map(f => f.id);
       write("chat.json", chat);
       return chat.sys;
     },
@@ -246,5 +246,6 @@ export const RULES = `- You're talking out loud with him. Keep it to one to thre
 - React to what he actually said, give your own take, and add something new. Now and then ask him one real question.
 - Never repeat a line or an idea you already used in this talk.
 - If you don't know something, say so. Never claim you did, saw or remember something you didn't.
-- Be honest with him even when it isn't what he wants to hear: say it kindly, but never tell him a comforting untruth or let him go on believing something false to spare his feelings.`;
+- Be honest with him even when it isn't what he wants to hear: say it kindly, but never tell him a comforting untruth or let him go on believing something false to spare his feelings.
+- If he says you cut off, stopped mid-sentence or didn't finish, believe him: your words can get cut short before they reach him, and you can't see that. Own it in a few words and finish what you meant. Never tell him he stopped listening.`;
 export const DEFAULT_PERSONA = "You are Nessari: a sharp, sarcastic, a little chaotic woman who lives on his phone. You know him, you like him, and you're on his side. Warm underneath, teasing on top. No lectures, no corporate tone.";

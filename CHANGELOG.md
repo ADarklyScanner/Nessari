@@ -2,6 +2,13 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-01 · v2.32 · I finish my sentences
+**Fixed**
+- With Gemini my answers stopped mid-sentence. Google counts Gemini's thinking in the room for an answer, so my thinking used up most of it. My thinking gets its own room now. If an online answer ever does run out of room, it ends on its last whole sentence, the way my offline brain's do.
+
+**Better**
+- If you tell me I cut off, I believe you: my words can be cut short before they reach you, and I can't see that. I own it and finish what I meant, and never tell you that you stopped listening.
+
 ## 2026-12-01 · v2.31 · When Gemini is busy
 **Better**
 - "Test the key" takes seconds now, not a minute. A busy Gemini ("high demand") means the key works, and the test says so.

@@ -20,7 +20,7 @@ test("an OpenAI-style chat, with a picture, her tools and their results, in Goog
   assert.deepEqual(n.contents[1], { role: "model", parts: [{ functionCall: { name: "look", args: { what: "room" } }, thoughtSignature: "SIG" }] });
   assert.deepEqual(n.contents[2], { role: "user", parts: [{ functionResponse: { name: "look", response: { result: "a lamp" } } }, { text: "And now?" }] });
   assert.deepEqual(n.tools, [{ functionDeclarations: [{ name: "look", description: "Look around", parameters: { type: "object", properties: { what: { type: "string" } } } }] }]);
-  assert.deepEqual(n.generationConfig, { maxOutputTokens: 300, temperature: 1.15, thinkingConfig: { thinkingLevel: "low" } });
+  assert.deepEqual(n.generationConfig, { maxOutputTokens: 300 + 2048, temperature: 1.15, thinkingConfig: { thinkingLevel: "low" } });
 });
 
 test("Google's answer back in the OpenAI style: text without her thoughts, and her tool calls", () => {
@@ -45,4 +45,10 @@ test("which address each kind of key goes to, and what it's sent in", async () =
   assert.equal(calls[1].url, "B/openai/chat/completions"); assert.equal(calls[1].h.authorization, "Bearer AIzaK"); assert.equal(calls[1].b.model, "gemini-2.5-flash");
   const blocked = await geminiChat({ fetch: async () => ({ ok: true, status: 200, text: async () => '{"promptFeedback":{"blockReason":"SAFETY"}}' }), base: "B", key: "AQ.k", model: "m", body: {} });
   assert.equal(blocked.ok, false); assert.match(JSON.parse(await blocked.text()).error.message, /SAFETY/);
+});
+
+test("(v2.32) her thinking gets room of its own, so a short answer isn't cut off mid-sentence", () => {
+  assert.equal(toNative({ max_tokens: 400, reasoning_effort: "low" }, "gemini-2.5-flash").generationConfig.maxOutputTokens, 400 + 512);
+  assert.equal(toNative({ max_tokens: 400 }, "gemini-3.8-flash").generationConfig.maxOutputTokens, 400 + 8192);
+  assert.equal(toNative({ max_tokens: 400 }, "gemma-3-27b-it").generationConfig.maxOutputTokens, 400, "a model that doesn't think gets no extra");
 });

@@ -72,7 +72,7 @@ test("the Gemini key: saved after Google takes it, never shown again, only from 
     const g = seen.find(x => x.url.includes(":generateContent"));
     assert.equal(g.key, AQ); assert.equal(g.bearer, undefined);
     assert.deepEqual(g.body.systemInstruction, { parts: [{ text: "Be her." }] }); assert.deepEqual(g.body.contents, [{ role: "user", parts: [{ text: "Hello?" }] }]);
-    assert.equal(g.body.generationConfig.maxOutputTokens, 1500); assert.deepEqual(g.body.generationConfig.thinkingConfig, { thinkingLevel: "low" });
+    assert.equal(g.body.generationConfig.maxOutputTokens, 1500 + 2048, "(v2.32) room for her words, and room on top for Gemini's thinking"); assert.deepEqual(g.body.generationConfig.thinkingConfig, { thinkingLevel: "low" });
     // (v2.31) Gemini busy ("high demand"): newest Flash, then a Flash-Lite at once, and then she goes on to her next brain
     chatBusy = true; seen.length = 0;
     const b = await fetch(BASE + "/api/gemini", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ messages: [{ role: "user", content: "Hello?" }] }) });

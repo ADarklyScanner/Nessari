@@ -1133,7 +1133,9 @@ async function coreOnline(messages, signal) {
         ? await timedFetch(`http://127.0.0.1:${PORT}/api/gemini`, { method: "POST", signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ messages, max_tokens: 400 }) }, 95000)
         : await timedFetch(`http://127.0.0.1:${PORT}/api/claude`, { method: "POST", signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ system: sys, messages: rest, max_tokens: 400 }) }, 95000);
       const j = await r.json().catch(() => ({}));
-      const text = b === "gemini" ? j.choices?.[0]?.message?.content : (j.content || []).filter(c => c.type === "text").map(c => c.text).join("");
+      let text = b === "gemini" ? j.choices?.[0]?.message?.content : (j.content || []).filter(c => c.type === "text").map(c => c.text).join("");
+      // (v2.32) an online answer that ran out of room ends on its last whole sentence too, never halfway through one
+      if (text && (j.choices?.[0]?.finish_reason === "length" || j.stop_reason === "max_tokens")) { log({ kind: "brain", detail: `${b}'s answer ran out of room; ended on its last whole sentence` }); text = lastWholeSentence(text.trim()); }
       if (r.ok && text) return { text: text.trim(), brain: b };
       log({ kind: "error", where: "core " + b, detail: (j.error?.message || j.error || r.status) + "" });
     } catch (e) { if (signal?.aborted) return null; log({ kind: "error", where: "core " + b, detail: e.message }); }
