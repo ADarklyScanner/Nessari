@@ -170,29 +170,67 @@ async function geminiKeyRoute(req, res) {
     return send(res, 200, { ok: true, said: "Removed. Gemini is off until you paste a key again." });
   }
   if (req.method !== "POST") return send(res, 405, { error: "GET, POST or DELETE" });
-  let key = "";
-  try { key = String((await readBody(req, 4096)).key || "").trim(); } catch {}
+  let body = {};
+  try { body = await readBody(req, 4096); } catch {}
+  const using = (BRAIN_ORDER[savedSettings().brain || "local"] || []).includes("gemini");
+  const tail = using ? " Gemini is one of her online brains now." : " To use it, set Brain to \"Gemini, then Claude, then offline\".";
+  // (v2.28) "Test the key": the saved key, checked again, with what actually went wrong
+  if (body.check) {
+    const key = savedHere() ? fs.readFileSync(file, "utf8").split(/\r?\n/).map(l => l.trim()).find(l => GEMINI_KEY_RE.test(l)) : "";
+    if (!key) return send(res, 400, { error: "No Gemini key is saved on this phone yet." });
+    const c = await probeGemini(key); fresh();
+    log({ kind: "key", detail: "Gemini key tested: " + probeWords(c) });
+    return send(res, 200, { ok: c.works === true && c.talks !== false, said: probeWords(c) + (c.works && c.talks !== false ? tail : "") });
+  }
+  const key = String(body.key || "").trim();
   if (!GEMINI_KEY_RE.test(key)) return send(res, 400, { error: "That doesn't look like a Gemini API key. In Google AI Studio, copy the whole key (it starts with AQ. or AIza)." });
-  let works = null;                                         // (true: Google took it; null: couldn't ask, e.g. no internet)
-  try { const r = await timedFetch(`${GEMINI_BASE}/models?pageSize=1`, { headers: geminiKeyHeader(key) }, 8000); works = r.ok ? true : [400, 401, 403].includes(r.status) ? false : null; } catch {}
-  if (works === false) return send(res, 400, { error: "Google turned that key down. Check you copied all of it, or make a new one in Google AI Studio." });
+  const c = await probeGemini(key);
+  if (c.works === false) return send(res, 400, { error: `Google turned that key down (${c.why}). Check you copied all of it, or make a new one in Google AI Studio.` });
   const tmp = path.join(path.dirname(file), ".robot-gemini-key.tmp");          // (written readable by her alone from the start)
   fs.rmSync(tmp, { force: true });
   fs.writeFileSync(tmp, `# Gemini key, set in her settings ${new Date().toISOString().slice(0, 10)}\n${key}\n`, { mode: 0o600 });
   fs.renameSync(tmp, file);
   fresh();
-  let talks = null;                                         // (a one-word test chat, the way her talks go: true, false or unknown)
-  if (works) try {
-    const model = (await geminiModels(key))[0];
-    if (model) { const r = await timedFetch(`${GEMINI_BASE}/openai/chat/completions`, { method: "POST", headers: { ...geminiAuth(key), "content-type": "application/json" },
-      body: JSON.stringify({ model, messages: [{ role: "user", content: "Say hi." }], max_tokens: 5 }) }, 20000); talks = r.ok ? true : [400, 401, 403].includes(r.status) ? false : null; }
-  } catch {}
-  log({ kind: "key", detail: "Gemini key saved in her settings" + (works ? " (Google accepted it" + (talks === false ? ", but turned down a test chat" : talks ? ", and a test chat worked" : "") + ")" : " (not checked: no answer from Google)") });
-  const using = (BRAIN_ORDER[savedSettings().brain || "local"] || []).includes("gemini");
-  if (talks === false) return send(res, 200, { ok: true, checked: true, talks: false, said: "Saved, and Google accepted the key, but turned down a test chat with it. Tell Claude, and the way she asks Gemini can be changed to suit this key." });
-  return send(res, 200, { ok: true, checked: works === true, talks, said: (works ? (talks ? "Saved, and a test chat with Gemini worked." : "Saved, and Google accepted it.") : "Saved. I couldn't check it with Google just now (no internet?).") +
-    (using ? " Gemini is one of her online brains now." : " To use it, set Brain to \"Gemini, then Claude, then offline\".") });
+  log({ kind: "key", detail: "Gemini key saved in her settings: " + probeWords(c) });
+  return send(res, 200, { ok: true, checked: c.works === true, talks: c.talks, said: "Saved. " + probeWords(c) + (c.works && c.talks !== false ? tail : "") });
 }
+// What went wrong, in words, from a failed fetch or Google's own answer (never the key itself).
+async function whyNot(r, e, key, ms) {
+  let why;
+  if (e) {
+    const c = e.cause || {};
+    why = e.name === "AbortError" || /abort/i.test(e.message) ? `Google didn't answer within ${ms / 1000} seconds`
+      : `couldn't reach Google: ${[c.code, c.message || e.message].filter(Boolean).join(", ")}`;
+  } else {
+    let j = {}; try { j = JSON.parse(await r.text()); } catch {}
+    const g = (Array.isArray(j) ? j[0] : j)?.error || {};
+    why = `Google answered ${r.status}${g.status ? " " + g.status : ""}${g.message ? ": " + String(g.message).slice(0, 220) : ""}`;
+  }
+  return key ? why.split(key).join("[the key]") : why;
+}
+/** Asks Google about a key: the model list (does Google take it?), then a one-word chat the way her talks go. */
+async function probeGemini(key) {
+  const out = { works: null, talks: null, why: "", chatWhy: "" };
+  try {
+    const r = await timedFetch(`${GEMINI_BASE}/models?pageSize=1`, { headers: geminiKeyHeader(key) }, 15000);
+    if (r.ok) out.works = true; else { out.works = [400, 401, 403].includes(r.status) ? false : null; out.why = await whyNot(r, null, key); }
+  } catch (e) { out.why = await whyNot(null, e, key, 15000); }
+  if (!out.works) return out;
+  try {
+    geminiModelList = null;
+    const model = (await geminiModels(key))[0] || "gemini-2.5-flash";
+    const r = await timedFetch(`${GEMINI_BASE}/openai/chat/completions`, { method: "POST", headers: { ...geminiAuth(key), "content-type": "application/json" },
+      body: JSON.stringify({ model, messages: [{ role: "user", content: "Say hi." }], max_tokens: 5 }) }, 20000);
+    if (r.ok) out.talks = true; else { out.talks = [400, 401, 403, 404].includes(r.status) ? false : null; out.chatWhy = await whyNot(r, null, key); }
+  } catch (e) { out.chatWhy = await whyNot(null, e, key, 20000); }
+  return out;
+}
+const probeWords = c => c.works === true
+  ? (c.talks === true ? "Google took the key, and a test chat with Gemini worked."
+    : c.talks === false ? `Google took the key, but turned down a test chat (${c.chatWhy}). Tell Claude this line, and the way she asks Gemini can be changed to suit this key.`
+    : `Google took the key; the test chat didn't finish (${c.chatWhy}).`)
+  : c.works === false ? `Google turned the key down (${c.why}).`
+  : `I couldn't check it with Google (${c.why}).`;
 const GEMINI_BASE = process.env.ROBOT_GEMINI_URL || "https://generativelanguage.googleapis.com/v1beta";
 
 // Gemini models to try, best first: newest stable Flash, older Flash versions, then Flash-Lite.

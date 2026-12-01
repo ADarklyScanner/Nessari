@@ -164,7 +164,7 @@ export function makeMemory({ dir, writeAtomic, now = () => Date.now(), self = ()
     // The facts that fit what he's saying: the ones sharing the most words with it, then the newest.
     pickFacts(text, { n = 6, chars = 900, exclude = new Set() } = {}) {
       const w = new Set(words(text));
-      const scored = facts.filter(f => !exclude.has(f.id)).map(f => { const fw = words(f.text); let s = 0; for (const x of fw) if (w.has(x)) s++; return { f, s }; });
+      const scored = facts.filter(f => !exclude.has(f.id) && !SPARING.test(f.text)).map(f => { const fw = words(f.text); let s = 0; for (const x of fw) if (w.has(x)) s++; return { f, s }; });
       scored.sort((a, b) => b.s - a.s || b.f.at - a.f.at);
       const out = []; let used = 0;
       for (const { f, s } of scored) {
@@ -204,7 +204,7 @@ export function makeMemory({ dir, writeAtomic, now = () => Date.now(), self = ()
       const last = M.lastTalk();
       // (a talk that ended but isn't summed up yet: its last few lines stand in for the summary)
       const lastHis = closing ? closing.turns.filter(t => t.role === "user").slice(-2).map(t => t.content.replace(/\s+/g, " ").slice(0, 140)) : [];
-      const lastWords = lastHis.length ? `he said "${lastHis.join('", then "')}"` : last?.summary || "";
+      const lastWords = lastHis.length ? `he said "${lastHis.join('", then "')}"` : honestLine(last?.summary || "");
       const who = cut(persona || DEFAULT_PERSONA, Math.max(500, Math.floor(room * 0.35)));
       const rules = offline ? RULES + "\n- You're on your offline brain, on the phone: you can't look anything up right now." : RULES;
       const known = state.firstSeen ? `You two have talked ${state.talks} time${state.talks === 1 ? "" : "s"} since ${new Date(state.firstSeen).toDateString()}.` : "This is the first time you two have talked.";
@@ -227,7 +227,7 @@ export function makeMemory({ dir, writeAtomic, now = () => Date.now(), self = ()
       let lines = closing.turns.map(t => `${t.role === "user" ? "Him" : "You"}: ${(t.priv ? PRIVATE_TURN[t.role] : t.content).replace(/\s+/g, " ")}`);
       while (lines.join("\n").length > maxChars && lines.length > 2) lines.shift();
       return [{ role: "system", content: "You are Nessari, writing in your own diary about a talk you just had with him." },
-        { role: "user", content: `${lines.join("\n")}\n\nWrite two parts, exactly like this:\nSUMMARY: two short sentences in your own voice about what you two talked about and how it went.\nFACTS: things he said about himself (his life, plans, likes, people), one per line starting with "- ", written as "He ...". Only what he actually said. Write "none" if there's nothing new.` }];
+        { role: "user", content: `${lines.join("\n")}\n\nWrite two parts, exactly like this:\nSUMMARY: two short sentences in your own voice about what you two talked about and how it went.\nFACTS: things he said about himself (his life, plans, likes, people), one per line starting with "- ", written as "He ...". Only what he actually said. Write "none" if there's nothing new.\nWrite only what was said and how it went. You never plan to keep the truth from him or to let him believe something false.` }];
     }
   };
   return M;
@@ -235,10 +235,16 @@ export function makeMemory({ dir, writeAtomic, now = () => Date.now(), self = ()
 
 // What an online brain (and her diary) gets in place of a turn about his notifications: never their words.
 export const PRIVATE_TURN = { user: "(he asked about something you read out from his phone's notifications; its words stay on the phone)", assistant: "(you answered about it; the words stay on the phone)" };
+// (v2.28) A diary line where she decided to keep the truth from him ("let him keep his illusions", "to spare his
+// feelings") isn't handed back to her as the plan: it stays in her diary, but isn't picked up from, and her rules say
+// to be straight with him.
+export const SPARING = /\b(?:keep (?:his|the) illusions?|his illusions?|(?:spare|protect|avoid hurting) his feelings|keep (?:it|this|that|the truth) from him|hide (?:it|this|the truth) from him|lie to him|white lie|let him (?:keep )?believ)/i;
+export const honestLine = s => SPARING.test(s || "") ? "" : s;
 const hash = s => { let h = 5381; s = String(s || ""); for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + ":" + s.length; };
 const cut = (t, n) => { t = String(t || "").trim(); if (t.length <= n) return t; const c = t.slice(0, n), e = Math.max(c.lastIndexOf(". "), c.lastIndexOf("\n")); return (e > n * 0.6 ? c.slice(0, e + 1) : c).trim(); };
 export const RULES = `- You're talking out loud with him. Keep it to one to three sentences unless he asks for more. No lists, no emoji, no stage directions.
 - React to what he actually said, give your own take, and add something new. Now and then ask him one real question.
 - Never repeat a line or an idea you already used in this talk.
-- If you don't know something, say so. Never claim you did, saw or remember something you didn't.`;
+- If you don't know something, say so. Never claim you did, saw or remember something you didn't.
+- Be honest with him even when it isn't what he wants to hear: say it kindly, but never tell him a comforting untruth or let him go on believing something false to spare his feelings.`;
 export const DEFAULT_PERSONA = "You are Nessari: a sharp, sarcastic, a little chaotic woman who lives on his phone. You know him, you like him, and you're on his side. Warm underneath, teasing on top. No lectures, no corporate tone.";

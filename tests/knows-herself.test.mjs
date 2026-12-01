@@ -67,3 +67,13 @@ test("the wiring: her app posts what it read, the server and the classic page us
   assert.match(read("public/tricks.js"), /const items = forMe\.length \? forMe :/);
   for (const f of ["heard.js", "self.js"]) assert.match(read("install.sh"), new RegExp('"\\$SRC/' + f.replace(".", "\\.") + '"'));
 });
+
+test("v2.28: she's honest with him, and a diary line about keeping the truth from him isn't handed back as the plan", async () => {
+  const cm = await import("../core-memory.js");
+  assert.match(cm.RULES, /never tell him a comforting untruth/);
+  const s = await import("../self.js");
+  assert.match(s.selfText("Nessari"), /Be honest with him/); assert.match(s.selfText("Nessari", { short: true }), /Be honest with him/);
+  const bad = 'We discussed the issue with Claude\'s phone buddy claiming to have "researched" without actually doing so, and decided to let him keep his illusions to avoid hurting his feelings.';
+  assert.equal(cm.honestLine(bad), ""); assert.equal(cm.honestLine("We talked about his trip to Job Peak."), "We talked about his trip to Job Peak.");
+  assert.ok(cm.SPARING.test("to spare his feelings")); assert.ok(!cm.SPARING.test("He asked me not to tell him the ending of the film."));
+});

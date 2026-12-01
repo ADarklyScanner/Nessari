@@ -2,6 +2,13 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-01 · v2.28 · The real reason, and the truth
+**Fixed**
+- When my Gemini key couldn't be checked, I said "no internet?" whatever went wrong. Now I say what really happened: Google's own answer, or why it couldn't be reached. A new "Test the key" button checks the saved key again.
+
+**Better**
+- I'm honest with you even when it isn't what you hoped: kindly, but never a comforting untruth. A note in my diary about keeping the truth from you stays there, but I don't pick up from it.
+
 ## 2026-12-01 · v2.27 · Google's new Gemini keys
 **Fixed**
 - My Gemini key field turned down Google's new keys, the ones that start "AQ." (AI Studio makes only those now). It takes them, sends them to Google the way Google's docs say (in its own key header, not as a sign-in token), and tries a one-word test chat when you save, so you know straight away whether Gemini answers with it.

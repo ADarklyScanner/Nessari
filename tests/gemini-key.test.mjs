@@ -15,9 +15,10 @@ const AQ = "AQ.AbTESTnewkey-0123456789abcdefghijklmnopqrstuvwx_yz";
 
 test("the Gemini key: saved after Google takes it, never shown again, only from her page, removable", async () => {
   const H = fs.mkdtempSync(path.join(os.tmpdir(), "nessari-gkey-")), D = path.join(H, "data"); fs.mkdirSync(D);
-  const seen = [];
+  const seen = []; let busy = false;
   const google = http.createServer((q, s) => {                // (Google: the key in x-goog-api-key; an "AQ." key as a Bearer token is turned down)
     seen.push({ url: q.url, key: q.headers["x-goog-api-key"], bearer: q.headers.authorization });
+    if (busy) { s.writeHead(429, { "content-type": "application/json" }); return s.end('[{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"Quota exceeded for this project."}}]'); }
     const key = q.headers["x-goog-api-key"] || (q.headers.authorization || "").replace(/^Bearer /, ""), aqBearer = /^Bearer AQ\./.test(q.headers.authorization || "");
     const ok = [GOOD, AQ].includes(key) && !aqBearer;
     s.writeHead(ok ? 200 : aqBearer ? 401 : 400, { "content-type": "application/json" });
@@ -36,10 +37,10 @@ test("the Gemini key: saved after Google takes it, never shown again, only from 
     assert.equal((await post(GOOD, { origin: "https://elsewhere.example" })).status, 403, "a web page elsewhere can't set it");
     assert.equal((await fetch(BASE + "/api/gemini-key", { method: "POST", headers: { "content-type": "text/plain" }, body: JSON.stringify({ key: GOOD }) })).status, 403);
     assert.equal((await post("hello")).status, 400);
-    const bad = await post(BAD); assert.equal(bad.status, 400); assert.match((await bad.json()).error, /turned that key down/);
+    const bad = await post(BAD); assert.equal(bad.status, 400); assert.match((await bad.json()).error, /turned that key down \(Google answered 400\)/);
     assert.equal(fs.existsSync(file), false, "a key Google turns down isn't kept");
     const ok = await post(GOOD), okText = await ok.text();
-    assert.equal(ok.status, 200); assert.match(okText, /Saved, and a test chat with Gemini worked/); assert.ok(!okText.includes(GOOD.slice(4, 12)), "the key never comes back");
+    assert.equal(ok.status, 200); assert.match(okText, /Saved\. Google took the key, and a test chat with Gemini worked/); assert.ok(!okText.includes(GOOD.slice(4, 12)), "the key never comes back");
     assert.ok(fs.readFileSync(file, "utf8").split("\n").includes(GOOD));
     assert.equal(fs.statSync(file).mode & 0o777, 0o600);
     const got = await (await fetch(BASE + "/api/gemini-key")).text();
@@ -55,6 +56,13 @@ test("the Gemini key: saved after Google takes it, never shown again, only from 
     assert.ok(fs.readFileSync(file, "utf8").split("\n").includes(AQ));
     assert.ok(seen.length >= 2 && seen.every(x => x.key === AQ && !x.bearer), "the key in x-goog-api-key only, for the model list and the chat");
     assert.equal((await (await fetch(BASE + "/api/status")).json()).geminiKeyCount, 1);
+    // (v2.28) "Test the key": the saved key checked again, and what really went wrong, never "no internet?" for everything
+    busy = true;
+    const t = await (await fetch(BASE + "/api/gemini-key", { method: "POST", headers: { "content-type": "application/json" }, body: '{"check":true}' })).json();
+    assert.equal(t.ok, false); assert.match(t.said, /I couldn't check it with Google \(Google answered 429 RESOURCE_EXHAUSTED: Quota exceeded for this project\.\)/);
+    busy = false;
+    const t2 = await (await fetch(BASE + "/api/gemini-key", { method: "POST", headers: { "content-type": "application/json" }, body: '{"check":true}' })).json();
+    assert.equal(t2.ok, true); assert.match(t2.said, /test chat with Gemini worked/); assert.ok(!JSON.stringify(t2).includes("AQ."));
   } finally { srv.kill(); google.close(); fs.rmSync(H, { recursive: true, force: true }); }
 });
 
@@ -66,4 +74,19 @@ test("both her settings pages have the Gemini key field, masked, run by brainkey
   }
   const js = fs.readFileSync(path.join(ROOT, "public/brainkey.js"), "utf8");
   assert.match(js, /"Content-Type": "application\/json"/); assert.match(js, /input\.value = ""/);
+});
+
+test("when Google can't be reached, the key field says why (not just \"no internet?\")", async () => {
+  const H = fs.mkdtempSync(path.join(os.tmpdir(), "nessari-gkey2-")), D = path.join(H, "data"); fs.mkdirSync(D);
+  const gone = http.createServer(); await new Promise(r => gone.listen(0, "127.0.0.1", r)); const closed = gone.address().port; await new Promise(r => gone.close(r));
+  fs.writeFileSync(path.join(D, "config.json"), JSON.stringify({ localUrl: "http://127.0.0.1:9", whisperUrl: "http://127.0.0.1:9" }));
+  const PORT = 30000 + Math.floor(Math.random() * 20000), BASE = `http://127.0.0.1:${PORT}`;
+  const env = { ...process.env, HOME: H, ROBOT_DATA: D, PORT: String(PORT), ROBOT_GEMINI_URL: `http://127.0.0.1:${closed}/v1beta` };
+  delete env.ANTHROPIC_API_KEY; delete env.GEMINI_API_KEY; delete env.NESSARI_HOST;
+  const srv = spawn(process.execPath, [path.join(ROOT, "server.js")], { env, stdio: "ignore" });
+  try {
+    for (let i = 0; i < 100; i++) { try { await fetch(BASE + "/api/status"); break; } catch { await new Promise(r => setTimeout(r, 100)); } }
+    const j = await (await fetch(BASE + "/api/gemini-key", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key: AQ }) })).json();
+    assert.equal(j.ok, true); assert.match(j.said, /^Saved\. I couldn't check it with Google \(couldn't reach Google: ECONNREFUSED/);
+  } finally { srv.kill(); fs.rmSync(H, { recursive: true, force: true }); }
 });

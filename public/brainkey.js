@@ -4,7 +4,7 @@
 (() => {
   if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
   const $ = id => document.getElementById(id);
-  const form = $("gkForm"), input = $("gkInput"), state = $("gkState"), clear = $("gkClear"), msg = $("gkMsg");
+  const form = $("gkForm"), input = $("gkInput"), state = $("gkState"), clear = $("gkClear"), testB = $("gkTest"), msg = $("gkMsg");
   if (!form || !input) return;
   const say = t => { if (msg) msg.textContent = t || ""; };
   const req = (method, body) => fetch("/api/gemini-key", { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined })
@@ -16,6 +16,7 @@
       state.textContent = j.saved ? "A Gemini key is saved on this phone. Paste a new one to replace it." : j.count ? "Gemini's key comes from Termux's settings. Paste one here to use your own." : "No Gemini key yet. Paste one to turn Gemini on.";
       input.placeholder = j.saved ? "•••••••• saved" : "Paste your Gemini API key";
       if (clear) clear.hidden = !j.saved;
+      if (testB) testB.hidden = !j.saved;
     } catch { state.textContent = "Her server isn't answering, so the key can't be changed right now."; }
   }
   form.addEventListener("submit", async e => {
@@ -25,6 +26,11 @@
     const j = await req("POST", { key }).catch(() => ({ error: "Her server isn't answering." }));
     if (j.ok) input.value = "";
     say(j.said || j.error); show(); after();
+  });
+  if (testB) testB.addEventListener("click", async () => {         // (v2.28: the saved key, checked again, with what really went wrong)
+    say("Checking it with Google…");
+    const j = await req("POST", { check: true }).catch(() => ({ error: "Her server isn't answering." }));
+    say(j.said || j.error); after();
   });
   if (clear) clear.addEventListener("click", async () => {
     if (!confirm("Remove the Gemini key from this phone?")) return;
