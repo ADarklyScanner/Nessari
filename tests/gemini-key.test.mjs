@@ -83,6 +83,12 @@ test("the Gemini key: saved after Google takes it, never shown again, only from 
     assert.equal(tb.ok, true); assert.match(tb.said, /Google took the key, and it works\. Gemini is just busy right now \(Google answered 503 UNAVAILABLE: This model is currently experiencing high demand\.\)/);
     assert.equal(seen.filter(x => x.url.includes(":generateContent")).length, 2, "two short tries, not a minute of them");
     chatBusy = false;
+    // (v2.33) a spoken talk asks with fast: Flash-Lite first, and "fast" itself isn't sent on to Google
+    seen.length = 0;
+    const quick = await (await fetch(BASE + "/api/gemini", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ fast: true, messages: [{ role: "user", content: "Hi" }] }) })).json();
+    assert.equal(quick.choices[0].message.content, "Hi");
+    const q1 = seen.find(x => x.url.includes(":generateContent"));
+    assert.equal(q1.url, "/models/gemini-3.5-flash-lite:generateContent"); assert.ok(!("fast" in q1.body));
     assert.equal((await (await fetch(BASE + "/api/status")).json()).geminiKeyCount, 1);
     // (v2.28) "Test the key": the saved key checked again, and what really went wrong, never "no internet?" for everything
     busy = true;

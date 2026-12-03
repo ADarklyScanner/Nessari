@@ -25,7 +25,7 @@ if git clone -q --depth 1 -b phone-logs "$URL" "$WORK/logs" 2>/dev/null; then :
 else git init -q "$WORK/logs" && git -C "$WORK/logs" checkout -q --orphan phone-logs && git -C "$WORK/logs" remote add origin "$URL"; fi
 cd "$WORK/logs" || exit 1
 # blank out whole secrets: API keys, GitHub tokens, Google keys, bearer tokens
-sed -E 's/(sk-ant-[A-Za-z0-9_-]{6})[A-Za-z0-9_-]{12,}/\1[hidden]/g; s/(gh[pousr]_|github_pat_)[A-Za-z0-9_]{12,}/\1[hidden]/g; s/AIza[0-9A-Za-z_-]{20,}/AIza[hidden]/g; s/([Bb]earer )[A-Za-z0-9._-]{16,}/\1[hidden]/g; s#(https?://)[^/@ ]+:[^/@ ]+@#\1[hidden]@#g' "$IN" > "$KIND-$STAMP.log"
+sed -E 's/(sk-ant-[A-Za-z0-9_-]{6})[A-Za-z0-9_-]{12,}/\1[hidden]/g; s/(gh[pousr]_|github_pat_)[A-Za-z0-9_]{12,}/\1[hidden]/g; s/AIza[0-9A-Za-z_-]{20,}/AIza[hidden]/g; s/AQ\.[0-9A-Za-z_.-]{20,}/AQ.[hidden]/g; s/([Bb]earer )[A-Za-z0-9._-]{16,}/\1[hidden]/g; s#(https?://)[^/@ ]+:[^/@ ]+@#\1[hidden]@#g' "$IN" > "$KIND-$STAMP.log"
 cp -f "$KIND-$STAMP.log" "latest-$KIND.log"
 ls -1t *-20*.log 2>/dev/null | tail -n +31 | xargs -r rm -f            # (the last 30 kept; git keeps the rest)
 printf "# Logs from Nessari's phone\n\nSent by robot-send and robot-go. Newest: latest-robot-go.log and latest-robot-doctor.log.\nKeys and tokens are blanked out before they're sent.\n" > README.md

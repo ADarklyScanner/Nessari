@@ -1130,7 +1130,7 @@ async function coreOnline(messages, signal) {
   for (const b of want) {
     try {
       const r = b === "gemini"
-        ? await timedFetch(`http://127.0.0.1:${PORT}/api/gemini`, { method: "POST", signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ messages, max_tokens: 400 }) }, 95000)
+        ? await timedFetch(`http://127.0.0.1:${PORT}/api/gemini`, { method: "POST", signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ messages, max_tokens: 400, fast: true }) }, 95000)
         : await timedFetch(`http://127.0.0.1:${PORT}/api/claude`, { method: "POST", signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ system: sys, messages: rest, max_tokens: 400 }) }, 95000);
       const j = await r.json().catch(() => ({}));
       let text = b === "gemini" ? j.choices?.[0]?.message?.content : (j.content || []).filter(c => c.type === "text").map(c => c.text).join("");
@@ -1240,21 +1240,26 @@ const server = http.createServer(async (req, res) => {
       const keys = geminiKeys();
       if (!keys.length) return send(res, 400, { error: "No Gemini key. Paste one in her settings, under Gemini key." });
       const body = await readBody(req);
+      // (v2.33) a spoken talk wants an answer in seconds: Flash-Lite first (quick, and seldom busy), and less waiting on each
+      const fast = body.fast === true; delete body.fast;
+      const wait = fast ? 20000 : 45000;
       if (activeGemini >= keys.length) activeGemini = 0;
       let r, text, done = false, busyTries = 0;
       keyLoop:
       for (let tries = 0; tries < keys.length; tries++) {
         const i = (activeGemini + tries) % keys.length;
-        const models = await geminiModels(keys[i]);
+        const all = await geminiModels(keys[i]), models = fast ? [...all.filter(m => /lite/.test(m)), ...all.filter(m => !/lite/.test(m))] : all;
         for (const [mi, model] of models.entries()) {
+          const t0 = Date.now();
           // (v2.31) a model that doesn't answer in 45 s counts as busy, like Google's 503, and the next is tried
-          const call = extra => askGemini(keys[i], model, { max_tokens: 1500, ...body, ...extra }, 45000)
+          const call = extra => askGemini(keys[i], model, { max_tokens: 1500, ...body, ...extra }, wait)
             .catch(e => { if (e.name !== "AbortError" && !/abort/i.test(e.message)) throw e;
-              const t = JSON.stringify({ error: { message: `Gemini ${model} didn't answer within 45 seconds` } }); return { ok: false, status: 504, text: async () => t }; });
+              const t = JSON.stringify({ error: { message: `Gemini ${model} didn't answer within ${wait / 1000} seconds` } }); return { ok: false, status: 504, text: async () => t }; });
           r = await call({ reasoning_effort: "low" });            // keep thinking short: she's talking out loud
           text = await r.text();
           if (r.status === 400 && /reasoning|thinking/i.test(text)) { r = await call({}); text = await r.text(); }
           if (r.ok) {
+            const took = Date.now() - t0; if (took > 10000) log({ kind: "brain", detail: `Gemini ${model} took ${Math.round(took / 1000)} s to answer` });
             if (i !== activeGemini) { log({ kind: "key", detail: `Switched to Gemini key #${i + 1}` }); activeGemini = i; }
             if (mi > 0) log({ kind: "brain", detail: `Gemini ${models[0]} was busy; answered with ${model}` });
             done = true; break keyLoop;
@@ -1601,7 +1606,11 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/tts" && req.method === "POST") {
       if (!piperVoices().length) return send(res, 404, { error: "No Piper voice installed. In Termux run: robot-piper" });
       const body = await readBody(req, 16 * 1024); piperUsedAt = Date.now();
-      if (!(await (piperWarm || piperUp()))) return send(res, 503, { error: "The Piper voice wouldn't start: " + (piperErr || "unknown") });
+      // (v2.33) a voice that isn't loaded yet is loaded in the background: her page speaks with the phone's voice meanwhile,
+      // instead of waiting up to a minute and a half for Termux to start it
+      const up = Date.now() - piperOk < 30000 || (await timedFetch(PIPER_URL + "/voices", {}, 1500).then(r => r.ok).catch(() => false));
+      if (!up) { piperWarmUp(); return send(res, 503, { error: "Her natural voice is still loading", loading: true }); }
+      piperOk = Date.now();
       try {
         const r = await timedFetch(PIPER_URL + "/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: String(body.text || "").slice(0, 2000), voice: body.voice || undefined, rate: body.rate || 1, shift: Number(body.shift) || 1, calm: !!body.calm }) }, 60000);
         const buf = Buffer.from(await r.arrayBuffer());

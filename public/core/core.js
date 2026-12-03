@@ -77,7 +77,8 @@
   // Her natural Piper voice when one is installed (made on the phone), otherwise the phone's own voice.
   // Sentences are spoken as soon as each one is written, so she starts talking before the answer is finished.
   let speaking = false, queue = [], audio = null, analyser = null, level = 0, gen = 0;   // (gen: bumped when she's cut off, so an old sentence never carries on)
-  const piperName = () => { const v = status.piper || []; if (!v.length || settings.engine === "phone") return "";
+  let piperRest = 0;                                       // (v2.33: her natural voice was slow or still loading: the phone's voice until then)
+  const piperName = () => { const v = status.piper || []; if (!v.length || settings.engine === "phone" || Date.now() < piperRest) return "";
     const want = String(settings.piperVoice || "").replace(/^piper:/, ""); return v.includes(want) ? want : (v.find(n => /lessac/.test(n)) || v[0]); };
   function mouthLevel() { if (!analyser) return 1; const a = new Uint8Array(analyser.fftSize); analyser.getByteTimeDomainData(a); let s = 0; for (const x of a) s += (x - 128) ** 2; level = Math.min(1, Math.sqrt(s / a.length) / 30); return level; }
   function say(text) { text = text.replace(/[*_#`]/g, "").trim(); if (!text || !voiceOn) return; queue.push(text); if (!speaking) next(); }
@@ -89,7 +90,10 @@
     const voice = piperName();
     if (voice) {
       try {
-        const r = await fetch("/api/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, voice, rate: settings.rate || 1 }) });
+        // (v2.33) a sentence her natural voice hasn't made in a few seconds is said in the phone's voice instead, and so is
+        // the rest of the answer: no minute of silence while it loads, or while Android has Termux slowed down
+        const slow = new AbortController(), timer = setTimeout(() => slow.abort(), 6000 + text.length * 60);
+        let r; try { r = await fetch("/api/tts", { method: "POST", signal: slow.signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ text, voice, rate: settings.rate || 1 }) }); } finally { clearTimeout(timer); }
         if (!r.ok) throw new Error(r.status);
         const url = URL.createObjectURL(await r.blob());
         audio = new Audio(url);
@@ -101,7 +105,7 @@
         await new Promise(res => { audio.onended = audio.onerror = audio.onpause = res; audio.play().catch(res); });
         URL.revokeObjectURL(url); analyser = null;
         return next(g);
-      } catch { if (g !== gen) return; status.piper = []; }                       // (her natural voice isn't working: the phone's voice for the rest of this visit)
+      } catch { if (g !== gen) return; piperRest = Date.now() + 90000; }      // (her natural voice isn't ready: the phone's voice for a minute and a half, then it's tried again)
     }
     analyser = null;
     try {

@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-03 · v2.33 · Quicker answers, and no long silences
+**Better**
+- When we talk, I ask Gemini's quick Flash-Lite first, and I wait at most 20 seconds on each Gemini model before trying the next. A slow answer goes in my log, so a check-up shows how long it took.
+- If my natural voice isn't loaded yet, or a sentence takes it more than a few seconds, I say it in the phone's voice instead of going quiet. I try my natural voice again a minute and a half later, and it loads in the background meanwhile.
+
 ## 2026-12-01 · v2.32 · I finish my sentences
 **Fixed**
 - With Gemini my answers stopped mid-sentence. Google counts Gemini's thinking in the room for an answer, so my thinking used up most of it. My thinking gets its own room now. If an online answer ever does run out of room, it ends on its last whole sentence, the way my offline brain's do.
