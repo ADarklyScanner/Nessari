@@ -17,6 +17,8 @@ const DIR = path.join(HOME, "robot"), DATA = path.join(DIR, "data");
 const PORT = Number(process.env.NESSARI_HELPER_PORT) || 3002;
 const PIPER_PORT = Number(process.env.PIPER_PORT) || 5590;
 
+const updater = () => import(fs.existsSync(new URL("./update.js", import.meta.url)) ? "./update.js" : "../update.js");
+
 export const allowed = cmd => /^termux-[a-z-]+$/.test(cmd) || ["adb", "pdftotext", "pdfinfo"].includes(cmd);
 const isLocal = req => /^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(req.socket.remoteAddress || "");
 const json = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
@@ -80,6 +82,7 @@ export async function handle(req, res) {
       });
       return;
     }
+    if (p === "/update" && req.method === "POST") { json(res, 200, await (await updater()).update(DIR)); return; }
     if (p === "/brain" && req.method === "POST") {             // start Termux's brain (and hearing, unless her app runs it)
       const { hearingInApp } = await body(req);
       const env = { ...process.env, ...(hearingInApp ? { NESSARI_HEARING_IN_APP: "1" } : {}) };
