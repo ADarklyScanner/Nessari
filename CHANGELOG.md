@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-26 · v2.11 · Update wakes Termux
+**Changed**
+- If Android has closed Termux, "Update her" in my app now wakes it by itself before updating. The first time, Android may ask to let me run commands in Termux.
+
 ## 2026-12-26 · v2.10 · Update button
 **New**
 - There's an "Update her" button now, under ⋯ on the new screen and at the top of Settings on the classic one. It gets my newest code, restarts me, and installs my app again if the app changed. If I run inside my app, Termux has to be open in the background.

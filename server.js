@@ -1090,7 +1090,7 @@ const server = http.createServer(async (req, res) => {
       if (!/^application\/json/.test(req.headers["content-type"] || "")) return send(res, 415, { error: "not from her page" });   // (another website can't send this without asking first)
       if (!IN_APP) return send(res, 200, await update(ROOT));
       try { return send(res, 200, await (await helper("/update", {}, 40000)).json()); }
-      catch { return send(res, 200, { state: "error", error: "Open Termux first, then press Update again." }); }
+      catch { return send(res, 200, { state: "error", asleep: true, error: "Open Termux and type: robot" }); }
     }
     // ---- status ----
     if (p === "/api/status") {
