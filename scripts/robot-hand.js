@@ -39,7 +39,7 @@ const mtimeOf = f => { try { return Math.round(fs.statSync(f).mtimeMs); } catch 
 export function modelList(home = HOME) {
   const out = [], seen = new Set();
   const add = (dir, re, kind) => { let names = []; try { names = fs.readdirSync(dir); } catch {}
-    for (const n of names) { if (!re.test(n) || seen.has(kind + n)) continue; try { const st = fs.statSync(path.join(dir, n)); if (st.isFile()) { seen.add(kind + n); out.push({ name: n, size: st.size, mtime: Math.round(st.mtimeMs), kind }); } } catch {} } };
+    for (const n of names) { if (!re.test(n) || seen.has(kind + n)) continue; try { const st = fs.statSync(path.join(dir, n)); if (st.isFile()) { seen.add(kind + n); out.push({ name: n, size: st.size, mtime: Math.round(st.mtimeMs), kind, dir: "~" + dir.slice(home.length) }); } } catch {} } };
   add(path.join(home, "models"), /\.gguf$/i, "brain");
   add(path.join(home, "models"), /^(ggml-.*|silero.*)\.bin$/i, "hearing");
   add(path.join(home, "whisper.cpp", "models"), /silero.*ggml.*\.bin$/i, "hearing");

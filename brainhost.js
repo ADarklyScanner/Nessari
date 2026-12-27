@@ -50,7 +50,7 @@ function help(prog) {
   if (helpOf.key !== key) { let text = ""; try { text = execFileSync(prog, ["--help"], { timeout: 15000, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }); } catch (e) { text = String(e.stdout || "") + String(e.stderr || ""); } helpOf = { key, text }; }
   return helpOf.text;
 }
-const isBrainFile = f => /\.gguf$/i.test(f) && !/mmproj|lora|adapter/i.test(f);
+const isBrainFile = f => /\.gguf$/i.test(f) && !/mmproj|adapter|(^|[-_.])lora([-_.]|$)/i.test(path.basename(f));
 function models() {
   const out = [], named = cfg("localModel");
   // (inside her app a model Termux has and her app hasn't copied yet still counts: its copy is taken through Termux's helper)
@@ -142,24 +142,32 @@ export function label(name) {
 // (kept in a file: Termux's brain loop writes the same note when it is the one that had to go back)
 const NOTE = () => path.join(DATA, ".brain-choice-note");
 const choiceNote = () => { try { const st = fs.statSync(NOTE()); return now() - st.mtimeMs < 10 * 60000 ? fs.readFileSync(NOTE(), "utf8").trim() : ""; } catch { return ""; } };
+// Which folder a brain file is in, said the way he'd type it. Inside her app the file is Termux's (she holds a copy),
+// unless Termux doesn't list it, and then it is only in her app.
+function folderOf(m, kept) {
+  if (IN_APP) { const t = kept.find(x => x.name === m.name); return t ? "Termux " + (t.dir || "~/models") : "only in her app"; }
+  const dir = path.dirname(m.path), home = HOME();
+  return dir === home || dir.startsWith(home + "/") ? "~" + dir.slice(home.length) : dir;
+}
 /** The brain models on the phone (in her app, or in Termux for her app to copy), and which one is picked. */
 export function brains() {
   const all = models(), named = cfg("localModel"), last = readSmall(".brain-model");
   const picked = (named && all.find(m => m.path === named)) || all[0] || null;
-  return { picked: picked?.name || "", running: last ? path.basename(last) : "", note: choiceNote(),
-    list: all.map(m => ({ name: m.name, label: label(m.name), mb: Math.round(m.size / 1048576), away: !!m.away })) };
+  const kept = IN_APP ? termuxModels("brain") : [];
+  return { picked: picked?.name || "", pickedId: picked ? there(picked.path) : "", running: last ? path.basename(last) : "", note: choiceNote(),
+    list: all.map(m => ({ id: there(m.path), name: m.name, label: label(m.name), mb: Math.round(m.size / 1048576), folder: folderOf(m, kept), away: !!m.away })) };
 }
 /** He picked another one. Returns the error, or "" when it's set (her app or Termux moves to it by itself). */
-export function pick(name) {
-  const m = models().find(x => x.name === name);
+export function pick(want) {
+  const all = models(), m = all.find(x => there(x.path) === want) || all.find(x => x.name === want);       // (by its full path, so the same file name in two folders stays two choices)
   if (!m) return "that brain isn't on this phone";
-  const was = brains().picked;
-  if (was === name) return "";
-  const before = models().find(x => x.name === was);
+  const was = brains().pickedId, name = m.name;
+  if (was === there(m.path)) return "";
+  const before = all.find(x => there(x.path) === was);
   try { fs.writeFileSync(path.join(DATA, ".brain-choice-prev"), (before ? there(before.path) : "") + "\n"); } catch {}
   deps.choose(there(m.path));
   try { fs.rmSync(NOTE(), { force: true }); } catch {} bad = null;
-  say(`he picked ${label(name)} for her offline brain${was ? ` (it was ${label(was)})` : ""}`, false);
+  say(`he picked ${label(name)} for her offline brain${before ? ` (it was ${label(before.name)})` : ""}`, false);
   return "";
 }
 // The one he picked keeps dying: back to the one before, said once.

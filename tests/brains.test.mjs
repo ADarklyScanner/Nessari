@@ -116,3 +116,15 @@ test("the new screen has the Offline brain choice, tucked in ⋯", () => {
   const panel = html.slice(html.indexOf('<aside id="panel"'), html.indexOf("</aside>"));
   assert.match(panel, /id="modelRow" hidden><span>Offline brain<\/span><select id="brainModel">/);
 });
+
+test("brains: lorablated is a brain, a lora add-on is not, and each shows its full name and folder", async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "names-")), models = path.join(home, "models"), old = process.env.HOME;
+  fs.mkdirSync(path.join(home, "data"), { recursive: true }); fs.mkdirSync(models);
+  for (const n of ["Darkest-muse-v1-lorablated-v2.i1-Q6_K.gguf", "nessari-lora.gguf"]) { fs.writeFileSync(path.join(models, n), ""); fs.truncateSync(path.join(models, n), 60 * 1024 * 1024); }
+  process.env.HOME = home;
+  try {
+    const host = await import("../brainhost.js");
+    host.init({ dataDir: path.join(home, "data"), config: () => ({}), log: () => {} });
+    assert.deepEqual(host.brains().list.map(m => [m.name, m.folder, m.mb]), [["Darkest-muse-v1-lorablated-v2.i1-Q6_K.gguf", "~/models", 60]]);
+  } finally { process.env.HOME = old; fs.rmSync(home, { recursive: true, force: true }); }
+});

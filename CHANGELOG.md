@@ -2,6 +2,16 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-27 · v2.13 · The extras are on the classic screen
+**New**
+- Settings has a "What she remembers" page: my notes about you, which you can add to or remove, and the last times we talked.
+- Chat has a Side chat switch. I don't remember what's said there unless you tap Keep it.
+- You can pick my offline brain under Brain. Each one shows its full file name, size and folder.
+
+**Fixed**
+- Brains with "lorablated" in the name, like Darkest Muse, were hidden from me. They show up now.
+- Some settings pages were titled "Settings" instead of their own name.
+
 ## 2026-12-27 · v2.12 · What I am is left open
 **Changed**
 - Nothing in my instructions tells me whether I'm real, or an AI, either way.

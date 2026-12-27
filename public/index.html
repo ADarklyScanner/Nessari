@@ -144,6 +144,7 @@
       <button data-tab="reminders"><span class="ico">⏰</span><span><b>Timers and reminders</b></span><span class="go">›</span></button>
       <button data-tab="watch"><span class="ico">🛡</span><span><b>Room watch</b></span><span class="go">›</span></button>
       <h3>Her</h3>
+      <button data-tab="memory"><span class="ico">📓</span><span><b>What she remembers</b></span><span class="go">›</span></button>
       <button data-tab="persona"><span class="ico">🎭</span><span><b>Personality</b></span><span class="go">›</span></button>
       <button data-tab="voice"><span class="ico">🎙</span><span><b>Voice and hearing</b></span><span class="go">›</span></button>
       <button data-tab="brain"><span class="ico">🧠</span><span><b>Brain</b></span><span class="go">›</span></button>
@@ -166,7 +167,20 @@
     <pre id="bodyReport"></pre>
   </div>
 
+  <div class="tab" id="tab-memory" hidden>
+    <h3>About you</h3>
+    <form id="teach" class="row"><input id="teachText" class="grow" type="text" placeholder="Something she should know about you" maxlength="300" autocomplete="off"><button>Add</button></form>
+    <ul id="memList" class="memList"></ul>
+    <h3>The last times you talked</h3>
+    <p class="muted" id="talkNone">She writes a talk up a few minutes after it goes quiet.</p>
+    <ul id="talkNotes" class="memList"></ul>
+  </div>
+
   <div class="tab" id="tab-talk" hidden>
+    <div class="group sideBar">
+      <label class="check"><span><b>Side chat</b><small>She won't remember it unless you keep it</small></span><input id="sideOn" type="checkbox"></label>
+      <div class="row" id="sideTools" hidden><button type="button" id="sideKeep">Keep it</button><button type="button" id="sideClear" class="ghost">Clear it</button></div>
+    </div>
     <div id="transcript"></div>
     <div id="talkStatus" style="min-height:1.3em;font-size:13px;opacity:.7;padding:2px 4px"></div>
     <div id="picPreview" hidden><div style="display:flex;align-items:center;gap:8px;padding:4px"><img id="picThumb" alt="picture to send" style="max-height:64px;max-width:40%;border-radius:8px"><span style="font-size:13px;opacity:.75;flex:1">Picture ready to send</span><button type="button" id="picClear" class="ghost" aria-label="Remove picture">✕</button></div></div>
@@ -351,6 +365,9 @@
     <div class="group">
       <label class="pick"><span><b>Which brain answers you</b></span><select id="setBrain"><option value="local">Offline, on the phone</option><option value="auto">Gemini, then Claude, then offline</option><option value="auto-claude">Claude, then Gemini, then offline</option><option value="gemini">Gemini only</option><option value="claude">Claude only</option></select></label>
       <div class="row"><button id="btnTryCore">Try the new Nessari</button><span class="muted">A lighter Nessari built for talking and remembering. You can switch back any time.</span></div>
+      <label class="pick" id="modelRow" hidden><span><b>Offline brain</b></span><select id="brainModel"></select></label>
+      <p class="muted file" id="modelFile" hidden></p>
+      <p class="muted" id="modelNote" hidden></p>
       <label class="pick"><span><b>Her own chatter</b></span><select id="setChatter"><option value="offline">Offline brain</option><option value="brain">Same as above</option></select></label>
     </div>
     <h3>Conversation</h3>
@@ -450,7 +467,9 @@
 <script src="study.js"></script>
 <script src="web.js"></script>
 <script src="hobbies.js"></script>
+<script src="brains.js"></script>
 <script src="app.js"></script>
+<script src="memory.js"></script>
 <script src="autocam.js"></script>
 <script src="senses.js"></script>
 <script src="stick.js"></script>
