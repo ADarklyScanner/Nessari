@@ -133,6 +133,10 @@
 
   <!-- the list every other page is reached from -->
   <div class="tab" id="tab-home">
+    <div class="group">
+      <div class="row"><button type="button" id="update">Update her</button></div>
+      <p id="updateNote" hidden></p>
+    </div>
     <nav id="tabs">
       <button data-tab="talk"><span class="ico">💬</span><span><b>Chat</b></span><span class="go">›</span></button>
       <button data-tab="stuff"><span class="ico">🜏</span><span><b>Her stuff</b></span><span class="go">›</span></button>
@@ -464,5 +468,7 @@
 <script src="car.js"></script>
 <script src="pad.js"></script>
 <script type="module" src="vision.js"></script>
+<script src="/update.js"></script>
+<script>wireUpdate(document.getElementById("update"), document.getElementById("updateNote"));</script>
 </body>
 </html>

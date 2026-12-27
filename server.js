@@ -20,6 +20,7 @@ import * as library from "./library.js";
 import * as web from "./web.js";
 import * as car from "./car.js";
 import * as friend from "./friend.js";
+import { update } from "./update.js";
 import { makeMemory, readSummary, TALK_GAP_MS } from "./core-memory.js";
 import { IN_APP, execFile as hostExecFile, here, termuxModels, helper } from "./inapp.js";
 
@@ -1083,6 +1084,13 @@ const server = http.createServer(async (req, res) => {
       run("termux-media-scan", [file], 5000);                 // so it shows up in the Gallery app
       log({ kind: "media", detail: file });
       return send(res, 200, { ok: true, file, shown: file.replace(os.homedir() + "/storage/shared/", "") });
+    }
+    // ---- her Update button (v2.10): inside her app, Termux's helper does it (git and the scripts are Termux's) ----
+    if (p === "/api/update" && req.method === "POST") {
+      if (!/^application\/json/.test(req.headers["content-type"] || "")) return send(res, 415, { error: "not from her page" });   // (another website can't send this without asking first)
+      if (!IN_APP) return send(res, 200, await update(ROOT));
+      try { return send(res, 200, await (await helper("/update", {}, 40000)).json()); }
+      catch { return send(res, 200, { state: "error", error: "Open Termux first, then press Update again." }); }
     }
     // ---- status ----
     if (p === "/api/status") {

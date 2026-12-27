@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-26 · v2.10 · Update button
+**New**
+- There's an "Update her" button now, under ⋯ on the new screen and at the top of Settings on the classic one. It gets my newest code, restarts me, and installs my app again if the app changed. If I run inside my app, Termux has to be open in the background.
+
 ## 2026-11-25 · v2.09 · My check-up knows my brain
 **Changed**
 - My check-up (robot-doctor, the one robot-send sends) now says which offline brain you picked under ⋯, which one is actually running, and the last time a pick wouldn't run and I went back to the one before. If my app is still copying a new brain in, it says how far along that is.
