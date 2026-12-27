@@ -332,3 +332,13 @@ body.car-driving #stopBtn{display:none}
 #ptBtns button.ign.on{background:rgba(255,90,110,.25)}
 #padTest .seg button.on{background:var(--purple);color:#fff}
 @media (max-height:440px){.cdRight{gap:8px}.cdStop{width:68px;height:68px}#carDrive .cdBottom{padding-top:16px}#carToast{bottom:auto;top:calc(66px + env(safe-area-inset-top))}}
+
+/* What she remembers, the side chat, and the offline brain's full file name */
+.file{overflow-wrap:anywhere}
+.memList{list-style:none;margin:0 0 14px;padding:0}
+.memList li{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.memList li span{flex:1;min-width:0;overflow-wrap:anywhere}
+.memList li small{display:block;color:var(--muted);font-size:.78rem}
+.memList li button{flex:none;background:transparent;border:0;color:var(--muted);padding:0 4px}
+.sideBar{flex:none}
+#tab-talk.side #transcript{border-left:2px dashed var(--line);padding-left:8px}

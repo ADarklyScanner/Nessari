@@ -44,6 +44,7 @@
         </select>
       </label>
       <label class="row" id="modelRow" hidden><span>Offline brain</span><select id="brainModel"></select></label>
+      <p id="modelFile" class="muted file" hidden></p>
       <p id="modelNote" class="muted" hidden></p>
       <label class="row"><span>Her voice</span><input type="checkbox" id="voice" class="switch"></label>
       <label class="row"><span>Side chat <small>not remembered</small></span><input type="checkbox" id="side" class="switch"></label>
@@ -96,6 +97,7 @@
 <script src="/core/desk.js"></script>
 <script src="/quick.js"></script>
 <script src="/core/addons.js"></script>
+<script src="/brains.js"></script>
 <script src="/core/core.js"></script>
 <script src="/update.js"></script>
 <script>wireUpdate(document.getElementById("update"), document.getElementById("updateNote"));</script>

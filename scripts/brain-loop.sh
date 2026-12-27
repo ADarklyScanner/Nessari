@@ -57,7 +57,7 @@ cfg() { grep -o "\"$1\"[^,}]*" "$DIR/data/config.json" 2>/dev/null | sed 's/.*: 
 # A brain file sitting in Download loads and runs slowly (Android's shared storage is slow). Move it in once.
 for f in "$HOME"/storage/shared/Download/*.gguf; do
   [ -f "$f" ] || continue
-  case "$f" in *mmproj*|*lora*|*LoRA*|*adapter*) continue;; esac
+  case "$f" in *mmproj*|*[-_./][Ll][Oo][Rr][Aa][-_.]*|[Ll][Oo][Rr][Aa][-_.]*|*adapter*) continue;; esac
   echo "Moving $(basename "$f") into Termux so it runs fast (one time)..."
   mv "$f" "$HOME/models/" 2>/dev/null
 done
@@ -67,7 +67,7 @@ candidates() {
   local named; named="$(cfg localModel)"; named="${named/#\~/$HOME}"
   [ -f "$named" ] && echo "$named"
   find "$HOME/models" "$HOME/llama.cpp/models" -maxdepth 2 -name '*.gguf' -size +50M 2>/dev/null \
-    | grep -v -i 'mmproj\|lora\|adapter' | while read -r f; do echo "$(stat -c %s "$f") $f"; done | sort -rn | cut -d' ' -f2-
+    | grep -v -i -E 'mmproj|adapter|(^|[-_./])lora([-_.]|$)' | while read -r f; do echo "$(stat -c %s "$f") $f"; done | sort -rn | cut -d' ' -f2-
 }
 
 LORA="$(cfg localLora)"; LORA="${LORA/#\~/$HOME}"

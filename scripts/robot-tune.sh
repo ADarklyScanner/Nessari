@@ -28,7 +28,7 @@ fi
 LLAMA="$(brain_program)"
 [ -z "$LLAMA" ] && { echo "No offline brain program found (pkg install llama-cpp)."; exit 1; }
 MODEL="$(cat "$D/.brain-model" 2>/dev/null)"
-[ -f "$MODEL" ] || MODEL="$(find "$HOME/models" -maxdepth 2 -name '*.gguf' -size +50M 2>/dev/null | grep -v -i 'mmproj\|lora\|adapter' | head -1)"
+[ -f "$MODEL" ] || MODEL="$(find "$HOME/models" -maxdepth 2 -name '*.gguf' -size +50M 2>/dev/null | grep -v -i -E 'mmproj|adapter|(^|[-_./])lora([-_.]|$)' | head -1)"
 [ -f "$MODEL" ] || { echo "No offline brain model found in ~/models."; exit 1; }
 CORES=$(nproc --all 2>/dev/null || nproc 2>/dev/null || echo 8)
 LIST=""; for t in 4 2 3 5 6 8; do [ "$t" -le "$CORES" ] && LIST="$LIST $t"; done

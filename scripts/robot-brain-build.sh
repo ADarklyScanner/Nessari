@@ -12,7 +12,7 @@ PIN=2923cf2862ad0afa159444cf07fec7600d755fe1      # the llama.cpp version her se
 . "$DIR/brain-time.sh"
 mkdir -p "$D/logs"
 MODEL="$(cat "$D/.brain-model" 2>/dev/null)"
-[ -f "$MODEL" ] || MODEL="$(find "$HOME/models" -maxdepth 2 -name '*.gguf' -size +50M 2>/dev/null | grep -v -i 'mmproj\|lora\|adapter' | head -1)"
+[ -f "$MODEL" ] || MODEL="$(find "$HOME/models" -maxdepth 2 -name '*.gguf' -size +50M 2>/dev/null | grep -v -i -E 'mmproj|adapter|(^|[-_./])lora([-_.]|$)' | head -1)"
 [ -f "$MODEL" ] || { echo "No offline brain model found in ~/models."; exit 1; }
 command -v termux-wake-lock >/dev/null && termux-wake-lock
 

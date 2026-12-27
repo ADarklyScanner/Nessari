@@ -321,7 +321,8 @@ OPEN: one thing worth asking him about next time, or none.)`;
     T.turns.push({ u: String(said).slice(0, 400), a: String(reply).slice(0, 300) }); if (T.turns.length > 14) T.turns.shift();
     clearTimeout(noteTimer); postponed = 0; noteTimer = setTimeout(() => T.notes().catch(e => console.error(e)), 240000);
   };
-  T.interrupted = () => { try { noteAbort?.abort(); } catch {} };       // he's talking again: her notes can wait
+  T.interrupted = () => { try { noteAbort?.abort(); } catch {} };
+  T.forgetTurns = () => { clearTimeout(noteTimer); T.turns = []; };           // (the side chat starts or ends: nothing waiting is noted)       // he's talking again: her notes can wait
   T.notes = async () => {
     const turns = T.turns.slice(), his = turns.map(t => t.u).join("\n");
     if (turns.length < 2 || his.length < 50) return;

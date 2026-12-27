@@ -1671,6 +1671,7 @@ async function runToolInner(name, input) {
       await savePersonality();
       return `Personality saved (${changed.join(", ")}). It takes effect from your next reply.`;
     }
+    if (name === "remember" && side) return "FAILED: this is the side chat, which isn't remembered.";
     if (name === "remember") {
       const line = `- ${new Date().toISOString().slice(0, 10)}: ${input.note}\n`;
       await writeFile(memFile(), line, true); memory += line; try { window.Extras?.body?.("nod"); } catch {} return "Remembered.";
@@ -1816,10 +1817,52 @@ const memFile = () => memPath(convSlug || saveKeyOf(personality));
 window.memFile = memFile; window.saveSlug = () => convSlug || saveKeyOf(personality); window.saveKeyOf = saveKeyOf;
 let nameSlug = "";
 async function loadMemory() { try { memory = await readFile(memFile()); } catch { memory = ""; } }
+// The side chat: while it's on, `history` is the side chat and the real conversation waits in side.main. She still
+// knows him (her notes and the talk so far are read as usual), but nothing said here is noted down or saved into the
+// conversation unless he taps Keep it.
+const SIDE_MAX = 60;
+let side = null;                             // { main, from } while the side chat is on
+const sidePath = () => `conversations/${convSlug}.side.json`;
+function showChat() {
+  $("#transcript").innerHTML = "";
+  for (const m of (side ? history.slice(side.from) : history.slice(-30))) transcriptLine(m.auto ? "act" : m.role === "user" ? "me" : "bot", m.content, { keep: false });
+  scrollChat();
+}
+async function setSide(on) {
+  if (!!side === !!on || !convSlug || !convLoaded) return !!side;
+  cancelAsk("he switched the side chat"); pendingAsk = []; try { window.Talk?.forgetTurns?.(); } catch {}
+  if (on) {
+    let kept = []; try { kept = await loadJson(sidePath(), []); } catch {}
+    const lead = history.slice(-6);
+    side = { main: history, from: lead.length };
+    history = [...lead, ...(Array.isArray(kept) ? kept : [])];
+  } else {
+    await writeFile(sidePath(), JSON.stringify(history.slice(side.from))).catch(() => {});
+    history = side.main; side = null;
+  }
+  try { lastLocalExact = null; } catch {}
+  showChat();
+  return !!side;
+}
+async function keepSide() {
+  if (!side) return 0;
+  const said = history.slice(side.from);
+  await clearSide(); await setSide(false);
+  history.push(...said); if (history.length > HISTORY_MAX) history = history.slice(-HISTORY_KEEP);
+  await saveConversation(); showChat();
+  return said.length;
+}
+async function clearSide() {
+  if (!side) return;
+  history = history.slice(0, side.from);
+  await writeFile(sidePath(), "[]").catch(() => {}); showChat();
+}
+window.sideChat = { on: () => !!side, set: setSide, keep: keepSide, clear: clearSide };
 // The conversation is only ever saved over once its file has been read (or found not to exist yet). If the read
 // failed for another reason, it's tried again every minute, and what was said in the meantime is kept behind it.
 let convLoaded = false;
 function saveConversation() {
+  if (side) return writeFile(sidePath(), JSON.stringify(history.slice(side.from).slice(-SIDE_MAX))).then(() => true, () => false);
   if (!convSlug || !convLoaded) return Promise.resolve(false);
   return writeFile(convPath(convSlug), JSON.stringify(history.slice(-HISTORY_MAX))).then(() => true, () => false);   // (true: it's on disk; as many as ask() keeps)
 }
@@ -1882,7 +1925,7 @@ function keepOwnLine(text, why = "") {
   if (busy && !busyIsAuto && turnSaid && !why) { turnAside = (turnAside + " " + text).trim().slice(-400); return; }   // (said in the middle of answering him: kept with that answer)
   if (!why && last?.own && !last.why && prev?.auto && Date.now() - (last.at || 0) < 10 * 60000 && last.content.length < 400) { last.content += " " + text; last.at = Date.now(); }
   else history.push({ role: "user", content: "(" + (why || "you said this on your own") + ")", auto: true }, { role: "assistant", content: text, own: true, why: why || undefined, at: Date.now() });
-  if (history.length > HISTORY_MAX) history = history.slice(Math.floor((history.length - HISTORY_KEEP) / 10) * 10);
+  if (!(typeof side === "object" && side) && history.length > HISTORY_MAX) history = history.slice(Math.floor((history.length - HISTORY_KEEP) / 10) * 10);
   saveConversation();
 }
 window.keepOwnLine = keepOwnLine;
@@ -1930,6 +1973,7 @@ async function switchConversationIfNeeded() {
   }
   nameSlug = ns;
   if (s === convSlug) return;
+  if (side) await setSide(false);             // (the side chat belongs to the one that's leaving)
   saveConversation();                         // keep the old one
   await loadConversation();
   try { lastLocalExact = null; } catch {}
@@ -2471,7 +2515,7 @@ async function ask(userText, opts = {}) {
   }
   // Old turns go ten at a time, once there are more than 80 (down to 60-odd), never one at a time: the first message
   // of the window Claude is sent (claudeHistory) stays the same for many turns, so its cached reading of it holds.
-  if (history.length > HISTORY_MAX) history = history.slice(Math.floor((history.length - HISTORY_KEEP) / 10) * 10);
+  if (!side && history.length > HISTORY_MAX) history = history.slice(Math.floor((history.length - HISTORY_KEEP) / 10) * 10);
   saveConversation();
   busy = false;
   if (pendingAsk.length) { const p = pendingAsk.shift(); setTimeout(() => ask(p.userText, p.opts), 50); }   // what he said while she was busy, in order
@@ -2481,7 +2525,7 @@ async function ask(userText, opts = {}) {
   if (reply) window.lastSpokeAt = Date.now();
   if (reply && !failed) convo.asked = /\?["')\]]*\s*$/.test(reply);       // she asked him something: his answer is for her
   if (opts.auto && reply && !failed && convo.asked) { convo.open = true; convo.follows = 0; }     // (also when she asked out of the blue)
-  if (real && reply && !failed) window.Talk?.after(userText, reply);
+  if (real && reply && !failed && !side) window.Talk?.after(userText, reply);
   if (gen === askGen) styleOnce = null;
 }
 let localSpoke = false;
@@ -3234,8 +3278,9 @@ if (inApp) {
 
 $("#closePanel").onclick = () => { $("#panel").hidden = true; document.body.classList.remove("panel-open"); };
 $$("#tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
-const TAB_TITLES = { home: "Settings", talk: "Chat", stuff: "Her stuff",     // (stuff: Hobbies.relabel() renames it for Gus, Sparky and Robot) status: "Status", persona: "Personality", voice: "Voice and hearing", brain: "Brain", look: "Look and screen",
-  sensors: "Eyes and senses", life: "Behaviour", reminders: "Timers and reminders", watch: "Room watch", tricks: "Tricks and fun", body: "Body", phone: "Phone and app", files: "Files", logs: "Logs" };
+// (stuff: Hobbies.relabel() renames it for Gus, Sparky and Robot)
+const TAB_TITLES = { home: "Settings", talk: "Chat", stuff: "Her stuff",     status: "Status", persona: "Personality", voice: "Voice and hearing", brain: "Brain", look: "Look and screen",
+  memory: "Memory", sensors: "Eyes and senses", life: "Behaviour", reminders: "Timers and reminders", watch: "Room watch", tricks: "Tricks and fun", body: "Body", phone: "Phone and app", files: "Files", logs: "Logs" };
 let tabNow = "home";
 $("#panelBack").onclick = () => showTab("home");
 function showTab(name) {
@@ -3245,6 +3290,8 @@ function showTab(name) {
   $("#panelTitle").textContent = TAB_TITLES[name] || "Settings"; $("#panelBack").hidden = name === "home";
   const page = $("#tab-" + name); if (page && name !== "talk") page.scrollTop = 0;
   if (name === "status") renderStatus();
+  if (name === "memory") window.Memory?.render();
+  if (name === "brain") window.Memory?.brains();
   if (name === "files") openDir("");
   if (name === "logs") loadLogs();
   if (name === "persona") { renderPersonaForm(); renderVersions(); }
@@ -3643,6 +3690,7 @@ const VOICE_TESTS = ["Hi. Is this better?", "How do I sound?", "Hello, you.", "C
 let voiceTestN = Math.floor(Math.random() * VOICE_TESTS.length);
 $("#btnTestVoice").onclick = () => { if (usePiper()) piperReady(); speak(VOICE_TESTS[voiceTestN++ % VOICE_TESTS.length]); };
 $("#btnForget").onclick = () => {
+  if (side) return void clearSide();
   if (!confirm("Clear the conversation?")) return;
   history = []; saveConversation(); $("#transcript").innerHTML = "";
 };

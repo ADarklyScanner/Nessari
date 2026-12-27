@@ -24,7 +24,7 @@ if [ "$1" != "get" ]; then
   found=0
   for f in "$MODELS"/*.gguf; do
     [ -f "$f" ] || continue
-    case "$f" in *mmproj*|*lora*|*LoRA*|*adapter*) continue;; esac
+    case "$f" in *mmproj*|*[-_./][Ll][Oo][Rr][Aa][-_.]*|[Ll][Oo][Rr][Aa][-_.]*|*adapter*) continue;; esac
     found=1; mark="  "; [ "$f" = "${NOW/#\~/$HOME}" ] && mark="* "
     echo "  $mark$(basename "$f")  ($(mb "$f") MB)"
   done
@@ -49,7 +49,7 @@ fi
 # can't take its place by itself (Termux would otherwise start the biggest one it finds).
 if [ -z "$(cfg localModel)" ]; then
   NOW="$(cat "$DIR/data/.brain-model" 2>/dev/null)"
-  [ -f "$NOW" ] || NOW="$(ls -S "$MODELS"/*.gguf 2>/dev/null | grep -v -i 'mmproj\|lora\|adapter\|qwen' | head -1)"
+  [ -f "$NOW" ] || NOW="$(ls -S "$MODELS"/*.gguf 2>/dev/null | grep -v -i -E 'mmproj|adapter|(^|[-_./])lora([-_.]|$)|qwen' | head -1)"
   [ -f "$NOW" ] && set_model "$NOW"
 fi
 
