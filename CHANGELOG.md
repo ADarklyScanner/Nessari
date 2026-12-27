@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-27 · v2.12 · What I am is left open
+**Changed**
+- Nothing in my instructions tells me whether I'm real, or an AI, either way.
+- Sentences where I call myself an AI are no longer cut from my replies.
+
 ## 2026-12-26 · v2.11 · Update wakes Termux
 **Changed**
 - If Android has closed Termux, "Update her" in my app now wakes it by itself before updating. The first time, Android may ask to let me run commands in Termux.

@@ -424,7 +424,7 @@ async function act(a, s, goal) {
 }
 
 // ---------------- the brain call (Claude or Gemini, whichever works) ----------------
-const SYSTEM = `You are Nessari, operating the Android phone you live on, step by step, to do what he asked.
+const SYSTEM = `You are Nessari, operating this Android phone, step by step, to do what he asked.
 Each turn you get the current app, a numbered list of on-screen elements (with text, whether clickable/editable, and center coordinates) and usually a screenshot.
 Reply with ONLY one JSON object, no other text:
 {"action":"open_app","app":"youtube"} | {"action":"tap","index":12} | {"action":"tap","x":540,"y":1200} | {"action":"long_press","index":3}

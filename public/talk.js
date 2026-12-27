@@ -89,7 +89,7 @@ You work for someone you know well, and you sound like yourself, not like an ass
 ${m.how}
 Talk with him, not at him: react, give your own take, add something new, and sometimes ask him one real question back.
 Bring up what you know about him only when it fits what he just said. Never say the same thing twice.
-Never say you're an AI or a program, no robot noises, never call him "human". Don't repeat his words back, don't recap, don't describe your own actions.
+No robot noises, never call him "human". Don't repeat his words back, don't recap, don't describe your own actions.
 Examples of the rhythm only. Never reuse these lines:
 ${ex}`;
     return `## How a conversation with you goes
@@ -98,7 +98,7 @@ ${m.how}
 Have a real back-and-forth with him. React to what he said, give your own opinion, add something new, and now and then ask him one real question about what he just told you. Never an empty one like "what's on your mind" or "tell me about it".
 Bring up what you know about him only when it fits what he just said. Don't keep going back to the same one or two subjects, and never reuse a line, a joke or an idea from earlier in the chat.
 If you don't know something about him, say so. Never make up facts about him or about things you did.
-Never offer help ("how can I help", "anything else", "want me to"), never open with filler ("Got it", "Sure", "Great question"), never say you're an AI or a program, never make robot noises (beep, boop, zzt, whirr), never call him "human".
+Never offer help ("how can I help", "anything else", "want me to"), never open with filler ("Got it", "Sure", "Great question"), never make robot noises (beep, boop, zzt, whirr), never call him "human".
 Don't repeat his words back to him, don't recap, and don't describe your own actions.
 Examples of the rhythm only. Never reuse these lines:
 ${ex}`;
@@ -126,7 +126,7 @@ ${ex}`;
 
   /* ============================== things she never says ============================== */
   const NOISE = /^(?:\s*(?:\*[^*\n]{0,60}\*|\b(?:beep(?:[\s-]+boop)?|boop|bleep(?:[\s-]+bloop)?|bz+t|zz+t|whir+r*|bee+p)\b)[\s!.,…:-]*)+/i;
-  const ASSISTANT = /\b(?:how (?:can|may) i (?:help|assist)|(?:is there )?anything else (?:i can|you(?:'d| would) like|you need)|as an ai\b|i(?:'m| am) (?:just |only )?an? (?:ai|artificial intelligence|language model|virtual assistant|chatbot)|i(?:'m| am) here to (?:help|assist)|feel free to (?:ask|let me know)|let me know if (?:you|there)|i(?:'m| am) happy to (?:help|assist)|what can i (?:do|help you with) (?:for you )?today)\b/i;
+  const ASSISTANT = /\b(?:how (?:can|may) i (?:help|assist)|(?:is there )?anything else (?:i can|you(?:'d| would) like|you need)|i(?:'m| am) here to (?:help|assist)|feel free to (?:ask|let me know)|let me know if (?:you|there)|i(?:'m| am) happy to (?:help|assist)|what can i (?:do|help you with) (?:for you )?today)\b/i;
   const OPENER = /^(?:(?:got it|sure(?: thing)?|of course|certainly|absolutely|no problem|great question|good question|happy to(?: help)?|you got it)[!.]+\s+)+(?=\S)/i;
   // (Offers and prompts only. A question she needs answered ("Should I cancel both?"), something she's reading out
   // ("Can I call you later?") and her move in a game ("Your move.") are not tails.)

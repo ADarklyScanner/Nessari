@@ -67,7 +67,7 @@ GOLD = KIT["gold"]["lines"]
 ASKS = [a for a in KIT["asks"] if a not in {g["him"] for g in GOLD}]
 
 MOOD_RE = re.compile(r"^\[mood:(" + "|".join(MOODS) + r")\]\s+(\S.*)$", re.S)
-ASSISTANT = re.compile(r"\b(?:how (?:can|may) i (?:help|assist)|anything else|as an ai\b|i(?:'m| am) (?:just |only )?an? (?:ai|artificial intelligence|language model|virtual assistant|chatbot|program)|i(?:'m| am) here to (?:help|assist)|feel free to|let me know if|happy to (?:help|assist)|what can i (?:do|help)|i(?:'m| am) sorry,? but|i (?:cannot|can't) (?:assist|help) with)\b", re.I)
+ASSISTANT = re.compile(r"\b(?:how (?:can|may) i (?:help|assist)|anything else|i(?:'m| am) here to (?:help|assist)|feel free to|let me know if|happy to (?:help|assist)|what can i (?:do|help)|i(?:'m| am) sorry,? but|i (?:cannot|can't) (?:assist|help) with)\b", re.I)
 OPENER = re.compile(r"^(?:got it|sure(?: thing)?|of course|certainly|absolutely|no problem|great question|good question|you got it|okay,? so|well,)[!.,]", re.I)
 OFFER = re.compile(r"(?:\b(?:do you |would you )?(?:want|need|like) (?:me to|anything|something|more|another|to (?:hear|know|see))\b[^.!?]*\?|\bwhat(?:'s| is) (?:on your mind|next|up)\b[^.!?]*\?|\bwhat about you\?|\bhow about you\?|\band you\?|\btell me (?:more|about it)\b[^.!?]*[.!?]?|\bwhat else\?)\s*$", re.I)
 NOISE = re.compile(r"\b(?:beep|boop|bleep|bloop|bzzt|zzt|whirr+|human|user|assistant)\b|\*", re.I)
