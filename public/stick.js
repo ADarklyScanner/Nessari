@@ -1020,7 +1020,7 @@
     brow_wiggle: (F, P) => { for (let i = 0; i < 6; i++) setTimeout(() => P.hold({ browY: i % 2 ? 0.1 : -0.9, mouth: 0.3 }, 200), i * 150); } };
   S.move = async what => {
     const name = S.moveName(what);
-    if (!name) return `FAILED: "${what}" isn't a move you've learned yet. Moves you know: ${S.moveList().join(", ")}. Do the nearest one, or say you haven't learned that one yet. (Your body is real; it's the move you don't know.)`;
+    if (!name) return `FAILED: "${what}" isn't a move you've learned yet. Moves you know: ${S.moveList().join(", ")}. Do the nearest one, or say you haven't learned that one yet.`;
     // With her face showing, what a face can do (a nod, a shake of the head, her eyebrows, a look) is done by the
     // face, where she is, instead of stepping out as her figure for it.
     const F = window.Face, P = F?.prim, onFace = !S.on && F && !window.Dark?.on && FACE_DOES[name];
