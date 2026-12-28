@@ -48,7 +48,7 @@
     if (/^(?:read (?:this|that|it)(?: to me| out| out loud| aloud)?|what does (?:this|that|it) say|what(?:'s| is) (?:this|that) say|read (?:me )?(?:this|that|the) (?:label|sign|page|text|note|letter|box|screen|paper|package|bottle|card|receipt)(?: to me)?|can you read (?:this|that))$/.test(low)) {
       let out = ""; try { out = await runTool("read_text", {}); } catch (e) { out = "FAILED: " + e.message; }
       out = String(out);
-      if (/^FAILED/.test(out)) return /no camera|no picture/.test(out) ? "I can't open my camera." : /not installed|ocr/i.test(out) ? "My text reader isn't installed. In Termux, run install again." : "I couldn't read it: " + out.replace(/^FAILED:\s*/, "");
+      if (/^FAILED/.test(out)) return /no camera|no picture/.test(out) ? "I can't open my camera." : /not installed|ocr/i.test(out) ? window.NessariApp?.solo ? "My text reader isn't answering." : "My text reader isn't installed. In Termux, run install again." : "I couldn't read it: " + out.replace(/^FAILED:\s*/, "");
       if (/couldn't make out any text/i.test(out)) return "I can't make out any words. Hold it closer, flat, and in better light.";
       const body = out.replace(/^The text you can read[^\n]*\n/, "").replace(/\s*\n\s*/g, ". ").replace(/\s+/g, " ").replace(/\.\s*\./g, ".").trim();
       lastRead = { text: body, at: now() };

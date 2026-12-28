@@ -77,7 +77,7 @@
   // Her natural Piper voice when one is installed (made on the phone), otherwise the phone's own voice.
   // Sentences are spoken as soon as each one is written, so she starts talking before the answer is finished.
   let speaking = false, queue = [], audio = null, analyser = null, level = 0, gen = 0;   // (gen: bumped when she's cut off, so an old sentence never carries on)
-  const piperName = () => { const v = status.piper || []; if (!v.length || settings.engine === "phone") return "";
+  const piperName = () => { const v = status.piper || []; if (!v.length || settings.engine === "phone" && !status.solo) return "";
     const want = String(settings.piperVoice || "").replace(/^piper:/, ""); return v.includes(want) ? want : (v.find(n => /lessac/.test(n)) || v[0]); };
   function mouthLevel() { if (!analyser) return 1; const a = new Uint8Array(analyser.fftSize); analyser.getByteTimeDomainData(a); let s = 0; for (const x of a) s += (x - 128) ** 2; level = Math.min(1, Math.sqrt(s / a.length) / 30); return level; }
   function say(text) { text = text.replace(/[*_#`]/g, "").trim(); if (!text || !voiceOn) return; queue.push(text); if (!speaking) next(); }
@@ -101,7 +101,7 @@
         await new Promise(res => { audio.onended = audio.onerror = audio.onpause = res; audio.play().catch(res); });
         URL.revokeObjectURL(url); analyser = null;
         return next(g);
-      } catch { if (g !== gen) return; status.piper = []; }                       // (her natural voice isn't working: the phone's voice for the rest of this visit)
+      } catch { if (g !== gen) return; if (!status.solo) status.piper = []; }                       // (her natural voice isn't working: the phone's voice for the rest of this visit)
     }
     analyser = null;
     try {
@@ -246,7 +246,7 @@
         const r = await getJSON("/api/hear", { method: "POST", headers: { "content-type": "audio/wav" }, body: toWav(blocks, rate) });
         face.thinking = false; hers.classList.remove("thinking");
         if (r.text && r.text.trim()) talk(r.text); else tell("She didn't catch that.");
-      } catch (e) { face.thinking = false; hers.classList.remove("thinking"); tell(/hearing/i.test(e.message) ? "Her offline hearing isn't installed. In Termux run: robot-hearing-setup" : "She couldn't hear that (" + e.message + ")."); }
+      } catch (e) { face.thinking = false; hers.classList.remove("thinking"); tell(/hearing/i.test(e.message) && !status.solo ? "Her offline hearing isn't installed. In Termux run: robot-hearing-setup" : "She couldn't hear that (" + e.message + ")."); }
     };
     node.onaudioprocess = e => {
       const d = new Float32Array(e.inputBuffer.getChannelData(0)); blocks.push(d);
@@ -317,6 +317,7 @@
   talkView.onclick = e => { if (e.target === talkView) closeTalk(); };
   // Offline brain: every brain file on the phone, by its full name (brains.js, shared with the classic screen).
   const fillBrains = wireBrains($("#modelRow"), $("#brainModel"), $("#modelFile"), $("#modelNote"));
+  document.addEventListener("solo-brains", () => fillBrains()); document.addEventListener("solo-voice", e => { settings.piperVoice = e.detail; });      // (Nessari Solo: solo.js)
   const openPanel = () => { panel.hidden = false; fillPanel(); fillBrains(); };
   const closePanel = () => { panel.hidden = true; };
   $("#more").onclick = openPanel; $("#close").onclick = closePanel;

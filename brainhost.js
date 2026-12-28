@@ -19,6 +19,8 @@ import crypto from "crypto";
 import { execFileSync } from "child_process";
 import { IN_APP, packed as packedProgram, here, there, termuxModels, helper, termuxState, stopInTermux } from "./inapp.js";
 
+const SOLO = process.env.NESSARI_SOLO === "1";                      // the app that needs no Termux (app/solo): nothing to fall back on, and a port of its own
+const BRAIN_PORT = SOLO ? process.env.NESSARI_BRAIN_PORT || "8180" : "8080";
 let deps = null, DATA = "";
 export function init(d) { deps = d; DATA = d.dataDir; }
 
@@ -83,7 +85,7 @@ function plan() {
   let T = 4, TB = 0;
   const th = readSmall(".brain-threads").split(/\s+/); if (/^(?:[1-9]|1[0-6])$/.test(th[0] || "")) T = +th[0]; if (/^(?:[1-9]|1[0-6])$/.test(th[1] || "")) TB = +th[1];
   if (tuneT) { T = tuneT; TB = 0; }
-  const opts = ["--host", "127.0.0.1", "--port", "8080", "-t", String(T), "-c", "4096", ...leanOpts(h)];
+  const opts = ["--host", "127.0.0.1", "--port", BRAIN_PORT, "-t", String(T), "-c", "4096", ...leanOpts(h)];
   if (TB && TB !== T && has("--threads-batch")) opts.push("--threads-batch", String(TB));
   if (has("--parallel")) opts.push("--parallel", "1");
   if (has("--cache-reuse")) opts.push("--cache-reuse", "256");
@@ -145,6 +147,7 @@ const choiceNote = () => { try { const st = fs.statSync(NOTE()); return now() - 
 // Which folder a brain file is in, said the way he'd type it. Inside her app the file is Termux's (she holds a copy),
 // unless Termux doesn't list it, and then it is only in her app.
 function folderOf(m, kept) {
+  if (SOLO) return "in this app";
   if (IN_APP) { const t = kept.find(x => x.name === m.name); return t ? "Termux " + (t.dir || "~/models") : "only in her app"; }
   const dir = path.dirname(m.path), home = HOME();
   return dir === home || dir.startsWith(home + "/") ? "~" + dir.slice(home.length) : dir;
@@ -200,7 +203,7 @@ export function parse(text) {
   }
   return r;
 }
-const say = (detail, once = true) => { if (once && lastSaid === detail) return; lastSaid = detail; deps.log({ kind: "brain", detail }); };
+const say = (detail, once = true) => { if (SOLO) detail = detail.replace(/, so her brain runs in Termux.*| so it's back in Termux for the next half hour| goes back to Termux until it returns/, m => /half hour/.test(m) ? " trying again in two minutes" : /goes back/.test(m) ? " waits for it" : ""); if (once && lastSaid === detail) return; lastSaid = detail; deps.log({ kind: "brain", detail }); };
 const termuxBrainPids = () => [".brain-loop-pid", ".brain-pid"].map(f => parseInt(readSmall(f))).filter(p => p > 1 && (() => { try { return /llama|brain-loop/.test(fs.readFileSync(`/proc/${p}/cmdline`, "utf8")); } catch { return false; } })());
 // (inside her app, Termux's programs can't be seen from here: its helper says whether it runs one, and stops it)
 const termuxBrainUp = () => IN_APP ? termuxState().brain : termuxBrainPids().length > 0;
@@ -247,7 +250,7 @@ function answer(r) {
     if (p.lora) { noLora = p.base; say(`her brain won't start with her trained voice inside her app (${last || "no reason given"}); trying without it`, false); p = plan(); }
     else if (pickedFailed(p.model, last)) { attempt++; return "run 0\n"; }
     else {
-      bad = { base: p.base, until: now() + 30 * 60000, why: last || "exit " + r.lastExit }; attempt++;
+      bad = { base: p.base, until: now() + (SOLO ? 2 : 30) * 60000, why: last || "exit " + r.lastExit }; attempt++;
       return off(`her brain keeps dying inside her app (exit ${r.lastExit}${last ? ": " + last : ""}), so it's back in Termux for the next half hour`);
     }
   }

@@ -40,13 +40,17 @@ import java.util.Map;
 public final class BrainHost implements Runnable {
     static final String BRAIN = "libllama-server.so", HEARING = "libwhisper-server.so";       // (programs packed into an app have to be named like libraries)
     static BrainHost one, ears;
+    // Her app that needs no Termux (app/solo) keeps every brain he gives it (there is no other copy on the phone), has
+    // her server on a port of its own, and does her hearing another way (VoiceHost).
+    static boolean keepAll;
+    static String at = "http://127.0.0.1:3000";
 
     /** Started once per app process, from the window and from the keep-alive service, whichever comes first. */
     public static synchronized BrainHost start(File files, File cache, String libDir, String version) {
         if (one == null) {
-            one = new BrainHost(files, cache, libDir, version, "http://127.0.0.1:3000");
-            ears = new BrainHost(files, cache, libDir, version, "http://127.0.0.1:3000", "hearing", HEARING);
-            for (BrainHost h : new BrainHost[] { one, ears }) {
+            one = new BrainHost(files, cache, libDir, version, at);
+            if (!keepAll) ears = new BrainHost(files, cache, libDir, version, at, "hearing", HEARING);
+            for (BrainHost h : keepAll ? new BrainHost[] { one } : new BrainHost[] { one, ears }) {
                 Thread t = new Thread(h, h.name + "-host");
                 t.setDaemon(true);
                 t.start();
@@ -139,7 +143,7 @@ public final class BrainHost implements Runnable {
             if (!plain(w.names.get(i))) { ready = false; continue; }
             if (!f.isFile() || f.length() != w.sizes.get(i).longValue()) { ready = false; fetch(w.names.get(i), w.sizes.get(i).longValue()); break; }
         }
-        if (ready && !w.names.isEmpty() && fetcher == null) {                // a brain file he has replaced: its room back
+        if (ready && !keepAll && !w.names.isEmpty() && fetcher == null) {                // a brain file he has replaced: its room back
             File[] all = models.listFiles();
             if (all != null) for (File f : all) if (!w.names.contains(f.getName())) f.delete();
         }

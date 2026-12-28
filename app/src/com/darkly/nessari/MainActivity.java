@@ -67,7 +67,8 @@ import java.util.Set;
  * The page reaches all of this through window.NessariApp (see public/native.js).
  */
 public class MainActivity extends Activity {
-    static final String HOME = "http://127.0.0.1:3000/";
+    static int PORT = 3000;                                   // (her app that needs no Termux uses its own: SoloActivity)
+    static String HOME = "http://127.0.0.1:3000/";
     static final String VERSION = "2.0";
     static final String TERMUX_RUN = "com.termux.permission.RUN_COMMAND";
     static final int REQ_PERMS = 1, REQ_FILE = 2, REQ_TERMUX = 3;
@@ -101,10 +102,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        // her offline brain runs as a child of this app from here on (see BrainHost): on the fast cores while she is on the screen
-        try { BrainHost.start(getFilesDir(), getCacheDir(), getApplicationInfo().nativeLibraryDir, VERSION); } catch (Throwable t) { }
-        // and her server too, once robot-app has packed it in (see ServerHost): Android closing Termux no longer takes it along
-        try { ServerHost.start(getFilesDir(), getCacheDir(), getApplicationInfo().nativeLibraryDir); } catch (Throwable t) { }
+        startHosts();
         Window w = getWindow();
         w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
@@ -128,6 +126,12 @@ public class MainActivity extends Activity {
         keepAlive();
         if (prefs.getBoolean("fullscreen", true)) fullscreen(true);
     }
+
+    // What her app that needs no Termux does differently (app/solo, SoloActivity) is in these four.
+    void startHosts() { KeepAlive.startHosts(this); }
+    Class<?> keeper() { return KeepAlive.class; }
+    Bridge bridge() { return new Bridge(); }
+    String asleep() { return ASLEEP; }
 
     /** The S22 redraws its screen up to 120 times a second. Her face draws at 30 at most, so the extra refreshes only
      *  cost processor time and heat (the screen's compositor was at half a core with her eyes resting). Asks Android
@@ -164,7 +168,7 @@ public class MainActivity extends Activity {
         s.setSupportZoom(false);
         s.setTextZoom(100);
         s.setUserAgentString(s.getUserAgentString() + " NessariApp/" + VERSION);
-        web.addJavascriptInterface(new Bridge(), "NessariApp");
+        web.addJavascriptInterface(bridge(), "NessariApp");
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
         setContentView(web);
@@ -183,7 +187,7 @@ public class MainActivity extends Activity {
                 if (gone || web == null) return;
                 if (up) { waiting = false; atHome = true; web.loadUrl(HOME); }
                 else {
-                    if (!waiting) { waiting = true; atHome = false; web.loadDataWithBaseURL("http://asleep.invalid/", ASLEEP, "text/html", "utf-8", null); }
+                    if (!waiting) { waiting = true; atHome = false; web.loadDataWithBaseURL("http://asleep.invalid/", asleep(), "text/html", "utf-8", null); }
                     ui.postDelayed(new Runnable() { public void run() { if (waiting) open(); } }, 1500);
                 }
             } });
@@ -192,7 +196,7 @@ public class MainActivity extends Activity {
 
     static boolean serverUp() {
         Socket s = new Socket();
-        try { s.connect(new InetSocketAddress("127.0.0.1", 3000), 700); return true; }
+        try { s.connect(new InetSocketAddress("127.0.0.1", PORT), 700); return true; }
         catch (Exception e) { return false; }
         finally { try { s.close(); } catch (Exception e) { } }
     }
@@ -319,8 +323,8 @@ public class MainActivity extends Activity {
 
     void keepAlive() {
         // (started the plain way while she is on screen: if Android refuses the notification, nothing crashes)
-        try { startService(new Intent(this, KeepAlive.class)); }
-        catch (Exception e) { try { startForegroundService(new Intent(this, KeepAlive.class)); } catch (Exception e2) { } }
+        try { startService(new Intent(this, keeper())); }
+        catch (Exception e) { try { startForegroundService(new Intent(this, keeper())); } catch (Exception e2) { } }
     }
 
     // ------------------------------------------------------------------ talking to the page
@@ -796,7 +800,7 @@ public class MainActivity extends Activity {
         try { if (tts != null) tts.shutdown(); } catch (Exception e) { }
         try { if (web != null) web.destroy(); } catch (Exception e) { }
         web = null;
-        if (isFinishing()) { try { stopService(new Intent(this, KeepAlive.class)); } catch (Exception e) { } }
+        if (isFinishing()) { try { stopService(new Intent(this, keeper())); } catch (Exception e) { } }
         super.onDestroy();
     }
 

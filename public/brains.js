@@ -27,7 +27,7 @@ window.wireBrains = (row, select, detail, note) => {
         if (b.note) { say(note, b.note); break; }
         if (b.picked !== name) break;
         if (b.copying?.of) say(note, `Getting ${label} ready inside her app: ${Math.floor(100 * b.copying.got / b.copying.of)}%`);
-        else if (b.copyError) say(note, `Her app couldn't get ${label} yet (${b.copyError}). Open Termux and it carries on.`);
+        else if (b.copyError) say(note, `Her app couldn't get ${label} yet (${b.copyError}). ${window.NessariApp?.solo ? "She keeps trying." : "Open Termux and it carries on."}`);
         else if (b.ready) { say(note, `She's thinking with ${label} now.`); setTimeout(() => { if (me === watching || !watching) say(note, ""); }, 8000); break; }
         else say(note, `Starting ${label}. Her first answer takes a little longer.`);
       }

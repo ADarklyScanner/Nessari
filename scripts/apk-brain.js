@@ -25,6 +25,8 @@ const noteAt = rest.indexOf("--note") >= 0 ? rest[rest.indexOf("--note") + 1] : 
 const hearing = rest.indexOf("--hearing") >= 0 ? rest[rest.indexOf("--hearing") + 1] : "";
 const serverProg = rest.indexOf("--server") >= 0 ? rest[rest.indexOf("--server") + 1] : "";
 const codeDir = rest.indexOf("--code") >= 0 ? rest[rest.indexOf("--code") + 1] : "";
+const also = rest.indexOf("--also") >= 0 ? rest[rest.indexOf("--also") + 1] : "";      // (Nessari Solo: a folder of lib….so files that go in as they are)
+const programs = rest.flatMap((a, i) => a === "--program" ? [rest[i + 1].split("=")] : []);      // (Nessari Solo: --program tesseract=<file>, packed with its libraries as libprog-tesseract.so)
 const cant = why => { console.error("Her brain program can't be packed into her app: " + why); process.exit(3); };
 
 // ---------- what a program needs: read from the program file itself ----------
@@ -161,9 +163,23 @@ if (srv) {
   const zip = codeZip(codeDir); codeFiles = zip.files;
   add(`lib/${main.arch}/libnessari-code.so`, zip.buf);
 }
+if (programs.length || also) {
+  const has = new Map([...libs].map(([n, f]) => [n, f])); if (srv) for (const [n, f] of srv.libs) has.set(plainName(n), f);
+  for (const [name, file] of programs) {
+    let p; try { p = gather(file, "", true); } catch (e) { cant(`${name}: ${e.message}`); }
+    const all = [...p.libs.keys()];
+    add(`lib/${main.arch}/libprog-${name}.so`, renamed(fs.readFileSync(file), all));
+    for (const [lib, f] of [...p.libs].sort()) {
+      const n = plainName(lib);
+      if (!has.has(n)) { has.set(n, f); add(`lib/${main.arch}/${n}`, renamed(fs.readFileSync(f), all)); }
+      else if (fs.realpathSync(has.get(n)) !== fs.realpathSync(f)) cant(`${name} needs a "${lib}" of its own`);
+    }
+  }
+  if (also) for (const f of fs.readdirSync(also).sort()) { if (!/^lib[A-Za-z0-9_.+-]+\.so$/.test(f) || has.has(f)) cant(`"${f}" can't go in under that name`); add(`lib/${main.arch}/${f}`, path.join(also, f)); }
+}
 // Her code, as a zip (her app unpacks it into its own storage the first time, and after each new app).
 function codeZip(dir) {
-  const isCode = rel => /^[^/]+\.(js|mjs|json)$/.test(rel) && !/^(robot-hand|termux-helper|apk-brain|apk-sign)\.js$|^package-lock\.json$/.test(rel) || /^(public|library)\//.test(rel);
+  const isCode = rel => /^[^/]+\.(js|mjs|json)$/.test(rel) && !/^(robot-hand|termux-helper|apk-brain|apk-sign)\.js$|^package-lock\.json$/.test(rel) || /^(public|library|seed)\//.test(rel);
   const walk = (d, out = []) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name), rel = path.relative(dir, f).split(path.sep).join("/");
     if (/(^|\/)(node_modules|\.git|data)(\/|$)/.test(rel)) continue; if (e.isDirectory()) walk(f, out); else if (e.isFile() && isCode(rel)) out.push(rel); } return out; };
   const loc = [], cen = []; let off = 0, n = 0;

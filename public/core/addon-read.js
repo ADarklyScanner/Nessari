@@ -25,7 +25,7 @@
       let img; try { img = await snap(); } catch { return "I can't open my camera. Allow it for me, then ask again."; }
       const r = await fetch("/api/ocr", { method: "POST", headers: { "content-type": "image/jpeg" }, body: img }).catch(() => null);
       const j = r ? await r.json().catch(() => ({})) : {};
-      if (!r || !r.ok) return r && r.status === 503 ? "My text reader isn't installed. In Termux run: pkg install tesseract" : "I couldn't read it just now.";
+      if (!r || !r.ok) return r && r.status === 503 ? window.NessariApp?.solo ? "My text reader isn't answering." : "My text reader isn't installed. In Termux run: pkg install tesseract" : "I couldn't read it just now.";
       const body = String(j.text || "").replace(/\s*\n\s*/g, ". ").replace(/\s+/g, " ").replace(/\.\s*\./g, ".").trim();
       if (!body) return "I can't make out any words. Hold it closer, flat, and in better light.";
       last = { text: body, at: Date.now() };

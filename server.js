@@ -22,6 +22,7 @@ import * as car from "./car.js";
 import * as friend from "./friend.js";
 import { update } from "./update.js";
 import { makeMemory, readSummary, TALK_GAP_MS } from "./core-memory.js";
+import * as solo from "./solo.js";
 import { IN_APP, execFile as hostExecFile, here, termuxModels, helper } from "./inapp.js";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -80,7 +81,8 @@ function config() {
       claudeModel: "claude-sonnet-5-5",
       localUrl: "http://127.0.0.1:8080",
       whisperUrl: "http://127.0.0.1:8081",
-      ...readJson(file, {})
+      ...readJson(file, {}),
+      ...solo.ports()                                        // (Nessari Solo: ports of its own)
     } };
   }
   return { ...configCache.value };
@@ -335,6 +337,7 @@ let brainStartedAt = 0;
 const BOOT_ID = Date.now().toString(36);                  // a new one each time the server starts (after robot-update, say): her page reloads to pick up new code
 function startBrain(why) {
   if (host.sweep()) { pgrepCache = { at: 0, ok: false }; brainStartedAt = 0; }       // her app has gone, and its brain with it: Termux takes over now, not in two minutes
+  if (solo.SOLO) return false;                            // (Nessari Solo: her app starts it by itself, and there is no Termux to ask)
   if (host.active()) return false;                        // her own app is running the brain (brainhost.js); Termux only when it isn't
   if (Date.now() - brainStartedAt < 120000 || (!IN_APP && !fs.existsSync(BRAIN_SH)) || fs.existsSync(path.join(DATA, ".stopping")) || tuning() || brainRunning()) return false;
   brainStartedAt = Date.now();
@@ -378,6 +381,7 @@ const WHISPER_DIRS = [path.join(os.homedir(), "whisper.cpp/build/bin"), "/data/d
 // and kept: loading a voice takes a few seconds, speaking with a loaded one a fraction of a sentence's length.
 const PIPER_DIR = path.join(os.homedir(), "models", "piper"), PIPER_URL = "http://127.0.0.1:" + (process.env.PIPER_PORT || 5590);
 const piperVoices = () => {
+  if (solo.SOLO) return solo.VOICES;                       // (built into her app: VoiceHost.java)
   let v = []; try { v = fs.readdirSync(PIPER_DIR).filter(f => f.endsWith(".onnx") && fs.existsSync(path.join(PIPER_DIR, f + ".json"))).map(f => f.slice(0, -5)); } catch {}
   if (IN_APP) v.push(...termuxModels("voice").map(m => m.name.replace(/\.onnx$/, "")));      // (inside her app her voice still runs in Termux)
   return [...new Set(v)].sort();
@@ -387,6 +391,10 @@ async function piperUp() {
   if (Date.now() - piperOk < 30000) return true;
   const ping = async () => { try { return (await timedFetch(PIPER_URL + "/voices", {}, 1500)).ok; } catch { return false; } };
   if (await ping()) { piperOk = Date.now(); return true; }
+  if (solo.SOLO) {                                        // Nessari Solo: her app answers for it as long as it runs
+    for (let i = 0; i < 20; i++) { await new Promise(r => setTimeout(r, 500)); if (await ping()) { piperOk = Date.now(); return true; } }
+    piperErr = "her app's voice isn't answering"; return false;
+  }
   if (IN_APP) {                                          // inside her app: Termux's helper starts her voice (Python runs only there)
     try { const r = await helper("/piper", {}, 70000); if (!r.ok) { piperErr = (await r.json().catch(() => ({}))).error || "Termux couldn't start it"; return false; } } catch (e) { piperErr = e.message; return false; }
     for (let i = 0; i < 20; i++) { if (await ping()) { piperOk = Date.now(); return true; } await new Promise(r => setTimeout(r, 500)); }
@@ -1088,6 +1096,7 @@ const server = http.createServer(async (req, res) => {
     // ---- her Update button (v2.10): inside her app, Termux's helper does it (git and the scripts are Termux's) ----
     if (p === "/api/update" && req.method === "POST") {
       if (!/^application\/json/.test(req.headers["content-type"] || "")) return send(res, 415, { error: "not from her page" });   // (another website can't send this without asking first)
+      if (solo.SOLO) return send(res, 200, { state: "error", error: "This Nessari is updated by installing a newer app file over her. She keeps everything she knows." });
       if (!IN_APP) return send(res, 200, await update(ROOT));
       try { return send(res, 200, await (await helper("/update", {}, 40000)).json()); }
       catch { return send(res, 200, { state: "error", asleep: true, error: "Open Termux and type: robot" }); }
@@ -1101,7 +1110,7 @@ const server = http.createServer(async (req, res) => {
       const gkeys = geminiKeys();
       return send(res, 200, { claudeKeysResting: allKeys.length - keys.length, online, onlineChecked, ui: uiNow(), local, localState: lstate, localError: lastLocalError || undefined, localSpeed: speed.read ? { read: speed.read, write: speed.write } : undefined, localModel: brainModel() || undefined, brainWork: workSummary(), friendBrain: friend.info() || undefined, tuning: tuning() || undefined, cores: (url.searchParams.has("onscreen") ? noteCores() : coresOnScreen) || undefined, localRoom: Math.floor((budgets(localProps.n_ctx, 220).sys - 8) * 3.2), localChatRoom: Math.floor(budgets(localProps.n_ctx, 220).chat * 3.2), hearing, remote: !!config().remote, hasKey: keys.length > 0, keyCount: keys.length, keyInUse: keys.length ? Math.min(activeKey, keys.length - 1) + 1 : 0,
         geminiKeyCount: gkeys.length, geminiKeyInUse: gkeys.length ? Math.min(activeGemini, gkeys.length - 1) + 1 : 0, geminiModel: geminiModelCache,
-        model: config().claudeModel, piper: piperVoices(), host: IN_APP ? "app" : "termux", boot: BOOT_ID, time: new Date().toISOString(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+        model: config().claudeModel, piper: piperVoices(), solo: solo.SOLO || undefined, host: IN_APP ? "app" : "termux", boot: BOOT_ID, time: new Date().toISOString(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
     }
 
     // ---- online brain #2: Gemini (OpenAI-style chat format) ----
@@ -1193,6 +1202,7 @@ const server = http.createServer(async (req, res) => {
       };
       if (out === null || /error|permission|denied/i.test(out) && !/^\s*[{[]/.test(out)) {
         log({ kind: "error", where: "termux-api " + what, detail: (out || "no answer").trim().slice(0, 200) });
+        if (solo.SOLO) return send(res, 503, { error: `The phone couldn't do "${what}". ` + (["notifications", "cell", "wifiscan"].includes(what) ? "That needs the Nessari that uses Termux." : "Check what this app is allowed to do: Android Settings > Apps > Nessari Solo > Permissions.") });
         return send(res, 503, { error: `Termux:API couldn't do "${what}". ${HELP[what] ? "Fix: " + HELP[what] : "Check that the Termux:API app (from F-Droid) is installed."}` });
       }
       return send(res, 200, { what, result: parseJson(out) ?? out.trim() ?? "ok" });
@@ -1227,6 +1237,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, b || { top: [] });
     }
     if (p.startsWith("/api/hearing/") && await ears.handle(req, res, url, send)) return;      // her own app running her hearing (hearhost.js)
+    if (p.startsWith("/api/solo") && await solo.handle(req, res, url, send, { readBody, brains: host.brains, voiceUrl: PIPER_URL, log })) return;      // Nessari Solo (solo.js)
     if (p.startsWith("/api/brain/")) {                      // her own app running her brain (brainhost.js)
       // v2.07: which of the brain models on the phone she thinks with (⋯ > Offline brain)
       if (p === "/api/brain/models" && req.method === "GET") {
@@ -1442,7 +1453,7 @@ const server = http.createServer(async (req, res) => {
       fs.writeFileSync(tmp, img);
       try {
         let text = await run("tesseract", [tmp, "stdout", "-l", "eng", "--psm", "3"], 40000);
-        if (text === null) return send(res, 503, { error: "The text reader isn't installed. In Termux run: pkg install tesseract" });
+        if (text === null) return send(res, 503, { error: solo.SOLO ? "Her text reader isn't answering." : "The text reader isn't installed. In Termux run: pkg install tesseract" });
         if (text.replace(/[^a-z0-9]/gi, "").length < 3) text = (await run("tesseract", [tmp, "stdout", "-l", "eng", "--psm", "11"], 40000)) || "";   // sparse text: signs, labels
         // keep lines that look like words, drop the specks OCR makes out of texture
         const lines = text.split("\n").map(l => l.trim()).filter(l => l.replace(/[^a-z0-9]/gi, "").length >= 2 && l.replace(/[^a-z0-9 ]/gi, "").length / l.length > 0.6);
@@ -1741,6 +1752,7 @@ const memTimer = setInterval(async () => {
   memLowAt = Date.now();
   let freed = "";
   if (piperProc && piperProc.exitCode == null && Date.now() - piperUsedAt > 60000) { killPiper(); piperOk = 0; freed = "; let her natural voice go early (about 200 MB)"; }
+  if (solo.SOLO) timedFetch(PIPER_URL + "/rest", { method: "POST" }, 3000).then(() => { piperOk = 0; }).catch(() => {});      // (her voice and hearing, unless she's just used them)
   const holders = await phone.memoryHolders().catch(() => null);
   log({ kind: "memory", detail: `only ${mb} MB free${driving() ? " while driving the car" : ""}${freed}${holders?.length ? `; holding the most: ${holders.map(x => `${x[0]} ${x[1]} MB`).join(", ")}` : ""}` });
 }, 10000);
