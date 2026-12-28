@@ -202,7 +202,7 @@
     }
     return false;
   }
-  const plainError = e => /isn't running|not running/.test(e) ? "Her offline brain isn't running yet. Give her a moment and try again."
+  const plainError = e => /^(I don't have a brain|My offline brain)/.test(e) ? e : /isn't running|not running/.test(e) ? "Her offline brain isn't running yet. Give her a moment and try again."
     : /tuned/.test(e) ? "She's busy tuning her brain. Try again in a minute." : "She couldn't answer just now (" + e + ").";
 
   // The chat box (v2.08): Enter starts a new line, the way he types. The send arrow takes the place of ⋯ while

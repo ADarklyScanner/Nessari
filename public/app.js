@@ -2468,7 +2468,7 @@ async function ask(userText, opts = {}) {
     if (gen !== askGen) return;                                        // this turn was cancelled; a newer one is running
     setMood("confused"); failed = true;
     // One strike: she doesn't ask him to try again, she shows what she can do. (Why it failed goes in the log, not in his ear.)
-    reply = opts.auto ? "" : "I couldn't answer that one.";
+    reply = opts.auto ? "" : /^(I don't have a brain|My offline brain)/.test(e.message) ? e.message : "I couldn't answer that one.";      // (Nessari Solo: with no brain file, or one that won't run, he has to hear it: brainhost.js why)
     logEvent("error", { where: "ask", detail: e.message });
     if (!opts.auto) try { window.Picks?.oops(); } catch {}
   }

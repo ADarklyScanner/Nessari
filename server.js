@@ -348,6 +348,7 @@ function startBrain(why) {
 }
 // Wait for the offline brain to be ready (it can take a while to load a big model).
 async function waitForBrain(maxMs = 120000, signal) {
+  if (solo.SOLO && !host.brains().list.length) return false;            // (nothing to wait for: he hasn't given her a brain file yet)
   const t0 = Date.now();
   if (host.wake()) log({ kind: "brain", detail: "woken from its rest for a question while the car is driven" });
   let st = await localState(0);
@@ -1237,7 +1238,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, b || { top: [] });
     }
     if (p.startsWith("/api/hearing/") && await ears.handle(req, res, url, send)) return;      // her own app running her hearing (hearhost.js)
-    if (p.startsWith("/api/solo") && await solo.handle(req, res, url, send, { readBody, brains: host.brains, voiceUrl: PIPER_URL, log })) return;      // Nessari Solo (solo.js)
+    if (p.startsWith("/api/solo") && await solo.handle(req, res, url, send, { readBody, brains: host.brains, voiceUrl: PIPER_URL, log, brainWhy: async () => (await localState(0)) === "ok" ? "" : host.why() })) return;      // Nessari Solo (solo.js)
     if (p.startsWith("/api/brain/")) {                      // her own app running her brain (brainhost.js)
       // v2.07: which of the brain models on the phone she thinks with (⋯ > Offline brain)
       if (p === "/api/brain/models" && req.method === "GET") {
@@ -1308,7 +1309,7 @@ const server = http.createServer(async (req, res) => {
       const gone = new AbortController(); res.on("close", () => { if (!res.writableEnded) gone.abort(); });
       const fr = await friendChat(body, false, gone.signal);              // Darkly's other phone, when it's on
       if (!fr && tuning()) return send(res, 503, { error: "The offline brain is being tuned right now (robot-tune). It'll be back in a few minutes." });
-      if (!fr && !(await waitForBrain(120000, gone.signal))) return send(res, 503, { error: "The offline brain isn't running and wouldn't start. In Termux run: robot-doctor" });
+      if (!fr && !(await waitForBrain(120000, gone.signal))) return send(res, 503, { error: host.why() || "The offline brain isn't running and wouldn't start. In Termux run: robot-doctor" });
       const { r, error, notes } = fr || await localChat(body, false, gone.signal);
       if (error) return send(res, 502, { error: "The offline brain refused: " + error });
       const j = await r.json().catch(() => ({}));
@@ -1330,7 +1331,7 @@ const server = http.createServer(async (req, res) => {
       const gone = new AbortController(); res.on("close", () => { if (!res.writableEnded) gone.abort(); });
       const fr = await friendChat(body, true, gone.signal);               // Darkly's other phone, when it's on
       if (!fr && tuning()) return send(res, 503, { error: "The offline brain is being tuned right now (robot-tune). It'll be back in a few minutes." });
-      if (!fr && !(await waitForBrain(120000, gone.signal))) return send(res, 503, { error: "The offline brain isn't running and wouldn't start. In Termux run: robot-doctor" });
+      if (!fr && !(await waitForBrain(120000, gone.signal))) return send(res, 503, { error: host.why() || "The offline brain isn't running and wouldn't start. In Termux run: robot-doctor" });
       const { r, error, notes } = fr || await localChat(body, true, gone.signal);
       if (error || !r.body) return send(res, 502, { error: "The offline brain refused: " + (error || "empty answer") });
       res.sse = true; res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
@@ -1396,7 +1397,7 @@ const server = http.createServer(async (req, res) => {
       else {
         const maxTok = 200;
         if (tuning()) failed = "the offline brain is being tuned right now";
-        else if (!(await waitForBrain(120000, gone.signal))) failed = "the offline brain isn't running";
+        else if (!(await waitForBrain(120000, gone.signal))) failed = host.why() || "the offline brain isn't running";
         else {
           const built = mem.build({ persona: personaText(), room: await coreRoom(CORE_TOK), sideChat, offline: true, text });
           const { r, error, notes } = await localChat({ messages: built.messages, max_tokens: maxTok }, true, gone.signal);

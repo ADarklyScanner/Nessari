@@ -39,7 +39,8 @@ test("Nessari Solo: starts by herself, keeps to her own ports, and brings her me
     run(old, { PORT: String(P), NESSARI_HOST_PORT: String(P + 1), NESSARI_HELPER_PORT: String(P + 2) });
 
     const solo = lay("solo", true);
-    const S = run(solo, { NESSARI_SOLO: "1", PORT: String(P + 10), NESSARI_HOST_PORT: String(P + 11), NESSARI_HELPER_PORT: String(P + 12), NESSARI_BRAIN_PORT: String(P + 13), NESSARI_HEARING_PORT: String(P + 15), PIPER_PORT: String(P + 14), NESSARI_OTHER_DOOR: String(P + 1) });
+    const lib = path.join(T, "lib"); fs.mkdirSync(lib); fs.writeFileSync(path.join(lib, "libllama-server.so"), "#!/bin/sh\necho usage\n", { mode: 0o755 });      // (a stand-in for the packed brain program)
+    const S = run(solo, { NESSARI_SOLO: "1", NESSARI_LIB: lib, PORT: String(P + 10), NESSARI_HOST_PORT: String(P + 11), NESSARI_HELPER_PORT: String(P + 12), NESSARI_BRAIN_PORT: String(P + 13), NESSARI_HEARING_PORT: String(P + 15), PIPER_PORT: String(P + 14), NESSARI_OTHER_DOOR: String(P + 1) });
     const st = await until(() => get(P + 10, "/api/status"));
     assert.ok(st, "she answers without being handed over by Termux: " + S.out);
     assert.equal(st.solo, true); assert.equal(st.piper[0], "en_US-emily", "her built-in voice comes first");
@@ -53,11 +54,21 @@ test("Nessari Solo: starts by herself, keeps to her own ports, and brings her me
     assert.equal((await get(P + 10, "/api/tts/ready")).ready, true);
     assert.match((await get(P + 10, "/api/update", {})).error, /newer app file/);
 
+    // no brain file yet: she says so at once, on both screens, and says what to do
+    const t0 = Date.now(), none = await get(P + 10, "/api/local", { messages: [{ role: "user", content: "hi" }] });
+    assert.equal(none.status, 503); assert.match(none.error, /^I don't have a brain yet\. .*Add a brain file/); assert.ok(Date.now() - t0 < 5000, "without waiting");
+    const said = await (await fetch(`http://127.0.0.1:${P + 10}/api/core/say`, { method: "POST", headers: { "content-type": "application/json" }, body: '{"text":"tell me about the sea","side":false}' })).text();
+    assert.match(said, /I don't have a brain yet/); assert.match((await get(P + 10, "/api/solo")).brain, /Add a brain file/);
+
     // a brain file that was handed to her: in the list, and gone again when he says so
     const kept = path.join(T, "brains"); fs.mkdirSync(kept);
     for (const n of ["one.gguf", "two.gguf"]) { fs.writeFileSync(path.join(kept, n), "GGUF"); fs.truncateSync(path.join(kept, n), (n === "one.gguf" ? 60 : 70) * 1048576); fs.symlinkSync(path.join(kept, n), path.join(solo.home, "models", n)); }
     const list = await until(async () => { const b = await get(P + 10, "/api/brain/models"); return b.list.length === 2 && b; });
     assert.ok(list, "both brains are listed"); assert.equal(list.list[0].folder, "in this app");
+    // one that keeps dying: she gives the reason it gave
+    const host = (extra) => fetch(`http://127.0.0.1:${P + 10}/api/brain/host`, { method: "POST", body: `v 1\nprogram 5\nkey x\npid 0\nstarted 0\n${extra}have ${70 * 1048576} two.gguf\nhave ${60 * 1048576} one.gguf\n` });
+    await host("state dead\nexits 3 3 1 500\nlog " + encodeURIComponent("0.01 E error loading model: unknown model architecture: 'zebra'") + "\n");
+    assert.match((await get(P + 10, "/api/solo")).brain, /^My offline brain, two\.gguf, won't run on this phone: .*zebra/);
     const other = list.list.find(m => m.id !== list.pickedId);
     assert.equal((await get(P + 10, "/api/solo/brain/remove", { id: list.pickedId })).status, 400, "not the one she's thinking with");
     assert.equal((await get(P + 10, "/api/solo/brain/remove", { id: "../../x" })).status, 400);

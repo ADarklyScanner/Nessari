@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-28 · v2.15 · Nessari Solo says what's wrong (Solo 1.1)
+**Fixed**
+- When Nessari Solo had no brain file yet, or one that wouldn't run, I only said I couldn't answer. Now I say which it is and what to do, at once.
+- The Offline brain part of Solo's settings shows how my brain is doing: missing, starting, loading, or why it won't run.
+
 ## 2026-12-28 · v2.14 · Nessari Solo, without Termux
 **New**
 - There's a second app, Nessari Solo, with all of me inside: my server, offline brain, voice, hearing and text reader. It doesn't need Termux, and it installs beside the app you have now without touching it.
