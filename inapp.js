@@ -26,6 +26,10 @@ export function packed(name) {
   try { return fs.statSync(p).isFile() ? p : ""; } catch { return ""; }
 }
 
+/** What to run for a small program of Termux's: the copy packed into her app (Nessari Solo has tesseract, pdftotext
+ *  and pdfinfo that way), or its plain name. */
+export const own = cmd => /^[a-z]+$/.test(cmd) && packed(`libprog-${cmd}.so`) || cmd;
+
 /** A path written in Termux (in config.json, .brain-model…) as it is inside her app: the same file under her app's
  *  home, or, for a model, the one of that name in HOME/models. Outside her app it is left as it is. */
 export function here(p) {
@@ -90,7 +94,8 @@ export function stopInTermux(what) { tstate[what] = false; return helper("/stop"
 export function execFile(cmd, args, opts, cb) {
   if (typeof opts === "function") { cb = opts; opts = {}; }
   opts = opts || {};
-  if (!IN_APP || !forTermux(cmd)) return realExecFile(cmd, args, opts, cb);
+  const mine = own(cmd);
+  if (!IN_APP || mine !== cmd || !forTermux(cmd)) return realExecFile(mine, args, opts, cb);
   const binary = opts.encoding === "buffer";
   helper("/run", { cmd, args: args || [], ms: opts.timeout || 6000 }, (opts.timeout || 6000) + 3000)
     .then(async r => {

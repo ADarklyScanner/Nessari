@@ -33,6 +33,7 @@ import java.util.zip.ZipInputStream;
 public final class ServerHost implements Runnable {
     static final String NODE = "libnode.so", CODE = "libnessari-code.so";
     static ServerHost one;
+    static final java.util.HashMap<String, String> EXTRA = new java.util.HashMap<String, String>();      // more for her server's environment (her app that needs no Termux: its ports)
 
     /** Started once per app process, from the window and from the keep-alive service, whichever comes first. */
     public static synchronized ServerHost start(File files, File cache, String libDir) {
@@ -106,6 +107,7 @@ public final class ServerHost implements Runnable {
         env.put("TMPDIR", cache.getPath());
         env.put("PATH", "/system/bin:/system/xbin");
         env.put("SSL_CERT_DIR", "/system/etc/security/cacerts");          // (Android's own list of who to trust online, for the online brains he may choose)
+        env.putAll(EXTRA);
         pb.redirectErrorStream(true);
         pb.redirectOutput(ProcessBuilder.Redirect.appendTo(log));
         return pb.start();

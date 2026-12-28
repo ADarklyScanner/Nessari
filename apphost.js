@@ -158,9 +158,18 @@ export async function handleHost(req, res) {
 // Started by her app: the door for Termux first, then her server if she has been handed over.
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   process.env.NESSARI_HOST = process.env.NESSARI_HOST || "app";
+  // Nessari Solo (app/solo) has no Termux to be handed over from: no door, and she starts at once.
+  if (process.env.NESSARI_SOLO === "1") {
+    const { seed, putInPlace } = await import("./solo.js");
+    try { const n = putInPlace(DATA); if (n) console.log(`${n} of her files brought over from the other Nessari are in place`); } catch (e) { console.log("couldn't put her files in place: " + e.message); }
+    seed(ROOT, DATA);
+    if (!live()) fs.writeFileSync(path.join(DATA, ".live"), new Date().toISOString() + "\n");
+    await import("./server.js");
+  } else {
   const door = http.createServer((req, res) => { handleHost(req, res).then(done => { if (!done) json(res, 404, { error: "this is the door for Termux; she is on :3000" }); }).catch(() => { try { res.destroy(); } catch {} }); });
   door.on("error", e => { console.log("door for Termux: " + e.message); if (e.code === "EADDRINUSE") setTimeout(() => door.listen(HOST_PORT, "127.0.0.1"), 2000); });
   door.listen(HOST_PORT, "127.0.0.1", () => console.log(`door for Termux on 127.0.0.1:${HOST_PORT}${live() ? "" : " (waiting to be handed over)"}`));
   if (live()) await import("./server.js");
   else setInterval(() => { if (live()) restartSoon("handed over"); }, 2000);
+  }
 }

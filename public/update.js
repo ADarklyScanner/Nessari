@@ -1,6 +1,7 @@
 // Her Update button (v2.10), on both screens: asks her server to fetch her newest code, then loads the new page.
 window.wireUpdate = (button, note) => {
   if (!button || !note) return;
+  if (window.NessariApp?.solo) { button.hidden = true; return; }      // (Nessari Solo is updated by installing a newer app file)
   const say = t => { note.textContent = t; note.hidden = !t; };
   const boot = async () => (await (await fetch("/api/status")).json()).boot;
   const wait = ms => new Promise(done => setTimeout(done, ms));

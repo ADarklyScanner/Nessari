@@ -54,5 +54,6 @@
   el("#sideKeep").onclick = async () => { await sideChat.keep(); show(false); };
   el("#sideClear").onclick = () => sideChat.clear();
 
+  document.addEventListener("solo-brains", () => window.Memory.brains());      // (Nessari Solo: solo.js)
   window.Memory = { render, brains: wireBrains(el("#modelRow"), el("#brainModel"), el("#modelFile"), el("#modelNote")) };
 })();

@@ -1,1 +1,9 @@
 __pycache__/
+# signing keys never go in here (app/solo/README.md)
+*.pem
+*.jks
+*.keystore
+*.p12
+app/solo/work/
+*.apk
+!app/nessari-unsigned.apk

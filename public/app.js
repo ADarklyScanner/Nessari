@@ -132,7 +132,8 @@ const VOICE_NAMES = { iob: ["Iris", "f"], iog: ["Grace", "f"], iol: ["Leo", "m"]
 const ACCENT = { us: "American", gb: "British", au: "Australian", in: "Indian", ca: "Canadian", ie: "Irish", za: "South African", ng: "Nigerian", nz: "New Zealand" };
 const PIPER_NAMES = { lessac: ["Lessac", "American woman, clear"], hfc_female: ["Hollis", "American woman, warm"], kristin: ["Kristin", "American woman, bright"], jenny_dioco: ["Jenny", "British woman, soft"],
   cori: ["Cori", "British woman, crisp"], amy: ["Amy", "American woman"], alba: ["Alba", "Scottish woman"], ljspeech: ["Linda", "American woman, a reader"], ryan: ["Ryan", "American man"], joe: ["Joe", "American man"],
-  alan: ["Alan", "Scottish man"], northern_english_male: ["Harry", "Northern English man"], hfc_male: ["Hal", "American man, warm"], lessac_male: ["Lee", "American man"] };
+  alan: ["Alan", "Scottish man"], northern_english_male: ["Harry", "Northern English man"], hfc_male: ["Hal", "American man, warm"], lessac_male: ["Lee", "American man"],
+  emily: ["Emily", "woman"], sarah: ["Sarah", "woman"], lily: ["Lily", "woman"], jessica: ["Jessica", "woman"], olivia: ["Olivia", "woman"], alex: ["Alex", "man"], james: ["James", "man"], robert: ["Robert", "man"], sam: ["Sam", "man"], daniel: ["Daniel", "man"] };      // (these ten: Nessari Solo's, built into that app)
 // How quickly a voice starts talking, ~01 (slowest) to ~99 (instant), to weigh against how it sounds. Rough, by
 // kind: the phone's own offline voices are instant (96-99); its online ones go out to Google and back (45-62);
 // natural voices are made on the phone a sentence at a time, smaller ones sooner (low ~40, medium ~25-32, high ~12).
@@ -154,7 +155,7 @@ function piperLabel(name) {
 // the one list of voices: automatic, the natural ones, then the phone's (offline first, then online)
 function fillVoicePicker(sel, value = voiceOf().uri) {
   if (!sel) return; sel.innerHTML = "";
-  sel.append(new Option(`Automatic (${figureOf() === "woman" && piperVoices().length && settings.engine !== "phone" ? "her natural voice" : "suits the figure"})  ·  ~NN: how fast it starts, 99 quickest`, ""));
+  sel.append(new Option(`Automatic (${(figureOf() === "woman" || status.solo) && piperVoices().length && settings.engine !== "phone" ? "her natural voice" : "suits the figure"})  ·  ~NN: how fast it starts, 99 quickest`, ""));
   const group = (label, items) => { if (!items.length) return; const g = document.createElement("optgroup"); g.label = label; for (const [t, v] of items) g.append(new Option(t, v)); sel.append(g); };
   const fastFirst = (a, b) => (+(b[0].match(/~(\d\d)/) || [0, 0])[1]) - (+(a[0].match(/~(\d\d)/) || [0, 0])[1]) || a[0].localeCompare(b[0]);
   group("Natural voices (sound best; made on the phone, no internet)", piperVoices().map(n => [piperLabel(n), "piper:" + n]).sort(fastFirst));
@@ -257,9 +258,10 @@ let piperBrokenUntil = 0, piperAudio = null;
 const piperVoices = () => (status.piper || []);
 // The personality's own voice decides: "piper:NAME" is a natural voice, any other choice is one of the phone's, and
 // Automatic is her natural voice for Nessari (when one is installed) and the phone's for the others.
-const wantsPiper = () => { const u = voiceOf().uri || ""; return u.startsWith("piper:") || (!u && settings.engine !== "phone" && (settings.engine === "piper" || figureOf() === "woman")); };
+const wantsPiper = () => { const u = voiceOf().uri || ""; return u.startsWith("piper:") || (!u && settings.engine !== "phone" && (settings.engine === "piper" || status.solo || figureOf() === "woman")); };
 const usePiper = () => piperVoices().length > 0 && Date.now() > piperBrokenUntil && !settings.muted && wantsPiper();
 const piperVoice = () => { const u = voiceOf().uri || "", n = u.startsWith("piper:") ? u.slice(6) : settings.piperVoice;
+  if (status.solo && !piperVoices().includes(n)) return piperVoices()[VOICE_OF[figureOf()].want === "male" ? 7 : 0];      // (Nessari Solo has a man's voice for the men too)
   return piperVoices().includes(n) ? n : (piperVoices().find(v => /lessac/.test(v)) || piperVoices()[0]); };
 // Is the natural voice loaded right now? (The first load takes up to a minute on a warm phone: she doesn't make him
 // wait for it. She speaks with the phone's voice meanwhile, and the natural one is ready by the next thing she says.)
@@ -325,7 +327,7 @@ function speak(text) {
     const pv = personaVoice(), v = pv.v;
     const vs = curStyle();
     stopListening(true);
-    if (usePiper() && await piperReady()) {
+    if (usePiper() && (await piperReady() || status.solo)) {              // (Nessari Solo's voice is part of the app: worth the second or two it takes to load)
       talking = true; window.Face?.setTalking(true);
       const r = await piperSpeak(String(text).match(/[^.!?…]+[.!?…]*["')\]]*\s*/g)?.filter(x => x.trim()) || [text], my, vs, pv);   // (a sentence at a time: she starts sooner)
       if (r === true) { if (my === speakToken) { talking = false; window.Face?.setTalking(false); speakingNow = []; resumeListening(); } return resolve(); }
@@ -454,7 +456,7 @@ function startListening() {
       if (window.Hearing?.available()) Hearing.preferOffline(5);
       else if (!hearingHelpShown) {
         hearingHelpShown = true;
-        const msg = "I can't hear you without internet yet. In Termux run robot-hearing-setup once (needs internet that one time). Until then, type to me in the box under my face.";
+        const msg = status.solo ? "My hearing isn't answering. Close the app and open it again. Until then, type to me in the box under my face." : "I can't hear you without internet yet. In Termux run robot-hearing-setup once (needs internet that one time). Until then, type to me in the box under my face.";
         transcriptLine("act", msg); $("#said").textContent = msg;
       }
     }
@@ -3462,7 +3464,7 @@ async function refreshStatus() {
     serverFails = 0;
   } catch {
     status = { online: false, local: false, hasKey: false };
-    if (++serverFails === 2) { setMood("confused"); setFaceState("offline", true); $("#said").textContent = "My brain server stopped. Open Termux and type: robot"; }
+    if (++serverFails === 2) { setMood("confused"); setFaceState("offline", true); $("#said").textContent = window.NessariApp?.solo ? "My brain server stopped. It starts again by itself; if it doesn't, close the app and open it again." : "My brain server stopped. Open Termux and type: robot"; }
   }
   refreshChips(); if (!$("#panel").hidden && !$("#tab-status").hidden) renderStatus();
   if (window.Variety) Variety.slim = !!(status.local && status.localSpeed && status.localSpeed.read < 25);
@@ -3646,7 +3648,7 @@ function fillPiper() {
   const who = personality?.name || "her", pv = personaVoice();
   $("#voiceFor").textContent = `${who}'s voice`;
   $("#piperNote").textContent = (usePiper() ? `Now: ${piperLabel(piperVoice()).split(" · ")[0]}, a natural voice.` : `Now: ${pv.v ? voiceLabel(pv.v).split(" · ")[0] : "the phone's usual voice"}.`) +
-    (vs.length ? " Natural voices load the first time she speaks (up to a minute); she uses the phone's voice until they're ready." : " For natural voices, in Termux run: robot-piper");
+    (status.solo ? " Made inside this app, no internet." : vs.length ? " Natural voices load the first time she speaks (up to a minute); she uses the phone's voice until they're ready." : " For natural voices, in Termux run: robot-piper");
 }
 function bindSetting(id, key, cast = v => v) {
   const el = $(id);

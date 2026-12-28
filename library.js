@@ -5,6 +5,7 @@
 // per file and remade when the file changes. Plain reads of files on the
 // phone: no network, no brain. Each book is cut into passages of about PASSAGE characters at paragraph breaks, and
 // a search ranks passages by BM25 on their words, so "Paimon's offering" finds the Goetia's lines on Paimon.
+import { own } from "./inapp.js";
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
@@ -51,11 +52,11 @@ function epubText(file) {
   return { head: { Title: meta("title"), Author: meta("creator"), Year: date, Note: "his own copy (EPUB), kept on his phone" }, text: order.map(n => htmlText(get(n))).filter(Boolean).join("\n\n") };
 }
 function pdfText(file) {
-  let text; try { text = execFileSync("pdftotext", ["-enc", "UTF-8", "-nopgbrk", file, "-"], { maxBuffer: 64 * 1024 * 1024, timeout: 120000 }).toString("utf8"); }
+  let text; try { text = execFileSync(own("pdftotext"), ["-enc", "UTF-8", "-nopgbrk", file, "-"], { maxBuffer: 64 * 1024 * 1024, timeout: 120000 }).toString("utf8"); }
   catch (e) { throw new Error(e.code === "ENOENT" ? "reading PDFs needs pdftotext: in Termux, pkg install poppler" : e.message); }
   // the lines of a page come back broken where the page broke them: join them back into paragraphs
   text = text.replace(/\r/g, "").replace(/-\n(?=[a-z])/g, "").replace(/([^\n])\n(?!\n)/g, "$1 ").replace(/\n{3,}/g, "\n\n");
-  let info = ""; try { info = execFileSync("pdfinfo", [file], { timeout: 20000 }).toString("utf8"); } catch {}
+  let info = ""; try { info = execFileSync(own("pdfinfo"), [file], { timeout: 20000 }).toString("utf8"); } catch {}
   const field = k => ((info.match(new RegExp(`^${k}:\\s*(.+)$`, "m")) || [])[1] || "").trim();
   return { head: { Title: field("Title") || path.basename(file).replace(/\.pdf$/i, ""), Author: field("Author"), Year: (field("CreationDate").match(/\b(1[89]|20)\d\d\b/) || [""])[0], Note: "his own copy (PDF), kept on his phone" }, text };
 }

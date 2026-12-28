@@ -1,5 +1,7 @@
 # Nessari's Android app
 
+(Her app that needs no Termux is in `solo/`: see `solo/README.md`. It is built from the classes here plus its own.)
+
 A full-screen WebView onto her page (`http://127.0.0.1:3000`, served by her server, which runs inside this app since 2.0, or in Termux), plus a bridge (`window.NessariApp`) that gives the page the phone's own speech recognizer and voice, Android's permissions, the lock screen and the backlight. The page's side of the bridge is `public/native.js`.
 
 - `src/com/darkly/nessari/MainActivity.java`: the window, the permissions, the bridge.
