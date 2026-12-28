@@ -108,7 +108,7 @@ async function loadRobotFiles() {
 const saveBody = () => bodyLoaded ? writeFile("body.json", JSON.stringify(body, null, 2)) : Promise.resolve();
 
 /* ================= face (drawn and animated by face.js) ================= */
-const MOOD_NAMES = ["calm", "happy", "excited", "smug", "annoyed", "angry", "sad", "sleepy", "confused", "flirty", "bored", "suspicious"];
+const MOOD_NAMES = ["calm", "happy", "excited", "smug", "annoyed", "angry", "sad", "sleepy", "confused", "flirty", "bored", "suspicious", "grumpy", "amused", "relieved"];
 let talking = false;
 function drawFace() {}                      // face.js redraws itself every frame
 // (a mood set from outside her inner state is held a while, 20 s unless told otherwise: mind.js would otherwise put

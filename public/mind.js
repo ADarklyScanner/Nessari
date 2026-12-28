@@ -45,7 +45,8 @@
     holdMood(15000);
     const map = { angry: { irritation: 0.4, arousal: 0.3 }, annoyed: { irritation: 0.2 }, happy: { amusement: 0.3, boredom: -0.3 },
       excited: { arousal: 0.4, amusement: 0.2, boredom: -0.5 }, sad: { arousal: -0.15, amusement: -0.2 }, bored: { boredom: 0.3 },
-      confused: { curiosity: 0.2 }, suspicious: { curiosity: 0.2, alertness: 0.2 }, smug: { amusement: 0.2 }, flirty: { amusement: 0.25 } };
+      confused: { curiosity: 0.2 }, suspicious: { curiosity: 0.2, alertness: 0.2 }, smug: { amusement: 0.2 }, flirty: { amusement: 0.25 },
+      grumpy: { irritation: 0.15, arousal: -0.1 }, amused: { amusement: 0.3, boredom: -0.2 }, relieved: { irritation: -0.3, arousal: -0.15 } };
     if (map[m]) nudge(map[m]);
   }
   function derivedMood() {
