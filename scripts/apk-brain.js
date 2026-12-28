@@ -27,6 +27,7 @@ const serverProg = rest.indexOf("--server") >= 0 ? rest[rest.indexOf("--server")
 const codeDir = rest.indexOf("--code") >= 0 ? rest[rest.indexOf("--code") + 1] : "";
 const also = rest.indexOf("--also") >= 0 ? rest[rest.indexOf("--also") + 1] : "";      // (Nessari Solo: a folder of lib….so files that go in as they are)
 const programs = rest.flatMap((a, i) => a === "--program" ? [rest[i + 1].split("=")] : []);      // (Nessari Solo: --program tesseract=<file>, packed with its libraries as libprog-tesseract.so)
+const rename = rest.includes("--rename");      // (Nessari Solo: her brain program is Termux's own, so its libraries get plain names too, as node's do)
 const cant = why => { console.error("Her brain program can't be packed into her app: " + why); process.exit(3); };
 
 // ---------- what a program needs: read from the program file itself ----------
@@ -61,7 +62,7 @@ function elf(file) {
 // of those is one of Android's (libc, libm, libdl, liblog …), which every app already has.
 // A library with a version on the end of its name (libz.so.1, libcrypto.so.3) can't go into an app as it is. With
 // rename, it goes in as libz1.so, libcrypto3.so…, and every program and library that names it is changed to match.
-export const plainName = name => { const m = name.match(/^(lib[A-Za-z0-9_+-]+?)\.so\.([0-9.]+)$/); return m ? `${m[1]}${m[2].replace(/\./g, "")}.so` : name; };
+export const plainName = name => { const m = name.match(/^(lib[A-Za-z0-9_.+-]+?)\.so\.([0-9.]+)$/); return m ? `${m[1]}${m[2].replace(/\./g, "")}.so` : name; };
 function gather(file, what, rename = false) {
   const e = elf(file);
   if (!e) throw new Error(`${file} isn't a 64-bit program`);
@@ -102,8 +103,9 @@ export function renamed(buf, names) {
   }
   return out;
 }
-let main; try { main = gather(prog, "A brain program built by robot-brain-build doesn't have this problem."); } catch (e) { cant(e.message); }
-const libs = main.libs;
+let main; try { main = gather(prog, "A brain program built by robot-brain-build doesn't have this problem.", rename); } catch (e) { cant(e.message); }
+const libs = main.libs, mainNames = [...libs.keys()];
+if (rename) for (const n of mainNames) if (plainName(n) !== n) { libs.set(plainName(n), libs.get(n)); libs.delete(n); }
 let ears = null;
 if (hearing) {
   try {
@@ -152,9 +154,10 @@ function add(name, file) {
   pieces.push(local, n, packed); directory.push(central, n);
   at += 30 + n.length + packed.length; added++; bytes += data.length;
 }
-add(`lib/${main.arch}/libllama-server.so`, prog);
+const mine = f => rename ? renamed(fs.readFileSync(f), mainNames) : f;
+add(`lib/${main.arch}/libllama-server.so`, mine(prog));
 if (ears) add(`lib/${main.arch}/libwhisper-server.so`, hearing);
-for (const [name, file] of [...libs].sort()) add(`lib/${main.arch}/${name}`, file);
+for (const [name, file] of [...libs].sort()) add(`lib/${main.arch}/${name}`, mine(file));
 let codeFiles = 0;
 if (srv) {
   const all = [...srv.libs.keys()];

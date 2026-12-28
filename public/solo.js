@@ -89,7 +89,7 @@
     });
     box.append(mk("div", { className: "row" }, key("claude"), key("gemini"), mk("span", { className: "muted", textContent: "Only for online brains." })), keyNote);
     let v = ""; try { v = app.soloVersion(); } catch {}
-    box.append(mk("p", { className: "muted", textContent: `Nessari Solo ${v}. To update her, install the newer app file over this one.` }));
+    box.append(mk("p", { className: "muted", textContent: `Nessari Solo ${v}. To update her, install the newer app file over this one. ` }, mk("a", { href: "/licences.txt", textContent: "Licences" })));
     after.after(box);
   }
   build();

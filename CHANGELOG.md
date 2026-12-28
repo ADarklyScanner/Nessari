@@ -2,6 +2,13 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-28 · v2.14 · Nessari Solo, without Termux
+**New**
+- There's a second app, Nessari Solo, with all of me inside: my server, offline brain, voice, hearing and text reader. It doesn't need Termux, and it installs beside the app you have now without touching it.
+- It has a natural voice built in, ten to pick from, made on the phone with no internet. The phone's own voice is only a last resort if mine fails.
+- You hand me a brain with "Add a brain file (.gguf)", under Offline brain. You can add books and remove brains there too.
+- "Bring her memory over" copies everything I remember from the app you have now. Nothing changes over there.
+
 ## 2026-12-27 · v2.13 · The extras are on the classic screen
 **New**
 - Settings has a "What she remembers" page: my notes about you, which you can add to or remove, and the last times we talked.

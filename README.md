@@ -9,7 +9,12 @@ This repo is her home: her server, her page, her Android app (`app/`), the body 
 voice-training kit. Until 2026-10-13 she lived on the `robot` branch of `darkly-agent`; her history came with her.
 `termux/` is her old browser chat page from before the robot (see `termux/README.md`); the robot doesn't use it.
 
-## Install on a fresh phone
+## Without Termux: Nessari Solo
+
+Everything in one app, installed from [Releases](https://github.com/ADarklyScanner/Nessari/releases): open `nessari-solo.apk` on the
+phone, then give her a brain under **Offline brain > Add a brain file (.gguf)**. It sits beside the Termux one. See `app/solo/README.md`.
+
+## Install on a fresh phone, with Termux
 
 1. Install **F-Droid**, then from F-Droid install **Termux**, **Termux:API** (every sensor, flashlight,
    vibration, Wi-Fi, location) and **Termux:Boot** (starts her when the phone turns on). Open each one once.

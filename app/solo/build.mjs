@@ -142,10 +142,21 @@ if (process.argv.includes("--compile")) { console.log("Compiled."); process.exit
 console.log("Her voice, hearing and eyes"); for (const [n, [u, s]] of Object.entries(PINNED)) await got(u, n, s);
 voices(path.join(WORK, "also"));
 console.log("Termux's programs"); const root = fresh(path.join(WORK, "termux")), versions = await termux(root), PREFIX = path.join(root, "data/data/com.termux/files/usr");
+// llama.cpp has its fast code once for each kind of processor and opens the best one itself, from the folder it runs in
+const kinds = fs.readdirSync(path.join(PREFIX, "lib")).filter(f => /^libggml-cpu.*\.so$/.test(f)); if (kinds.length < 2) fail("llama-cpp has no libggml-cpu-….so files any more: see how it finds its processor code now");
+for (const f of kinds) fs.copyFileSync(path.join(PREFIX, "lib", f), path.join(WORK, "also", f));
 await code(path.join(WORK, "code"));
 { const to = path.join(WORK, "code/public/vendor/tessdata"); fs.mkdirSync(to, { recursive: true }); fs.copyFileSync(path.join(PREFIX, "share/tessdata/eng.traineddata"), path.join(to, "eng.traineddata")); }
+{ // the licences of everything that isn't hers, shown from her panel
+  const real = f => { try { const l = fs.lstatSync(f).isSymbolicLink() && fs.readlinkSync(f); if (l) return real(l.startsWith("/") ? path.join(root, l) : path.resolve(path.dirname(f), l)); return fs.statSync(f).isFile() ? f : ""; } catch { return ""; } };      // (Termux links many of them to one shared text)
+  const doc = path.join(PREFIX, "share/doc"), parts = [["Supertonic 3 (her voice)", path.join(WORK, "models", fs.readdirSync(path.join(WORK, "models")).find(d => /supertonic/.test(d)), "LICENSE")]];
+  for (const f of fs.readdirSync(doc, { recursive: true }).sort()) if (/copyright|licen[cs]e/i.test(path.basename(f)) && versions.has(f.split("/")[0])) { const at = real(path.join(doc, f)); if (at) parts.push([`${f.split("/")[0]} ${versions.get(f.split("/")[0])}`, at]); }
+  const intro = "Nessari Solo carries these, unchanged except for library file names. The programs come from packages.termux.dev (source and build recipes: https://github.com/termux/termux-packages).\nsherpa-onnx 2.0.4 and MediaPipe 1.0.1: Apache License 2.0. ONNX Runtime: MIT. Whisper base.en and Silero VAD: MIT.\n";
+  const seen = new Map(); for (const [n, f] of parts) { const t = fs.readFileSync(f, "utf8"); seen.set(t, [...(seen.get(t) || []), n]); }
+  fs.writeFileSync(path.join(WORK, "code/public/licences.txt"), intro + [...seen].map(([t, n]) => `\n\n======== ${n.join(", ")} ========\n\n${t}`).join(""));
+}
 fs.writeFileSync(path.join(WORK, "code/parts.json"), JSON.stringify({ solo: fs.readFileSync(path.join(HERE, "version"), "utf8").trim(), termux: Object.fromEntries(versions), sherpa: "2.0.4", voice: "supertonic-3 int8", hearing: "whisper base.en int8" }, null, 1));
 console.log("Packing");
 const bin = n => path.join(PREFIX, "bin", n);
-console.log(sh(process.execPath, [path.join(REPO, "scripts/apk-brain.js"), base, out, bin("llama-server"), "--server", bin("node"), "--code", path.join(WORK, "code"), "--also", path.join(WORK, "also"), ...["tesseract", "pdftotext", "pdfinfo"].flatMap(p => ["--program", `${p}=${bin(p)}`])], { env: { ...process.env, PREFIX, LD_LIBRARY_PATH: "" } }).trim());
+console.log(sh(process.execPath, [path.join(REPO, "scripts/apk-brain.js"), base, out, bin("llama-server"), "--server", bin("node"), "--code", path.join(WORK, "code"), "--rename", "--also", path.join(WORK, "also"), ...["tesseract", "pdftotext", "pdfinfo"].flatMap(p => ["--program", `${p}=${bin(p)}`])], { env: { ...process.env, PREFIX, LD_LIBRARY_PATH: "" } }).trim());
 console.log(`Whole: ${check(out)} files for the phone's processor, ${(fs.statSync(out).size / 1048576).toFixed(0)} MB. Unsigned: ${out}`);

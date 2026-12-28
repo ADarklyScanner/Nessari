@@ -32,6 +32,7 @@ final class Solo {
         e.put("NESSARI_HEARING_PORT", String.valueOf(HEARING));
         e.put("PIPER_PORT", String.valueOf(VOICE));
         e.put("TESSDATA_PREFIX", new File(c.getFilesDir(), "her/robot/public/vendor/tessdata").getPath());      // (what her text reader reads with)
+        e.put("KMP_AFFINITY", "disabled");      // (her text reader's threads: placed by Android, not by it)
         try { PhoneHelper.start(c, HELPER); } catch (Throwable t) { }
         try { VoiceHost.start(lib, new File(c.getFilesDir(), "voice"), VOICE, HEARING); } catch (Throwable t) { }
         try { ServerHost.start(c.getFilesDir(), c.getCacheDir(), lib); } catch (Throwable t) { }
