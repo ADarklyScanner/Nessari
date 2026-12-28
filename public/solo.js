@@ -46,6 +46,10 @@
       try { await post("/api/solo/brain/remove", { id: m.id }); say(fileNote, `${m.name} is gone.`); document.dispatchEvent(new Event("solo-brains")); } catch (e) { say(fileNote, "I couldn't remove it: " + e.message); }
     });
     box.append(mk("div", { className: "row" }, button("Add a brain file (.gguf)", pick(true)), button("Add a book", pick(false)), removeBrain), fileNote);
+    // how her brain is doing, for as long as the panel is open
+    const brainNote = line(); box.prepend(brainNote);
+    const look = async () => { if (!box.offsetParent) return; try { const s = await (await fetch("/api/solo")).json(); say(brainNote, s.brain || ""); } catch {} };
+    setInterval(look, 4000); new IntersectionObserver(look).observe(box);
     if (state().busy) watch(/\.gguf$/i.test(state().name));
 
     // ---- her voice (the classic screen has its own picker in Settings > Voice and hearing) ----
@@ -89,7 +93,7 @@
     });
     box.append(mk("div", { className: "row" }, key("claude"), key("gemini"), mk("span", { className: "muted", textContent: "Only for online brains." })), keyNote);
     let v = ""; try { v = app.soloVersion(); } catch {}
-    box.append(mk("p", { className: "muted", textContent: `Nessari Solo ${v}. To update her, install the newer app file over this one. ` }, mk("a", { href: "/licences.txt", textContent: "Licences" })));
+    box.append(mk("p", { className: "muted", textContent: `Nessari Solo ${v}. To update her, install the newer app file over this one. ` }, mk("a", { href: "/licences.txt", textContent: "Licences", style: "color:inherit" })));
     after.after(box);
   }
   build();

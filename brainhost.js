@@ -247,6 +247,7 @@ function answer(r) {
   if (r.quick >= 2 && r.state !== "running") {
     const all = (r.log || "").trim().split("\n").filter(Boolean), errs = all.filter(l => /\bE\b|error|fail|cannot|can't|unable/i.test(l));
     const last = (errs.length ? errs : all).slice(-2).map(l => l.replace(/^[\d.]+\s+[A-Z]\s+/, "")).join(" / ").slice(0, 220);     // (the reason it gave, without its timestamps)
+    failing = { at: now(), name: p.model.name, why: last || (r.lastExit > 128 ? `Android stopped it (code ${r.lastExit}), most likely for memory` : `it stopped with code ${r.lastExit}`) };
     if (p.lora) { noLora = p.base; say(`her brain won't start with her trained voice inside her app (${last || "no reason given"}); trying without it`, false); p = plan(); }
     else if (pickedFailed(p.model, last)) { attempt++; return "run 0\n"; }
     else {
@@ -327,6 +328,21 @@ export const running = () => active() && app.state === "running";
 /** The saved readings her app holds (null when her app isn't running the brain). */
 export const saves = () => active() ? app.saves.filter(s => /^notes-[0-9a-f]+\.bin$/.test(s.f) && !drops.has(s.f)).sort((a, b) => b.at - a.at) : null;
 export const dropSave = name => { drops.add(name); };
+/** Nessari Solo: why her offline brain isn't answering, in words for him ("" when nothing is wrong, or anywhere else). */
+export function why() {
+  if (!SOLO) return "";
+  if (app?.fetch) return "";
+  const m = models()[0];
+  if (!m) return "I don't have a brain yet. In my settings, under Brain, tap \"Add a brain file (.gguf)\" and pick one.";
+  if (!app) return now() - bornAt < 15000 ? "My offline brain is still waking up. Give me a few seconds." : "My offline brain can't start: the part of this app that runs it isn't answering. Close the app fully and open it again.";
+  if (!app.program) return "My offline brain can't start: this copy of the app is missing the program that runs it. Install the app again.";
+  if (failing && now() - failing.at < 10 * 60000 && failing.name === m.name && !(app.state === "running" && now() - app.started > 120000)) return `My offline brain, ${m.name}, won't run on this phone: ${failing.why}.`;
+  if (app.state !== "running") return app.exits ? `My offline brain stopped (code ${app.lastExit}). I'm starting it again.` : "My offline brain is starting. Give me a minute.";
+  return "My offline brain is still loading. A big file can take a minute or two.";
+}
+const bornAt = Date.now();
+let failing = null;                                      // { at, name, why }: the last time it gave up on a brain file
+
 export function info() {
   if (!app) return null;
   const p = fresh() ? plan() : null;

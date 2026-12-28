@@ -93,13 +93,13 @@ async function bring() {
 
 // ---------------- what her page asks for ----------------
 const KEYS = { claude: [".robot-key", /^sk-ant-\S{20,}$/], gemini: [".robot-gemini-key", /^[\w-]{30,}$/] };
-export async function handle(req, res, url, send, { readBody, brains, voiceUrl, log }) {
+export async function handle(req, res, url, send, { readBody, brains, voiceUrl, log, brainWhy }) {
   const p = url.pathname;
   if (!SOLO || !p.startsWith("/api/solo")) return false;
   if (p === "/api/solo" && req.method === "GET") {
     let voice = null; try { voice = await (await fetch(voiceUrl + "/voices", { signal: AbortSignal.timeout(1500) })).json(); } catch {}
     let roomMB = null; try { const s = fs.statfsSync(HOME()); roomMB = Math.round(s.bavail * s.bsize / 1048576); } catch {}
-    send(res, 200, { solo: true, voice, roomMB }); return true;
+    send(res, 200, { solo: true, voice, roomMB, brain: await brainWhy() }); return true;
   }
   if (req.method !== "POST" || !/^application\/json/.test(req.headers["content-type"] || "")) { send(res, 415, { error: "not from her page" }); return true; }
   const body = await readBody(req, 8192);
