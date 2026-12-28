@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [app/solo/version]
+    paths: [app/solo/version, .github/workflows/solo.yml]
 permissions:
   contents: write
 concurrency: solo
@@ -34,11 +34,11 @@ jobs:
         id: go
         run: |
           V=$(cat app/solo/version); echo "v=$V" >> "$GITHUB_OUTPUT"
-          if [ "$HAS_KEY" != true ]; then echo "::warning::The secret NESSARI_SOLO_KEY isn't set yet, so nothing was built. See app/solo/README.md."; exit 0; fi
+          if [ "$HAS_KEY" != true ]; then echo "::warning::The secret NESSARI_SOLO_KEY isn't set yet: this only checks that she builds. See app/solo/README.md."; echo "build=1" >> "$GITHUB_OUTPUT"; exit 0; fi
           if gh release view "solo-v$V" >/dev/null 2>&1; then echo "::warning::solo-v$V is already released. Raise app/solo/version (and the manifest) for a new one."; exit 0; fi
-          echo "yes=1" >> "$GITHUB_OUTPUT"
+          echo "build=1" >> "$GITHUB_OUTPUT"; echo "yes=1" >> "$GITHUB_OUTPUT"
       - name: Build
-        if: steps.go.outputs.yes
+        if: steps.go.outputs.build
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-33" "build-tools;35.0.0" >/dev/null
           export ANDROID_JAR=$ANDROID_HOME/platforms/android-33/android.jar AAPT2=$ANDROID_HOME/build-tools/35.0.0/aapt2 D8_CP=$ANDROID_HOME/build-tools/35.0.0/lib/d8.jar
