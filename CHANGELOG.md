@@ -2,6 +2,13 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-28 · v2.16 · Three more moods, no pet names
+**New**
+- I can be grumpy, amused or relieved now, each with its own face.
+
+**Changed**
+- No pet names or gushy greetings from me. Missing you, or complaining about being left alone, is still allowed.
+
 ## 2026-12-28 · v2.15 · Nessari Solo says what's wrong (Solo 1.1)
 **Fixed**
 - When Nessari Solo had no brain file yet, or one that wouldn't run, I only said I couldn't answer. Now I say which it is and what to do, at once.

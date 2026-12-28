@@ -31,6 +31,9 @@
     confused: { hue: 170, open: 0.85, browAsym: -0.8, mouth: -0.12, skew: -0.7, glitch: 0.45, question: 1, spin: 0.5 },
     bored:    { hue: 240, sat: 45, open: 0.45, low: 0.25, tilt: -0.1, pupil: 0.4, browY: 0.2, mouth: -0.05, skew: 0.5, spin: 0.25, dim: 0.8 },
     suspicious: { hue: 95, open: 0.35, low: 0.35, tilt: 0.3, pupil: 0.3, browY: 0.35, browA: 0.4, browAsym: 0.5, mouth: -0.15, skew: -0.4, spin: 0.6 },
+    grumpy:   { hue: 32, sat: 70, light: 56, open: 0.4, low: 0.3, tilt: 0.55, pupil: 0.34, browY: 0.55, browA: 0.45, mouth: -0.45, skew: -0.25, vents: 0.2, spin: 0.45, dim: 0.9 },
+    amused:   { hue: 300, open: 0.6, low: 0.42, pupil: 0.46, browY: -0.2, browAsym: 0.55, mouth: 0.6, skew: 0.45, sparkle: 0.3, spin: 1.2 },
+    relieved: { hue: 140, sat: 70, open: 0.45, low: 0.35, tilt: -0.2, pupil: 0.46, browY: -0.4, browA: -0.3, mouth: 0.45, blush: 0.25, spin: 0.5 },
     flirty:   { hue: 330, open: 0.58, low: 0.32, browY: -0.3, browAsym: 0.3, mouth: 0.6, skew: 0.35, blush: 1, sparkle: 0.35, spin: 1 }
   };
   let mood = "calm";
@@ -976,7 +979,7 @@
   })();
   const AZ_SIGIL = [[-0.6, 0.5], [0.1, -0.7], [0.5, 0.2], [-0.3, -0.1], [0.6, -0.5], [0.2, 0.7]];
   const AZ_STATUS = ["JUDGING", "UNIMPRESSED", "OBSERVING", "DISAPPROVES", "ETERNAL", "NOT MOVING (BY CHOICE)", "NOTED", "OLDER THAN YOU"];
-  const AZ_BROWS = { happy: [0.2, 0.25], excited: [0.3, 0.3], flirty: [0.3, -0.2], angry: [-0.5, -0.4], sad: [0, -0.3], sleepy: [0.25, 0.15], smug: [0.15, -0.45], confused: [0, -0.6], suspicious: [0.2, -0.5], annoyed: [0.1, -0.2] };
+  const AZ_BROWS = { happy: [0.2, 0.25], excited: [0.3, 0.3], flirty: [0.3, -0.2], angry: [-0.5, -0.4], sad: [0, -0.3], sleepy: [0.25, 0.15], smug: [0.15, -0.45], confused: [0, -0.6], suspicious: [0.2, -0.5], annoyed: [0.1, -0.2], grumpy: [-0.3, -0.35], amused: [0.15, -0.3], relieved: [0.3, 0.15] };
   const azB = { l: 0, r: 0 };
   // what she's doing to him right now (Face.azazel): his brows held, lifted, zoomed, a status, pebbles on his pad,
   // cards in front of him, a chalk circle round him (it stays a while)

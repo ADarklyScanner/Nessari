@@ -92,7 +92,8 @@
   const REST = { la: 20, lf: 4, ra: 20, rf: 4, ll: 9, rl: 9, head: 0, lean: 0, hop: 0, bob: 0, squat: 0, dx: 0, dz: 0, low: 0, lfl: 0, rfl: 0, spin: 0, roll: 0, mouth: 0, eyes: 0, bl: 0, br: 0, bk: 0 };   // bl/br: each eyebrow up (or down), bk: knit together
   // where her eyebrows sit for each mood: [her left up, her right up, knit together]
   const MOOD_BROW = { calm: [0, 0, 0], happy: [0.25, 0.25, -0.1], excited: [0.6, 0.6, -0.2], smug: [-0.05, 0.45, 0.15], annoyed: [-0.15, -0.15, 0.7], angry: [-0.25, -0.25, 1.1],
-    sad: [0.15, 0.15, -0.9], sleepy: [-0.3, -0.3, -0.2], confused: [0.55, -0.15, 0.1], flirty: [0.5, 0.1, -0.1], bored: [-0.2, -0.2, 0], suspicious: [-0.2, 0.4, 0.45] };
+    sad: [0.15, 0.15, -0.9], sleepy: [-0.3, -0.3, -0.2], confused: [0.55, -0.15, 0.1], flirty: [0.5, 0.1, -0.1], bored: [-0.2, -0.2, 0], suspicious: [-0.2, 0.4, 0.45],
+    grumpy: [-0.3, -0.3, 0.85], amused: [0.05, 0.5, 0], relieved: [0.35, 0.35, -0.45] };
   // Brow moments: a short lift or frown laid over the mood, started by what's going on (talking, a surprise, a question,
   // her own thoughts) and, now and then, by nothing at all. browNow(t) is what they add right now.
   let browLive = { l: 0, r: 0, k: 0, from: 0, until: 0 }, browNext = performance.now() + 6000, wasTalking = false, wasListening = false;
@@ -116,7 +117,9 @@
     angry: { la: 52, lf: -105, ra: 52, rf: -105, lean: 4, head: 0 }, sad: { la: 5, lf: 2, ra: 5, rf: 2, head: 14, lean: 5 },
     sleepy: { la: 6, ra: 6, head: 18, lean: 3 }, confused: { la: 12, ra: 120, rf: 120, head: -12 },
     flirty: { la: 50, lf: -100, ra: 20, head: 9, lean: -3 }, bored: { la: 8, ra: 30, rf: 130, head: 10, lean: 4 },
-    suspicious: { la: 25, lf: -120, ra: 25, rf: -120, head: -8, lean: -3 }
+    suspicious: { la: 25, lf: -120, ra: 25, rf: -120, head: -8, lean: -3 },
+    grumpy: { la: 48, lf: -102, ra: 48, rf: -102, head: 9, lean: 4 }, amused: { la: 48, lf: -100, ra: 24, head: -7, bob: 0.2 },
+    relieved: { la: 8, lf: 2, ra: 8, rf: 2, head: 8, lean: -2 }
   };
   // gestures: frames of [seconds, pose changes]; the figure eases from one to the next, then back to her mood's pose
   const wag = (base, n, swing) => { const f = []; for (let i = 0; i < n; i++) f.push([0.22, { ...base, rf: base.rf + (i % 2 ? swing : -swing) }]); return f; };
@@ -1584,7 +1587,7 @@
         ctx.beginPath(); ctx.arc(x, ey, er * 0.78, 0, TAU); ctx.strokeStyle = AMBER; ctx.lineWidth = er * 0.34; ctx.stroke();
         ctx.beginPath(); ctx.arc(x + ox, ey, er * 0.5, 0, TAU); ctx.fillStyle = "#120b06"; ctx.fill();
         ctx.beginPath(); ctx.arc(x + ox - er * 0.18, ey - er * 0.2, er * 0.14, 0, TAU); ctx.fillStyle = "#fff3d6"; ctx.fill();
-        const cut = { angry: 0.5, annoyed: 0.36, suspicious: 0.3 }[m] || 0, droop = m === "sad" ? 0.5 : 0, lid = Math.max(lidK * 0.8, m === "bored" ? 0.42 : m === "smug" && s > 0 ? 0.36 : 0);
+        const cut = { angry: 0.5, annoyed: 0.36, suspicious: 0.3, grumpy: 0.42 }[m] || 0, droop = m === "sad" ? 0.5 : 0, lid = Math.max(lidK * 0.8, m === "bored" ? 0.42 : m === "smug" && s > 0 ? 0.36 : m === "relieved" ? 0.38 : m === "amused" ? 0.24 : 0);
         if (cut || droop || lid) {                         // a lid of its own coat over part of the eye
           const T = ey - er * 1.4, L = x - er * 1.4, R = x + er * 1.4, inL = s > 0, hL = (inL ? Math.max(cut, lid) : Math.max(droop, lid)) * er * 2.8, hR = (inL ? Math.max(droop, lid) : Math.max(cut, lid)) * er * 2.8;
           ctx.beginPath(); ctx.moveTo(L, T); ctx.lineTo(R, T); ctx.lineTo(R, T + hR); ctx.lineTo(L, T + hL); ctx.closePath(); ctx.fillStyle = STEEL.mid; ctx.fill();
@@ -1593,7 +1596,7 @@
       ctx.beginPath(); ctx.ellipse(gx, hr * 0.26, hr * 0.21, hr * 0.15, 0, 0, TAU); ctx.fillStyle = "#0a0a0c"; ctx.fill();
       ctx.beginPath(); ctx.ellipse(gx - hr * 0.06, hr * 0.21, hr * 0.06, hr * 0.035, 0, 0, TAU); ctx.fillStyle = "#6a6d74"; ctx.fill();
       const open = Math.max(st.talking ? 0.25 + 0.75 * st.kick : 0, cur.mouth), pleased = /happy|excited|flirty/.test(m);
-      const curve = { happy: 0.6, excited: 0.8, smug: 0.3, flirty: 0.4, calm: 0.2, annoyed: -0.2, angry: -0.4, sad: -0.5 }[m] ?? 0.1;
+      const curve = { happy: 0.6, excited: 0.8, smug: 0.3, flirty: 0.4, calm: 0.2, annoyed: -0.2, angry: -0.4, sad: -0.5, grumpy: -0.35, amused: 0.45, relieved: 0.35 }[m] ?? 0.1;
       if (open > 0.05) {
         ctx.beginPath(); ctx.ellipse(gx, hr * 0.62, hr * 0.26 * (0.8 + 0.3 * open), hr * 0.24 * open, 0, 0, TAU); ctx.fillStyle = "#0a0a0c"; ctx.fill();
         ctx.beginPath(); ctx.ellipse(gx, hr * (0.62 + 0.1 * open), hr * 0.14, hr * 0.13 * open, 0, 0, TAU); ctx.fillStyle = "#e8708a"; ctx.fill();
@@ -1633,7 +1636,7 @@
           ctx.lineCap = "round"; ctx.strokeStyle = glow(0.16); ctx.lineWidth = e * 0.7; ctx.beginPath(); ctx.arc(x, ey + e * 0.25, e * 0.5, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
           ctx.strokeStyle = glow(1); ctx.lineWidth = e * 0.3; ctx.beginPath(); ctx.arc(x, ey + e * 0.25, e * 0.5, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
         } else {
-          const cut = ({ angry: 0.55, annoyed: 0.38, suspicious: 0.3 }[m] || 0) + (OLD ? 0.18 : 0), droop = m === "sad" ? 0.45 : 0, lid = Math.max(lidK * 0.8, m === "bored" ? 0.45 : m === "smug" && s > 0 ? 0.4 : m === "suspicious" ? 0.25 : 0);
+          const cut = ({ angry: 0.55, annoyed: 0.38, suspicious: 0.3, grumpy: 0.44 }[m] || 0) + (OLD ? 0.18 : 0), droop = m === "sad" ? 0.45 : 0, lid = Math.max(lidK * 0.8, m === "bored" ? 0.45 : m === "smug" && s > 0 ? 0.4 : m === "suspicious" ? 0.25 : m === "relieved" ? 0.4 : m === "amused" ? 0.26 : 0);
           const L = x - e / 2, R = x + e / 2, T = ey - e / 2 + e * lid, B = ey + e / 2, inner = s < 0 ? R : L, outer = s < 0 ? L : R;
           rbox(L - e * 0.3, T - e * 0.3, e * 1.6, B - T + e * 0.6, e * 0.3, glow(0.14));
           ctx.beginPath(); ctx.moveTo(outer, T + e * droop); ctx.lineTo(inner, T + e * cut); ctx.lineTo(inner, B); ctx.lineTo(outer, B); ctx.closePath(); ctx.fillStyle = glow(1); ctx.fill();
@@ -1650,11 +1653,11 @@
         ctx.lineCap = "round"; ctx.strokeStyle = glow(0.95); ctx.lineWidth = hr * 0.15;                     // a walrus moustache: out from the middle and drooping
         for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(gx + s * hr * 0.05, hr * 0.2); ctx.quadraticCurveTo(gx + s * mw * 0.9, hr * 0.14, gx + s * mw * 1.5, hr * 0.5); ctx.stroke(); }
       }
-      const curve = { happy: 0.5, excited: 0.7, smug: 0.3, flirty: 0.4, calm: 0, annoyed: -0.2, angry: -0.45, sad: -0.5, sleepy: 0, confused: 0, bored: 0, suspicious: -0.12 }[m] ?? 0;
+      const curve = { happy: 0.5, excited: 0.7, smug: 0.3, flirty: 0.4, calm: 0, annoyed: -0.2, angry: -0.45, sad: -0.5, sleepy: 0, confused: 0, bored: 0, suspicious: -0.12, grumpy: -0.35, amused: 0.45, relieved: 0.3 }[m] ?? 0;
       if (open > 0.05) lamp(gx - mw * (0.7 + 0.3 * open), my - hr * 0.16 * open, mw * (1.4 + 0.6 * open), hr * (0.08 + 0.32 * open));
       else {
         ctx.lineCap = "round";
-        for (const [a, lw] of [[0.16, hr * 0.2], [1, hr * 0.085]]) { ctx.strokeStyle = glow(a); ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(gx - mw, my - curve * hr * 0.1); ctx.quadraticCurveTo(gx + (m === "smug" || m === "flirty" ? mw * 0.4 : 0), my + curve * hr * 0.36, gx + mw, my - curve * hr * 0.1); ctx.stroke(); }
+        for (const [a, lw] of [[0.16, hr * 0.2], [1, hr * 0.085]]) { ctx.strokeStyle = glow(a); ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(gx - mw, my - curve * hr * 0.1); ctx.quadraticCurveTo(gx + (m === "smug" || m === "flirty" || m === "amused" ? mw * 0.4 : 0), my + curve * hr * 0.36, gx + mw, my - curve * hr * 0.1); ctx.stroke(); }
       }
       pen();
     } else if (kn === "robot") {                           // a box with an aerial and two bolts for ears
@@ -1711,7 +1714,7 @@
     if (kn === "oldman" && !specsOff) line({ x: gx - ex + er * 2.5, y: ey }, { x: gx + ex - er * 2.5, y: ey });
     // mouth: a curve for the mood, opening with each word (or wide, for a yawn)
     const open = Math.max(st.talking ? 0.25 + 0.75 * st.kick : 0, cur.mouth), mw = hr * 0.42, my = hr * (kn === "oldman" ? 0.56 : kn === "puppy" ? 0.5 : 0.42);
-    const curve = ({ happy: 0.5, excited: 0.7, smug: 0.3, flirty: 0.4, calm: 0.18, annoyed: -0.15, angry: -0.4, sad: -0.5, sleepy: 0, confused: -0.1, bored: -0.05, suspicious: -0.12 }[st.mood] ?? 0.15) - (kn === "oldman" ? 0.3 : 0);
+    const curve = ({ happy: 0.5, excited: 0.7, smug: 0.3, flirty: 0.4, calm: 0.18, annoyed: -0.15, angry: -0.4, sad: -0.5, sleepy: 0, confused: -0.1, bored: -0.05, suspicious: -0.12, grumpy: -0.35, amused: 0.45, relieved: 0.3 }[st.mood] ?? 0.15) - (kn === "oldman" ? 0.3 : 0);
     if (kn === "robot") {                                  // a speaker grille: a slot that opens, with bars
       const h = open > 0.05 ? hr * (0.12 + 0.36 * open) : 0, c = curve * hr * 0.14;
       if (h) { ctx.beginPath(); ctx.rect(gx - mw, my - h / 2, mw * 2, h); blank(); for (const k of [-0.5, 0, 0.5]) line({ x: gx + k * mw, y: my - h / 2 }, { x: gx + k * mw, y: my + h / 2 }); }
@@ -1723,7 +1726,7 @@
       else {
         line({ x: gx, y: ny }, { x: gx, y: my - hr * 0.06 });
         for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(gx, my - hr * 0.06); ctx.quadraticCurveTo(gx + sd * mw * 0.45, my + hr * (0.1 + curve * 0.2), gx + sd * mw * 0.95, my - hr * (0.08 + curve * 0.12)); ctx.stroke(); }
-        if (/happy|excited|calm|smug|flirty/.test(st.mood)) { ctx.beginPath(); ctx.ellipse(gx + hr * 0.06, my + hr * 0.04, hr * 0.11, hr * 0.24, 0, 0, Math.PI); blank(); }
+        if (/happy|excited|calm|smug|flirty|amused|relieved/.test(st.mood)) { ctx.beginPath(); ctx.ellipse(gx + hr * 0.06, my + hr * 0.04, hr * 0.11, hr * 0.24, 0, 0, Math.PI); blank(); }
       }
     } else {
       if (kn === "oldman") {                               // a moustache over it
@@ -1733,7 +1736,7 @@
       }
       ctx.beginPath();
       if (open > 0.05) { ctx.ellipse(gx, my, mw * (0.55 + 0.2 * open), hr * 0.3 * open, 0, 0, TAU); ctx.fill(); }
-      else { ctx.moveTo(gx - mw, my - curve * hr * 0.12); ctx.quadraticCurveTo(gx + (st.mood === "smug" || st.mood === "flirty" ? mw * 0.4 : 0), my + curve * hr * 0.42, gx + mw, my - curve * hr * 0.12 * (st.mood === "smug" ? 2.2 : 1)); ctx.stroke(); }
+      else { ctx.moveTo(gx - mw, my - curve * hr * 0.12); ctx.quadraticCurveTo(gx + (st.mood === "smug" || st.mood === "flirty" || st.mood === "amused" ? mw * 0.4 : 0), my + curve * hr * 0.42, gx + mw, my - curve * hr * 0.12 * (st.mood === "smug" ? 2.2 : 1)); ctx.stroke(); }
     }
     }
     let fxOn = false;                                       // (true: a few frames a second; "slow": about one)
