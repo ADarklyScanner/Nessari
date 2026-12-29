@@ -1794,8 +1794,13 @@ function screenSight(said) {
 }
 // Asked about her code or how something of hers works, the offline brain gets the part of her files that matches.
 async function ownCodeFor(said) {
-  if (!/\b(your (own )?(code|files?|programming)|in your code|how (do|does) (you|your))\b/i.test(said || "")) return "";
-  try { const r = await api("/api/owncode?max=900&q=" + encodeURIComponent(said)); return `(${r.about}${r.found ? "\n" + r.found : ""})`; } catch { return ""; }
+  const q = String(said || "");
+  if (/\b(why (did|would) you say|why'd you say|what (were|are) you thinking|how (do|did) you think|what made you say)\b/i.test(q)) {
+    try { const r = await api("/api/thought"); return r.about ? `(${r.about})` : ""; } catch { return ""; }
+  }
+  const wrong = /\b(not working|isn'?t working|doesn'?t work|won'?t work|broken|broke|error|what'?s wrong|why (isn'?t|won'?t|can'?t|doesn'?t|aren'?t|don'?t) (this|that|it|you|your|the))\b/i.test(q);
+  if (!wrong && !/\b(your (own )?(code|files?|programming)|in your code|in (this|that|the) file|how (do|does) (you|your)|why (is|are) (this|that|there)\b.*\bin)\b|\b[\w-]+\.(js|html|css|md)\b|\b[a-z]+[A-Z]\w+\b/.test(q) && !/\b(your (code|files?)|in your code)\b/i.test(q)) return "";
+  try { const r = await api("/api/owncode?max=900" + (wrong ? "&wrong=1" : "") + "&q=" + encodeURIComponent(q)); return `(${r.about}${r.found ? "\n" + r.found : ""})`; } catch { return ""; }
 }
 function quickSenses() {
   // Her battery is only mentioned to her when it's actually low. Told "battery 78%, about 3 hours left" before every
@@ -2305,7 +2310,8 @@ async function askLocalNow(userText, { lively = false, temperature, keep = false
     try { text = await askLocalStreaming(msgs, userText); localSpoke = true; }
     catch (e) { if (e.final || e.name === "AbortError") throw e; ({ text } = await api("/api/local", { method: "POST", signal: askAbort?.signal, body: JSON.stringify({ messages: msgs, max_tokens: 220 }) })); }
   }
-  if (!lively) lastLocalExact = { user: userContent, assistant: text };       // exactly what the brain read and wrote, for next time
+  if (!lively) lastLocalExact = { user: userContent, assistant: text };
+  if (!lively) api("/api/thought", { method: "POST", body: JSON.stringify({ said: userText, handed: [sight, code].filter(Boolean).join(" "), answer: text }) }).catch(() => {});       // exactly what the brain read and wrote, for next time
   const cmds = [];
   const allowMove = !autoTurn || settings.autoMove;
   const clean = text.replace(/\[(drive|part|stop|song|sfx|vibrate|effect|hands?)(?::([^\]:]+))?(?::([^\]:]+))?\]/gi, (_, k, a, b) => { cmds.push([k.toLowerCase(), a?.trim(), b?.trim()]); return ""; });

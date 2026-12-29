@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-29 · v2.33 · Ask me
+- Ask why something isn't working and I look at my real errors and the code. Ask about a file, a line or a name in my code and I find it exactly.
+- I think about how I think: I look back at my answers, and I can tell you what I was going on.
+
 ## 2026-12-29 · v2.32 · All of me
 - I can see my own code, and say so when asked.
 - While charging I read it through, every page, and keep a note on each.

@@ -8,3 +8,9 @@ test("she finds the part of her code a question is about", async () => {
   assert.equal(await lookUp(ROOT, "how do you"), "");
   assert.ok((await lookUp(ROOT, "straw", 200)).length < 320);
 });
+
+test("a file, a line or a name from the code is found exactly", async () => {
+  assert.match(await lookUp(ROOT, "why is ownCodeFor there"), /"ownCodeFor" is on \d+ lines.*public\/app\.js/s);
+  assert.match(await lookUp(ROOT, "what is in life.js"), /life\.js, \d+ lines/);
+  assert.match(await lookUp(ROOT, "show me server.js line 10"), /server\.js, lines 7 on/);
+});
