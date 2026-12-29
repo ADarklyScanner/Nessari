@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-29 · v2.38 · Running it instead of guessing
+- A new tool, `run_code`: short JavaScript she can actually run and see the real result of, instead of guessing or describing what code would probably do.
+- Same sandbox already built and tested for this (her own throwaway folder, a few seconds, nothing kept after, the same process rights her server already has — same as Termux always gave her, nothing wider).
+- This PR is unmerged on purpose: it's the one kind of change in her this session that gives her a standing new way to run code, and Johnny reviews and merges it himself rather than it going in automatically.
+
 ## 2026-12-29 · v2.37 · The rest of the shelf
 - Nine more public-domain books in her library: Eliphas Lévi's *Transcendental Magic* and *The History of Magic*, Francis Barrett's *The Magus*, Montague Summers' 1928 translation of the *Malleus Maleficarum*, three G.R.S. Mead translations (*Thrice-Greatest Hermes*, *Pistis Sophia*, *Fragments of a Faith Forgotten*), Cotton Mather's *The Wonders of the Invisible World*, and the complete original 1651 translation of Agrippa's *Three Books of Occult Philosophy* (the 1898 Whitehead edition already on her shelf only ever covered Book One — Books Two and Three were never finished in that modernization, so this is the real complete text, not a duplicate).
 

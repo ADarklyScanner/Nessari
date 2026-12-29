@@ -10,6 +10,7 @@ import { lookUp, troubles } from "./owncode.js";
 import { makeThoughts } from "./thoughts.js";
 import { makeStake } from "./stake.js";
 import { makeSelf } from "./selfread.js";
+import { run as runCode } from "./runcode.js";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -1348,6 +1349,12 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/thought" && req.method === "GET") return send(res, 200, { about: thoughts.about() });
     if (p === "/api/owncode" && req.method === "GET" && url.searchParams.get("wrong")) return send(res, 200, { about: self.about(), found: [await troubles(LOG_FILE, url.searchParams.get("q") || ""), await lookUp(ROOT, url.searchParams.get("q") || "", 700)].filter(Boolean).join("\n") });
     if (p === "/api/owncode" && req.method === "GET") return send(res, 200, { about: self.about(), found: await lookUp(ROOT, url.searchParams.get("q") || "", Math.min(3000, Number(url.searchParams.get("max")) || 900)) });
+    // Short JS she can actually run, not just guess at: her own throwaway sandbox, same process rights her server
+    // already has, a few seconds, nothing kept after. See runcode.js for exactly what that means.
+    if (p === "/api/run-code" && req.method === "POST") {
+      const b = await readBody(req, 64 * 1024);
+      return send(res, 200, await runCode(String(b.code || ""), { timeoutMs: 4000, maxOut: 4000 }));
+    }
     if (p === "/api/phone/direct" && req.method === "POST") {           // one command to Android: close what's in the background, the bloat back off, a switch
       const body = await readBody(req);
       return send(res, 200, { result: await phone.direct(String(body.do || ""), { what: body.what, to: body.to }) });
