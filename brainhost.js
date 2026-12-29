@@ -185,6 +185,9 @@ function pickedFailed(model, why) {
   return true;
 }
 export const stopTermux = () => stopTermuxBrain();
+/** Her trained voice (a LoRA that sits on top of a brain): which one is set, and whether the brain refused it. */
+export function layer() { const p = cfg("localLora"); return p ? { name: path.basename(p), refused: !!noLora } : null; }
+export function newLayer() { noLora = ""; bad = null; }
 
 // ---------------- what her app says, and what it is told ----------------
 export function parse(text) {

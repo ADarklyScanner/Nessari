@@ -2,6 +2,18 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-28 · v2.19 · Which brain, and my own voice
+
+**New**
+- Nessari Solo takes my voice layer (the lora .gguf): under Offline brain, "Add her voice layer". It goes on Llama 3.1 8B.
+
+**Changed**
+- The brain sign says which brain it is, and it's only green when that one can really answer.
+
+**Fixed**
+- Reading came up empty on some brains. My answers are held to a shape now, and if one still doesn't work I show what came out.
+- Her own life says what's in the way (no brain, still loading, busy, how many pages to go) instead of one line for everything.
+
 ## 2026-12-28 · v2.18 · I bring things up, and I write
 
 **New**

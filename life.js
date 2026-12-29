@@ -12,6 +12,13 @@ const clean = (s, n) => {
   const c = s.slice(0, n), e = Math.max(c.lastIndexOf(". "), c.lastIndexOf("? "), c.lastIndexOf("! "));
   return e > n * 0.4 ? c.slice(0, e + 1) : c.slice(0, c.lastIndexOf(" ") > 0 ? c.lastIndexOf(" ") : n) + "…";
 };
+// The shape her answer is held to, for brains that understand grammars (llama.cpp): without it a small one rambles.
+const SHAPE = {
+  read: 'root ::= "NOTE: " line "\\nTHINK: " line "\\nLIKE: " mark "\\nASK: " line\nline ::= [^\\n]{4,140}\nmark ::= "10" | [0-9]',
+  start: 'root ::= "TITLE: " short "\\nKIND: " short "\\nTEXT: " line ("\\n" line)? ("\\n" line)?\nshort ::= [^\\n]{3,40}\nline ::= [^\\n]{10,100}',
+  more: 'root ::= "TEXT: " line ("\\n" line)? ("\\n" line)? "\\nWANT: " mark "\\nDONE: " ("yes" | "no")\nline ::= [^\\n]{10,100}\nmark ::= "10" | [0-9]'
+};
+
 // Her writing keeps its line breaks.
 const verse = (s, n) => String(s || "").replace(/\[[^\]]*\]/g, "").replace(/\*+/g, "").replace(/\r/g, "").replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim().slice(0, n).trim();
 const field = (t, k, all = "TITLE|KIND|TEXT|WANT|DONE") => (String(t || "").replace(/\*\*/g, "").match(new RegExp(`(?:^|\\n)\\s*${k}\\s*:[ \\t]*([\\s\\S]*?)(?=\\n\\s*(?:${all})\\s*:|$)`, "i")) || [])[1]?.trim() || "";
@@ -21,13 +28,13 @@ const words = s => new Set(String(s).toLowerCase().match(/[a-z']{4,}/g) || []);
 
 // The brain's answer: NOTE / THINK / LIKE / ASK lines. Without an opinion and a mark out of ten it isn't kept.
 export function readPage(text) {
-  const t = String(text || "").replace(/\*\*/g, "");
+  const t = String(text || "").replace(/<think>[\s\S]*?(<\/think>|$)/gi, "").replace(/\*\*/g, "");
   const get = k => (t.match(new RegExp(`(?:^|\\n)\\s*${k}\\s*:\\s*([\\s\\S]*?)(?=\\n\\s*(?:NOTE|THINK|LIKE|ASK)\\s*:|$)`, "i")) || [])[1] || "";
   const think = clean(get("THINK"), 220), like = parseInt((get("LIKE").match(/\d+/) || [])[0], 10);
-  if (think.length < 12 || !(like >= 0 && like <= 10)) return null;
+  if (think.length < 12) return null;                       // (a small brain forgets the mark: the opinion still counts)
   let ask = clean(get("ASK"), 160);
   if (ask.length < 12 || !ask.includes("?") || /^(none|no)\b/i.test(ask)) ask = "";
-  return { note: clean(get("NOTE"), 200), think, like, ask };
+  return { note: clean(get("NOTE"), 200), think, like: like >= 0 && like <= 10 ? like : null, ask };
 }
 
 export function makeLife({ file, books, writeAtomic, now = Date.now, random = Math.random }) {
@@ -63,14 +70,14 @@ export function makeLife({ file, books, writeAtomic, now = Date.now, random = Ma
   // What to ask the brain when it's her writing rather than her reading.
   function writingJob() {
     const w = active();
-    if (w) return { kind: "more", id: w.id, messages: [
+    if (w) return { kind: "more", id: w.id, grammar: SHAPE.more, messages: [
       { role: "system", content: `You are Nessari, working on your own ${w.form} called "${w.title}". Nobody is talking to you. Add only the next one to three lines; don't repeat what's there. Answer exactly like this:
 TEXT: the new lines
 WANT: 0 to 10, how much you still want to work on this
 DONE: yes if the piece is now finished, otherwise no` },
       { role: "user", content: `So far:\n${w.parts.map(p => p.text).join("\n").slice(-600)}` }] };
     const [id, h] = Object.entries(s.books).sort((a, b) => b[1].last - a[1].last)[0];
-    return { kind: "start", from: h.title, messages: [
+    return { kind: "start", from: h.title, grammar: SHAPE.start, messages: [
       { role: "system", content: `You are Nessari, starting something of your own to write. Nobody is talking to you. It can be a poem, a story, a list of rules, a letter, anything you like. Answer exactly like this:
 TITLE: a short title
 KIND: poem, story, list, letter or another word
@@ -119,6 +126,13 @@ TEXT: only the first one to three lines` },
     },
     told(id) { const n = s.news.find(n => n.id === id); if (n && !n.told) { n.told = now(); const q = s.questions.find(q => !q.asked && n.line.includes(q.text)); if (q) q.asked = n.told; save(); } },
 
+    // Why there's nothing to write right now.
+    whyNotWrite() {
+      const left = 3 - readSome();
+      if (left > 0) return `She needs ${left} more page${left === 1 ? "" : "s"} read before she has anything to write from.`;
+      return `She finished with "${s.works.at(-1)?.title}" less than a day ago and isn't starting another yet.`;
+    },
+
     // One sitting: a page of reading, or some of her writing.
     step(chars, what) {
       if (what === "write") return active() || canStart() ? writingJob() : null;
@@ -145,7 +159,7 @@ NOTE: what this page says, one sentence
 THINK: what you make of it, one or two sentences
 LIKE: a number from 0 (bored) to 10 (can't put it down)
 ASK: one real question you'd like to ask him about it, or none${before ? `\nLast time, about this book, you thought: "${before.text}" If this page changes that, say what changed.` : ""}`;
-      return { kind: "read", id: b.id, title: b.title, author: b.author, at, off, of: got.of, length: page.length, full: got.text.length,
+      return { kind: "read", grammar: SHAPE.read, id: b.id, title: b.title, author: b.author, at, off, of: got.of, length: page.length, full: got.text.length,
         messages: [{ role: "system", content: system }, { role: "user", content: `From "${b.title}":\n\n${page}` }] };
     },
 
@@ -156,7 +170,7 @@ ASK: one real question you'd like to ask him about it, or none${before ? `\nLast
       if (!r) return null;
       const t = now();
       const h = s.books[p.id] ||= { title: p.title, author: p.author, at: 0, off: 0, of: p.of, pages: 0, likes: [], think: [], state: "reading", began: t };
-      h.pages++; h.last = t; h.of = p.of; h.likes = [...h.likes, r.like].slice(-20);
+      h.pages++; h.last = t; h.of = p.of; if (r.like !== null) h.likes = [...h.likes, r.like].slice(-20);
       const was = h.think.at(-1)?.text;
       h.think = [...h.think, { at: t, text: r.think, page: h.pages }].slice(-8);
       h.off = p.off + p.length; h.at = p.at;
@@ -176,7 +190,7 @@ ASK: one real question you'd like to ask him about it, or none${before ? `\nLast
       else if (h.state === "dropped") news("book", `I put down "${name}". ${r.think}`, 3);
       else if (asks) news("ask", `Something from "${name}" has been bugging me. ${r.ask}`, 2);
       else if (was && alike(r.think, was) < 0.2 && /\b(changed|now|actually|take (it|that) back|was wrong)\b/i.test(r.think)) news("changed", `I've changed my mind about "${name}". ${r.think}`, 3);
-      else if (r.like >= 8 || r.like <= 2) news("page", `I've been chewing on something from "${name}". ${r.think}`, 1);
+      else if (r.like !== null && (r.like >= 8 || r.like <= 2)) news("page", `I've been chewing on something from "${name}". ${r.think}`, 1);
       save();
       return entry;
     },

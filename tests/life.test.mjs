@@ -13,9 +13,9 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "life-"));
 const answer = (like, think = "The pride in it is the best part.") => `NOTE: A thing happens.\nTHINK: ${think}\nLIKE: ${like}\nASK: Do you think he was right to fall?`;
 const make = (dir, clock) => makeLife({ file: path.join(dir, "life.json"), books, writeAtomic: fs.writeFileSync, now: () => clock.t, random: () => 0.9 });
 
-test("an answer without an opinion and a mark isn't kept", () => {
+test("an answer without an opinion isn't kept", () => {
   assert.equal(readPage("Sure! Here's a story about my day."), null);
-  assert.equal(readPage("THINK: It was quite good overall.\nLIKE: lots"), null);
+  assert.equal(readPage("THINK: It was quite good overall.\nLIKE: lots").like, null);
   assert.equal(readPage(answer(8)).like, 8);
 });
 
@@ -116,4 +116,13 @@ test("she has news to bring up, one an hour, and can be told not to", () => {
   L.share(true);
   clock.t += 5 * 86400000;
   assert.equal(L.news(), null, "old news isn't brought up");
+});
+
+test("a forgotten mark or thinking out loud doesn't lose the page, and each sitting is held to a shape", () => {
+  const r = readPage("<think>hmm, THINK: not this</think>\nTHINK: The pride in it is the best part.");
+  assert.equal(r.like, null);
+  assert.equal(r.think, "The pride in it is the best part.");
+  const L = make(tmp(), { t: 1e12 });
+  assert.match(L.next(100).grammar, /^root ::= "NOTE: "/);
+  assert.match(L.whyNotWrite(), /3 more pages/);
 });
