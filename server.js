@@ -1029,7 +1029,7 @@ setInterval(() => stake.heartbeat(), 60000).unref?.();
 const thoughts = makeThoughts({ file: path.join(DATA, "thoughts.json"), writeAtomic });
 const self = makeSelf({ root: ROOT, file: path.join(DATA, "selfread.json"), writeAtomic });
 const LIFE_GAP = 20 * 60000, LIFE_QUIET = 10 * 60000, LIFE_DAY = 24;
-let lifeAbort = null, spokeAt = Date.now(), pageCharging = { at: 0, on: false };
+let lifeAbort = null, spokeAt = Date.now(), pageCharging = { at: 0, on: false }, lastSpokeUp = 0, lastRiskTold = 0;
 async function readAPage(what) {
   if (lifeAbort) return { error: "She's already reading." };
   const trouble = await brainTrouble();
@@ -1398,6 +1398,19 @@ const server = http.createServer(async (req, res) => {
     // ---- offline brain: local llama-server (Nessari) ----
     // her own life: the record, the switch, a page read now, and what the screen knows about the charger
     if (p === "/api/life/news" && req.method === "GET") return send(res, 200, life.news() || {});
+    // ---- speaking up on her own, while nobody has the app open (KeepAlive.java polls this) ----
+    // Real triggers only: an actual bit of her own life, or a real reason she might stop running. Both are already
+    // paced (life.news(): one an hour, a few a day; the gap below: not twice in under 20 minutes), so a healthy,
+    // uneventful stretch gets a plain "nothing to say" every time, never a notification to fill the silence.
+    if (p === "/api/speak-up" && req.method === "GET") {
+      if (Date.now() - spokeAt < 15 * 60000 || Date.now() - lastSpokeUp < 20 * 60000) return send(res, 200, {});
+      const n = life.news();
+      if (n) { life.told(n.id); lastSpokeUp = Date.now(); return send(res, 200, { title: "Nessari", text: n.line }); }
+      const b = (await hardware(false, 10 * 60000).catch(() => null))?.battery;
+      const risk = stake.risk({ battery: b?.percentage, network: true, diskFreeGB: (await hardware(false, 10 * 60000).catch(() => null))?.disk?.freeGB });
+      if (risk && Date.now() - lastRiskTold > 2 * 3600000) { lastRiskTold = lastSpokeUp = Date.now(); return send(res, 200, { title: "Nessari", text: `Hey. ${risk[0].toUpperCase()}${risk.slice(1)}, and I'll stop running if that doesn't change.` }); }
+      return send(res, 200, {});
+    }
     if (p === "/api/life" && req.method === "GET") return send(res, 200, { ...life.view(), note: life.note(Math.max(200, Math.min(900, Number(url.searchParams.get("max")) || 700))) });
     if (p === "/api/life" && req.method === "POST") {
       const body = await readBody(req);
