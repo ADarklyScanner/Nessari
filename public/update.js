@@ -9,10 +9,11 @@ window.wireUpdate = (button, note) => {
   async function look() {
     try {
       if (solo) {
-        const list = await (await fetch("https://api.github.com/repos/ADarklyScanner/Nessari/releases?per_page=10")).json();
-        const rel = list.find(r => r.tag_name?.startsWith("solo-v")); if (!rel) return null;
+        // (the one released last is the newest: GitHub's list isn't in that order, and numbers like 1.10 and 1.1.01 don't sort)
+        const list = await (await fetch("https://api.github.com/repos/ADarklyScanner/Nessari/releases?per_page=100")).json();
+        const rel = list.filter(r => r.tag_name?.startsWith("solo-v")).sort((a, b) => String(b.published_at).localeCompare(String(a.published_at)))[0]; if (!rel) return null;
         const v = rel.tag_name.slice(6), file = rel.assets?.find(a => a.name.endsWith(".apk"));
-        return { v, fresh: newer(v, window.NessariApp.soloVersion()), url: file?.browser_download_url || rel.html_url };
+        return { v, fresh: v !== window.NessariApp.soloVersion(), url: file?.browser_download_url || rel.html_url };
       }
       const there = (await (await fetch("https://raw.githubusercontent.com/ADarklyScanner/Nessari/main/package.json", { cache: "no-store" })).json()).version;
       const here = (await (await fetch("/api/status")).json()).version;

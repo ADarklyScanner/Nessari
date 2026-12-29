@@ -2,6 +2,9 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-28 · v2.27 · Finding the newest one
+- Nessari Solo is numbered 1.1.01 and up from here. Check for update goes by which was released last (it had been missing 1.10).
+
 ## 2026-12-28 · v2.26 · A grade for each brain
 - The colour in the brain list is now a grade out of 100: speed, whether it stays me (no writing your side, no assistant talk, no refusing, not cut off or repeating), whether it keeps running, and your own thumbs up or down.
 - Pick a brain to see each part and what it often gets wrong.
