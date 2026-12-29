@@ -154,6 +154,8 @@
   const wire = (dl = 0, a = 1) => `hsla(${wireHue()},${cur.sat}%,${clamp(cur.light + dl - 8 * Math.max(0, 1 - Math.abs(cur.hue - BASE.hue) / 45), 0, 100)}%,${a})`;
 
   // ---------- helpers ----------
+  // Her eyes are teal in her everyday colour too, turning with her moods the way her wires do.
+  const iris = (dl = 0, a = 1, dh = 0) => `hsla(${(wireHue() + dh + 360) % 360},${cur.sat}%,${clamp(cur.light + dl - 6, 0, 100)}%,${a})`;
   const col = (dl = 0, a = 1, dh = 0) => `hsla(${(cur.hue + dh + 360) % 360},${cur.sat}%,${clamp(cur.light + dl, 0, 100)}%,${a})`;
   // A glow is a blur pass, and blur passes are the expensive part of a frame. While her brain is working
   // (lowPower) only the big ones stay: the rims of her eyes and her voice.
@@ -416,29 +418,49 @@
     ctx.fillStyle = "#06020b"; ctx.fillRect(-r, -r, 2 * r, 2 * r);
     const crossed = nowMs() < crossUntil;
     const px = crossed ? -side * r * 0.4 : look.x * r * 0.38 - side * prim.conv * r * 0.22, py = crossed ? r * 0.05 : look.y * r * 0.32;
-    const ig = ctx.createRadialGradient(px, py, r * 0.05, px, py, r * 1.05);
-    ig.addColorStop(0, col(25, 1)); ig.addColorStop(0.45, col(0, 0.95)); ig.addColorStop(0.85, col(-30, 0.9)); ig.addColorStop(1, "rgba(0,0,0,1)");
+    // a ball of glass with the iris set down inside it: lit from the upper left, so nothing sits dead centre
+    const ig = ctx.createRadialGradient(px - r * 0.22, py - r * 0.26, r * 0.04, px, py, r * 1.02);
+    ig.addColorStop(0, iris(30, 1)); ig.addColorStop(0.42, iris(0, 0.97)); ig.addColorStop(0.8, iris(-28, 0.94, 12)); ig.addColorStop(1, "rgba(0,0,0,1)");
     ctx.fillStyle = ig; ctx.beginPath(); ctx.arc(px * 0.6, py * 0.6, r * 0.95, 0, TAU); ctx.fill();
+    // light that has gone through and pooled on the far side, opposite the shine
+    const cg = ctx.createRadialGradient(px + r * 0.28, py + r * 0.34, 0, px + r * 0.28, py + r * 0.34, r * 0.5);
+    cg.addColorStop(0, iris(34, 0.7, -14)); cg.addColorStop(1, iris(20, 0, -14));
+    ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(px * 0.6, py * 0.6, r * 0.95, 0, TAU); ctx.fill();
     // iris spokes
     ctx.save(); ctx.translate(px, py); ctx.rotate(t * 0.25 * cur.spin * side);
-    ctx.strokeStyle = col(30, 0.22); ctx.lineWidth = 1;
+    ctx.strokeStyle = iris(30, 0.22); ctx.lineWidth = 1;
     const pr = r * (0.2 + cur.pupil * 0.3) * (1 + 0.15 * st.listening) * prim.pupil;
     for (let i = 0; i < 28; i++) {
       const a = TAU * i / 28;
       ctx.beginPath(); ctx.moveTo(Math.cos(a) * pr * 1.1, Math.sin(a) * pr * 1.1);
       ctx.lineTo(Math.cos(a) * r * (0.62 + 0.08 * (i % 3)), Math.sin(a) * r * (0.62 + 0.08 * (i % 3))); ctx.stroke();
     }
-    ctx.strokeStyle = col(35, 0.35); ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = iris(35, 0.35); ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = iris(-42, 0.75); ctx.lineWidth = r * 0.09; ctx.beginPath(); ctx.arc(0, 0, r * 0.82, 0, TAU); ctx.stroke();   // the dark ring round the iris
+    for (let i = 0; i < 46; i++) {                                                 // fine fibres at uneven depths
+      const a = TAU * i / 46 + (i % 5) * 0.04, from = pr * (1.15 + (i % 4) * 0.12), to = r * (0.5 + 0.07 * ((i * 7) % 5));
+      ctx.strokeStyle = iris(i % 2 ? 28 : -20, 0.3, (i % 3) * 9 - 9); ctx.lineWidth = i % 3 ? 1 : 2;
+      ctx.beginPath(); ctx.moveTo(Math.cos(a) * from, Math.sin(a) * from); ctx.lineTo(Math.cos(a + 0.05) * to, Math.sin(a + 0.05) * to); ctx.stroke();
+    }
     // pupil
     ctx.fillStyle = "#040006"; ctx.beginPath(); ctx.arc(0, 0, pr, 0, TAU); ctx.fill();
-    ctx.strokeStyle = col(30, 0.9); ctx.lineWidth = 1.5; ctx.stroke();
-    ctx.strokeStyle = col(20, 0.35); ctx.beginPath(); ctx.arc(0, 0, pr * 0.55, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = iris(30, 0.9); ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.strokeStyle = iris(20, 0.35); ctx.beginPath(); ctx.arc(0, 0, pr * 0.55, 0, TAU); ctx.stroke();
     ctx.restore();
-    // glints
-    ctx.fillStyle = "rgba(255,255,255,0.9)";
-    ctx.beginPath(); ctx.arc(-r * 0.32 + look.x * r * 0.08, -r * 0.38 + look.y * r * 0.06, r * 0.11, 0, TAU); ctx.fill();
+    // the ball curving away at its edge
+    const sg = ctx.createRadialGradient(-r * 0.18, -r * 0.22, r * 0.35, 0, 0, r * 1.02);
+    sg.addColorStop(0, "rgba(0,0,0,0)"); sg.addColorStop(0.72, "rgba(0,0,0,0.12)"); sg.addColorStop(1, "rgba(0,0,0,0.78)");
+    ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
+    // the shine on the glass over it, which drifts against her gaze, so it never lines up with the iris
+    const gx = -look.x * r * 0.07, gy = -look.y * r * 0.05;
+    ctx.lineCap = "round"; ctx.strokeStyle = "rgba(255,255,255,0.2)"; ctx.lineWidth = r * 0.11;
+    ctx.beginPath(); ctx.arc(gx, gy, r * 0.76, Math.PI * 1.04, Math.PI * 1.36); ctx.stroke();
+    ctx.strokeStyle = iris(38, 0.45); ctx.lineWidth = r * 0.04;
+    ctx.beginPath(); ctx.arc(-gx, -gy, r * 0.84, Math.PI * 0.12, Math.PI * 0.4); ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,0.92)";
+    ctx.beginPath(); ctx.ellipse(-r * 0.34 + gx, -r * 0.4 + gy, r * 0.14, r * 0.09, -0.7, 0, TAU); ctx.fill();
     ctx.fillStyle = "rgba(255,255,255,0.55)";
-    ctx.beginPath(); ctx.arc(r * 0.22 + look.x * r * 0.08, r * 0.28, r * 0.05, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(r * 0.26 - gx, r * 0.3 - gy, r * 0.045, 0, TAU); ctx.fill();
 
     // eyelids (they shape the expression)
     const lidFill = "#07030d";
@@ -925,9 +947,15 @@
     const vy = clipY - U * 0.14, end = [cx, clipY - U * 0.07], B = [geo.bend[0] * U, geo.bend[1] * U], T = [geo.top[0] * U, geo.top[1] * U];
     const path = () => { ctx.beginPath(); ctx.moveTo(...end); ctx.lineTo(cx, vy); ctx.lineTo(...B); ctx.lineTo(...T); };
     ctx.lineCap = "round"; ctx.lineJoin = "round";
-    path(); ctx.strokeStyle = wire(20, 0.9 * a); ctx.lineWidth = U * 0.03; ctx.stroke();
-    path(); ctx.strokeStyle = "rgba(7,3,13,0.92)"; ctx.lineWidth = U * 0.018; ctx.stroke();
-    ctx.setLineDash([U * 0.022, U * 0.022]); path(); ctx.strokeStyle = `hsla(${(wireHue() + 10) % 360},90%,70%,${0.45 * a})`; ctx.lineWidth = U * 0.012; ctx.stroke(); ctx.setLineDash([]);
+    // a round glossy tube: dark at its rim, teal through the middle, a soft light and then a hard shine off to one side
+    const tube = (w, colour, dx = 0, dy = 0) => { ctx.save(); ctx.translate(dx * U, dy * U); path(); ctx.strokeStyle = colour; ctx.lineWidth = w * U; ctx.stroke(); ctx.restore(); };
+    tube(0.046, iris(-42, 0.98 * a));
+    tube(0.037, iris(-18, a));
+    tube(0.026, iris(2, a), -0.003, -0.002);
+    ctx.setLineDash([U * 0.014, U * 0.026]); tube(0.036, iris(30, 0.4 * a, -18)); ctx.setLineDash([]);      // its stripe, winding round
+    tube(0.011, iris(30, 0.8 * a), -0.008, -0.004);
+    tube(0.004, `rgba(255,255,255,${0.8 * a})`, -0.012, -0.006);
+    tube(0.004, iris(20, 0.55 * a, -20), 0.015, 0.007);                                                    // light bounced back under it
     { const ux = T[0] - B[0], uy = T[1] - B[1], L = Math.hypot(ux, uy) || 1, nx = -uy / L, ny = ux / L, squeeze = sAct?.name === "bend" ? 7 : 4; ctx.strokeStyle = wire(25, 0.7 * a); ctx.lineWidth = 1;
       for (let i = 0; i < squeeze; i++) { const f = (0.02 + i * 0.022) * (0.3 * U / L), x = B[0] + ux * f, y = B[1] + uy * f; ctx.beginPath(); ctx.moveTo(x - nx * U * 0.016, y - ny * U * 0.016); ctx.lineTo(x + nx * U * 0.016, y + ny * U * 0.016); ctx.stroke(); } }
     if (geo.open > 0.05) {                                   // held out toward you: its open end, coming at the camera
@@ -2010,7 +2038,7 @@
       const hueName = h => ["red", "orange", "yellow", "lime green", "green", "teal", "cyan", "sky blue", "blue", "violet", "purple", "magenta pink", "red"][Math.round(((h % 360) + 360) % 360 / 30)];
       const open = cur.open, m = cur.mouth, parts = [];
       parts.push(`glowing ${hueName(cur.hue)} lines on a dark screen, showing the mood "${mood}"`);
-      parts.push(`two big round eyes with rings around them, ${open < 0.2 ? "almost shut" : open < 0.5 ? "half-lidded" : open > 0.92 ? "wide open" : "open"}, looking ${Math.abs(look.x) < 0.2 && Math.abs(look.y) < 0.2 ? "straight ahead" : `${look.y < -0.2 ? "up" : look.y > 0.2 ? "down" : ""}${look.x < -0.2 ? " to the viewer's left" : look.x > 0.2 ? " to the viewer's right" : ""}`.trim()}`);
+      parts.push(`two big round ${hueName(wireHue())} eyes with rings around them, ${open < 0.2 ? "almost shut" : open < 0.5 ? "half-lidded" : open > 0.92 ? "wide open" : "open"}, looking ${Math.abs(look.x) < 0.2 && Math.abs(look.y) < 0.2 ? "straight ahead" : `${look.y < -0.2 ? "up" : look.y > 0.2 ? "down" : ""}${look.x < -0.2 ? " to the viewer's left" : look.x > 0.2 ? " to the viewer's right" : ""}`.trim()}`);
       parts.push(`eyebrows ${cur.browA > 0.4 ? "angled down in a scowl" : cur.browA < -0.4 ? "tilted up in worry" : cur.browY < -0.3 ? "raised" : cur.browY > 0.3 ? "lowered" : "level"}`);
       parts.push(`a mouth with two lips, ${mg.open > 0.5 ? "wide open with teeth showing" : mg.open > 0.12 ? "open" : "closed"}, ${m > 0.5 ? "in a big smile" : m > 0.15 ? "in a small smile" : m < -0.5 ? "in a deep frown" : m < -0.15 ? "turned down" : "flat"}`);
       parts.push("a small nose, a jawline with little nodes at the temples, cheekbones and jaw, a hexagon node on the chin, a diamond sensor on the forehead, two pointed ears on top and a meter in a capsule on each side of your head");
