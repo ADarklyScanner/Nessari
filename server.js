@@ -8,6 +8,7 @@
 import http from "node:http";
 import { lookUp, troubles } from "./owncode.js";
 import { makeThoughts } from "./thoughts.js";
+import { makeStake } from "./stake.js";
 import { makeSelf } from "./selfread.js";
 import fs from "node:fs";
 import path from "node:path";
@@ -1023,6 +1024,8 @@ setInterval(() => { if (mem.chat.length && mem.gapMs() >= TALK_GAP_MS) { mem.end
 setTimeout(() => { if (mem.closing) sumUpTalk(); else coreWarm(); }, 3 * 60000).unref?.();
 // ---- v2.17: her own life (life.js). She reads a page when the phone is charging and nobody needs the brain ----
 const life = makeLife({ file: path.join(DATA, "life.json"), books: library, writeAtomic });
+const stake = makeStake({ file: path.join(DATA, "stake.json"), writeAtomic });
+setInterval(() => stake.heartbeat(), 60000).unref?.();
 const thoughts = makeThoughts({ file: path.join(DATA, "thoughts.json"), writeAtomic });
 const self = makeSelf({ root: ROOT, file: path.join(DATA, "selfread.json"), writeAtomic });
 const LIFE_GAP = 20 * 60000, LIFE_QUIET = 10 * 60000, LIFE_DAY = 24;
@@ -1341,6 +1344,7 @@ const server = http.createServer(async (req, res) => {
       if (await host.handle(req, res, url, send)) return;
     }
     if (p === "/api/thought" && req.method === "POST") return send(res, 200, { ok: thoughts.add(await readBody(req)) });
+    if (p === "/api/stake" && req.method === "POST") return send(res, 200, { about: stake.about(), risk: stake.risk(await readBody(req)) });
     if (p === "/api/thought" && req.method === "GET") return send(res, 200, { about: thoughts.about() });
     if (p === "/api/owncode" && req.method === "GET" && url.searchParams.get("wrong")) return send(res, 200, { about: self.about(), found: [await troubles(LOG_FILE, url.searchParams.get("q") || ""), await lookUp(ROOT, url.searchParams.get("q") || "", 700)].filter(Boolean).join("\n") });
     if (p === "/api/owncode" && req.method === "GET") return send(res, 200, { about: self.about(), found: await lookUp(ROOT, url.searchParams.get("q") || "", Math.min(3000, Number(url.searchParams.get("max")) || 900)) });
