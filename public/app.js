@@ -1501,6 +1501,7 @@ const TOOLS = [
   { name: "look", description: "Take a photo with your camera and see it.", input_schema: { type: "object", properties: {} } },
   { name: "see_my_face", description: "Look at your own face: a picture of exactly what your screen is showing right now (your eyes, mouth, hands, colors). Use it when he asks what you look like, or to check an expression or a hand gesture you just made.", input_schema: { type: "object", properties: {} } },
   { name: "read_own_code", description: "Look something up in your own code, the files you are made of: how something of yours works, what it is drawn with, what you can do. Give the words to look for. Returns the part that matches best.", input_schema: { type: "object", properties: { about: { type: "string" } }, required: ["about"] } },
+  { name: "run_code", description: "Run a short piece of plain JavaScript (Node) and see exactly what it does, instead of guessing: a calculation, a quick check of some text or numbers, trying out a few lines before saying how something works. console.log what you want to see; only what's logged comes back. A few seconds, then it's stopped if it's still running. Nothing you write here is saved, and it starts fresh each time.", input_schema: { type: "object", properties: { code: { type: "string" } }, required: ["code"] } },
   { name: "read_sensors", description: "Read every sensor the phone has (motion, gyro, magnetometer, light, proximity, pressure, hall, steps...), plus battery, RAM, storage, CPU temperature and time.", input_schema: { type: "object", properties: {} } },
   { name: "phone", description: "Use a phone ability: torch_on / torch_off (flashlight), location, wifi, wifiscan (nearby networks), cell (towers), brightness (value 20-255; to turn your screen dark use the screen tool instead), volume (value 0-15, your speaker), notify (text: a notification on his phone screen), toast (text: quick pop-up).",
     input_schema: { type: "object", properties: { what: { type: "string", enum: ["torch_on", "torch_off", "location", "wifi", "wifiscan", "cell", "brightness", "volume", "notify", "toast"] }, value: { type: "number" }, text: { type: "string" } }, required: ["what"] } },
@@ -1638,6 +1639,10 @@ async function runToolInner(name, input) {
       return (s || "done").slice(0, 3000);
     }
     if (name === "read_own_code") return (await api("/api/owncode?max=3000&q=" + encodeURIComponent(input.about || ""))).found || "Nothing in your code matches those words.";
+    if (name === "run_code") {
+      const r = await api("/api/run-code", { method: "POST", body: JSON.stringify({ code: input.code || "" }) });
+      return (r.ok ? "" : "Didn't finish clean. ") + r.text;
+    }
     if (name === "see_my_face") {
       const data = Face.picture();
       return [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data } },
