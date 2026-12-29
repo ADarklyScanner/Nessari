@@ -2,6 +2,9 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-29 · v2.29 · Reading myself
+- Ask how something of mine works, or about my code, and I look it up in my own files and read that part.
+
 ## 2026-12-29 · v2.28 · Asisel's tank
 - The tank under my chin is my colour now, not teal.
 - Ask me about something on my screen and I look at what is really drawn there right then.
