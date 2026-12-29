@@ -6,11 +6,13 @@ _Updated: 2026-10-15_
 - **Face** `public/face.js` : her home screen, drawn live: eyes, brows, a talking mouth with teeth and tongue, nose, ears, jaw nodes
   - **Fans** : two cooling fans low on her face; spin up when she is warm, thinking, talking or charging
   - **Charging straw** : her own design, clipped to the cable; sips power under 50%, slurps when full
-  - **Azazel hologram** : her pet rock on a projector below her chin; poke him and he flares
+  - **Asisel hologram** : her pet rock on a projector below her chin; poke him and he flares
   - **Floating hands** `public/hands.js` : 29 gestures plus counting 0 to 10
   - **Makeup and pastimes** : lipstick, mascara, blush, perfume, nails, tarot, sigils, humming, holiday hats
   - **Touch** : knows where and how you touch (tap, stroke, scratch, tickle, boop, pinch, slap) and reacts
 - **Chips** : brain, body, phone controls (tap to recheck) and battery, at the top
+- **Brain marks** : the offline brain list says works, crashed or not tried for each file
+- **Asisel** : her pet rock, in his aquarium under her chin; answers in the Tide pool creature's words (public/asisel.js) when talked to, tapped or mentioned
 - **Top row on the face** : the brain's name and the battery, then icons: who she is, sound, Chat, Her stuff, Settings
 - **Talk circle** : the mic button; tap for one sentence (green), double tap or hold for always listening (purple, name needed)
 - **Type box** : type to her instead of talking
@@ -35,9 +37,9 @@ _Updated: 2026-10-15_
   - **Advanced** : Status, Logs, Files, copy a problem report, try the new Nessari, put settings back to how they came
   - **Also** : text size (Look and screen), voice volume (Voice and hearing), look for updates by itself (Phone and app)
 - **Chat** : the conversation, with a picture button to send her a photo or screenshot
-- **Her stuff** : her sigils, music, tarot, Azazel and the shop
+- **Her stuff** : her sigils, music, tarot, Asisel and the shop
   - **Places on the web** : her saved sites, with Open and What's new buttons
-  - **Her hobbies switches** : Azazel on her face, the nightly tarot card, and its hour
+  - **Her hobbies switches** : Asisel on her face, the nightly tarot card, and its hour
 - **Status** : brains, hearing, voice, battery, heat, memory, cache reuse, and the body inventory
 - **Timers and reminders** : every timer, alarm and reminder, with cancel
 - **Room watch** : start a watch, pick what happens if someone is there, browse past watches and pictures, delete one
@@ -158,17 +160,17 @@ _Updated: 2026-10-15_
 - **study_book** : "study the Goetia"; notes on each passage, in the background
 - **study_quiz, study_check, study_mark** : "quiz yourself"; spaced repetition
 - **study_note, study_notes** : "what have you learned about Paimon"
-### Hobbies and Azazel
+### Hobbies and Asisel
 - **make_sigil** : "draw a sigil for …"
 - **planetary_hour, planetary_ring** : "what's the planetary hour", "ring me at the hour of Venus"
 - **compose_piece, play_piece** : "compose something", "play your latest piece"
 - **tarot_pull** : "pull a card"; a nightly card too
 - **ghost_hunt** : "let's go ghost hunting"
-- **azazel_act** : "dust Azazel", "glare at Azazel", "pay Azazel", "show me Azazel up close", "pet Azazel"
-- **azazel_diary** : "read me Azazel's diary"
+- **azazel_act** : "dust Asisel", "glare at Asisel", "pay Asisel", "show me Asisel up close", "pet Asisel"
+- **azazel_diary** : "read me Asisel's diary"
 - **shop** : her play-money side business: sigils, seals, overnight ghost watch, tarot subscription; "what do I owe you", "I paid"
 - **pet_act, pet_diary** : the others' pets: Gus's cactus Herbert, Sparky's toy stash, Robot's drone Unit 2
-- **Straw** : "take a sip", "bend your straw", "share your straw", "give Azazel some"
+- **Straw** : "take a sip", "bend your straw", "share your straw", "give Asisel some"
 ### Darkly Agent
 - **ask_darkly** : "ask Darkly …", or just say what you want from it; she asks first before anything that changes something
 - **Scheduled asks** : "every two hours ask Darkly what's going on", "what did Darkly say", "stop asking Darkly"

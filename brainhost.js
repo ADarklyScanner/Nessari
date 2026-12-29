@@ -22,7 +22,25 @@ import { IN_APP, packed as packedProgram, here, there, termuxModels, helper, ter
 const SOLO = process.env.NESSARI_SOLO === "1";                      // the app that needs no Termux (app/solo): nothing to fall back on, and a port of its own
 const BRAIN_PORT = SOLO ? process.env.NESSARI_BRAIN_PORT || "8180" : "8080";
 let deps = null, DATA = "";
-export function init(d) { deps = d; DATA = d.dataDir; }
+export function init(d) { deps = d; DATA = d.dataDir; lastTry(); }
+
+// Which brains have worked on this phone and which crashed it, so he doesn't have to remember (the names all look
+// alike). A brain is noted as being tried when it is started, as worked once it has stayed up for a minute, and as
+// crashed when it keeps dying, or when everything went down while it was still loading.
+const TRIES = () => path.join(DATA, ".brain-tries.json");
+const tries = () => { try { return JSON.parse(fs.readFileSync(TRIES(), "utf8")); } catch { return {}; } };
+function noteTry(name, state) {
+  const t = tries();
+  if (state === "trying") { if (t.trying?.name === name) return; t.trying = { name }; }
+  else { if (t[name] === state && t.trying?.name !== name) return; t[name] = state; if (t.trying?.name === name) delete t.trying; }
+  try { fs.writeFileSync(TRIES(), JSON.stringify(t) + "\n"); } catch {}
+}
+// She starts again with a brain still marked as loading: it took everything down. Back to the one before, once.
+function lastTry() {
+  const name = tries().trying?.name; if (!name) return;
+  noteTry(name, "crashed");
+  try { pickedFailed({ name }, "the app closed while loading it"); } catch {}
+}
 
 const HOME = () => process.env.HOME || os.homedir();
 const MARK = () => path.join(DATA, ".brain-host");                 // touched on every report: "her app is running the brain"
@@ -30,6 +48,7 @@ const now = () => Date.now();
 let app = null;                 // her app's last report
 let bad = null;                 // { key, why, until }: this plan wouldn't run in her app; Termux has it for a while
 let noLora = "";                // the plan key (without adapter) for which the adapter was dropped
+let upSince = { key: "", at: 0 };
 let tuneT = null;               // threads being tried by tune()
 let lastSaid = "", lastMark = "", apart = 0, restartAskedAt = 0, took = "", attempt = 0, coresSaid = { at: 0, group: null };
 const drops = new Set();        // saved readings her app should delete
@@ -79,13 +98,20 @@ function models() {
 export function leanOpts(h) {
   return h.includes("--ubatch-size") ? ["-ub", "256"] : [];
 }
+// The room a brain gets to hold the conversation costs memory on top of its file. A file over 5 GB is at the edge of
+// what a phone can carry, so it gets less of it, with half of it kept at 8 bits, which is several hundred MB saved.
+const BIG = 5e9;
+function room(model, has) {
+  if (!model || model.size <= BIG) return ["-c", "4096"];
+  return ["-c", "3072", ...(has("--cache-type-k") ? ["--cache-type-k", "q8_0"] : [])];
+}
 function plan() {
   const prog = program(), h = prog ? help(prog) : "", has = flag => h.includes(flag);
   const model = models()[0] || null;
   let T = 4, TB = 0;
   const th = readSmall(".brain-threads").split(/\s+/); if (/^(?:[1-9]|1[0-6])$/.test(th[0] || "")) T = +th[0]; if (/^(?:[1-9]|1[0-6])$/.test(th[1] || "")) TB = +th[1];
   if (tuneT) { T = tuneT; TB = 0; }
-  const opts = ["--host", "127.0.0.1", "--port", BRAIN_PORT, "-t", String(T), "-c", "4096", ...leanOpts(h)];
+  const opts = ["--host", "127.0.0.1", "--port", BRAIN_PORT, "-t", String(T), ...room(model, has), ...leanOpts(h)];
   if (TB && TB !== T && has("--threads-batch")) opts.push("--threads-batch", String(TB));
   if (has("--parallel")) opts.push("--parallel", "1");
   if (has("--cache-reuse")) opts.push("--cache-reuse", "256");
@@ -158,7 +184,7 @@ export function brains() {
   const picked = (named && all.find(m => m.path === named)) || all[0] || null;
   const kept = IN_APP ? termuxModels("brain") : [];
   return { picked: picked?.name || "", pickedId: picked ? there(picked.path) : "", running: last ? path.basename(last) : "", note: choiceNote(),
-    list: all.map(m => ({ id: there(m.path), name: m.name, label: label(m.name), mb: Math.round(m.size / 1048576), folder: folderOf(m, kept), away: !!m.away })) };
+    list: all.map(m => ({ tried: tries()[m.name] || "", id: there(m.path), name: m.name, label: label(m.name), mb: Math.round(m.size / 1048576), folder: folderOf(m, kept), away: !!m.away })) };
 }
 /** He picked another one. Returns the error, or "" when it's set (her app or Termux moves to it by itself). */
 export function pick(want) {
@@ -250,6 +276,7 @@ function answer(r) {
   if (r.quick >= 2 && r.state !== "running") {
     const all = (r.log || "").trim().split("\n").filter(Boolean), errs = all.filter(l => /\bE\b|error|fail|cannot|can't|unable/i.test(l));
     const last = (errs.length ? errs : all).slice(-2).map(l => l.replace(/^[\d.]+\s+[A-Z]\s+/, "")).join(" / ").slice(0, 220);     // (the reason it gave, without its timestamps)
+    if (!p.lora) noteTry(p.model.name, "crashed");
     failing = { at: now(), name: p.model.name, why: last || (r.lastExit > 128 ? `Android stopped it (code ${r.lastExit}), most likely for memory` : `it stopped with code ${r.lastExit}`) };
     if (p.lora) { noLora = p.base; say(`her brain won't start with her trained voice inside her app (${last || "no reason given"}); trying without it`, false); p = plan(); }
     else if (pickedFailed(p.model, last)) { attempt++; return "run 0\n"; }
@@ -274,6 +301,8 @@ function answer(r) {
   // Everything is in place: her app runs it. The one in Termux (if any) lets go of the port first, but not in the
   // middle of an answer: stopped then, the question being answered just broke off (UND_ERR_SOCKET). It moves
   // as soon as that answer is done.
+  if (r.state === "running" && r.key === p.key) { if (upSince.key !== p.key + r.started) upSince = { key: p.key + r.started, at: now() }; else if (now() - upSince.at > 60000) noteTry(p.model.name, "worked"); }
+  else if (tries()[p.model.name] !== "worked") noteTry(p.model.name, "trying");
   if (termuxBrainUp()) {
     if (deps.busy()) { say("her app is back and ready for her brain; it moves there from Termux once the answer it is giving is done"); lines.push("run 0"); return lines.join("\n") + "\n"; }
     stopTermuxBrain(); say("her brain is moving from Termux into her own app", false);

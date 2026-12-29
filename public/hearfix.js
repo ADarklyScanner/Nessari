@@ -10,7 +10,7 @@
   "use strict";
   const FIXES = [
     ["amine", "anime"], ["amines", "anime"], ["an amine", "an anime"],            // (heard 2026-10-14: "Use your amine voice")
-    ["azazael", "Azazel"], ["azazell", "Azazel"], ["azazle", "Azazel"], ["azazal", "Azazel"]     // (her pet rock's name, spelled her way)
+    ["azazel", "Asisel"], ["asisell", "Asisel"], ["a sizzle", "Asisel"], ["azazael", "Asisel"], ["azazell", "Asisel"], ["azazle", "Asisel"], ["azazal", "Asisel"]     // (her pet rock's name, spelled her way)
   ];
   const KEY = "nessari-hear-fixes";
   const store = (() => { try { return typeof localStorage !== "undefined" ? localStorage : null; } catch { return null; } })();
@@ -49,8 +49,8 @@
         return HearFix.remove(m[1]) ? `Done. I'll hear "${words(m[1])}" as it comes again.` : `I don't have a correction you taught me for "${words(m[1])}".`;
       if (/^(?:what|which) words do you (?:correct|fix|change)\b|^(?:read|list|show) (?:me )?(?:your|the) (?:word )?corrections\b/i.test(t)) {
         const own = mine.map(([w, r]) => `"${w}" as "${r}"`);
-        return own.length ? `The ones you taught me: ${own.join(", ")}. I also always hear "amine" as "anime" and fix how Azazel's name gets spelled.`
-          : `None from you yet. I always hear "amine" as "anime" and fix how Azazel's name gets spelled. To teach me one, say: when you hear this, I mean that.`;
+        return own.length ? `The ones you taught me: ${own.join(", ")}. I also always hear "amine" as "anime" and fix how Asisel's name gets spelled.`
+          : `None from you yet. I always hear "amine" as "anime" and fix how Asisel's name gets spelled. To teach me one, say: when you hear this, I mean that.`;
       }
       return null;
     },

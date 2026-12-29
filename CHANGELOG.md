@@ -2,6 +2,13 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-28 · v2.22 · Asisel answers
+- Her rock is now Asisel (saying the old name still works).
+- He has the Tide pool creature's own little mind, unchanged: talk to him ("Asisel, ...", "talk to Asisel"), tap him, or let her mention him, and he answers in his own words. He learns yours. He sits in an aquarium on her face screen.
+- A brain file over 5 GB is started with less conversation room, to save memory.
+- Each offline brain in the list is marked works, crashed or not tried. One that takes the app down while loading is marked crashed and she goes back to the one before.
+- Her wires and charging straw are teal in her everyday colour; her other moods colour them as before.
+
 ## 2026-12-28 · v2.21 · One row on the home screen
 - Home screen: one row along the top. Chat, her stuff, settings, sound and who she is are icons; the brain sign shows just the name (or no brain, loading, not running); the "controls" sign is gone (it is in Advanced, Status).
 

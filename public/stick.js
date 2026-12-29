@@ -178,7 +178,7 @@
   const glide = (from, to, base = {}, step = 0.16) => { const f = [], n = Math.max(1, Math.round(Math.abs(to - from) / 0.45)); for (let i = 1; i <= n; i++) f.push([step, { ...base, dx: from + (to - from) * i / n }]); return f; };
   const jug = { la: 30, lf: 40, ra: 30, rf: 40, head: 8 }, book = { ...sat, la: 38, lf: -95, ra: 38, rf: -95, head: 14 };
   const rope = { la: 42, lf: 30, ra: 42, rf: 30 }, hoop = { la: 125, ra: 125, lf: 15, rf: 15 }, board = { hop: 0.22, la: 62, ra: 62 }, akimbo = { la: 48, lf: -92, ra: 48, rf: -92 };
-  const AZR = { squat: 0.75, lean: 12, ra: 30, rf: -4, head: 14, headX: 0.8 };            // knelt to Azazel, her hand on him
+  const AZR = { squat: 0.75, lean: 12, ra: 30, rf: -4, head: 14, headX: 0.8 };            // knelt to Asisel, her hand on him
   const leash = (from, to) => { const f = [], n = Math.max(1, Math.round(Math.abs(to - from) / 0.55)), d = Math.sign(to - from); for (let i = 1; i <= n; i++) f.push([0.36, { dx: from + (to - from) * i / n, headX: i % 3 === 0 ? -d : d, lean: d * 4, [i % 2 ? "lfl" : "rfl"]: 0.4, la: i % 2 ? 30 : 4, ra: 38, rf: 14 }]); return f; };
   // the others' pastimes: the old man bending (not far) to Herbert, holding a can or a paper; the puppy down at his
   // stash or digging, holding a toy to his chest, nose to the floor; the robot crouched to his screws
@@ -224,7 +224,7 @@
     ghost_scan: { only: "woman", prop: "emf", ms: 100, calm: true, frames: [[0.5, { squat: 0.25, ra: 85, rf: 15, head: 4 }],
       [1.4, { squat: 0.25, ra: 88, rf: 18, headX: -1, head: 4 }], [1.4, { squat: 0.3, ra: 80, rf: 10, headX: 1, head: 6 }], [0.3, { squat: 0.3, ra: 92, rf: 20, eyes: 0, mouth: 0.6, hop: 0.15 }],
       [1.2, { squat: 0.25, ra: 88, rf: 18, headX: 1, head: 2 }], [0.3, {}]] },
-    // Azazel, her pet rock, on the floor beside her (to her left on the screen, where her right hand reaches)
+    // Asisel, her pet rock, on the floor beside her (to her left on the screen, where her right hand reaches)
     azazel_pet: { only: "woman", ms: 110, calm: true, frames: [[0.5, { squat: 0.75, lean: 12, ra: 30, rf: -4, head: 14, headX: 0.8 }],
       ...rep(4, [0.4, { squat: 0.75, lean: 12, ra: 34, rf: 2, head: 14, headX: 0.8, mouth: 0.2 }], [0.4, { squat: 0.75, lean: 12, ra: 26, rf: -8, head: 14, headX: 0.8 }]), [0.4, {}]] },
     azazel_talk: { only: "woman", ms: 110, calm: true, frames: [[0.5, { squat: 0.75, lean: 10, head: 16, headX: 0.8 }],
@@ -256,7 +256,7 @@
     azazel_sing: { only: "woman", prop: "notes", ms: 110, calm: true, frames: [[0.5, { squat: 0.75, lean: 10, head: 16, headX: 0.8 }], ...rep(4, [0.5, { squat: 0.75, lean: 13, head: 14, headX: 0.8, mouth: 0.6 }], [0.5, { squat: 0.75, lean: 7, head: 18, headX: 0.8, mouth: 0.3 }]), [0.4, {}]] },
     azazel_nap: { only: "woman", prop: "zzz", ms: 400, calm: true, frames: [[0.6, { ...sat, ra: 30, rf: -4, head: 12, headX: 0.8 }], [9, { ...sat, ra: 30, rf: -4, lean: 6, head: 22, headX: 0.8, eyes: 1 }], [0.5, { ...sat, head: -6, la: 60, ra: 60 }], [0.5, { squat: 0.35 }], [0.3, {}]] },
     // her own list: her reflection at the screen's edge, a compact and a lipstick swipe (and a smug blink), lint off
-    // her sleeve, a big yawn and stretch when he's ignored her a while, and glaring at Azazel
+    // her sleeve, a big yawn and stretch when he's ignored her a while, and glaring at Asisel
     reflection: { only: "woman", ms: 90, frames: [...walk(0, 3.2), [0.5, { dx: 3.2, headX: 1, head: -2 }], [0.6, { dx: 3.2, headX: 1, la: 122, lf: 112, head: -4 }], [0.5, { dx: 3.2, headX: 1, la: 126, lf: 120, ra: 122, rf: 112, head: -4 }],
       [0.4, { dx: 3.2, headX: 1, br: 1, bl: 0.2, mouth: 0.15 }], [0.5, { dx: 3.2, headX: 1, head: 6, eyes: 1, mouth: 0 }], [0.3, { dx: 3.2, headX: 1 }], ...walk(3.2, 0), [0.3, {}]] },
     compact_lip: { only: "woman", prop: "compact_lip", ms: 100, calm: true, frames: [[0.5, { la: 108, lf: 98, head: -3 }], [0.5, { la: 108, lf: 98, ra: 118, rf: 118, head: -4, mouth: 0.2 }],
@@ -443,8 +443,8 @@
       c.globalAlpha = 1; c.fillStyle = J.ink; },
     cloth(c, J, s) { const u = J.u, x = J.rh.x, y = J.rh.y + u * 0.1; J.line({ x: x - u * 0.25, y: y - u * 0.1 }, { x: x + u * 0.25, y: y - u * 0.05 }, { x: x + u * 0.15, y: y + u * 0.2 }, { x: x - u * 0.2, y: y + u * 0.18 }, { x: x - u * 0.25, y: y - u * 0.1 });
       if (Math.sin(s * 9) > 0.6) { c.globalAlpha = 0.5; J.dot(x + u * 0.4, y - u * 0.3, u * 0.04); J.dot(x + u * 0.55, y - u * 0.1, u * 0.03); c.globalAlpha = 1; } },     // a little dust flying
-    azazel(c, J, s) { if (s > 0.5 && s < 4.1) drawAzazel(c, J.rh.x, J.rh.y - J.u * 0.25, J.u * 0.75, J.line, false); },
-    // ---- Azazel, carried about (the floor one isn't drawn while she has him: AZ_CARRY) ----
+    azazel(c, J, s) { if (s > 0.5 && s < 4.1) drawAsisel(c, J.rh.x, J.rh.y - J.u * 0.25, J.u * 0.75, J.line, false); },
+    // ---- Asisel, carried about (the floor one isn't drawn while she has him: AZ_CARRY) ----
     az_leash(c, J, s) {
       const u = J.u, st = PROPS.az_leash, home = J.cx0 + u * 2.6, T = st.T || 1e9;
       if (s < st.s || st.x == null) { st.x = home; st.hx = J.rh.x; st.dir = -1; }
@@ -453,7 +453,7 @@
       const want = s < 0.9 ? home : s > T - 0.9 ? home : J.rh.x - st.dir * u * 1.9, was = st.x;
       st.x += (want - st.x) * (1 - Math.exp(-dt * 3.2));
       const moving = Math.abs(st.x - was) > u * 0.004, y = J.ground - (moving ? Math.abs(Math.sin(s * 14)) * u * 0.05 : 0);
-      azFelt(c, J); drawAzazel(c, st.x, y, u * 0.75, J.line, false);
+      azFelt(c, J); drawAsisel(c, st.x, y, u * 0.75, J.line, false);
       if (s > 0.5) { const tx = st.x, ty = y - u * 0.75; c.beginPath(); c.moveTo(J.rh.x, J.rh.y); c.quadraticCurveTo((J.rh.x + tx) / 2, Math.max(J.rh.y, ty) + u * 0.5, tx, ty); c.stroke(); J.dot(tx, ty, u * 0.06); }
       if (moving) { c.globalAlpha = 0.45; for (let i = 0; i < 3; i++) J.dot(st.x + st.dir * -u * (0.7 + i * 0.25), J.ground - u * (0.08 + ((s * 7 + i) % 1) * 0.25), u * 0.04); c.globalAlpha = 1; }
     },
@@ -1747,10 +1747,10 @@
     ctx.restore();
     ctx.restore();                                         // (out of the turn and the roll: the signs below stay the right way up)
     S.at = fl.to === 0 && fl.from === 0 ? { x: cx, y: ground - u * 5, w: u * 2.8, h: u * 5.6 } : null;
-    // Azazel, on the floor beside her (not while she's holding him up)
+    // Asisel, on the floor beside her (not while she's holding him up)
     if (kn === "woman" && !(typeof settings !== "undefined" && settings.azazel === false) && !(gest && gest.prop === "azazel" && (t - gest.t0) / 1000 > 0.5 && (t - gest.t0) / 1000 < 4.1) && !(gest && AZ_CARRY.has(gest.prop)) && fl.from === fl.to) {
-      ctx.lineWidth = THICK; ctx.strokeStyle = INK; const az = drawAzazel(ctx, LW / 2 + u * 2.6, ground, u * 0.75, line);
-      mark("Azazel", { x: az.x, y: az.y }, az.r);
+      ctx.lineWidth = THICK; ctx.strokeStyle = INK; const az = drawAsisel(ctx, LW / 2 + u * 2.6, ground, u * 0.75, line);
+      mark("Asisel", { x: az.x, y: az.y }, az.r);
     }
     drawPets(ctx, { who, cx0: LW / 2, ground, u, t, line, mark, g: gest && { prop: gest.prop, s: (t - gest.t0) / 1000 / (gest.slow || 1) }, ok: fl.from === fl.to });   // the others' pets: Herbert, the toy stash, Unit 2
     // whatever she has with her: a ball, a balloon, a book, a cat
@@ -1854,16 +1854,16 @@
     if (/pace|wander|cartwheel|skate|kickball|cat/.test(name) && Math.min(W, H) < 300) w = 0;       // (no room)
     return w;
   }
-  // What her Azazel pastimes look like, for her brain (the names alone don't say: "azazel balance" ends with him
-  // set down on the floor with a bump, and when he asked "did you just drop Azazel?" she didn't know, Oct 17).
+  // What her Asisel pastimes look like, for her brain (the names alone don't say: "azazel balance" ends with him
+  // set down on the floor with a bump, and when he asked "did you just drop Asisel?" she didn't know, Oct 17).
   const AZ_WORDS = {
-    azazel_pet: "you crouched and patted Azazel, your pet rock", azazel_talk: "you crouched and talked to Azazel",
-    azazel_polish: "you polished Azazel with a cloth", azazel_show: "you crouched and held Azazel up to show him off",
-    azazel_leash: "you walked Azazel on a leash (he doesn't walk, so you dragged him)", azazel_zoom: "you held Azazel right up to the camera",
-    azazel_present: "you held Azazel up over your head like a newborn king", azazel_tour: "you showed Azazel round the room, then whispered to him",
-    azazel_balance: "you balanced Azazel on your head, wobbling, caught him and put him down on the floor with a bump",
-    azazel_reading: "you read the cards for Azazel", azazel_chalk: "you redrew Azazel's chalk circle", azazel_emf: "you pointed a ghost meter at Azazel",
-    azazel_pay: "you paid Azazel in pebbles", azazel_sing: "you sang to Azazel", azazel_nap: "you napped beside Azazel", azazel_glare: "you had a glaring contest with Azazel, hands on hips"
+    azazel_pet: "you crouched and patted Asisel, your pet rock", azazel_talk: "you crouched and talked to Asisel",
+    azazel_polish: "you polished Asisel with a cloth", azazel_show: "you crouched and held Asisel up to show him off",
+    azazel_leash: "you walked Asisel on a leash (he doesn't walk, so you dragged him)", azazel_zoom: "you held Asisel right up to the camera",
+    azazel_present: "you held Asisel up over your head like a newborn king", azazel_tour: "you showed Asisel round the room, then whispered to him",
+    azazel_balance: "you balanced Asisel on your head, wobbling, caught him and put him down on the floor with a bump",
+    azazel_reading: "you read the cards for Asisel", azazel_chalk: "you redrew Asisel's chalk circle", azazel_emf: "you pointed a ghost meter at Asisel",
+    azazel_pay: "you paid Asisel in pebbles", azazel_sing: "you sang to Asisel", azazel_nap: "you napped beside Asisel", azazel_glare: "you had a glaring contest with Asisel, hands on hips"
   };
   // one of the things she does (a named one, or whatever she feels like now)
   S.idle = (name, smallOnly = false) => {
@@ -1925,14 +1925,14 @@
   // that way and catches herself. Each personality does the in-between ones its own way.
   const SOFT = { woman: "giggle", oldman: "grumble", puppy: "pant", robot: "nod" };
 
-  // ---------- Azazel ----------
+  // ---------- Asisel ----------
   // Her pet rock, always on the floor beside her, the way the puppy always has his ball. A river stone a little wider
   // than tall: basalt grey, a pale quartz vein across him like a lightning bolt, a dull red fleck near the top (his
   // third eye), rough on top and smooth below, and a shallow pit on one side that gives him a permanent skeptical
   // squint. He sits on a round base of black felt with a chalk sigil under it. A copper-wire crown for formal
   // occasions, a scrap of red cloth when he's in trouble (S.azazel, set by hobbies.js). He never moves.
   S.azazel = { crown: false, cloth: false };
-  // Azazel moved along a path of places, for the acts where she carries him: keys are [second, where, size (×u),
+  // Asisel moved along a path of places, for the acts where she carries him: keys are [second, where, size (×u),
   // dx, dy (×u)], where is "floor" (his spot), "rh"/"lh" (a hand), "both" (between her hands), "head" (on top of her
   // head) or "cam" (right up to the camera); smoothed between. His felt stays on the floor meanwhile.
   const AZ_CARRY = new Set(["az_leash", "az_zoom", "az_present", "az_tour", "az_balance"]);
@@ -1943,16 +1943,16 @@
     const k = b[0] > a[0] ? Math.max(0, Math.min(1, (s - a[0]) / (b[0] - a[0]))) : 1, e = k * k * (3 - 2 * k);
     const P = ([, w, sc, dx = 0, dy = 0]) => { const p = w === "floor" ? { x: J.cx0 + u * 2.6, y: J.ground - u * 0.53 } : w === "lh" ? J.lh : w === "both" ? { x: (J.lh.x + J.rh.x) / 2, y: (J.lh.y + J.rh.y) / 2 }
       : w === "head" ? { x: J.head.x, y: J.head.y - J.hr } : w === "cam" ? { x: J.LW / 2, y: J.head.y + J.hr * 0.8 } : J.rh; return { x: p.x + dx * u, y: p.y + dy * u, sc: sc * u }; };
-    if (a[1] === "floor" && (b[1] === "floor" || s >= b[0] || i === keys.length - 1 || k === 0) && (i === keys.length - 1 || s < a[0] + 0.001 || b === a)) { drawAzazel(c, J.cx0 + u * 2.6, J.ground, u * 0.75, J.line, true); return P(a); }
+    if (a[1] === "floor" && (b[1] === "floor" || s >= b[0] || i === keys.length - 1 || k === 0) && (i === keys.length - 1 || s < a[0] + 0.001 || b === a)) { drawAsisel(c, J.cx0 + u * 2.6, J.ground, u * 0.75, J.line, true); return P(a); }
     const p = P(a), q = P(b), x = p.x + (q.x - p.x) * e, y = p.y + (q.y - p.y) * e, sc = p.sc + (q.sc - p.sc) * e;
     azFelt(c, J);
     const lw = c.lineWidth; c.lineWidth = lw * Math.max(1, Math.pow(sc / (u * 0.75), 0.7));
-    drawAzazel(c, x, y + sc * 0.525, sc, J.line, false); c.lineWidth = lw;
+    drawAsisel(c, x, y + sc * 0.525, sc, J.line, false); c.lineWidth = lw;
     return { x, y, sc };
   }
 
   const DEF_SIGIL = [[-0.6, 0.5], [0.1, -0.7], [0.5, 0.2], [-0.3, -0.1], [0.6, -0.5], [0.2, 0.7]];
-  function drawAzazel(c, x, ground, sc, line, onFloor = true) {
+  function drawAsisel(c, x, ground, sc, line, onFloor = true) {
     const w = sc * 1.5, h = sc * 1.05, top = ground - h - (onFloor ? sc * 0.18 : 0);
     if (onFloor) { c.beginPath(); c.ellipse(x, ground - sc * 0.09, w * 0.65, sc * 0.12, 0, 0, TAU); c.stroke(); }          // the felt
     c.beginPath();                                          // rough on top, flat-ish below
@@ -1972,7 +1972,7 @@
     return { x, y: top + h / 2, r: Math.max(w, h) * 0.6 };
   }
   // ---------- the others' pets ----------
-  // Each of them has one, always on the floor beside them, the way she has Azazel:
+  // Each of them has one, always on the floor beside them, the way she has Asisel:
   //   Gus     Herbert, a cranky potted cactus in a dented tin can: a few spines, one arm, heavy eyebrows, and a
   //           flower that opens on Sundays (and nods a little the rest of the week, as a bud). To his right.
   //   Sparky  his toy stash: a heap of dirt with his bone on it and a squeaky duck beside it (the duck tips over
@@ -2192,7 +2192,7 @@
     else if (part === "nose" || part === "mouth") g = k === "puppy" ? "giggle" : "shake";
     else if (part === "aerial") g = "boing";
     else if (part === "hand") g = "high_" + scr;
-    else if (zone === "Azazel") g = k === "woman" ? "look_right" : "startle";      // (a hand off her rock)
+    else if (zone === "Asisel") g = k === "woman" ? "look_right" : "startle";      // (a hand off her rock)
     else if (PET_ZONE[zone]) g = petPoke(zone);                       // (Herbert, the stash, Unit 2: each answers for itself, and so does its owner)
     else if (part === "knee") g = "knee_" + scr;                       // the knee-jerk
     else if (part === "elbow") g = scr === "l" ? "look_left" : "look_right";

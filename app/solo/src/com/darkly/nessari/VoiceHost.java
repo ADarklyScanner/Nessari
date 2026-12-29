@@ -10,7 +10,7 @@ import java.util.Arrays;
  *
  * The voice is Supertonic 3, one of the voices PocketPal has: made on the phone, no internet, and it reads letters
  * rather than looking words up, so it can say any name. (Kokoro was tried too: about five times slower, and with
- * this library it leaves out every word that isn't in its list, "Nessari" and "Azazel" among them.)
+ * this library it leaves out every word that isn't in its list, "Nessari" and "Asisel" among them.)
  * The hearing is Whisper base.en, the model she already used, with a small speech detector in front of it.
  *
  * Both answer on this phone only, the way her Piper voice and whisper-server do, so her server needs nothing new:

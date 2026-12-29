@@ -47,7 +47,7 @@
   // show effects: disco, rainbow, dance, dizzy, heart_eyes, shades, laser_eyes, glitch_storm, sparkle, strobe
   let fx = { name: null, until: 0 }, flashOn = false;
   // what her pastimes leave on her face (the lipstick, mascara and blush fade over a few minutes), and the voice she
-  // hums, sings or talks to Azazel with (mouth only: no sound), and a mouth held open (mascara, blowing on her nails)
+  // hums, sings or talks to Asisel with (mouth only: no sound), and a mouth held open (mascara, blowing on her nails)
   const vfx = { lip: 0, lashL: 0, lashR: 0, blush: 0, talk: 0, hum: 0, mo: 0 };
   let eyeScale = 1, noBlinkUntil = 0, highlight = null, nightDim = 0, gestureTimers = [];
   let blend = {}, blinkRate = 1, sacc = { x: 0, y: 0, next: 0 }, idleDim = 0, idleDimNow = 0;
@@ -148,6 +148,10 @@
     particles = Array.from({ length: 40 }, () => ({ x: rand(0, W), y: rand(0, H), v: rand(6, 22), r: rand(0.5, 1.8), ph: rand(0, TAU) }));
   }
   window.addEventListener("resize", resize);
+
+  // Her wires and straw are teal in her everyday colour. As a mood pulls her hue away from that, they go with it.
+  const wireHue = () => { const d = ((cur.hue - BASE.hue + 540) % 360) - 180, w = Math.max(0, 1 - Math.abs(d) / 45); return (cur.hue + (((175 - cur.hue + 540) % 360) - 180) * w + 360) % 360; };
+  const wire = (dl = 0, a = 1) => `hsla(${wireHue()},${cur.sat}%,${clamp(cur.light + dl - 8 * Math.max(0, 1 - Math.abs(cur.hue - BASE.hue) / 45), 0, 100)}%,${a})`;
 
   // ---------- helpers ----------
   const col = (dl = 0, a = 1, dh = 0) => `hsla(${(cur.hue + dh + 360) % 360},${cur.sat}%,${clamp(cur.light + dl, 0, 100)}%,${a})`;
@@ -294,10 +298,10 @@
     g.globalAlpha = 0.06 * cur.dim; g.drawImage(hexLayer, 0, 0, W, H); g.globalAlpha = 1;
     g.lineWidth = 1;
     for (const tr of traces) {
-      g.strokeStyle = col(-10, 0.12 * cur.dim);
+      g.strokeStyle = wire(-10, 0.2 * cur.dim);
       g.beginPath(); tr.pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke();
       const [ex, ey] = tr.pts[tr.pts.length - 1];
-      g.fillStyle = col(0, 0.25 * cur.dim); g.beginPath(); g.arc(ex, ey, 2, 0, TAU); g.fill();
+      g.fillStyle = wire(0, 0.35 * cur.dim); g.beginPath(); g.arc(ex, ey, 2, 0, TAU); g.fill();
     }
     bgHue = cur.hue; bgDim = cur.dim;
   }
@@ -315,8 +319,8 @@
     // light pulses running along the traces toward her face (a soft halo drawn as a second, fainter dot: no blur needed)
     for (const tr of traces) {
       const [px, py] = pointOnTrace(tr, tr.p);
-      ctx.fillStyle = col(20, 0.16 * cur.dim); ctx.beginPath(); ctx.arc(px, py, 4.5, 0, TAU); ctx.fill();
-      ctx.fillStyle = col(20, 0.7 * cur.dim); ctx.beginPath(); ctx.arc(px, py, 1.6, 0, TAU); ctx.fill();
+      ctx.fillStyle = wire(20, 0.16 * cur.dim); ctx.beginPath(); ctx.arc(px, py, 4.5, 0, TAU); ctx.fill();
+      ctx.fillStyle = wire(20, 0.7 * cur.dim); ctx.beginPath(); ctx.arc(px, py, 1.6, 0, TAU); ctx.fill();
     }
     if (!lowPower) for (const p of particles) {
       ctx.fillStyle = col(20, (0.25 + 0.25 * Math.sin(t * 2 + p.ph)) * cur.dim);
@@ -632,13 +636,13 @@
     }
     ctx.beginPath(); ctx.moveTo(-Tn[0], Tn[1]); ctx.quadraticCurveTo(0, -1.06 * U, Tn[0], Tn[1]); ctx.stroke();
     // fine lines tying things together: cheekbone to the corner of the mouth, jaw to chin
-    ctx.strokeStyle = col(5, 0.14 * a); ctx.lineWidth = 1;
+    ctx.strokeStyle = wire(5, 0.32 * a); ctx.lineWidth = 1;
     for (const s of [-1, 1]) {
       ctx.beginPath(); ctx.moveTo(s * Cn[0], Cn[1]); ctx.lineTo(s * (mg.w / 2 + U * 0.03), mg.my + cur.skew * 0.05 * U * s); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(s * Jn[0], Jn[1]); ctx.lineTo(s * 0.06 * U, CHy - 0.03 * U); ctx.stroke();
       // smile lines from the nose to the mouth, only when she's beaming
       const sm = clamp((smile - 0.35) / 0.65, 0, 1);
-      if (sm > 0.02) { ctx.strokeStyle = col(8, 0.3 * sm * a); ctx.beginPath(); ctx.moveTo(s * 0.11 * U, 0.2 * U); ctx.quadraticCurveTo(s * 0.3 * U, 0.3 * U, s * (mg.w / 2 + U * 0.07), mg.my - 0.03 * U); ctx.stroke(); ctx.strokeStyle = col(5, 0.14 * a); }
+      if (sm > 0.02) { ctx.strokeStyle = col(8, 0.3 * sm * a); ctx.beginPath(); ctx.moveTo(s * 0.11 * U, 0.2 * U); ctx.quadraticCurveTo(s * 0.3 * U, 0.3 * U, s * (mg.w / 2 + U * 0.07), mg.my - 0.03 * U); ctx.stroke(); ctx.strokeStyle = wire(5, 0.32 * a); }
     }
     // nodes
     const node = (x, y, r) => { ctx.fillStyle = "#07030d"; ctx.strokeStyle = col(15, 0.75 * a); ctx.lineWidth = U * 0.008; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.stroke(); };
@@ -811,7 +815,7 @@
   // whirrs of their own every minute or so; at speed they blow little streams of air out to the sides.
   // The straw (her own design): a bendy straw that clips onto the charging cable, so she can sip the power instead of
   // chugging it off the cable. A tiny flow valve lets it through only under fifty percent; a spill guard over the
-  // clip, because Azazel would try to dust it; and a slurp when she hits full (behaviors.js).
+  // clip, because Asisel would try to dust it; and a slurp when she hits full (behaviors.js).
   let fanBurstAt = performance.now() + 20000;
   function fanTarget(t) {
     let f = 0.04;
@@ -857,7 +861,7 @@
   // her face) for the straw's top end and its bend, and where each hand is, second by second; hands.js follows
   // Face's lead (Hands.lead) while one runs. pull: a hand takes it from the clip up to her mouth. away: back down
   // into the guard. fidget: she worries it in her teeth and jiggles it. bend: two hands kink it this way and that.
-  // share_you: out of her mouth and held toward you ("want some?"). share_rock: lowered to Azazel, who flares; he
+  // share_you: out of her mouth and held toward you ("want some?"). share_rock: lowered to Asisel, who flares; he
   // gets a pebble stuck in it, and it rattles up to her when she puts it back in her mouth.
   const SACT = { pull: 2.2, away: 2.2, fidget: 3.4, bend: 3.6, share_you: 4.2, share_rock: 4.8 };
   let sAct = null, sHands = null, pebbleAt = -1;
@@ -907,29 +911,29 @@
     // the charging cable, coming up from the bottom of the screen
     const cx = 0.76 * U, clipY = 0.85 * U;
     ctx.save(); ctx.globalAlpha = k;
-    ctx.strokeStyle = col(-5, 0.75 * cur.dim); ctx.lineWidth = U * 0.024; ctx.lineCap = "round";
+    ctx.strokeStyle = wire(-5, 0.75 * cur.dim); ctx.lineWidth = U * 0.024; ctx.lineCap = "round";
     ctx.beginPath(); ctx.moveTo(cx + U * 0.06, H); ctx.quadraticCurveTo(cx + U * 0.1, clipY + 0.4 * U, cx, clipY + 0.12 * U); ctx.lineTo(cx, clipY - 0.03 * U); ctx.stroke();
     ctx.strokeStyle = "rgba(7,3,13,0.8)"; ctx.lineWidth = U * 0.01; ctx.stroke();
     ctx.restore();
     ctx.save();
     // the clip on the cable: two jaws round it, a hinge pin
-    ctx.fillStyle = "rgba(7,3,13,0.95)"; ctx.strokeStyle = col(15, 0.9 * a); ctx.lineWidth = U * 0.007;
+    ctx.fillStyle = "rgba(7,3,13,0.95)"; ctx.strokeStyle = wire(15, 0.9 * a); ctx.lineWidth = U * 0.007;
     ctx.beginPath(); ctx.roundRect(cx - U * 0.035, clipY - U * 0.03, U * 0.07, U * 0.075, U * 0.012); ctx.fill(); glow(true, 0.04); ctx.stroke(); glow(false);
     for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(cx + sd * U * 0.035, clipY - U * 0.01); ctx.lineTo(cx + sd * U * 0.05, clipY + U * 0.005); ctx.lineTo(cx + sd * U * 0.035, clipY + U * 0.03); ctx.stroke(); }
-    ctx.fillStyle = col(25, 0.8 * a); ctx.beginPath(); ctx.arc(cx, clipY + U * 0.025, U * 0.007, 0, TAU); ctx.fill();
+    ctx.fillStyle = wire(25, 0.8 * a); ctx.beginPath(); ctx.arc(cx, clipY + U * 0.025, U * 0.007, 0, TAU); ctx.fill();
     // the straw: from the guard up through the valve, a bend, to wherever its top end is; striped, ridged at the bend
     const vy = clipY - U * 0.14, end = [cx, clipY - U * 0.07], B = [geo.bend[0] * U, geo.bend[1] * U], T = [geo.top[0] * U, geo.top[1] * U];
     const path = () => { ctx.beginPath(); ctx.moveTo(...end); ctx.lineTo(cx, vy); ctx.lineTo(...B); ctx.lineTo(...T); };
     ctx.lineCap = "round"; ctx.lineJoin = "round";
-    path(); ctx.strokeStyle = col(20, 0.9 * a); ctx.lineWidth = U * 0.03; ctx.stroke();
+    path(); ctx.strokeStyle = wire(20, 0.9 * a); ctx.lineWidth = U * 0.03; ctx.stroke();
     path(); ctx.strokeStyle = "rgba(7,3,13,0.92)"; ctx.lineWidth = U * 0.018; ctx.stroke();
-    ctx.setLineDash([U * 0.022, U * 0.022]); path(); ctx.strokeStyle = `hsla(${(cur.hue + 40) % 360},90%,70%,${0.45 * a})`; ctx.lineWidth = U * 0.012; ctx.stroke(); ctx.setLineDash([]);
-    { const ux = T[0] - B[0], uy = T[1] - B[1], L = Math.hypot(ux, uy) || 1, nx = -uy / L, ny = ux / L, squeeze = sAct?.name === "bend" ? 7 : 4; ctx.strokeStyle = col(25, 0.7 * a); ctx.lineWidth = 1;
+    ctx.setLineDash([U * 0.022, U * 0.022]); path(); ctx.strokeStyle = `hsla(${(wireHue() + 10) % 360},90%,70%,${0.45 * a})`; ctx.lineWidth = U * 0.012; ctx.stroke(); ctx.setLineDash([]);
+    { const ux = T[0] - B[0], uy = T[1] - B[1], L = Math.hypot(ux, uy) || 1, nx = -uy / L, ny = ux / L, squeeze = sAct?.name === "bend" ? 7 : 4; ctx.strokeStyle = wire(25, 0.7 * a); ctx.lineWidth = 1;
       for (let i = 0; i < squeeze; i++) { const f = (0.02 + i * 0.022) * (0.3 * U / L), x = B[0] + ux * f, y = B[1] + uy * f; ctx.beginPath(); ctx.moveTo(x - nx * U * 0.016, y - ny * U * 0.016); ctx.lineTo(x + nx * U * 0.016, y + ny * U * 0.016); ctx.stroke(); } }
     if (geo.open > 0.05) {                                   // held out toward you: its open end, coming at the camera
-      const r = U * (0.016 + 0.03 * geo.open); ctx.fillStyle = "rgba(7,3,13,0.95)"; ctx.strokeStyle = col(25, 0.95 * a); ctx.lineWidth = U * 0.008;
+      const r = U * (0.016 + 0.03 * geo.open); ctx.fillStyle = "rgba(7,3,13,0.95)"; ctx.strokeStyle = wire(25, 0.95 * a); ctx.lineWidth = U * 0.008;
       ctx.beginPath(); ctx.ellipse(T[0], T[1], r, r * 0.8, 0, 0, TAU); ctx.fill(); glow(true, 0.05); ctx.stroke(); glow(false);
-      ctx.strokeStyle = `hsla(${(cur.hue + 40) % 360},90%,70%,${0.6 * a})`; ctx.beginPath(); ctx.ellipse(T[0], T[1], r * 0.6, r * 0.48, 0, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = `hsla(${(wireHue() + 10) % 360},90%,70%,${0.6 * a})`; ctx.beginPath(); ctx.ellipse(T[0], T[1], r * 0.6, r * 0.48, 0, 0, TAU); ctx.stroke();
     }
     // the flow valve: a little wheel on the straw, green and turned open under fifty percent, red and shut above
     { const vx = cx, vyy = vy + U * 0.035, r = U * 0.022, green = valveOpen;
@@ -938,8 +942,8 @@
       const an = green ? Math.PI / 2 : 0; ctx.beginPath(); ctx.moveTo(vx - Math.cos(an) * r * 0.75, vyy - Math.sin(an) * r * 0.75); ctx.lineTo(vx + Math.cos(an) * r * 0.75, vyy + Math.sin(an) * r * 0.75); ctx.stroke();
       ctx.fillStyle = ctx.strokeStyle; ctx.beginPath(); ctx.arc(vx, vyy, r * 0.2, 0, TAU); ctx.fill();
       ctx.font = `${Math.round(U * 0.022)}px ui-monospace, monospace`; ctx.textAlign = "left"; ctx.fillText(green ? "FLOW" : "FULL", vx + r * 1.4, vyy + U * 0.008); }
-    // the spill guard: a little collar over the clip (Azazel would dust it), drawn over the straw's foot
-    ctx.strokeStyle = col(10, 0.75 * a); ctx.fillStyle = col(-15, 0.35 * a); ctx.lineWidth = U * 0.006;
+    // the spill guard: a little collar over the clip (Asisel would dust it), drawn over the straw's foot
+    ctx.strokeStyle = wire(10, 0.75 * a); ctx.fillStyle = wire(-15, 0.35 * a); ctx.lineWidth = U * 0.006;
     ctx.beginPath(); ctx.moveTo(cx - U * 0.065, clipY - U * 0.075); ctx.lineTo(cx + U * 0.065, clipY - U * 0.075); ctx.lineTo(cx + U * 0.04, clipY - U * 0.035); ctx.lineTo(cx - U * 0.04, clipY - U * 0.035); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.beginPath(); ctx.ellipse(cx, clipY - U * 0.075, U * 0.065, U * 0.012, 0, 0, TAU); ctx.stroke();
     const along = (pts, f) => { const seg = []; let tot = 0; for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); tot += d; }
@@ -953,18 +957,18 @@
       ctx.strokeStyle = col(10, 0.4 * prim.sip * cur.dim); ctx.lineWidth = U * 0.006;                       // her cheeks drawing in
       for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * 0.36 * U, 0.4 * U, U * 0.07, s > 0 ? Math.PI * 0.7 : -Math.PI * 0.3, s > 0 ? Math.PI * 1.3 : Math.PI * 0.3); ctx.stroke(); }
     }
-    // Azazel's pebble, stuck in it, rattling up to her
+    // Asisel's pebble, stuck in it, rattling up to her
     if (pebbleAt > 0) { const p = (nowMs() - pebbleAt) / 1400;
       if (p >= 1) { pebbleAt = -1; prim.puffs.push({ life: 0, x: 0.05, s: 1.2 }); trans = { until: nowMs() + 1300, props: { browY: 0.4, browA: 0.5, mouth: -0.3, open: 0.5 } }; shakeUntil = nowMs() + 250; }
       else { const [x, y] = along([B, T], p); ctx.fillStyle = `rgba(150,150,160,${a})`; ctx.strokeStyle = col(25, a); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x + Math.sin(p * 40) * U * 0.004, y, U * 0.011, 0, TAU); ctx.fill(); ctx.stroke(); } }
     ctx.restore();
   }
-  // ---------- Azazel, as a hologram ----------
+  // ---------- Asisel, as a hologram ----------
   // Her pet rock, here too: projected on a little pad below her chin, between her hands, in her colours. Every bit
   // of him, overdone: a faceted wireframe through the basalt, the quartz vein lit like lightning with a spark running
   // along it, the red fleck of his third eye pulsing behind a crosshair, the pit that makes his squint, his heavy,
   // uneven, judging eyebrows (they answer her moods, and one goes up now and then on its own), his black felt and
-  // the chalk sigil under it, his crown or his red cloth when the stick figure's Azazel has them on, a scan line
+  // the chalk sigil under it, his crown or his red cloth when the stick figure's Asisel has them on, a scan line
   // sweeping down him, a targeting frame, and a readout. The projector flickers; he never moves.
   const AZ_OUT = [[-0.5, 0.25], [-0.5, 0.05], [-0.46, -0.12], [-0.38, -0.26], [-0.3, -0.33], [-0.22, -0.38], [-0.14, -0.43], [-0.08, -0.46], [-0.02, -0.5], [0.05, -0.47], [0.12, -0.45],
     [0.2, -0.43], [0.28, -0.38], [0.36, -0.3], [0.43, -0.18], [0.48, -0.04], [0.5, 0.12], [0.47, 0.28], [0.38, 0.4], [0.22, 0.48], [0, 0.5], [-0.22, 0.49], [-0.38, 0.43], [-0.47, 0.36]];
@@ -984,9 +988,42 @@
   // what she's doing to him right now (Face.azazel): his brows held, lifted, zoomed, a status, pebbles on his pad,
   // cards in front of him, a chalk circle round him (it stays a while)
   const azx = { brows: null, lift: 0, zoom: 1, status: "", glitch: false, pebbles: [], cards: 0, cardT: 0, chalk: 0, chalkAt: -1e9 };
-  let azPokeAt = -1e9, azGlanceAt = performance.now() + 30000, azGlitchUntil = 0;
+  let azMutterAt = performance.now() + 90000, azPokeAt = -1e9, azGlanceAt = performance.now() + 30000, azGlitchUntil = 0;
   const azOn = () => { try { return !figure() && (typeof settings === "undefined" || settings.azazel !== false) && (typeof figureOf !== "function" || figureOf() === "woman"); } catch { return false; } };
   const azAt = () => ({ x: CX, y: CY + 1.26 * U });
+  // The aquarium she keeps him in, in the sea colours his mind was made with: water, pebbles, weed, a few bubbles.
+  function tank(t, x, y, a) {
+    const w = 0.96 * U, top = y - 0.4 * U, floor = y + 0.3 * U, h = floor - top, L = x - w / 2;
+    ctx.save(); ctx.lineCap = "round";
+    const g = ctx.createLinearGradient(0, top, 0, floor); g.addColorStop(0, `rgba(28,85,96,${0.3 * a})`); g.addColorStop(1, `rgba(5,16,21,${0.75 * a})`);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(L, top, w, h, U * 0.04); ctx.fill();
+    ctx.save(); ctx.clip();
+    for (let i = 0; i < 7; i++) {                                                  // weed
+      const bx = L + w * [0.05, 0.11, 0.17, 0.8, 0.86, 0.92, 0.96][i], ht = h * [0.55, 0.38, 0.26, 0.3, 0.6, 0.42, 0.24][i], sway = Math.sin(t * 0.9 + i * 1.7) * U * 0.025;
+      ctx.strokeStyle = `hsla(${152 + i * 5},45%,${26 + (i % 3) * 7}%,${0.8 * a})`; ctx.lineWidth = U * 0.012;
+      ctx.beginPath(); ctx.moveTo(bx, floor); ctx.quadraticCurveTo(bx - sway, floor - ht * 0.55, bx + sway, floor - ht); ctx.stroke();
+    }
+    for (let i = 0; i < 26; i++) { const r = U * (0.013 + 0.009 * ((i * 7) % 5) / 5); ctx.fillStyle = `hsla(${180 + (i * 37) % 60},18%,${22 + (i * 11) % 22}%,${a})`;
+      ctx.beginPath(); ctx.ellipse(L + w * (i + 0.5) / 26, floor - r * 0.4 - ((i * 3) % 4) * U * 0.003, r * 1.3, r, 0, 0, TAU); ctx.fill(); }
+    ctx.strokeStyle = `rgba(216,236,230,${0.4 * a})`; ctx.lineWidth = 1;
+    for (let i = 0; i < 6; i++) { const k = (t * 0.09 + i * 0.173) % 1; ctx.beginPath(); ctx.arc(L + w * (i % 2 ? 0.76 : 0.22) + Math.sin(t * 2 + i) * U * 0.012, floor - k * h, U * (0.006 + 0.008 * ((i % 3) / 2)), 0, TAU); ctx.stroke(); }
+    ctx.restore();
+    ctx.strokeStyle = `rgba(216,236,230,${0.16 * a})`; ctx.beginPath();                // the water line
+    for (let i = 0; i <= 24; i++) { const px = L + w * i / 24, py = top + U * 0.045 + Math.sin(i * 0.8 + t * 1.6) * U * 0.006; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } ctx.stroke();
+    ctx.strokeStyle = `hsla(175,45%,62%,${0.55 * a})`; ctx.lineWidth = U * 0.007; ctx.beginPath(); ctx.roundRect(L, top, w, h, U * 0.04); ctx.stroke();
+    ctx.restore();
+  }
+  function speech(x, y) {                                                          // what he's saying, a few seconds
+    const text = window.Asisel?.line(); if (!text) return;
+    ctx.save(); ctx.font = `italic ${Math.round(U * 0.06)}px Georgia, serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    const max = 1.3 * U, lines = [""];
+    for (const word of text.split(/\s+/)) { const tryIt = (lines[lines.length - 1] + " " + word).trim(); if (ctx.measureText(tryIt).width > max && lines[lines.length - 1]) lines.push(word); else lines[lines.length - 1] = tryIt; }
+    const lh = U * 0.075, bw = Math.max(...lines.map(l => ctx.measureText(l).width)) + U * 0.1, bh = lines.length * lh + U * 0.05, top = y - bh;
+    ctx.fillStyle = "rgba(7,22,28,0.92)"; ctx.strokeStyle = "rgba(127,163,160,0.6)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect(x - bw / 2, top, bw, bh, U * 0.05); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#d8ece6"; lines.forEach((l, i) => ctx.fillText(l, x, top + U * 0.025 + lh * (i + 0.5)));
+    ctx.restore();
+  }
   function azazel(t, dt) {
     if (!azOn()) return;
     const { x: ax, y: ay } = azAt(), w = 0.46 * U, h = 0.32 * U, a = cur.dim, Z = window.Stick?.azazel || {};
@@ -999,6 +1036,8 @@
     if (nowMs() > azGlanceAt) { azGlanceAt = nowMs() + rand(45000, 120000); if (!st.talking && !st.listening) lookAtScreen(ax, ay, 1400); }
     if (t > azGlitchUntil && Math.random() < dt * 0.08) azGlitchUntil = t + rand(0.05, 0.15);
     const glitching = t < azGlitchUntil || azx.glitch, flick = (0.86 + 0.14 * Math.sin(t * 31) * Math.sin(t * 7.3)) * a;
+    tank(t, ax, ay, a);
+    if (nowMs() > azMutterAt) { azMutterAt = nowMs() + rand(240000, 540000); if (!st.talking && !st.listening) window.Asisel?.poke("quiet"); }
     ctx.save(); ctx.translate(ax + (glitching ? rand(-1, 1) * U * 0.03 : 0), ay - azx.lift * U + (azx.zoom - 1) * 0.3 * U); ctx.scale(1.2 * azx.zoom, 1.2 * azx.zoom);
     ctx.lineCap = "round"; ctx.lineJoin = "round";
     const padY = h * 0.5 + 0.055 * U;
@@ -1106,7 +1145,7 @@
     // the readout
     { const status = azx.status || (poke > 0.2 ? "DO NOT TOUCH" : AZ_STATUS[Math.floor(t / 7) % AZ_STATUS.length]), y = padY + 0.11 * U;
       ctx.font = `${Math.round(U * 0.036)}px ui-monospace, monospace`; ctx.textAlign = "center"; ctx.fillStyle = col(15, 0.65 * a);
-      ctx.fillText(`AZAZEL // ${status}`, 0, y);
+      ctx.fillText(`ASISEL // ${status}`, 0, y);
       const segs = 10, on = 7 + Math.round(poke * 3 + Math.max(0, Math.sin(t * 0.21)) * 1.5); for (let i = 0; i < segs; i++) { ctx.fillStyle = i < on ? (i > 7 ? "rgba(255,70,70,0.75)" : col(15, 0.55 * a)) : col(0, 0.12 * a); ctx.fillRect(-0.15 * U + i * 0.03 * U, y + 0.02 * U, 0.022 * U, 0.012 * U); }
       ctx.font = `${Math.round(U * 0.026)}px ui-monospace, monospace`; ctx.fillStyle = col(10, 0.4 * a); ctx.fillText("CONTEMPT", 0, y + 0.065 * U);
       ctx.textAlign = "left"; ctx.fillText("BASALT · QTZ", 0.31 * U + U * 0.01, -h * 0.5 - 0.03 * U); ctx.textAlign = "right"; ctx.fillText(`MOVT 0.000`, -0.31 * U - U * 0.01, -h * 0.5 - 0.03 * U); }
@@ -1116,7 +1155,7 @@
   // Little things she does on her own when nothing's going on, every half a minute or so (much less when nobody's
   // here; never while she talks, listens, thinks, sips or sleeps): her makeup (a compact and lipstick, mascara, blush,
   // perfume), a loose lock of hair tucked away, a tarot card, a sigil traced in the air, a tune she's writing, her
-  // nails, humming, a yawn and a stretch, holding a hand out to the rain, and bothering Azazel. Each is a few seconds
+  // nails, humming, a yawn and a stretch, holding a hand out to the rain, and bothering Asisel. Each is a few seconds
   // of cues on her face, poses for her hands (Hands.lead, like the straw) and things drawn in her hands, in her
   // colours. Face.pastime(name) plays one now; Face.azazel(act) has her do something to the hologram; Face.hobby()
   // shows a hobby while it runs (the ghost meter in her hand through a ghost hunt). While her brain is working
@@ -1207,7 +1246,7 @@
     }
     glow(false); ctx.restore();
   }
-  // what's in the middle of being done: a pastime, an act with Azazel, a hobby
+  // what's in the middle of being done: a pastime, an act with Asisel, a hobby
   let vig = null, vHands = null, vNext = performance.now() + rand(25000, 45000), vLast = [], vSince = {};
   const hob = { ghost: false, spikeAt: -1e9, found: -1 };
   const VIG = {
@@ -1393,9 +1432,9 @@
       if (o.nose && !o.hit) { const x = CX, y = CY + o.nose.y * U; ctx.fillStyle = "hsla(195,100%,78%,0.9)"; ctx.beginPath(); ctx.moveTo(x, y - U * 0.035); ctx.quadraticCurveTo(x + U * 0.02, y, x, y + U * 0.015); ctx.quadraticCurveTo(x - U * 0.02, y, x, y - U * 0.035); ctx.fill(); }
     } }
   };
-  // Azazel: what she does to him (Face.azazel). His brows, status and readout answer; he never moves on his own.
+  // Asisel: what she does to him (Face.azazel). His brows, status and readout answer; he never moves on his own.
   const AZACT = {
-    polish: { dur: 5.6, words: "polishing Azazel", run(s, o) {
+    polish: { dur: 5.6, words: "polishing Asisel", run(s, o) {
       const on = s > 0.6 && s < 4.4, a = (s - 0.6) * 5;
       azx.brows = s > 0.8 ? [0.9, 0.95] : null; azx.status = s > 0.8 ? (s < 3 ? "BEING POLISHED" : "UNDIGNIFIED") : "";
       if (s > 0.4 && s < 4.6) gz(0, 0.95);
@@ -1404,15 +1443,15 @@
       cue(o, s, 5.0, () => { if (o.auto) try { window.Hobbies?.onPastime?.("azazel_polish"); } catch {} });
       return { R: s > 0.3 && s < 4.7 ? reach(1, on ? [0.04 + Math.cos(a) * 0.13, 1.2 + Math.sin(a) * 0.06] : [0.3, 1.15], [0, -0.2], -0.5, { f: FL, spread: 0.2 }) : null };
     } },
-    glare: { dur: 5.2, words: "having a staring contest with Azazel", run(s, o) {
-      const k = sm(s, 0.4, 3.2); azx.brows = [0.3 + 0.8 * k, 0.3 + 0.8 * k]; azx.status = s < 3.8 ? "STARE-OFF" : "AZAZEL WINS";
+    glare: { dur: 5.2, words: "having a staring contest with Asisel", run(s, o) {
+      const k = sm(s, 0.4, 3.2); azx.brows = [0.3 + 0.8 * k, 0.3 + 0.8 * k]; azx.status = s < 3.8 ? "STARE-OFF" : "ASISEL WINS";
       if (s < 3.8) { gz(0, 1); prim.sqTL = prim.sqTR = lerp(1, 0.4, k); prim.sqUntil = nowMs() + 200; noBlinkUntil = nowMs() + 200; }
       cue(o, s, 0.4, () => { trans = { until: nowMs() + 3400, props: { browA: 0.6, browY: 0.35, mouth: -0.2, tilt: 0.3 } }; });
       cue(o, s, 3.8, () => { prim.blinkMs = 200; blink.phase = 1; blink.t = 0; blink.double = false; blink.wink = false; trans = { until: nowMs() + 1400, props: { browA: -0.4, mouth: -0.45, skew: 0.5, open: 0.6 } }; azPokeAt = nowMs() - 600; });
       cue(o, s, 4.4, () => { prim.puffs.push({ life: 0, x: 0.05, s: 1 }); });
       return null;
     } },
-    sing: { dur: 5.6, words: "singing to Azazel", run(s, o) {
+    sing: { dur: 5.6, words: "singing to Asisel", run(s, o) {
       const on = s > 0.4 && s < 4.8; vfx.talk = on ? 0.8 : 0;
       azx.brows = s > 0.9 ? [-0.9, -0.95] : null; azx.status = s > 0.9 ? "PLEASE STOP" : ""; azx.glitch = s > 2 && s < 2.25;
       cue(o, s, 0.4, () => { trans = { until: nowMs() + 4400, props: { open: 0.3, low: 0.6, browY: -0.6, mouth: 0.55 } }; });
@@ -1420,7 +1459,7 @@
         if (!lowPower && s - (o.n || 0) > 0.35) { o.n = s; bit("note", CX + rand(-0.15, 0.15) * U, CY + 0.55 * U, rand(-0.1, 0.1) * U, U * rand(0.2, 0.35), 1.8, { ch: Math.random() < 0.5 ? "♪" : "♫", dh: rand(-30, 30), ph: rand(0, TAU) }); } }
       return { R: on ? hp(1, 0.68, 0.72, { rot: 0.4, f: FO, spread: 0.9, wob: { rot: 0.15, hz: 1.4 } }) : null };
     }, end() { vfx.talk = 0; } },
-    pay: { dur: 4.8, words: "paying Azazel in pebbles", run(s, o) {
+    pay: { dur: 4.8, words: "paying Asisel in pebbles", run(s, o) {
       if (s > 0.3 && s < 4) gz(0.25, 0.95);
       const drop = i => cue(o, s, 1.1 + i * 0.6, () => { const p = window.Hands?.pt?.(1, -0.4, -0.85); if (!p) return; const { x, y } = azAt(), sc = 1.2 * azx.zoom;
         azx.pebbles.push({ x: (p[0] - x) / sc + (i - 1) * U * 0.04, y: (p[1] - y) / sc, vy: 0, at: nowMs(), s: rand(0.8, 1.2), r: rand(-0.5, 0.5) }); azx.status = `PAYMENT: ${i + 1} PEBBLE${i ? "S" : ""}`; });
@@ -1429,28 +1468,28 @@
       cue(o, s, 3.2, () => { azx.status = "ACCEPTABLE"; azx.brows = [0.2, -0.5]; trans = { until: nowMs() + 1300, props: { mouth: 0.5, low: 0.3 } }; });
       return { R: s > 0.4 && s < 3.6 ? hp(1, 0.38, 1.0, { rot: -0.35, f: opening ? [0.3, 0.2, 0.3, 0.4, 0.5] : FPI }) : null };
     } },
-    cards: { dur: 4.8, words: "reading the cards for Azazel", run(s, o) {
+    cards: { dur: 4.8, words: "reading the cards for Asisel", run(s, o) {
       cue(o, s, 0.7, () => { azx.cardT = nowMs(); }); azx.cards = sm(s, 0.6, 0.8) * (1 - sm(s, 4.2, 4.7));
       azx.status = s > 1 ? "READING: DECLINED" : ""; azx.brows = s > 1.5 ? [0.1, -0.6] : null;
       if (s > 0.5 && s < 4) gz(0, 1);
       cue(o, s, 2.2, () => { trans = { until: nowMs() + 1800, props: { browY: -0.4, browAsym: 0.5, mouth: 0.2, open: 0.8 } }; });
       return { R: s > 0.2 && s < 2.0 ? hp(1, lerp(0.42, -0.08, sm(s, 0.5, 1.6)), 1.38, { rot: -1.0, f: FL, spread: 0.6 }) : null };
     }, end() { azx.cards = 0; } },
-    zoom: { dur: 4.0, words: "zooming in on Azazel", run(s, o) {
+    zoom: { dur: 4.0, words: "zooming in on Asisel", run(s, o) {
       azx.zoom = 1 + 0.85 * sm(s, 0.3, 1.2) * (1 - sm(s, 2.6, 3.5)); azx.glitch = s > 1.15 && s < 1.3; azx.status = s > 0.8 && s < 3.2 ? "MAGNIFIED. UNMOVED" : "";
       cue(o, s, 0.9, () => { trans = { until: nowMs() + 1300, props: { open: 1, low: 0, pupil: 0.62, browY: -0.7, mouth: 0.3 } }; prim.pupilT = 1.4; prim.pupilUntil = nowMs() + 1400; });
       if (s > 0.5 && s < 3) gz(0, 1);
       const out = s > 0.3 && s < 3.4;
       return out ? { L: hp(-1, -0.86, 1.15, { rot: 0.5, f: FO, spread: 0.8 }), R: hp(1, 0.86, 1.15, { rot: 0.5, f: FO, spread: 0.8 }) } : null;
     }, end() { azx.zoom = 1; } },
-    pet: { dur: 4.2, words: "patting Azazel", run(s, o) {
+    pet: { dur: 4.2, words: "patting Asisel", run(s, o) {
       azx.brows = s > 1.0 ? [0.25, -0.55] : null; azx.status = s > 1.0 ? "TOLERATING" : "";
       if (s > 0.4 && s < 3.6) gz(-0.1, 0.95);
       cue(o, s, 0.8, () => { trans = { until: nowMs() + 2600, props: { mouth: 0.8, low: 0.45, open: 0.45, blush: 0.6, browY: -0.4 } }; });
       const pat = s > 1.0 && s < 3.2 ? Math.abs(Math.sin((s - 1) * Math.PI * 1.4)) * 0.08 : 0.08;
       return { L: s > 0.3 && s < 3.6 ? reach(-1, [-0.03, 1.15 - pat], [0, 0.2], 0.15, { f: FL, spread: 0.3 }) : null };
     } },
-    present: { dur: 4.6, words: "holding Azazel up for him to admire", run(s, o) {
+    present: { dur: 4.6, words: "holding Asisel up for him to admire", run(s, o) {
       const k = sm(s, 0.7, 1.6) * (1 - sm(s, 3.4, 4.3)); azx.lift = k * 0.3; azx.status = k > 0.5 ? "BEHOLD" : "";
       if (k > 0.2 && !lowPower && Math.random() < 0.35) { const { x, y } = azAt(); bit("spark", x + rand(-0.4, 0.4) * U, y - azx.lift * U + rand(-0.3, 0.25) * U, 0, -U * 0.08, 0.8, { s: 0.6 }); }
       cue(o, s, 0.9, () => { trans = { until: nowMs() + 2600, props: { open: 1, low: 0.1, mouth: 0.95, browY: -0.6, sparkle: 0.8 } }; });
@@ -1458,7 +1497,7 @@
       const y = 1.66 - k * 0.3, on = s > 0.3 && s < 4.4;
       return on ? { L: hp(-1, -0.34, y, { rot: -0.6, f: FL, spread: 0.3 }), R: hp(1, 0.34, y, { rot: -0.6, f: FL, spread: 0.3 }) } : null;
     }, end() { azx.lift = 0; } },
-    chalk: { dur: 5.4, words: "redrawing Azazel's chalk circle", run(s, o) {
+    chalk: { dur: 5.4, words: "redrawing Asisel's chalk circle", run(s, o) {
       const k = sm(s, 0.9, 4.1); if (s > 0.9 && s < 4.3) { azx.chalk = k; azx.chalkAt = nowMs(); }
       azx.status = s > 1 ? (s < 4.2 ? "SUPERVISING" : "CIRCLE: INADEQUATE") : ""; azx.brows = s > 4.2 ? [0.6, 0.7] : null;
       const an = Math.PI * 0.5 + TAU * k, sc = 1.2, pt = [0.3 * sc * Math.cos(an), 1.26 + (0.215 + 0.05 * Math.sin(an)) * sc];
@@ -1466,7 +1505,7 @@
       cue(o, s, 4.3, () => { trans = { until: nowMs() + 1200, props: { mouth: 0.4, browAsym: 0.4 } }; });
       return { R: s > 0.4 && s < 4.6 ? reach(1, s < 0.9 ? [0.05, 1.6] : pt, [-0.35, -1.1], -0.35, { f: FPI }) : null };
     }, draw(s) { if (s > 0.4 && s < 4.6) inHand(1, k => stick(k, -0.35, -0.7, -1.1, 0.13, "rgba(240,240,255,0.95)", null, 0)); } },
-    emf: { dur: 4.8, words: "pointing a ghost meter at Azazel", run(s, o) {
+    emf: { dur: 4.8, words: "pointing a ghost meter at Asisel", run(s, o) {
       const spike = s > 1.7 && s < 2.9; o.level = spike ? 0.95 + 0.05 * Math.sin(s * 40) : 0.15 + 0.15 * noise(2, s);
       azx.status = s > 1.7 ? "EMF: ALL ME" : ""; azx.brows = s > 1.7 ? [-0.1, -0.7] : null;
       cue(o, s, 1.7, () => { azPokeAt = nowMs(); azGlitchUntil = nowMs() / 1000 + 0.2; prim.pupilT = 1.5; prim.pupilUntil = nowMs() + 1300; prim.earTw = 1; earsTo(1, 1, 1300);
@@ -1475,7 +1514,7 @@
       if (s > 0.5 && s < 3.0) gz(0.3, 0.95);
       return { R: s > 0.3 && s < 4.2 ? hp(1, 0.44, 1.2, { rot: -0.2, f: FG, spread: 0.2 }) : null };
     }, draw(s, o) { const p = s > 0.3 && s < 4.2 && window.Hands?.pt?.(1, -0.05, -0.75); if (p) emfMeter(p[0], p[1], o.level || 0, (o.level || 0) > 0.75); } },
-    talk: { dur: 5.2, words: "talking to Azazel", run(s, o) {
+    talk: { dur: 5.2, words: "talking to Asisel", run(s, o) {
       const on = s > 0.5 && s < 4.0; vfx.talk = on ? 0.65 : 0;
       azx.brows = [0.12, 0.12]; azx.status = s > 0.8 ? "NOT LISTENING" : "";
       if (s > 0.3 && s < 4.2) gz(0.05, 0.95);
@@ -1643,6 +1682,7 @@
     ctx.restore();
     if (window.Hands) { const lead = sHands || vHands; Hands.lead = lead ? () => lead : null; }   // the straw's hands first, then a pastime's
     try { azazel(t, dt); } catch (e) { if (!azazel.warned) { azazel.warned = true; console.error(e); } }   // her pet rock, projected below her chin
+    if (azOn()) speech(CX, CY + 0.94 * U);                                   // (after him, so nothing sits on his words)
     try { drawPastimes(t, dt); } catch (e) { if (!drawPastimes.warned) { drawPastimes.warned = true; console.error(e); } }   // what's in her hands, the notes, mist and dust
     try { window.Hands?.frame(handEnv, t, dt); } catch (e) { if (!frame.warned) { frame.warned = true; console.error(e); } }   // her floating hands (hands.js)
     if (highlight && nowMs() < highlight.until) {
@@ -1755,7 +1795,7 @@
   function zoneAt(x, y) {
     if (figure()) return window.Stick.zoneAt(x, y);
     const hz = window.Hands?.hit?.(x, y); if (hz) return hz;
-    if (azOn() && Math.hypot((x - CX) / (0.36 * U), (y - (CY + 1.3 * U)) / (0.2 * U)) < 1) { azPokeAt = nowMs(); return "Azazel"; }
+    if (azOn() && Math.hypot((x - CX) / (0.36 * U), (y - (CY + 1.3 * U)) / (0.2 * U)) < 1) { azPokeAt = nowMs(); window.Asisel?.poke(); return "Asisel"; }
     const fx = (x - CX) / U, fy = (y - CY) / U, her = fx < 0 ? "right" : "left";
     if (Math.hypot(Math.abs(fx) - 0.42, fy + 0.12) < 0.33) return her + " eye";
     if (Math.hypot(Math.abs(fx) - 0.86, fy + 0.78) < 0.15) return her + " ear";
@@ -1817,7 +1857,7 @@
     if (live && gest.live !== live) {
       gest.live = live;
       if (figure()) { const z = zoneAt(gest.x, gest.y) || zoneAt(e.clientX, e.clientY); if (z && live !== "stroke") window.Stick.touched(live, z); }   // (a stroke may still turn out to be a push)
-      else { const z = zoneAt(gest.x, gest.y); if (z !== "Azazel") react(z === "chin" && live === "scratch" ? "chin" : /cheek$/.test(z) && live !== "stroke" ? "cheek_rub" : /ear$/.test(z) ? "ear_rub" : live); }
+      else { const z = zoneAt(gest.x, gest.y); if (z !== "Asisel") react(z === "chin" && live === "scratch" ? "chin" : /cheek$/.test(z) && live !== "stroke" ? "cheek_rub" : /ear$/.test(z) ? "ear_rub" : live); }
     }
     if (gest.live && trans) trans.until = nowMs() + 500;
   });
@@ -1870,7 +1910,7 @@
     }
 
     // poking the hologram: a look down at him, then a side glance at you that says "don't"
-    if (zone === "Azazel") {
+    if (zone === "Asisel") {
       if (/tap|boop|double_tap|stroke|rub|scratch|swipe|tickle/.test(kind) && nowMs() - azTouchAt > 1500) { azTouchAt = nowMs();
         gz(0, 1, 500); setTimeout(() => { gz(zone && g2.x < CX ? -0.85 : 0.85, 0.15, 1400); trans = { until: nowMs() + 1600, props: { open: 0.45, low: 0.3, browA: 0.45, browY: 0.25, browAsym: 0.5, mouth: -0.25, skew: -0.4 } }; }, 450);
         say = { text: "DON'T.", until: nowMs() + 2000, at: nowMs() + 450 }; }
@@ -2058,7 +2098,7 @@
       return VIG[name] ? startVig(name) : 0;
     },
     pastimes: Object.keys(VIG),
-    // Something she does to the Azazel hologram: polish glare sing pay cards zoom pet present chalk emf talk. Seconds, or
+    // Something she does to the Asisel hologram: polish glare sing pay cards zoom pet present chalk emf talk. Seconds, or
     // 0 when he isn't showing.
     azazel(act) { act = String(act || "").toLowerCase().replace(/^azazel_/, ""); if (act === "reading") act = "cards";
       if (!AZACT[act] || !azOn() || paused) return 0; return startVig(act); },
@@ -2075,7 +2115,7 @@
       return 0;
     },
     get doing() { return vig ? vig.name : hob.ghost ? "ghost" : ""; },
-    // what she did lately on the face screen, named the way the stick figure's pastimes are (for Azazel's diary)
+    // what she did lately on the face screen, named the way the stick figure's pastimes are (for Asisel's diary)
     lately: () => vLast.filter(n => nowMs() - (vSince[n] || 0) < 86400000).map(n => AZACT[n] ? "azazel_" + (n === "cards" ? "reading" : n) : n),
     setLabel(text) { st.label = text || ""; },
     poke() { lastActivity = performance.now(); },

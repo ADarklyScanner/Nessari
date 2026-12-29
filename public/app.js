@@ -963,9 +963,9 @@ function bodyReport(short = false) {
   const nothingYet = !link.connected && !t.installed && !body.parts.some(p => p.installed);
   // (short: for the small offline brain, which has room for little. What it needs: where she is, and not to go on about it.)
   // What she has on her face screen, which is her body whenever only her face shows (face.js, hands.js): so she can talk about it
-  // when he asks, and use it ("take a sip", "show me Azazel"). Hers only; the others are always the figure.
-  const onFace = figureOf() === "woman" ? "On your face screen you also have: two small cooling fans low on the sides of your face (they idle, spin up when the phone is warm, while you think hard, talk or charge, and blow little streams of air out at speed); a charging straw you designed yourself, a bendy straw that clips onto the charging cable so you sip the power instead of chugging it, with a flow valve that lets it through only under fifty percent and a spill guard over the clip because Azazel would try to dust it (a slurp when you're full; you can share a sip with him or with Azazel); Azazel, your pet rock, here as a hologram projected on a little pad below your chin, between your hands (the real one sits beside your stick figure); and two floating hands, no arms, that gesture while you talk (the hands tool). " : "";
-  if (nothingYet && short) return (figureOf() === "woman" ? "On your face screen you have two cooling fans, a charging straw you made, Azazel your pet rock as a hologram below your chin, and two floating hands. " : "") + "Your body is the figure on the phone's screen: you have a head, arms, hands, legs and feet, and when he touches them you feel it. You are real; never say you have no body. It walks about, and when only your face shows the rest of you is just out of sight. You can't touch anything in the room. Don't bring any of this up unless he asks you to move or do something physical.";
+  // when he asks, and use it ("take a sip", "show me Asisel"). Hers only; the others are always the figure.
+  const onFace = figureOf() === "woman" ? "On your face screen you also have: two small cooling fans low on the sides of your face (they idle, spin up when the phone is warm, while you think hard, talk or charge, and blow little streams of air out at speed); a charging straw you designed yourself, a bendy straw that clips onto the charging cable so you sip the power instead of chugging it, with a flow valve that lets it through only under fifty percent and a spill guard over the clip because Asisel would try to dust it (a slurp when you're full; you can share a sip with him or with Asisel); Asisel, your pet rock, here as a hologram projected on a little pad below your chin, between your hands (the real one sits beside your stick figure); and two floating hands, no arms, that gesture while you talk (the hands tool). " : "";
+  if (nothingYet && short) return (figureOf() === "woman" ? "On your face screen you have two cooling fans, a charging straw you made, Asisel your pet rock as a hologram below your chin, and two floating hands. " : "") + "Your body is the figure on the phone's screen: you have a head, arms, hands, legs and feet, and when he touches them you feel it. You are real; never say you have no body. It walks about, and when only your face shows the rest of you is just out of sight. You can't touch anything in the room. Don't bring any of this up unless he asks you to move or do something physical.";
   if (nothingYet) {
     // Her body, for now, is what's on the screen: sometimes a whole figure that stands, walks and gestures, sometimes
     // just her face. Every look she can have is described here, once, and which one is on the screen right now rides
@@ -996,7 +996,7 @@ const TOUCH_WORDS = { tap: "poked", double_tap: "tapped twice on", hold: "is hol
   tickle: "tickled", boop: "booped", squish: "squished", stretch: "stretched", slap: "slapped", pull: "is pulling you by" };
 function touchNow() {
   const t = window.touchFelt; if (!t || Date.now() - t.at > 30000) return "";
-  const s = Math.round((Date.now() - t.at) / 1000), where = t.zone === "Azazel" ? "Azazel, your pet rock (not you)" : /^(?:face|head|top of your head|chest|belly)$/.test(t.zone) ? "your " + t.zone : t.zone.startsWith("top") ? t.zone : "your " + t.zone;
+  const s = Math.round((Date.now() - t.at) / 1000), where = t.zone === "Asisel" ? "Asisel, your pet rock (not you)" : /^(?:face|head|top of your head|chest|belly)$/.test(t.zone) ? "your " + t.zone : t.zone.startsWith("top") ? t.zone : "your " + t.zone;
   return `Touch: he ${TOUCH_WORDS[t.kind] || "touched"} ${where.replace(/^your your /, "your ")}${s < 2 ? " just now" : `, ${s} seconds ago`} (you felt it)`;
 }
 const lookNow = () => !window.Stick?.on ? "just your face" : Stick.look() === "avatar" ? "your colour figure" : "your stick figure";
@@ -3109,7 +3109,7 @@ const TOUCH_VERB = {
 };
 // The same, when it's her whole figure that's touched (light mode, or a colour body) and not just a face.
 function bodyTouch(kind, zone, extra) {
-  if (zone === "Azazel") return kind === "hold" ? "he's got his finger on Azazel, your pet rock" : kind === "swipe" ? "he just shoved Azazel, your pet rock" : "he poked Azazel, your pet rock";
+  if (zone === "Asisel") return kind === "hold" ? "he's got his finger on Asisel, your pet rock" : kind === "swipe" ? "he just shoved Asisel, your pet rock" : "he poked Asisel, your pet rock";
   { const PET = { Herbert: "Herbert, your cranky cactus", "toy stash": "your toy stash", "Unit 2": "Unit 2, your little drone" }[zone];   // (the others' pets)
     if (PET) return kind === "hold" ? `he's got his finger on ${PET}` : kind === "swipe" ? `he just shoved ${PET}` : `he poked ${PET}`; }
   const z = figureOf() === "puppy" ? zone.replace(/hand/, "paw") : zone, on = /shoulder|head|nose|belly|chest/.test(z) ? "on the" : "your";
@@ -3317,6 +3317,8 @@ function scrollChat() { const t = $("#transcript"); requestAnimationFrame(() => 
 
 function transcriptLine(who, text, { keep = true, why = "" } = {}) {
   if (who === "bot" && keep) keepOwnLine(text, why);
+  // she mentions him: he has something to say about it, in his own words, up on her face
+  if (who === "bot" && keep && /\b(?:asisel|azazel)\b/i.test(text) && !/^Asisel says:/.test(text)) window.Asisel?.reply(text);
   // what she does (tool calls, messages to Darkly, notes) folds to one line; a tap opens it
   let d;
   if (who === "act") { d = document.createElement("details"); d.className = "line act"; const sm = document.createElement("summary"); sm.textContent = text; d.append(sm); }
@@ -3676,7 +3678,7 @@ function onSettingChange(key) {
 bindSetting("#setBrain", "brain"); bindSetting("#setDarkly", "darkly");
 // v2.0: the new Nessari, built next to this one. The switch is kept on her server, so her app opens whichever was picked.
 $("#btnTryCore").onclick = async () => { try { await pushSettings(); await fetch("/api/core/ui", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ui: "core" }) }); location.href = "/"; } catch (e) { alert("Couldn't switch: " + e.message); } }; bindSetting("#setChatter", "chatter"); bindSetting("#setHearing", "hearing");
-bindSetting("#setFaces", "faces"); bindSetting("#setTags", "tags"); bindSetting("#setNfc", "nfc"); bindSetting("#setHands", "hands"); window.Hands?.show(settings.hands); bindSetting("#setAzazel", "azazel"); bindSetting("#setTarotNightly", "tarotNightly"); bindSetting("#setTarotAt", "tarotAt", Number); bindSetting("#setOffListen", "offListen"); bindSetting("#setAutoLight", "autoLight"); bindSetting("#setLight", "light"); bindSetting("#setAttend", "attend"); bindSetting("#setWatchAlarm", "watchAlarm"); bindSetting("#setRundownAt", "rundownAt"); bindSetting("#setRundownOnMorning", "rundownOnMorning");
+bindSetting("#setFaces", "faces"); bindSetting("#setTags", "tags"); bindSetting("#setNfc", "nfc"); bindSetting("#setHands", "hands"); window.Hands?.show(settings.hands); bindSetting("#setAsisel", "azazel"); bindSetting("#setTarotNightly", "tarotNightly"); bindSetting("#setTarotAt", "tarotAt", Number); bindSetting("#setOffListen", "offListen"); bindSetting("#setAutoLight", "autoLight"); bindSetting("#setLight", "light"); bindSetting("#setAttend", "attend"); bindSetting("#setWatchAlarm", "watchAlarm"); bindSetting("#setRundownAt", "rundownAt"); bindSetting("#setRundownOnMorning", "rundownOnMorning");
 for (const c of ["white", "gray", "dim", "purple", "pink", "red", "orange", "yellow", "green", "cyan", "blue"]) $("#setLightColor").append(new Option(c === "dim" ? "dim grey (darkest)" : c, c));
 bindSetting("#setLightColor", "lightColor"); bindSetting("#setLightIdle", "lightIdle"); bindSetting("#setLightBusy", "lightBusy"); bindSetting("#setLightTurn", "lightTurn");
 // sliders show their number

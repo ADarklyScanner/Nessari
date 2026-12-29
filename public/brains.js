@@ -6,15 +6,16 @@ window.wireBrains = (row, select, detail, note) => {
   const say = (el, t) => { el.textContent = t || ""; el.hidden = !t; };
   const size = mb => mb >= 1024 ? (mb / 1024).toFixed(1) + " GB" : mb + " MB";
   const where = m => `${size(m.mb)} · ${m.folder}`;
+  const mark = m => m.tried === "worked" ? "✅ works" : m.tried === "crashed" ? "❌ crashed" : "⬜ not tried";
   let watching = 0, shown = "";
   async function fill() {
     let b; try { b = await get("/api/brain/models"); } catch { return null; }
     row.hidden = !b.list.length;
-    const now = JSON.stringify(b.list.map(m => [m.id, m.mb, m.folder]));
-    if (now !== shown) { shown = now; select.textContent = ""; for (const m of b.list) select.append(new Option(`${m.name} · ${where(m)}`, m.id)); }
+    const now = JSON.stringify(b.list.map(m => [m.id, m.mb, m.folder, m.tried]));
+    if (now !== shown) { shown = now; select.textContent = ""; for (const m of b.list) select.append(new Option(`${mark(m)} · ${m.name} · ${where(m)}`, m.id)); }
     if (b.pickedId) select.value = b.pickedId;
     const m = b.list.find(x => x.id === select.value);
-    say(detail, m ? `${m.name} (${where(m)})` : "");                  // (in full: the closed list cuts a long name off)
+    say(detail, m ? `${mark(m)}: ${m.name} (${where(m)})` : "");                  // (in full: the closed list cuts a long name off)
     if (!watching) say(note, b.note);
     return b;
   }
