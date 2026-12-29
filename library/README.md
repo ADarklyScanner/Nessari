@@ -6,6 +6,7 @@ Each file starts with a short header (Title, Author, Year, Language, Source, Not
 
 | File | Book | Edition |
 |---|---|---|
+| how-i-live | How I Live | written for her by Claude, 2026 (not made by `build.py`) |
 | abramelin | The Book of the Sacred Magic of Abramelin the Mage | Mathers, 1898 |
 | goetia | The Lesser Key of Solomon: Goetia | Mathers's text, de Laurence 1916 (Gutenberg) |
 | key-of-solomon | The Key of Solomon the King | Mathers, 1889 |
