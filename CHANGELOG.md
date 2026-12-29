@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-29 · v2.30 · Teal eyes
+- My eyes are teal in my everyday colour, deep and glossy, and still turn with my moods.
+- My straw is a round shiny tube.
+
 ## 2026-12-29 · v2.29 · Reading myself
 - Ask how something of mine works, or about my code, and I look it up in my own files and read that part.
 
