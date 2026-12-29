@@ -19,4 +19,7 @@ test("a brain still loading when everything went down is marked crashed, and the
   assert.equal(b.list.find(m => m.name === "big-9B.gguf").tried, "crashed");
   assert.equal(b.picked, "small-3B.gguf");
   assert.match(b.note, /back on/);
+  assert.equal(b.list.find(m => m.name === "small-3B.gguf").secs, 0, "no time until she has answered");
+  host.noteAnswer("small-3B.gguf", 20); host.noteAnswer("small-3B.gguf", 40);
+  assert.equal(host.brains().list.find(m => m.name === "small-3B.gguf").secs, 30);
 });
