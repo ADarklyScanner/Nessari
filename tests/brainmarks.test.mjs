@@ -19,7 +19,15 @@ test("a brain still loading when everything went down is marked crashed, and the
   assert.equal(b.list.find(m => m.name === "big-9B.gguf").tried, "crashed");
   assert.equal(b.picked, "small-3B.gguf");
   assert.match(b.note, /back on/);
-  assert.equal(b.list.find(m => m.name === "small-3B.gguf").secs, 0, "no time until she has answered");
-  host.noteAnswer("small-3B.gguf", 20); host.noteAnswer("small-3B.gguf", 40);
-  assert.equal(host.brains().list.find(m => m.name === "small-3B.gguf").secs, 30);
+  const small = () => host.brains().list.find(m => m.name === "small-3B.gguf").grade;
+  assert.equal(small(), null, "no grade until something happened with it");
+  host.noteAnswer("small-3B.gguf", { secs: 10, text: "[mood:happy] Long day, huh.", wantsMood: true });
+  const good = small();
+  assert.equal(good.score, 100); assert.deepEqual(good.wrong, []);
+  for (const text of ["How can I help you today?\nYou: nothing", "As an AI, is there anything else?\nUser: no"]) host.noteAnswer("small-3B.gguf", { secs: 100, text, wantsMood: true });
+  const worse = small();
+  assert.ok(worse.score < 70, "slow, out of character: " + worse.score);
+  assert.ok(worse.wrong.some(w => /your side/.test(w)));
+  host.rate(path.join(home, "models", "small-3B.gguf"), false);
+  assert.ok(small().score < worse.score, "his thumbs down counts");
 });

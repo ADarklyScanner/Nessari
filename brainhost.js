@@ -12,6 +12,7 @@
 // else changes. When her app isn't there, or the brain won't run in it, Termux runs the brain as before.
 //
 // The two talk in plain lines of text ("key value"), so her app needs nothing but plain Java.
+import * as score from "./brainscore.js";
 import fs from "fs";
 import os from "os";
 import path from "path";
@@ -22,7 +23,7 @@ import { IN_APP, packed as packedProgram, here, there, termuxModels, helper, ter
 const SOLO = process.env.NESSARI_SOLO === "1";                      // the app that needs no Termux (app/solo): nothing to fall back on, and a port of its own
 const BRAIN_PORT = SOLO ? process.env.NESSARI_BRAIN_PORT || "8180" : "8080";
 let deps = null, DATA = "";
-export function init(d) { deps = d; DATA = d.dataDir; lastTry(); }
+export function init(d) { deps = d; DATA = d.dataDir; score.init(DATA); lastTry(); }
 
 // Which brains have worked on this phone and which crashed it, so he doesn't have to remember (the names all look
 // alike). A brain is noted as being tried when it is started, as worked once it has stayed up for a minute, and as
@@ -34,14 +35,6 @@ function noteTry(name, state) {
   if (state === "trying") { if (t.trying?.name === name) return; t.trying = { name }; }
   else { if (t[name] === state && t.trying?.name !== name) return; t[name] = state; if (t.trying?.name === name) delete t.trying; }
   try { fs.writeFileSync(TRIES(), JSON.stringify(t) + "\n"); } catch {}
-}
-// How long a real answer takes with each brain, from the answers themselves (loading is not answering).
-const TIMES = () => path.join(DATA, ".brain-answers.json");
-const times = () => { try { return JSON.parse(fs.readFileSync(TIMES(), "utf8")); } catch { return {}; } };
-export function noteAnswer(name, secs) {
-  if (!name || !(secs > 0)) return;
-  const t = times(); t[name] = Math.max(1, Math.round(t[name] ? (t[name] + secs) / 2 : secs));
-  try { fs.writeFileSync(TIMES(), JSON.stringify(t) + "\n"); } catch {}
 }
 // She starts again with a brain still marked as loading: it took everything down. Back to the one before, once.
 function lastTry() {
@@ -192,8 +185,12 @@ export function brains() {
   const picked = (named && all.find(m => m.path === named)) || all[0] || null;
   const kept = IN_APP ? termuxModels("brain") : [];
   return { picked: picked?.name || "", pickedId: picked ? there(picked.path) : "", running: last ? path.basename(last) : "", note: choiceNote(),
-    list: all.map(m => ({ tried: tries()[m.name] || "", secs: times()[m.name] || 0, id: there(m.path), name: m.name, label: label(m.name), mb: Math.round(m.size / 1048576), folder: folderOf(m, kept), away: !!m.away })) };
+    list: all.map(m => ({ tried: tries()[m.name] || "", grade: score.grade(m.name), id: there(m.path), name: m.name, label: label(m.name), mb: Math.round(m.size / 1048576), folder: folderOf(m, kept), away: !!m.away })) };
 }
+/** A real answer from the running brain, for its grade; and his own thumb on one. */
+export const noteAnswer = (name, a) => score.answered(name, a);
+export const noteFail = name => score.failed(name);
+export function rate(want, up) { const m = models().find(x => there(x.path) === want); if (!m) return false; score.rate(m.name, up); return true; }
 /** He picked another one. Returns the error, or "" when it's set (her app or Termux moves to it by itself). */
 export function pick(want) {
   const all = models(), m = all.find(x => there(x.path) === want) || all.find(x => x.name === want);       // (by its full path, so the same file name in two folders stays two choices)
@@ -286,7 +283,7 @@ function answer(r) {
   if (r.quick >= 2 && r.state !== "running") {
     const all = (r.log || "").trim().split("\n").filter(Boolean), errs = all.filter(l => /\bE\b|error|fail|cannot|can't|unable/i.test(l));
     const last = (errs.length ? errs : all).slice(-2).map(l => l.replace(/^[\d.]+\s+[A-Z]\s+/, "")).join(" / ").slice(0, 220);     // (the reason it gave, without its timestamps)
-    if (!p.lora) noteTry(p.model.name, "crashed");
+    if (!p.lora) { noteTry(p.model.name, "crashed"); score.failed(p.model.name); }
     failing = { at: now(), name: p.model.name, why: last || (r.lastExit > 128 ? `Android stopped it (code ${r.lastExit}), most likely for memory` : `it stopped with code ${r.lastExit}`) };
     if (p.lora) { noLora = p.base; say(`her brain won't start with her trained voice inside her app (${last || "no reason given"}); trying without it`, false); p = plan(); }
     else if (pickedFailed(p.model, last)) { attempt++; return "run 0\n"; }

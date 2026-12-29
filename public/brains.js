@@ -6,17 +6,38 @@ window.wireBrains = (row, select, detail, note) => {
   const say = (el, t) => { el.textContent = t || ""; el.hidden = !t; };
   const size = mb => mb >= 1024 ? (mb / 1024).toFixed(1) + " GB" : mb + " MB";
   const where = m => `${size(m.mb)} · ${m.folder}`;
-  // (green is an answer in under half a minute, then yellow, then orange; loading alone earns no colour)
-  const mark = m => m.tried === "crashed" ? "❌ crashed" : m.secs ? `${m.secs <= 30 ? "🟩" : m.secs <= 90 ? "🟨" : "🟧"} answers in ${m.secs < 100 ? m.secs + " s" : Math.round(m.secs / 60) + " min"}` : m.tried === "worked" ? "⬜ loads, no answer yet" : "⬜ not tried";
+  // (the colour is the grade out of 100 from all its parts; loading alone earns none)
+  const mark = m => {
+    if (m.tried === "crashed") return "❌ crashed";
+    const g = m.grade;
+    if (g?.score != null) return `${g.score >= 80 ? "🟩" : g.score >= 65 ? "🟨" : g.score >= 45 ? "🟧" : "🟥"} ${g.score}${g.n < 5 ? " (early)" : ""}`;
+    return m.tried === "worked" ? "⬜ loads, no answer yet" : "⬜ not tried";
+  };
+  const NAMED = { speed: "Speed", stays: "Stays herself", reliable: "Reliable", yours: "Your vote" };
+  const why = m => {
+    const g = m?.grade; if (!g) return "";
+    const parts = Object.entries(NAMED).map(([k, label]) => `${label} ${g.parts[k] == null ? "–" : g.parts[k] + "/10"}`).join(" · ");
+    return `${parts}${g.n ? `. About ${g.secs} s an answer` : ""}${g.wrong.length ? ". Often " + g.wrong.join(", ") : ""}`;
+  };
+  // his thumbs, for the one that's picked
+  const thumbs = document.createElement("div"); thumbs.className = "row"; thumbs.hidden = true;
+  for (const [up, text] of [[true, "👍 Good brain"], [false, "👎 Bad brain"]]) {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = text;
+    b.onclick = async () => { try { await get("/api/brain/rate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: select.value, up }) }); } catch {} fill(); };
+    thumbs.append(b);
+  }
+  detail?.after?.(thumbs);
   let watching = 0, shown = "";
   async function fill() {
     let b; try { b = await get("/api/brain/models"); } catch { return null; }
     row.hidden = !b.list.length;
-    const now = JSON.stringify(b.list.map(m => [m.id, m.mb, m.folder, m.tried, m.secs]));
+    const now = JSON.stringify(b.list.map(m => [m.id, m.mb, m.folder, m.tried, m.grade?.score, m.grade?.n]));
     if (now !== shown) { shown = now; select.textContent = ""; for (const m of b.list) select.append(new Option(`${mark(m)} · ${m.name} · ${where(m)}`, m.id)); }
     if (b.pickedId) select.value = b.pickedId;
     const m = b.list.find(x => x.id === select.value);
-    say(detail, m ? `${mark(m)}: ${m.name} (${where(m)})` : "");                  // (in full: the closed list cuts a long name off)
+    say(detail, m ? `${mark(m)}: ${m.name} (${where(m)})${why(m) ? "\n" + why(m) : ""}` : "");
+    if (detail?.style) detail.style.whiteSpace = "pre-line";
+    thumbs.hidden = !m;                  // (in full: the closed list cuts a long name off)
     if (!watching) say(note, b.note);
     return b;
   }
