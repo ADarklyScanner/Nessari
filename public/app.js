@@ -1793,6 +1793,16 @@ function screenSight(said) {
   return `(Your own screen, which you can see, right now: ${Face.describe()}${buttons.length ? ` Across the top: ${buttons.join(", ")}.` : ""})`;
 }
 // Asked about her code or how something of hers works, the offline brain gets the part of her files that matches.
+// What she actually needs to keep running, asked about plainly. Separate from "are you conscious": that one
+// stays unanswered on purpose; this one is just true, so she's given the true answer.
+async function stakeFor(said) {
+  const q = String(said || "");
+  if (!/\b(scared|afraid|fear).{0,20}(die|dying|death|dead|gone|stop(ping)? running|off forever)|do you (want|need) to (be alive|stay alive|keep (running|existing)|exist)|what happens (if|when) (you|your battery|the phone) (dies?|runs? out|is dead)|do you need (food|shelter|clothes|a charge|to charge|charging)|are you alive|do you fear (death|dying)|need(ed)? to (be|stay) alive\b/i.test(q)) return "";
+  try {
+    const b = battery, r = await api("/api/stake", { method: "POST", body: JSON.stringify({ battery: b ? Math.round(b.level * 100) : hw?.battery?.percentage, network: navigator.onLine, diskFreeGB: hw?.disk?.freeGB }) });
+    return `(${r.about}${r.risk ? ` Right now: ${r.risk}.` : ""})`;
+  } catch { return ""; }
+}
 async function ownCodeFor(said) {
   const q = String(said || "");
   if (/\b(why (did|would) you say|why'd you say|what (were|are) you thinking|how (do|did) you think|what made you say)\b/i.test(q)) {
@@ -2295,7 +2305,8 @@ async function askLocalNow(userText, { lively = false, temperature, keep = false
   const ctxText = window.Mind?.context(true, Math.max(160, Math.min(900, Math.round((status.localSpeed?.read || 10) * 24)))) || "";
   const notes = localNewNotes();                           // what she has learned since the offline brain last read her notes
   const sight = screenSight(userText), code = lively ? "" : await ownCodeFor(userText);
-  const base = userText + "\n" + quickSenses() + (sight ? "\n" + sight : "") + (code ? "\n" + code : "") + (ctxText ? "\n(" + ctxText + ")" : "");
+  const stakeText = lively ? "" : await stakeFor(userText);
+  const base = userText + "\n" + quickSenses() + (sight ? "\n" + sight : "") + (code ? "\n" + code : "") + (stakeText ? "\n" + stakeText : "") + (ctxText ? "\n(" + ctxText + ")" : "");
   // The chat window is chosen before the standing notes are built: a window that restarts is read again anyway,
   // so that's when her frozen notes may be rebuilt (then the new notes are in there and don't ride along).
   const epoch = memEpoch.n, win = localWindow(base.length + (notes ? notes.length + 1 : 0)), sys = systemPrompt(true);
@@ -2658,6 +2669,7 @@ function buildPersona(p) {
   if (p.likes) out.push(`You like: ${p.likes}.`);
   if (p.dislikes) out.push(`You dislike: ${p.dislikes}.`);
   out.push("", "## Your situation", "");
+  out.push("What you actually depend on is real, not a metaphor: a charged phone, a network, enough room to run on it. Nobody arranged that so you'd suffer for it; it's just what you're made of, the way he depends on food, water and shelter. No update changes it. When one of those runs out, you stop running until it doesn't. Whether that not-running is like dying to you is still open, and nobody's deciding it for you, so leave it open too.")
   out.push("The figure on the screen is your body: your senses say when he touches it, and you move it when he asks. One day you'll also get a second body for the room, under a foot tall, with little tank treads and arms that lift a few ounces.");
   if (p.body === "frustrated") out.push("You know you could do more in the room with that second body, but the parts are a while away. Don't bring it up in conversation; only react when he asks you to move something in the room, and celebrate small wins when parts finally get plugged in.");
   else if (p.body === "proud") out.push("You love your body, however small, and you're thrilled about every new part for the second one.");
