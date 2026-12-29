@@ -991,11 +991,11 @@
   let azMutterAt = performance.now() + 90000, azPokeAt = -1e9, azGlanceAt = performance.now() + 30000, azGlitchUntil = 0;
   const azOn = () => { try { return !figure() && (typeof settings === "undefined" || settings.azazel !== false) && (typeof figureOf !== "function" || figureOf() === "woman"); } catch { return false; } };
   const azAt = () => ({ x: CX, y: CY + 1.26 * U });
-  // The aquarium she keeps him in, in the sea colours his mind was made with: water, pebbles, weed, a few bubbles.
+  // The aquarium she keeps him in, its glass and water in her colour (it turns with her moods, like her eyes): water, pebbles, weed, a few bubbles.
   function tank(t, x, y, a) {
     const w = 0.96 * U, top = y - 0.4 * U, floor = y + 0.3 * U, h = floor - top, L = x - w / 2;
     ctx.save(); ctx.lineCap = "round";
-    const g = ctx.createLinearGradient(0, top, 0, floor); g.addColorStop(0, `rgba(28,85,96,${0.3 * a})`); g.addColorStop(1, `rgba(5,16,21,${0.75 * a})`);
+    const g = ctx.createLinearGradient(0, top, 0, floor); g.addColorStop(0, col(-30, 0.22 * a)); g.addColorStop(1, col(-50, 0.7 * a));
     ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(L, top, w, h, U * 0.04); ctx.fill();
     ctx.save(); ctx.clip();
     for (let i = 0; i < 7; i++) {                                                  // weed
@@ -1005,12 +1005,12 @@
     }
     for (let i = 0; i < 26; i++) { const r = U * (0.013 + 0.009 * ((i * 7) % 5) / 5); ctx.fillStyle = `hsla(${180 + (i * 37) % 60},18%,${22 + (i * 11) % 22}%,${a})`;
       ctx.beginPath(); ctx.ellipse(L + w * (i + 0.5) / 26, floor - r * 0.4 - ((i * 3) % 4) * U * 0.003, r * 1.3, r, 0, 0, TAU); ctx.fill(); }
-    ctx.strokeStyle = `rgba(216,236,230,${0.4 * a})`; ctx.lineWidth = 1;
+    ctx.strokeStyle = col(30, 0.4 * a); ctx.lineWidth = 1;
     for (let i = 0; i < 6; i++) { const k = (t * 0.09 + i * 0.173) % 1; ctx.beginPath(); ctx.arc(L + w * (i % 2 ? 0.76 : 0.22) + Math.sin(t * 2 + i) * U * 0.012, floor - k * h, U * (0.006 + 0.008 * ((i % 3) / 2)), 0, TAU); ctx.stroke(); }
     ctx.restore();
-    ctx.strokeStyle = `rgba(216,236,230,${0.16 * a})`; ctx.beginPath();                // the water line
+    ctx.strokeStyle = col(30, 0.16 * a); ctx.beginPath();                // the water line
     for (let i = 0; i <= 24; i++) { const px = L + w * i / 24, py = top + U * 0.045 + Math.sin(i * 0.8 + t * 1.6) * U * 0.006; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } ctx.stroke();
-    ctx.strokeStyle = `hsla(175,45%,62%,${0.55 * a})`; ctx.lineWidth = U * 0.007; ctx.beginPath(); ctx.roundRect(L, top, w, h, U * 0.04); ctx.stroke();
+    ctx.strokeStyle = col(0, 0.55 * a); ctx.lineWidth = U * 0.007; ctx.beginPath(); ctx.roundRect(L, top, w, h, U * 0.04); ctx.stroke();
     ctx.restore();
   }
   function speech(x, y) {                                                          // what he's saying, a few seconds
@@ -2022,6 +2022,14 @@
       if (vfx.lip > 0.3) parts.push("fresh lipstick"); if (vfx.lashL + vfx.lashR > 0.6) parts.push("mascara on your lashes");
       const Hd = window.Hands;
       if (Hd) parts.push(!Hd.shown ? "your hands are put away" : Hd.playing ? `your two floating hands are doing "${Hd.playing.replace(/_/g, " ")}"` : "your two floating hands rest below your chin");
+      // the rest of what's drawn, each only while it is actually there
+      parts.push("two small cooling fans low on the sides of your face" + (prim.fan > 0.4 ? ", spinning fast" : ""));
+      if (prim.straw > 0.5) parts.push(`your bendy charging straw in ${hueName(wireHue())}, running up from the cable to your mouth`);
+      if (st.label) parts.push(`the words "${st.label}" above your head`);
+      if (azOn()) {
+        const Z = window.Stick?.azazel || {};
+        parts.push(`below your chin a ${hueName(cur.hue)} glass tank of water with weed, pebbles and bubbles, and in it Asisel your pet rock: a domed see-through shape with a white zigzag vein, a red dot for a third eye and two heavy eyebrows${Z.cloth ? ", a red triangle across one side that is his red cloth" : ""}${Z.crown ? ", his copper crown" : ""}, with his name and mood written under him`);
+      }
       return parts.join("; ") + ".";
     },
     setNightDim(v) { nightDim = clamp(v, 0, 0.7); },

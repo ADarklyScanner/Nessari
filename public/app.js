@@ -1781,6 +1781,15 @@ function localNewNotes() {
   return notesRide(fresh) ? `(new notes: ${fresh.map(l => l.replace(/^- /, "")).join(" ")})` : "";   // ("" when there are none, or the copy is about to be rebuilt with them in it)
 }
 
+// The offline brain can't look at pictures, so when he asks about something on the screen, what is drawn there at this
+// moment goes along with his question (Face.describe reads it off the drawing itself), with the buttons showing too.
+function screenSight(said) {
+  if (window.Stick?.on || !window.Face?.describe) return "";
+  if (!/\b(screen|square|box|ball|shape|circle|triangle|line|wire|tank|aquarium|rock|button|icon|colou?r|look like|see yourself|your (face|eyes|mouth|chin|ears|hands|heart))\b/i.test(said || "")) return "";
+  const buttons = [...document.querySelectorAll("#faceBtns button, #topBar .chip")].filter(e => !e.hidden && e.offsetParent)
+    .map(e => e.getAttribute("title") || e.getAttribute("aria-label") || e.textContent.trim()).filter(Boolean);
+  return `(Your own screen, which you can see, right now: ${Face.describe()}${buttons.length ? ` Across the top: ${buttons.join(", ")}.` : ""})`;
+}
 function quickSenses() {
   // Her battery is only mentioned to her when it's actually low. Told "battery 78%, about 3 hours left" before every
   // single reply, a small brain can't leave it alone: she kept asking for the charger at 78%.
@@ -2273,7 +2282,8 @@ async function askLocalNow(userText, { lively = false, temperature, keep = false
   // What rides along with each message is kept short, sized to how fast this phone's brain reads.
   const ctxText = window.Mind?.context(true, Math.max(160, Math.min(900, Math.round((status.localSpeed?.read || 10) * 24)))) || "";
   const notes = localNewNotes();                           // what she has learned since the offline brain last read her notes
-  const base = userText + "\n" + quickSenses() + (ctxText ? "\n(" + ctxText + ")" : "");
+  const sight = screenSight(userText);
+  const base = userText + "\n" + quickSenses() + (sight ? "\n" + sight : "") + (ctxText ? "\n(" + ctxText + ")" : "");
   // The chat window is chosen before the standing notes are built: a window that restarts is read again anyway,
   // so that's when her frozen notes may be rebuilt (then the new notes are in there and don't ride along).
   const epoch = memEpoch.n, win = localWindow(base.length + (notes ? notes.length + 1 : 0)), sys = systemPrompt(true);
