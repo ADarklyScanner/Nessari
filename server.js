@@ -6,6 +6,7 @@
 // No npm packages needed. Node 22+.
 
 import http from "node:http";
+import { lookUp } from "./owncode.js";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -1318,6 +1319,7 @@ const server = http.createServer(async (req, res) => {
       if (p === "/api/brain/tune" && req.method === "POST") return send(res, 200, await host.tune(benchOnce, async () => (await localState(0)) === "ok"));
       if (await host.handle(req, res, url, send)) return;
     }
+    if (p === "/api/owncode" && req.method === "GET") return send(res, 200, { found: await lookUp(ROOT, url.searchParams.get("q") || "", Math.min(3000, Number(url.searchParams.get("max")) || 900)) });
     if (p === "/api/phone/direct" && req.method === "POST") {           // one command to Android: close what's in the background, the bloat back off, a switch
       const body = await readBody(req);
       return send(res, 200, { result: await phone.direct(String(body.do || ""), { what: body.what, to: body.to }) });
