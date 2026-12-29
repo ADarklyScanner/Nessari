@@ -2,6 +2,18 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-28 · v2.20 · A shorter settings list
+
+**Changed**
+- Settings is ten lines now. Timers, room watch, tricks and body are under Tools; status, logs and files under Advanced.
+- What I remember and my own life are two sides of one Memory page. Everything about my speaking up is under Behaviour.
+- Long pages fold up, and my voice is set in one place.
+
+**New**
+- Find a setting by typing at the top.
+- Check for update at the bottom, on Solo too, and I look once a day.
+- Text size, voice volume, a hush button, a problem report you can paste, and putting settings back to how they came.
+
 ## 2026-12-28 · v2.19 · Which brain, and my own voice
 
 **New**

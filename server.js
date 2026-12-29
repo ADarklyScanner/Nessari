@@ -340,6 +340,7 @@ function noteCores() {
 // robot-tune is timing the brain and has it stopped on purpose (a leftover marker older than 15 minutes is ignored)
 const tuning = () => { try { return Date.now() - fs.statSync(path.join(DATA, ".tuning")).mtimeMs < 15 * 60000; } catch { return false; } };
 let brainStartedAt = 0;
+const VERSION = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).version; } catch { return ""; } })();
 const BOOT_ID = Date.now().toString(36);                  // a new one each time the server starts (after robot-update, say): her page reloads to pick up new code
 function startBrain(why) {
   if (host.sweep()) { pgrepCache = { at: 0, ok: false }; brainStartedAt = 0; }       // her app has gone, and its brain with it: Termux takes over now, not in two minutes
@@ -1162,7 +1163,7 @@ const server = http.createServer(async (req, res) => {
       const gkeys = geminiKeys();
       return send(res, 200, { claudeKeysResting: allKeys.length - keys.length, online, onlineChecked, ui: uiNow(), local, localState: lstate, localError: lastLocalError || undefined, localSpeed: speed.read ? { read: speed.read, write: speed.write } : undefined, localModel: brainModel() || undefined, localName: brainModel() ? host.label(brainModel()) : undefined, localStage: lstate, noBrain: !local && !host.brains().list.length || undefined, brainWork: workSummary(), friendBrain: friend.info() || undefined, tuning: tuning() || undefined, cores: (url.searchParams.has("onscreen") ? noteCores() : coresOnScreen) || undefined, localRoom: Math.floor((budgets(localProps.n_ctx, 220).sys - 8) * 3.2), localChatRoom: Math.floor(budgets(localProps.n_ctx, 220).chat * 3.2), hearing, remote: !!config().remote, hasKey: keys.length > 0, keyCount: keys.length, keyInUse: keys.length ? Math.min(activeKey, keys.length - 1) + 1 : 0,
         geminiKeyCount: gkeys.length, geminiKeyInUse: gkeys.length ? Math.min(activeGemini, gkeys.length - 1) + 1 : 0, geminiModel: geminiModelCache,
-        model: config().claudeModel, piper: piperVoices(), solo: solo.SOLO || undefined, host: IN_APP ? "app" : "termux", boot: BOOT_ID, time: new Date().toISOString(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+        model: config().claudeModel, piper: piperVoices(), solo: solo.SOLO || undefined, host: IN_APP ? "app" : "termux", version: VERSION, boot: BOOT_ID, time: new Date().toISOString(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
     }
 
     // ---- online brain #2: Gemini (OpenAI-style chat format) ----
