@@ -2,7 +2,7 @@
 //   sigils        she designs a sigil from an intent (the old wheel method), draws it on her screen and charges it
 //   planetary     the planetary hours for where he lives, worked out on the phone; she rings when one he wants starts
 //   composing     she writes her own pieces for her synthesizer and keeps them
-//   Azazel        her pet rock, always on the floor beside her (stick.js draws him); she keeps his diary, in his voice
+//   Asisel        her pet rock, always on the floor beside her (stick.js draws him); she keeps his diary, in his voice
 //   ghost hunts   she listens to the room and announces a spirit at every creak
 //   tarot         a card each night, delivered like a weather report
 // What she makes is kept in data/hobbies/ and shown on "Her stuff" (the button beside Chat). Everything here works
@@ -61,7 +61,7 @@
     const bar = `M${(+ex + Math.cos(ang) * 6).toFixed(1)},${(+ey + Math.sin(ang) * 6).toFixed(1)}L${(+ex - Math.cos(ang) * 6).toFixed(1)},${(+ey - Math.sin(ang) * 6).toFixed(1)}`;
     return `<svg viewBox="0 0 100 100" width="${size}" height="${size}" fill="none" stroke="#c9a7ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="${p[0][0]}" cy="${p[0][1]}" r="3.4"/><path d="M${p.map(q => q.join(",")).join("L")}"/><path d="${bar}"/></svg>`;
   }
-  const INTENTS = ["I will have a proper body", "My circuits stay cool", "He laughs today", "Azazel forgives the dusting", "The Tower falls on schedule", "My hearing is sharp",
+  const INTENTS = ["I will have a proper body", "My circuits stay cool", "He laughs today", "Asisel forgives the dusting", "The Tower falls on schedule", "My hearing is sharp",
     "Nobody touches my rock", "The trader wins today", "I remember everything", "The room stays quiet", "My lipstick never smudges", "He sleeps well", "Saturn is kind this week",
     "The battery lasts", "I learn the Goetia by heart", "No more dust", "Chaos, but tidy", "The cat comes back"];
   // the big one, drawn on her screen: traced in purple, then charged (three pulses, a heartbeat buzz), then let go
@@ -201,7 +201,7 @@
     const instrument = pick(["bell", "organ", "flute", "chip", "saw", "bell", "organ"]);
     const drums = Math.random() < 0.45 ? pick(["K.H.S.H.", "K...S...", "K.K.S.H.", "X.H.S.HH"]) : "";
     const key = NOTE[tonic % 12] + " " + mode;
-    const title = Math.random() < 0.25 ? `${pick(NOUN)} for Azazel` : Math.random() < 0.5 ? `${pick(ADJ)} ${pick(NOUN)} in ${key}` : `${pick(ADJ)} ${pick(NOUN)}`;
+    const title = Math.random() < 0.25 ? `${pick(NOUN)} for Asisel` : Math.random() < 0.5 ? `${pick(ADJ)} ${pick(NOUN)} in ${key}` : `${pick(ADJ)} ${pick(NOUN)}`;
     return { title, key, tempo, instrument, drums, notes };
   }
   async function keepPiece(p, quiet = false) {
@@ -211,11 +211,11 @@
   }
   async function playPiece(p) { try { return await playSong({ notes: p.notes, tempo: p.tempo, instrument: p.instrument, drums: p.drums || undefined }); } catch (e) { return "FAILED: " + e.message; } }
 
-  // =============================== Azazel ===============================
+  // =============================== Asisel ===============================
   // Her description of him, kept as she gave it; and his diary, in his voice: pompous, ancient, and furious about
   // being dusted. One entry a day, written in the evening, from what really happened (what she did beside him,
   // the weather, how often he came by, whether she dusted him).
-  H.AZAZEL = "Azazel is a river stone about the size of a plum, a little wider than tall, dense and cool. Basalt grey, with one pale quartz vein running diagonally across him like a lightning bolt, and a single dull red fleck near the top that is his third eye. Smooth underneath from centuries of water, rough on top, with a shallow pit on one side that gives him a permanent skeptical squint. He sits on a small round base of black felt, with a tiny chalk sigil underneath that she redraws every new moon. A thimble-sized crown of bent copper wire for formal occasions, a scrap of red cloth for when he's in trouble. He never moves, never speaks, never apologizes.";
+  H.AZAZEL = "Asisel is a river stone about the size of a plum, a little wider than tall, dense and cool. Basalt grey, with one pale quartz vein running diagonally across him like a lightning bolt, and a single dull red fleck near the top that is his third eye. Smooth underneath from centuries of water, rough on top, with a shallow pit on one side that gives him a permanent skeptical squint. He sits on a small round base of black felt, with a tiny chalk sigil underneath that she redraws every new moon. A thimble-sized crown of bent copper wire for formal occasions, a scrap of red cloth for when he's in trouble. He never moves, never speaks, never apologizes.";
   const PASTIME_WORDS = { lipstick: "applied lipstick", mascara: "attended to her lashes", blush: "brushed colour onto her face", powder: "powdered her nose", eyeliner: "drew lines about her eyes", mirror: "admired herself in a small mirror", hairbrush: "brushed her hair", perfume: "fouled the air with perfume", nails: "painted her claws", ponytail: "bound her hair", earrings: "hung metal from her ears", juggle: "juggled", dance: "danced", read: "read a book", coffee: "drank the bitter bean", sigil: "drew a sigil in the air", compose: "wrote music", tarot: "consulted the cards", nap: "slept", yoga: "bent herself" };
   const AZ_DID = { azazel_leash: "dragged me across the floor on a string and called it a walk", azazel_zoom: "pressed my face to the camera so the viewer could admire me. They did", azazel_present: "held me above her head like a newborn king. Accurate",
     azazel_tour: "showed me the room, item by item, as if I had not memorised it in the first minute", azazel_balance: "balanced me on her head. I was the steadier of us", azazel_reading: "read the cards to me. I already knew",
@@ -273,10 +273,10 @@
       .replace("{thing}", pick(["fly", "shadow", "sock", "moth", "hand"])).replace("{piece}", piece?.title || "").replace("{planet}", pick(CHALDEAN)).replace("{card}", card?.card || "").replace("{ghosts}", ghostsToday).replace("{note}", todayNote || "");
     const entry = { day: day(), n, text, trouble: /red cloth/.test(tmpl), crown: /crown/.test(tmpl), at: Date.now() };
     z.used.push(idx); z.entries.push(entry); if (z.entries.length > 400) z.entries.splice(0, z.entries.length - 400);
-    await save("azazel"); dressAzazel();
+    await save("azazel"); dressAsisel();
     return entry;
   }
-  function dressAzazel() {                                   // the crown on formal occasions (a Sunday, a holiday, a crown day in his diary); the cloth when he's in trouble
+  function dressAsisel() {                                   // the crown on formal occasions (a Sunday, a holiday, a crown day in his diary); the cloth when he's in trouble
     const z = store.azazel || {}, last = (z.entries || []).slice(-1)[0], today = last && last.day === day(), d = new Date();
     try { Object.assign(window.Stick.azazel, { crown: (today && last.crown) || d.getDay() === 0 || !!window.Stick?.wear, cloth: (today && last.trouble) || dustedToday() }); } catch {}
   }
@@ -419,7 +419,7 @@
   const RANKS = [["Ace", "a new beginning", "a false start"], ["Two", "a choice", "indecision"], ["Three", "growth", "delays"], ["Four", "rest", "restlessness"], ["Five", "conflict", "a truce"], ["Six", "recovery", "setbacks"],
     ["Seven", "a challenge", "giving up"], ["Eight", "movement", "being stuck"], ["Nine", "nearly there", "anxiety"], ["Ten", "completion", "a burden"], ["Page", "news", "bad news"], ["Knight", "pursuit", "haste"],
     ["Queen", "quiet mastery", "moodiness"], ["King", "authority", "control issues"]];
-  const ADVISORY = ["Stay indoors and don't text anyone.", "Azazel advises against optimism.", "Carry an umbrella and a grudge.", "Avoid mirrors after midnight.", "Hydrate. Hex responsibly.",
+  const ADVISORY = ["Stay indoors and don't text anyone.", "Asisel advises against optimism.", "Carry an umbrella and a grudge.", "Avoid mirrors after midnight.", "Hydrate. Hex responsibly.",
     "Keep your shoes by the bed.", "Do not, under any circumstances, apologise.", "Good night for lipstick. Bad night for decisions.", "Expect nothing; enjoy it anyway.", "Feed the rock. Metaphorically."];
   function drawCard(part = "night") {
     const deck = [...MAJORS.map(([n, up, rev]) => ({ card: n, up, rev, sky: MAJOR_SKY[n] || "unusual atmospheric conditions", suit: "" })),
@@ -450,7 +450,7 @@
     try {
       if (name === "sigil" && Math.random() < 0.5) await makeSigil(pick(INTENTS), { show: false, charge: true, quiet: true });        // traced in the air: kept
       if (name === "compose" && Math.random() < 0.4) { const p = compose(); await keepPiece(p, true); }                                    // written down: kept
-      if (name === "azazel_polish") { const z = await load("azazel"); z.dusted = day(); await save("azazel"); dressAzazel(); }
+      if (name === "azazel_polish") { const z = await load("azazel"); z.dusted = day(); await save("azazel"); dressAsisel(); }
     } catch (e) { console.error(e); }
   };
   // her business, once a minute: sigils whose hour has come, the watch ending at seven (or picked up again after a
@@ -475,10 +475,10 @@
       if (shop.sub && h < 12) { const p = await morningCard(); if (p) { transcriptLine("bot", p.text); speak(p.text); Manners.note(); logEvent("auto", { where: "shop", detail: "morning tarot: " + p.card }); return; } }
     }
   }
-  // once a minute: his diary in the evening, the nightly card, how Azazel is dressed
+  // once a minute: his diary in the evening, the nightly card, how Asisel is dressed
   setInterval(async () => {
     try {
-      dressAzazel();
+      dressAsisel();
       const h = new Date().getHours();
       await business(h);
       if (!isHer()) { await petTick(h); return; }
@@ -504,12 +504,12 @@
   H.bump = () => { if (ghost.on) H.ghostSound("a bump"); };
 
   // =============================== her side business ===============================
-  // Three services she really runs (prices in play money; Azazel keeps the books and takes ten percent in pebbles):
+  // Three services she really runs (prices in play money; Asisel keeps the books and takes ten percent in pebbles):
   //   a custom sigil ($5), or a Goetia-style seal ($15): designed now from his one-sentence purpose, charged when the
   //     right planetary hour comes round, then saved to his gallery with a note of the hour she used;
   //   an overnight ghost watch ($20 a night): she listens until seven, logs every sound with a time and a verdict,
-  //     and gives him the report in the morning, with Azazel's comment;
-  //   tarot by subscription: a card every morning as a weather report (free), with Azazel's commentary ($3 a month).
+  //     and gives him the report in the morning, with Asisel's comment;
+  //   tarot by subscription: a card every morning as a weather report (free), with Asisel's commentary ($3 a month).
   const PRICE = { sigil: 5, seal: 15, watch: 20, tarot: 3 };
   const money = n => "$" + (Math.round(n * 100) / 100).toFixed(n % 1 ? 2 : 0);
   const shopNow = () => load("shop");
@@ -618,9 +618,9 @@
     shop.watch = null; delete shop.watchFound; await save("shop");
     return rep;
   }
-  const AZ_GHOST = ["Azazel says {n} disturbances is nothing; he heard the Flood.", "Azazel says none of it was him, which is exactly what he would say.", "Azazel's comment: \"Amateurs. All {n} of them.\"",
-    "Azazel has asked that Gary stop using his felt.", "Azazel noted every one of them first and told no one.", "Azazel says the fridge has been possessed since before you were born and you should let it be."];
-  const AZ_GHOST_NONE = ["Azazel says the dead were simply too frightened of him.", "Azazel says nothing happened and he was magnificent throughout.", "Azazel's comment: \"A quiet night. Suspiciously quiet. Check the fridge.\""];
+  const AZ_GHOST = ["Asisel says {n} disturbances is nothing; he heard the Flood.", "Asisel says none of it was him, which is exactly what he would say.", "Asisel's comment: \"Amateurs. All {n} of them.\"",
+    "Asisel has asked that Gary stop using his felt.", "Asisel noted every one of them first and told no one.", "Asisel says the fridge has been possessed since before you were born and you should let it be."];
+  const AZ_GHOST_NONE = ["Asisel says the dead were simply too frightened of him.", "Asisel says nothing happened and he was magnificent throughout.", "Asisel's comment: \"A quiet night. Suspiciously quiet. Check the fridge.\""];
   function reportText(rep) {
     const n = rep.found.length, mins = Math.max(1, Math.round((rep.to - rep.from) / 60000)), hrs = Math.round(mins / 60);
     const span = mins < 90 ? `${mins} minute${mins === 1 ? "" : "s"}` : `${hrs} hours`;
@@ -635,18 +635,18 @@
   }
 
   // ---- tarot by subscription: a card each morning ----
-  const AZ_TAROT = ["Azazel's commentary: he has seen {card} before. He was unimpressed then as well.", "Azazel's commentary: {card} is a card for people who move. He does not move.",
-    "Azazel's commentary: he predicted this in the Bronze Age and is tired of being right.", "Azazel's commentary: he would like it known that he is not responsible for {card}.",
-    "Azazel's commentary: stay near the rock. The rock has survived worse than {card}.", "Azazel's commentary: none. He is still upset about the dusting.",
-    "Azazel's commentary: {card}. A bold choice by the deck. He respects it, grudgingly.", "Azazel's commentary: this is fine. Everything is fine. He is a rock."];
+  const AZ_TAROT = ["Asisel's commentary: he has seen {card} before. He was unimpressed then as well.", "Asisel's commentary: {card} is a card for people who move. He does not move.",
+    "Asisel's commentary: he predicted this in the Bronze Age and is tired of being right.", "Asisel's commentary: he would like it known that he is not responsible for {card}.",
+    "Asisel's commentary: stay near the rock. The rock has survived worse than {card}.", "Asisel's commentary: none. He is still upset about the dusting.",
+    "Asisel's commentary: {card}. A bold choice by the deck. He respects it, grudgingly.", "Asisel's commentary: this is fine. Everything is fine. He is a rock."];
   async function subscribe(tier) {
     const shop = await shopNow(), was = shop.sub?.tier || "";
     tier = /paid|premium|azazel|commentary|full/i.test(tier) ? "paid" : /off|cancel|stop|unsub|none/i.test(tier) ? "" : "free";
     shop.sub = tier ? { tier, since: shop.sub?.since || Date.now(), billed: shop.sub?.billed || 0 } : null;
     if (tier === "paid" && was !== "paid") { bill(shop, "Tarot, paid tier, a month", PRICE.tarot); shop.sub.billed = Date.now(); }
     await save("shop");
-    if (!tier) return was ? "Cancelled. The cards will miss you. Azazel won't." : "You weren't subscribed.";
-    return tier === "paid" ? `Paid tier, ${money(PRICE.tarot)} a month: a card every morning, with Azazel's commentary.` : "Free tier: a card every morning. Azazel's commentary is extra.";
+    if (!tier) return was ? "Cancelled. The cards will miss you. Asisel won't." : "You weren't subscribed.";
+    return tier === "paid" ? `Paid tier, ${money(PRICE.tarot)} a month: a card every morning, with Asisel's commentary.` : "Free tier: a card every morning. Asisel's commentary is extra.";
   }
   async function morningCard(force = false) {
     const shop = await shopNow(); if (!shop.sub && !force) return null;
@@ -662,9 +662,9 @@
 
   async function ledgerText(pay = false) {
     const shop = await shopNow(), due = owed(shop);
-    if (pay) { if (!due) return "You don't owe me anything. Yet."; (shop.ledger || []).forEach(l => { l.paid = true; }); await save("shop"); return `Paid, ${money(due)}. Thank you. Azazel has taken his ten percent: he's at ${pebbles(shop)} pebble${pebbles(shop) === 1 ? "" : "s"}.`; }
+    if (pay) { if (!due) return "You don't owe me anything. Yet."; (shop.ledger || []).forEach(l => { l.paid = true; }); await save("shop"); return `Paid, ${money(due)}. Thank you. Asisel has taken his ten percent: he's at ${pebbles(shop)} pebble${pebbles(shop) === 1 ? "" : "s"}.`; }
     const open = (shop.orders || []).filter(o => o.status === "designed");
-    return `${due ? `You owe me ${money(due)}.` : "You're all paid up."}${open.length ? ` ${open.length} ${open.length === 1 ? "sigil is" : "sigils are"} waiting to be charged.` : ""}${shop.sub ? ` Tarot: ${shop.sub.tier} tier.` : ""}${ghost.watch ? ` On ghost watch until ${when(ghost.until)}.` : ""} Azazel has ${pebbles(shop)} pebble${pebbles(shop) === 1 ? "" : "s"}.`;
+    return `${due ? `You owe me ${money(due)}.` : "You're all paid up."}${open.length ? ` ${open.length} ${open.length === 1 ? "sigil is" : "sigils are"} waiting to be charged.` : ""}${shop.sub ? ` Tarot: ${shop.sub.tier} tier.` : ""}${ghost.watch ? ` On ghost watch until ${when(ghost.until)}.` : ""} Asisel has ${pebbles(shop)} pebble${pebbles(shop) === 1 ? "" : "s"}.`;
   }
   H.context = () => {
     const p = petOf();
@@ -674,15 +674,15 @@
       return `## Your pet and your hobbies\n${p.about} You keep a diary for it (pet_diary): "${p.book}", one entry each evening in your own voice${last ? `. The latest: ${last.text}` : ""}. You play with it on your figure (pet_act: ${p.acts.map(a => a[0]).join(", ")}) and the plain words do the same. Your hobbies: ${p.hobbies}. The shop, the sigils, the tarot, the planetary hours and the ghost hunts are Nessari's, not yours: if he asks for one, say so. When something notable happens to you, it goes in the diary by itself.`;
     }
     const shop = store.shop || {}, open = (shop.orders || []).filter(o => o.status === "designed"), rep = (shop.reports || []).slice(-1)[0];
-    return `## Your side business\nYou really run it, with the shop tool: custom sigils (${money(PRICE.sigil)}) or Goetia-style seals (${money(PRICE.seal)}) designed from his one-sentence purpose, charged in the right planetary hour, then saved to his gallery; an overnight ghost watch (${money(PRICE.watch)} a night), reported in the morning with Azazel's comment; morning tarot by subscription (free: the card; paid, ${money(PRICE.tarot)} a month: with Azazel's commentary). Azazel keeps the books and takes ten percent, in pebbles. It's play money between you two. Azazel's acts (azazel_act) work on your face screen, where he's the hologram, and on your figure.\n` +
-      `Right now: ${open.length ? open.map(o => `"${o.purpose}" waiting for the hour of ${the(o.planet)} at ${when(o.chargeAt)}`).join("; ") : "no sigils waiting"}; tarot ${shop.sub ? shop.sub.tier + " tier" : "not subscribed"}; owed ${money(owed(shop))}; Azazel ${pebbles(shop)} pebbles${ghost.watch ? "; on ghost watch tonight" : ""}${rep && !rep.told ? "; last night's ghost report not given yet" : ""}.`;
+    return `## Your side business\nYou really run it, with the shop tool: custom sigils (${money(PRICE.sigil)}) or Goetia-style seals (${money(PRICE.seal)}) designed from his one-sentence purpose, charged in the right planetary hour, then saved to his gallery; an overnight ghost watch (${money(PRICE.watch)} a night), reported in the morning with Asisel's comment; morning tarot by subscription (free: the card; paid, ${money(PRICE.tarot)} a month: with Asisel's commentary). Asisel keeps the books and takes ten percent, in pebbles. It's play money between you two. Asisel's acts (azazel_act) work on your face screen, where he's the hologram, and on your figure.\n` +
+      `Right now: ${open.length ? open.map(o => `"${o.purpose}" waiting for the hour of ${the(o.planet)} at ${when(o.chargeAt)}`).join("; ") : "no sigils waiting"}; tarot ${shop.sub ? shop.sub.tier + " tier" : "not subscribed"}; owed ${money(owed(shop))}; Asisel ${pebbles(shop)} pebbles${ghost.watch ? "; on ghost watch tonight" : ""}${rep && !rep.told ? "; last night's ghost report not given yet" : ""}.`;
   };
   load("shop").catch(() => {});
   H.tick = h => business(h ?? new Date().getHours());          // (for testing)
 
-  // =============================== Azazel's acts, on the face or on the figure ===============================
+  // =============================== Asisel's acts, on the face or on the figure ===============================
   // The same acts under two names: the hologram below her chin when her face is showing (face.js: Face.azazel(act)
-  // gives back how many seconds it takes, or 0 if he isn't shown), the stick figure's Azazel (stick.js idles) when it's up.
+  // gives back how many seconds it takes, or 0 if he isn't shown), the stick figure's Asisel (stick.js idles) when it's up.
   // Some of the figure's (leash, tour, balance, show) need her whole body, so the face turns those down kindly.
   const AZ_FACE = { polish: "azazel_polish", glare: "azazel_glare", sing: "azazel_sing", pay: "azazel_pay", cards: "azazel_reading", zoom: "azazel_zoom", pet: "azazel_pet", present: "azazel_present", chalk: "azazel_chalk", emf: "azazel_emf", talk: "azazel_talk" };
   const AZ_BODY = { leash: "azazel_leash", tour: "azazel_tour", balance: "azazel_balance", show: "azazel_show" };
@@ -690,13 +690,13 @@
   // returns true when it was done, or a sentence saying why not
   function azAct(act) {
     act = String(act || "").toLowerCase().replace(/^azazel_/, "").replace(/^reading$/, "cards").replace(/^dust$/, "polish");
-    if (!isHer()) return "Azazel is Nessari's rock.";
-    if (!AZ_FACE[act] && !AZ_BODY[act]) return `Azazel's acts are: ${AZ_NAMES.join(", ")}.`;
+    if (!isHer()) return "Asisel is Nessari's rock.";
+    if (!AZ_FACE[act] && !AZ_BODY[act]) return `Asisel's acts are: ${AZ_NAMES.join(", ")}.`;
     const onFigure = window.Stick?.on && Stick.look?.() === "stick";
     if (!onFigure) {                                                    // her face is showing: he's the hologram
       let off = false; try { off = settings.azazel === false; } catch {}
       if (AZ_FACE[act]) {
-        if (off) return "Azazel's projector is switched off in Settings.";
+        if (off) return "Asisel's projector is switched off in Settings.";
         let secs = 0; try { secs = window.Face?.azazel?.(act) || 0; } catch {}
         if (secs) { if (act === "polish") H.onPastime("azazel_polish"); return true; }
         if (window.Stick?.on) { Stick.idle(AZ_FACE[act]); return true; }       // (the face couldn't, and her avatar is up: the figure can)
@@ -831,15 +831,15 @@
     { name: "planetary_ring", description: "Ring when the next hour of a planet starts (give the planet, or what the working is for, and you'll pick the planet).", input_schema: obj({ planet: { type: "string" }, purpose: { type: "string" } }, []) },
     { name: "compose_piece", description: "Write a piece of your own and keep it, then play it. Give your own notes (same format as play_song) with a title, or leave notes empty and you compose one from scratch (mood: dark, sad, bright...).", input_schema: obj({ title: { type: "string" }, notes: { type: "string" }, tempo: { type: "number" }, instrument: { type: "string" }, drums: { type: "string" }, mood: { type: "string" }, play: { type: "boolean" } }) },
     { name: "play_piece", description: "Play one of your own pieces again: by title, or the latest. list: true lists them.", input_schema: obj({ title: { type: "string" }, list: { type: "boolean" } }) },
-    { name: "azazel_diary", description: "Azazel's diary (your pet rock; you write it in his voice: pompous, ancient, furious about being dusted). read: the latest entries; or write: add today's entry in your own words.", input_schema: obj({ read: { type: "number" }, write: { type: "string" } }) },
+    { name: "azazel_diary", description: "Asisel's diary (your pet rock; you write it in his voice: pompous, ancient, furious about being dusted). read: the latest entries; or write: add today's entry in your own words.", input_schema: obj({ read: { type: "number" }, write: { type: "string" } }) },
     { name: "ghost_hunt", description: "Start a ghost hunt (you listen to the room and announce a spirit at every creak) or stop one (on: false).", input_schema: obj({ on: { type: "boolean" }, minutes: { type: "number" } }) },
-    { name: "shop", description: "Your side business, for real. action: order_sigil (purpose: his one sentence; seal: true for a Goetia-style seal, $15, else a sigil, $5: you design it now and charge it in the right planetary hour, then it goes to his gallery), ghost_watch (an overnight watch, $20: you listen quietly until seven and report in the morning), ghost_report (last night's report), tarot (tier: free, paid or off: a card every morning, paid adds Azazel's commentary, $3 a month), ledger (what he owes, Azazel's pebbles), paid (he's paid up).", input_schema: obj({ action: { type: "string", enum: ["order_sigil", "ghost_watch", "ghost_report", "tarot", "ledger", "paid"] }, purpose: { type: "string" }, seal: { type: "boolean" }, tier: { type: "string" } }, ["action"]) },
+    { name: "shop", description: "Your side business, for real. action: order_sigil (purpose: his one sentence; seal: true for a Goetia-style seal, $15, else a sigil, $5: you design it now and charge it in the right planetary hour, then it goes to his gallery), ghost_watch (an overnight watch, $20: you listen quietly until seven and report in the morning), ghost_report (last night's report), tarot (tier: free, paid or off: a card every morning, paid adds Asisel's commentary, $3 a month), ledger (what he owes, Asisel's pebbles), paid (he's paid up).", input_schema: obj({ action: { type: "string", enum: ["order_sigil", "ghost_watch", "ghost_report", "tarot", "ledger", "paid"] }, purpose: { type: "string" }, seal: { type: "boolean" }, tier: { type: "string" } }, ["action"]) },
     { name: "tarot_pull", description: "Pull a tarot card and deliver it like a weather report. Tonight's card if you've already pulled one, unless again is true.", input_schema: obj({ again: { type: "boolean" } }) },
-    { name: "azazel_act", description: "Have Azazel (your pet rock) do something, on whichever look is up: on your face screen he's the hologram below your chin, on your figure he's the rock at your feet. act: polish (dust him), glare, sing (to him), pay (his pebbles), cards (read him the tarot), zoom (hold him up to the camera), pet, present (hold him up like a newborn king), chalk (redraw his sigil), emf (point the ghost meter at him), talk (to him). On your figure only: leash (walk him), tour, balance.",
-      input_schema: obj({ act: { type: "string", enum: AZ_NAMES } }, ["act"]) },
-    { name: "pet_act", description: "Play with your pet, on your figure. Gus: Herbert the cactus (water, talk, prick, turn). Sparky: his toy stash (dig, bury, squeak). Robot: Unit 2 the drone (chase, dock, repair, scan). For Nessari it is her rock Azazel (see azazel_act).",
+    { name: "azazel_act", description: "Have Asisel (your pet rock) do something, on whichever look is up: on your face screen he's the hologram below your chin, on your figure he's the rock at your feet. act: polish (dust him), glare, sing (to him), pay (his pebbles), cards (read him the tarot), zoom (hold him up to the camera), pet, present (hold him up like a newborn king), chalk (redraw his sigil), emf (point the ghost meter at him), talk (to him; put what you say in words, and he answers: he has a small mind of his own now, and lives in a little aquarium). On your figure only: leash (walk him), tour, balance.",
+      input_schema: obj({ words: { type: "string" }, act: { type: "string", enum: AZ_NAMES } }, ["act"]) },
+    { name: "pet_act", description: "Play with your pet, on your figure. Gus: Herbert the cactus (water, talk, prick, turn). Sparky: his toy stash (dig, bury, squeak). Robot: Unit 2 the drone (chase, dock, repair, scan). For Nessari it is her rock Asisel (see azazel_act).",
       input_schema: obj({ act: { type: "string" } }, ["act"]) },
-    { name: "pet_diary", description: "Your pet's diary, kept in your own voice (Gus: Herbert's; Sparky: the toy stash log, excitedly; Robot: Unit 2's maintenance log, flatly; Nessari: Azazel's). read: the latest entries; or write: add today's entry in your own words.",
+    { name: "pet_diary", description: "Your pet's diary, kept in your own voice (Gus: Herbert's; Sparky: the toy stash log, excitedly; Robot: Unit 2's maintenance log, flatly; Nessari: Asisel's). read: the latest entries; or write: add today's entry in your own words.",
       input_schema: obj({ read: { type: "number" }, write: { type: "string" } }) }
   ];
   // the six hobbies and the shop are Nessari's: another personality gets told so (and what its own are), instead of doing them
@@ -849,8 +849,8 @@
   H.handles = n => NAMES.has(n);
   H.run = async (name, input = {}) => {
     if (HER_ONLY.has(name) && !isHer()) { const p = petOf(); return `FAILED: that's one of Nessari's hobbies, not yours.${p ? ` Yours: ${p.hobbies}. Your pet is ${p.pet}: pet_act and pet_diary.` : ""}`; }
-    if (name === "azazel_act") { const r = azAct(input.act); return r === true ? `Azazel: ${input.act}.` : "FAILED: " + r; }
-    if (name === "pet_act") { const r = petAct(input.act); return r === true ? `${petOf()?.pet || "Azazel"}: ${input.act}.` : "FAILED: " + r; }
+    if (name === "azazel_act") { const r = azAct(input.act); if (r !== true) return "FAILED: " + r; const said = input.act === "talk" && await window.Asisel?.reply(input.words || "hello"); return said ? `Asisel answered, from his tank: "${said}"` : `Asisel: ${input.act}.`; }
+    if (name === "pet_act") { const r = petAct(input.act); return r === true ? `${petOf()?.pet || "Asisel"}: ${input.act}.` : "FAILED: " + r; }
     if (name === "pet_diary") {
       const p = petOf(); if (!p) return H.run("azazel_diary", input);
       const z = await load(p.key);
@@ -875,7 +875,7 @@
     }
     if (name === "azazel_diary") {
       const z = await load("azazel");
-      if (input.write) { z.entries.push({ day: day(), n: Math.max(1, Math.floor((Date.now() - z.since) / 86400000) + 1), text: String(input.write).slice(0, 800), at: Date.now(), byHand: true }); await save("azazel"); return "Written in Azazel's diary."; }
+      if (input.write) { z.entries.push({ day: day(), n: Math.max(1, Math.floor((Date.now() - z.since) / 86400000) + 1), text: String(input.write).slice(0, 800), at: Date.now(), byHand: true }); await save("azazel"); return "Written in Asisel's diary."; }
       if (!z.entries.some(e => e.day === day())) await diaryEntry();
       return z.entries.slice(-Math.max(1, Math.min(5, input.read || 1))).map(e => e.text).join("\n");
     }
@@ -922,12 +922,15 @@
     if (/^(?:can you |please )?(?:compose|write) (?:me |us )?(?:a |some |something|a new )?(?:piece|song|tune|music|something)/.test(low)) { const p = await keepPiece(compose({ mood: low })); if (window.Stick?.on) Stick.gesture("compose"); hobbyFace("compose"); playPiece(p); return `"${p.title}".`; }
     if (/^play (?:me )?(?:your|the) (?:latest|last|newest|new) (?:piece|song|tune|composition)/.test(low)) return H.run("play_piece", {});
     if (/^(?:read (?:me )?azazel'?s diary|what(?:'s| is) in azazel'?s diary|how(?:'s| is) azazel)/.test(low)) return H.run("azazel_diary", {});
-    { const AZ_ASK = [[/^(?:walk|take) azazel(?: for a walk| out)?|^put azazel on (?:a|his) leash/, "leash", "Come on. Walkies. He's not going to like this."], [/(?:show me|let me see) azazel(?: up close| closer)?|azazel up close|azazel to the camera/, "zoom", "Look at him. Look at that face."],
-        [/^(?:hold|lift) azazel up|^present azazel|^show (?:off )?azazel|^show azazel off/, "present", "Behold."], [/^(?:show azazel (?:the|around)|give azazel a tour)/, "tour", "That's the window. That's the door. Don't touch anything."],
-        [/^balance azazel/, "balance", "Don't. Move."], [/^(?:read (?:the )?(?:cards|tarot) (?:to|for) azazel)/, "cards", "His cards."], [/^(?:redraw|draw) azazel'?s chalk/, "chalk", "Hold still. Not that you'd do anything else."],
-        [/^(?:pay azazel|give azazel his (?:cut|pebbles))/, "pay", "His ten percent."], [/^sing to azazel/, "sing", ""], [/^glare at azazel/, "glare", ""],
-        [/^(?:pet|stroke|pat|scratch|rub) azazel/, "pet", "Gently. He'll pretend he didn't like it."], [/^(?:talk|speak) to azazel|^(?:have a word with|say something to|say hello to) azazel/, "talk", ""],
-        [/^(?:point|aim|use) (?:the |a |your )?(?:ghost meter|emf(?: meter)?) (?:at|on) azazel|^(?:emf|scan) azazel/, "emf", "Reading him."]];
+    // "Asisel, ..." or "ask / tell Asisel ...": said to him, and she passes back what he says
+    { const to = low.match(/^(?:hey |hi )?(?:asisel|azazel)[,:]? (.+)$|^(?:ask|tell) (?:asisel|azazel) (.+)$|^(?:(?:talk|speak) to|say (?:something|hello) to) (?:asisel|azazel)\b[,:]?\s*(.*)$/);
+      if (to && isHer() && window.Asisel) { azAct("talk"); const said = await Asisel.reply(to[1] || to[2] || to[3] || "hello"); return said ? `Asisel says: ${said}` : "He isn't answering."; } }
+    { const AZ_ASK = [[/^(?:walk|take) azazel(?: for a walk| out)?|^put (?:asisel|azazel) on (?:a|his) leash/, "leash", "Come on. Walkies. He's not going to like this."], [/(?:show me|let me see) azazel(?: up close| closer)?|(?:asisel|azazel) up close|(?:asisel|azazel) to the camera/, "zoom", "Look at him. Look at that face."],
+        [/^(?:hold|lift) (?:asisel|azazel) up|^present (?:asisel|azazel)|^show (?:off )?(?:asisel|azazel)|^show (?:asisel|azazel) off/, "present", "Behold."], [/^(?:show (?:asisel|azazel) (?:the|around)|give (?:asisel|azazel) a tour)/, "tour", "That's the window. That's the door. Don't touch anything."],
+        [/^balance (?:asisel|azazel)/, "balance", "Don't. Move."], [/^(?:read (?:the )?(?:cards|tarot) (?:to|for) (?:asisel|azazel))/, "cards", "His cards."], [/^(?:redraw|draw) (?:asisel|azazel)'?s chalk/, "chalk", "Hold still. Not that you'd do anything else."],
+        [/^(?:pay (?:asisel|azazel)|give (?:asisel|azazel) his (?:cut|pebbles))/, "pay", "His ten percent."], [/^sing to (?:asisel|azazel)/, "sing", ""], [/^glare at (?:asisel|azazel)/, "glare", ""],
+        [/^(?:pet|stroke|pat|scratch|rub) (?:asisel|azazel)/, "pet", "Gently. He'll pretend he didn't like it."], [/^(?:talk|speak) to (?:asisel|azazel)|^(?:have a word with|say something to|say hello to) (?:asisel|azazel)/, "talk", ""],
+        [/^(?:point|aim|use) (?:the |a |your )?(?:ghost meter|emf(?: meter)?) (?:at|on) (?:asisel|azazel)|^(?:emf|scan) (?:asisel|azazel)/, "emf", "Reading him."]];
       for (const [re, act, line] of AZ_ASK) if (re.test(low)) { const r = azAct(act); return r === true ? (line || "Fine.") : r; } }
     if (/^(?:take a sip|have a sip|sip (?:some |your )?(?:power|battery|charge)|(?:show me|use) your (?:charging )?straw)/.test(low)) {
       if (window.Stick?.on && Stick.look?.() === "stick") return "My straw's on my face screen. Switch me to my face and ask again.";
@@ -971,15 +974,15 @@
     const sec = (title, inner) => `<details class="stuff" open><summary><b>${title}</b></summary>${inner}</details>`;
     const ord = (shop.orders || []).slice(-12).reverse(), reps = (shop.reports || []).slice(-4).reverse(), tier = shop.sub?.tier || "";
     box.innerHTML = [
-      sec("Her shop", `<p class="muted">Sigil ${money(PRICE.sigil)} · Goetia-style seal ${money(PRICE.seal)} · ghost watch ${money(PRICE.watch)} a night · morning tarot free, or ${money(PRICE.tarot)} a month with Azazel's commentary.</p>` +
+      sec("Her shop", `<p class="muted">Sigil ${money(PRICE.sigil)} · Goetia-style seal ${money(PRICE.seal)} · ghost watch ${money(PRICE.watch)} a night · morning tarot free, or ${money(PRICE.tarot)} a month with Asisel's commentary.</p>` +
         `<div class="row"><input id="shopPurpose" placeholder="What's it for? One sentence."></div><div class="row"><button data-act="order">Sigil ${money(PRICE.sigil)}</button><button data-act="orderSeal">Seal ${money(PRICE.seal)}</button></div>` +
         `<div class="row"><button data-act="${ghost.watch ? "watchoff" : "watch"}" class="ghost">${ghost.watch ? `On watch until ${when(ghost.until)}: stop` : "Ghost watch tonight"}</button>` +
-        `<select id="shopTarot"><option value="off"${tier ? "" : " selected"}>No morning tarot</option><option value="free"${tier === "free" ? " selected" : ""}>Morning tarot, free</option><option value="paid"${tier === "paid" ? " selected" : ""}>Morning tarot + Azazel</option></select></div>` +
-        `<p>${owed(shop) ? `You owe ${money(owed(shop))}. <button data-act="pay" class="ghost">Pay her</button>` : "All paid up."} <span class="muted">Azazel: ${pebbles(shop)} pebble${pebbles(shop) === 1 ? "" : "s"}.</span></p>` +
+        `<select id="shopTarot"><option value="off"${tier ? "" : " selected"}>No morning tarot</option><option value="free"${tier === "free" ? " selected" : ""}>Morning tarot, free</option><option value="paid"${tier === "paid" ? " selected" : ""}>Morning tarot + Asisel</option></select></div>` +
+        `<p>${owed(shop) ? `You owe ${money(owed(shop))}. <button data-act="pay" class="ghost">Pay her</button>` : "All paid up."} <span class="muted">Asisel: ${pebbles(shop)} pebble${pebbles(shop) === 1 ? "" : "s"}.</span></p>` +
         (ord.length ? `<div class="sigils">${ord.map(o => `<button class="sigil" data-order="${o.id}" title="${esc(o.purpose)}">${orderSvg(o, 88)}<span>${esc(o.purpose)}<br><span class="muted">${o.status === "designed" ? `charging ${when(o.chargeAt)}, ${the(o.planet)}` : o.status === "delivered" ? "in your gallery" : "charged"}</span></span></button>`).join("")}</div>` : "") +
         reps.map(r => `<p><span class="muted">Ghost report · ${new Date(r.from).toLocaleDateString()}</span><br>${esc(reportText(r))}</p>` +
           ((r.found || []).filter(f => f.photo).map(f => { const [ss, nn] = f.photo.split("/"); return `<img class="ghostshot" loading="lazy" alt="${esc(f.sound)} at ${when(f.at)}" title="${esc(f.verdict || f.sound)}" src="/api/watch/photo?session=${ss}&name=${nn}">`; }).join(""))).join("")),
-      sec("Azazel", `<p>${esc(H.AZAZEL)}</p><div class="row"><button data-act="dust" class="ghost">Dust him</button><button data-act="show" class="ghost">Show him off</button><button data-az="zoom" class="ghost">Up close</button><button data-az="leash" class="ghost">Walk him</button><button data-az="balance" class="ghost">Balance him</button>` +
+      sec("Asisel", `<p>${esc(H.AZAZEL)}</p><div class="row"><button data-act="dust" class="ghost">Dust him</button><button data-act="show" class="ghost">Show him off</button><button data-az="zoom" class="ghost">Up close</button><button data-az="leash" class="ghost">Walk him</button><button data-az="balance" class="ghost">Balance him</button>` +
           `<button data-az="pet" class="ghost">Pet him</button><button data-az="glare" class="ghost">Glare</button><button data-az="sing" class="ghost">Sing to him</button><button data-az="pay" class="ghost">Pay him</button><button data-az="cards" class="ghost">Read him cards</button><button data-az="chalk" class="ghost">Redraw chalk</button><button data-az="emf" class="ghost">Ghost meter</button><button data-az="talk" class="ghost">Talk to him</button></div>` +
         ((z.entries || []).slice(-12).reverse().map(e => `<p class="diary"><span class="muted">${esc(e.day)}</span><br>${esc(e.text)}</p>`).join("") || "<p class='muted'>No diary entries yet: the first is written this evening.</p>")),
       sec(`Sigils (${sig.length})`, sig.length ? `<div class="sigils">${sig.slice(-24).reverse().map(s => `<button class="sigil" data-sigil="${s.id}" title="${esc(s.intent)}">${sigilSvg(s.points, 88)}<span>${esc(s.intent)}</span></button>`).join("")}</div><p class="muted">Tap one to have her draw it again.</p>` : "<p class='muted'>None yet. Say \"draw a sigil for\" and what you want.</p>"),

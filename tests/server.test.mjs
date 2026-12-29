@@ -68,10 +68,10 @@ test("the hearing program is told the unusual words she hears", async () => {
   hearing.say = "Use your anime voice."; hearing.forms.length = 0;
   const r = await fetch(BASE + "/api/hear?name=Nessari", { method: "POST", headers: { "content-type": "audio/wav" }, body: Buffer.alloc(2000) });
   assert.equal((await r.json()).text, "Use your anime voice.");
-  assert.match(hearing.forms.at(-1), /Nessari, Azazel, anime, Darkly\./);
+  assert.match(hearing.forms.at(-1), /Nessari, Asisel, anime, Darkly\./);
 });
 test("silence that comes back as only the words she was told counts as nothing heard", async () => {
-  hearing.say = " Azazel, anime, Darkly.";
+  hearing.say = " Asisel, anime, Darkly.";
   const r = await fetch(BASE + "/api/hear?name=Nessari", { method: "POST", headers: { "content-type": "audio/wav" }, body: Buffer.alloc(2000) });
   assert.equal((await r.json()).text, "");
   hearing.say = "Thank you.";

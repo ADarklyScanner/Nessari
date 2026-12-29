@@ -494,7 +494,7 @@
     }
     return out.slice(-n);
   }
-  const ABOUT_HER = /\b(?:you|your|yourself)\b.*\b(?:do|did|doing|done|that|animation|animate|dance|danc\w*|mov\w*|face|figure|hands?|camera|look\w*|pastime|trick|car|play\w*|drop\w*|fell|fall\w*|throw\w*|azazel)\b|\bwhat (?:was|is) (?:that|this)\b|\bwhy did\b|\banimation/i;
+  const ABOUT_HER = /\b(?:you|your|yourself)\b.*\b(?:do|did|doing|done|that|animation|animate|dance|danc\w*|mov\w*|face|figure|hands?|camera|look\w*|pastime|trick|car|play\w*|drop\w*|fell|fall\w*|throw\w*|asisel|azazel)\b|\bwhat (?:was|is) (?:that|this)\b|\bwhy did\b|\banimation/i;
   const lastHeard = () => { for (let i = events.length - 1; i >= 0; i--) if (events[i].type === "he_said") return events[i]; return null; };
   function doingsLine(short) {
     const h = lastHeard(), asked = h && nowMs() - h.t < 60000 && ABOUT_HER.test(h.text);

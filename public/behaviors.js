@@ -113,7 +113,7 @@
   }
   // While she charges, her straw is the main thing: a short spell of chewing, then her hand pulls the straw out of its
   // clip, and for a while she sips (only under fifty percent: the valve), fidgets with it, bends it, holds it out
-  // to you, offers some to Azazel; then puts it back and chews a bit. It never comes out when she isn't charging,
+  // to you, offers some to Asisel; then puts it back and chews a bit. It never comes out when she isn't charging,
   // unless she's asked.
   let sipTimer = null, session = false;
   function strawSession(done, { first = null, count = null } = {}) {
