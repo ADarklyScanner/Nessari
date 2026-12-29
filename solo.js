@@ -93,7 +93,7 @@ async function bring() {
 
 // ---------------- what her page asks for ----------------
 const KEYS = { claude: [".robot-key", /^sk-ant-\S{20,}$/], gemini: [".robot-gemini-key", /^[\w-]{30,}$/] };
-export async function handle(req, res, url, send, { readBody, brains, layer, voiceUrl, log, brainWhy }) {
+export async function handle(req, res, url, send, { readBody, brains, keep, layer, voiceUrl, log, brainWhy }) {
   const p = url.pathname;
   if (!SOLO || !p.startsWith("/api/solo")) return false;
   if (p === "/api/solo" && req.method === "GET") {
@@ -125,6 +125,7 @@ export async function handle(req, res, url, send, { readBody, brains, layer, voi
       }
       send(res, 200, { ok: true }); return true;
     }
+    if (p === "/api/solo/brain/keep") { keep(); send(res, 200, { ok: true }); return true; }
     if (p === "/api/solo/brain/remove") {
       const b = brains(), m = b.list.find(x => x.id === body.id);
       if (!m) throw new Error("that brain isn't on this phone");

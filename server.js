@@ -1040,7 +1040,7 @@ async function brainTrouble() {
   if (tuning()) return "Her offline brain is being tuned. Try again in a few minutes.";
   const state = await localState(0);
   if (state === "ok") return "";
-  if (!host.brains().list.length) return "She has no offline brain yet. Add a brain file under Brain.";
+  if (!host.brains().list.length) return "She has no offline brain yet. Under Brain, tap Find files for her.";
   if (state === "loading") return "Her brain is still loading. Give it a minute.";
   return host.why() || "Her offline brain isn't running.";
 }
@@ -1290,7 +1290,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, b || { top: [] });
     }
     if (p.startsWith("/api/hearing/") && await ears.handle(req, res, url, send)) return;      // her own app running her hearing (hearhost.js)
-    if (p.startsWith("/api/solo") && await solo.handle(req, res, url, send, { readBody, brains: host.brains, layer: { get: host.layer, set: file => { chooseVoice(file); host.newLayer(); } }, voiceUrl: PIPER_URL, log, brainWhy: async () => (await localState(0)) === "ok" ? "" : host.why() })) return;      // Nessari Solo (solo.js)
+    if (p.startsWith("/api/solo") && await solo.handle(req, res, url, send, { readBody, brains: host.brains, keep: host.keepPick, layer: { get: host.layer, set: file => { chooseVoice(file); host.newLayer(); } }, voiceUrl: PIPER_URL, log, brainWhy: async () => (await localState(0)) === "ok" ? "" : host.why() })) return;      // Nessari Solo (solo.js)
     if (p.startsWith("/api/brain/")) {                      // her own app running her brain (brainhost.js)
       // v2.07: which of the brain models on the phone she thinks with (⋯ > Offline brain)
       if (p === "/api/brain/models" && req.method === "GET") {

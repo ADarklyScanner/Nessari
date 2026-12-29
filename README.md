@@ -12,7 +12,7 @@ voice-training kit. Until 2026-10-13 she lived on the `robot` branch of `darkly-
 ## Without Termux: Nessari Solo
 
 Everything in one app, installed from [Releases](https://github.com/ADarklyScanner/Nessari/releases): open `nessari-solo.apk` on the
-phone, then give her a brain under **Offline brain > Add a brain file (.gguf)**. It sits beside the Termux one. See `app/solo/README.md`.
+phone, then give her a brain under **Offline brain > Find files for her**. It sits beside the Termux one. See `app/solo/README.md`.
 
 ## Install on a fresh phone, with Termux
 

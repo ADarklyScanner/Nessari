@@ -2,6 +2,9 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-28 · v2.23 · One button to find my files
+- Under Offline brain, "Find files for her" (Nessari Solo): it looks through the phone for brains and voice layers I don't have, ticks them all, and puts each where it goes. Books are left out. Termux keeps its files to itself, so "Look in Termux or another folder" points me there once.
+
 ## 2026-12-28 · v2.22 · Asisel answers
 - Her rock is now Asisel (saying the old name still works).
 - He has the Tide pool creature's own little mind, unchanged: talk to him ("Asisel, ...", "talk to Asisel"), tap him, or let her mention him, and he answers in his own words. He learns yours. He sits in an aquarium on her face screen.

@@ -199,6 +199,8 @@ export function pick(want) {
   say(`he picked ${label(name)} for her offline brain${before ? ` (it was ${label(before.name)})` : ""}`, false);
   return "";
 }
+/** Stays on the brain she has while more arrive: with none picked she'd take the biggest, which a phone may not carry. */
+export function keepPick() { if (cfg("localModel")) return; const id = brains().pickedId; if (id) deps.choose(id); }
 // The one he picked keeps dying: back to the one before, said once.
 function pickedFailed(model, why) {
   const named = cfg("localModel"), prev = readSmall(".brain-choice-prev");
@@ -365,7 +367,7 @@ export function why() {
   if (!SOLO) return "";
   if (app?.fetch) return "";
   const m = models()[0];
-  if (!m) return "I don't have a brain yet. In my settings, under Brain, tap \"Add a brain file (.gguf)\" and pick one.";
+  if (!m) return "I don't have a brain yet. In my settings, under Brain, tap \"Find files for her\".";
   if (!app) return now() - bornAt < 15000 ? "My offline brain is still waking up. Give me a few seconds." : "My offline brain can't start: the part of this app that runs it isn't answering. Close the app fully and open it again.";
   if (!app.program) return "My offline brain can't start: this copy of the app is missing the program that runs it. Install the app again.";
   if (failing && now() - failing.at < 10 * 60000 && failing.name === m.name && !(app.state === "running" && now() - app.started > 120000)) return `My offline brain, ${m.name}, won't run on this phone: ${failing.why}.`;

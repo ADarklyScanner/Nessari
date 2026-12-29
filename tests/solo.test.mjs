@@ -56,9 +56,9 @@ test("Nessari Solo: starts by herself, keeps to her own ports, and brings her me
 
     // no brain file yet: she says so at once, on both screens, and says what to do
     const t0 = Date.now(), none = await get(P + 10, "/api/local", { messages: [{ role: "user", content: "hi" }] });
-    assert.equal(none.status, 503); assert.match(none.error, /^I don't have a brain yet\. .*Add a brain file/); assert.ok(Date.now() - t0 < 5000, "without waiting");
+    assert.equal(none.status, 503); assert.match(none.error, /^I don't have a brain yet\. .*Find files for her/); assert.ok(Date.now() - t0 < 5000, "without waiting");
     const said = await (await fetch(`http://127.0.0.1:${P + 10}/api/core/say`, { method: "POST", headers: { "content-type": "application/json" }, body: '{"text":"tell me about the sea","side":false}' })).text();
-    assert.match(said, /I don't have a brain yet/); assert.match((await get(P + 10, "/api/solo")).brain, /Add a brain file/);
+    assert.match(said, /I don't have a brain yet/); assert.match((await get(P + 10, "/api/solo")).brain, /Find files for her/);
 
     // a brain file that was handed to her: in the list, and gone again when he says so
     const kept = path.join(T, "brains"); fs.mkdirSync(kept);
