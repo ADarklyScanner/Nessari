@@ -3443,10 +3443,12 @@ function refreshChips() {
   document.body.classList.toggle("has-body", !!(link.connected || body.tracks?.installed || body.parts?.some(p => p.installed)));   // STOP only shows on her face when there are motors to stop
   const on = status.online, g = on && status.geminiKeyCount > 0, c = on && status.hasKey;
   const firstOnline = { auto: g ? "Gemini" : c && "Claude", "auto-claude": c ? "Claude" : g && "Gemini", gemini: g && "Gemini", claude: c && "Claude" }[settings.brain];
-  const brain = settings.brain === "local" ? "offline" : (firstOnline || (status.local ? "offline" : "none"));
+  // (which one, by name; and green only when it can really answer)
+  const online = settings.brain !== "local" && firstOnline;
+  const brain = online || (status.local ? (status.localName ? status.localName + ", offline" : "offline") : status.noBrain ? "none yet" : status.localStage === "loading" ? "loading" : "not running");
   $("#chipBrain").textContent = "brain: " + brain;
   window.Face?.setLabel("brain: " + brain);
-  $("#chipBrain").className = "chip " + (brain === "none" ? "bad" : "ok");
+  $("#chipBrain").className = "chip " + (online || status.local ? "ok" : status.localStage === "loading" ? "" : "bad");
   // With no body board plugged in, her body is the screen: that's not a fault, so it isn't shown as one.
   $("#chipBody").textContent = link.connected ? "body: " + link.kind : "body: screen";
   $("#chipBody").className = "chip" + (link.connected ? " ok" : "");

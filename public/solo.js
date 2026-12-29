@@ -21,13 +21,15 @@
     // ---- a file handed to her: Android's own file picker, then a copy into this app ----
     const fileNote = line(); let watching = 0;
     const state = () => { try { return JSON.parse(app.adding()); } catch { return {}; } };
-    async function watch(brain) {
+    async function watch(what) {
+      const brain = what === true, voice = what === "voice";
       const me = ++watching, began = Date.now(); let seen = state().busy;
       while (me === watching) {
         const s = state();
         if (s.busy) { seen = true; say(fileNote, `Copying ${s.name} into this app: ${s.of ? Math.floor(100 * s.got / s.of) + "% of " + mb(s.of) : mb(s.got)}. Keep Nessari open.`); }
         else if (s.error) { say(fileNote, s.error); break; }
         else if (s.done) {
+          if (voice) { try { await post("/api/solo/voice", { name: s.done }); say(fileNote, `${s.done} is in. Her brain restarts with it: it needs to be on the brain it was trained on (Llama 3.1 8B).`); } catch (e) { say(fileNote, e.message); } break; }
           say(fileNote, brain ? `${s.done} is in. Pick it under "Offline brain" if she isn't using it yet. The copy in your Downloads can go.` : `${s.done} is on her shelf.`);
           if (brain) { await sleep(1500); document.dispatchEvent(new Event("solo-brains")); }
           break;
@@ -35,7 +37,7 @@
         await sleep(600);
       }
     }
-    const pick = brain => async () => { say(fileNote, ""); brain ? app.addBrain() : app.addBook(); await sleep(400); watch(brain); };
+    const pick = what => async () => { say(fileNote, ""); what === "voice" ? app.addVoice() : what ? app.addBrain() : app.addBook(); await sleep(400); watch(what); };
     const removeBrain = button("Remove a brain", async () => {
       let list; try { list = await (await fetch("/api/brain/models")).json(); } catch { return; }
       const others = list.list.length > 1 ? list.list.filter(m => m.id !== list.pickedId) : list.list;
@@ -46,11 +48,16 @@
       try { await post("/api/solo/brain/remove", { id: m.id }); say(fileNote, `${m.name} is gone.`); document.dispatchEvent(new Event("solo-brains")); } catch (e) { say(fileNote, "I couldn't remove it: " + e.message); }
     });
     box.append(mk("div", { className: "row" }, button("Add a brain file (.gguf)", pick(true)), button("Add a book", pick(false)), removeBrain), fileNote);
+    // her trained voice (the nessari-…-lora.gguf the training notebook makes)
+    const layerNote = line();
+    const removeLayer = button("Remove her voice layer", async () => { if (confirm("Take the voice layer off and delete it from this app?")) { await post("/api/solo/voice", {}); say(layerNote, ""); removeLayer.hidden = true; } });
+    removeLayer.hidden = true;
+    if (typeof app.addVoice === "function") box.append(mk("div", { className: "row" }, button("Add her voice layer (lora .gguf)", pick("voice")), removeLayer), layerNote);
     // how her brain is doing, for as long as the panel is open
     const brainNote = line(); box.prepend(brainNote);
-    const look = async () => { if (!box.offsetParent) return; try { const s = await (await fetch("/api/solo")).json(); say(brainNote, s.brain || ""); } catch {} };
+    const look = async () => { if (!box.offsetParent) return; try { const s = await (await fetch("/api/solo")).json(); say(brainNote, s.brain || ""); removeLayer.hidden = !s.layer; say(layerNote, !s.layer ? "" : s.layer.refused ? `${s.layer.name} doesn't fit this brain, so she's running without it. It goes on Llama 3.1 8B.` : `Voice layer: ${s.layer.name}`); } catch {} };
     setInterval(look, 4000); new IntersectionObserver(look).observe(box);
-    if (state().busy) watch(/\.gguf$/i.test(state().name));
+    if (state().busy) watch(/lora|adapter/i.test(state().name) ? "voice" : /\.gguf$/i.test(state().name));
 
     // ---- her voice (the classic screen has its own picker in Settings > Voice and hearing) ----
     if (!document.querySelector("#setVoice")) {

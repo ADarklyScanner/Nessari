@@ -93,13 +93,13 @@ async function bring() {
 
 // ---------------- what her page asks for ----------------
 const KEYS = { claude: [".robot-key", /^sk-ant-\S{20,}$/], gemini: [".robot-gemini-key", /^[\w-]{30,}$/] };
-export async function handle(req, res, url, send, { readBody, brains, voiceUrl, log, brainWhy }) {
+export async function handle(req, res, url, send, { readBody, brains, layer, voiceUrl, log, brainWhy }) {
   const p = url.pathname;
   if (!SOLO || !p.startsWith("/api/solo")) return false;
   if (p === "/api/solo" && req.method === "GET") {
     let voice = null; try { voice = await (await fetch(voiceUrl + "/voices", { signal: AbortSignal.timeout(1500) })).json(); } catch {}
     let roomMB = null; try { const s = fs.statfsSync(HOME()); roomMB = Math.round(s.bavail * s.bsize / 1048576); } catch {}
-    send(res, 200, { solo: true, voice, roomMB, brain: await brainWhy() }); return true;
+    send(res, 200, { solo: true, voice, roomMB, brain: await brainWhy(), layer: layer.get() }); return true;
   }
   if (req.method !== "POST" || !/^application\/json/.test(req.headers["content-type"] || "")) { send(res, 415, { error: "not from her page" }); return true; }
   const body = await readBody(req, 8192);
@@ -110,6 +110,19 @@ export async function handle(req, res, url, send, { readBody, brains, voiceUrl, 
       if (!looks.test(key) || (body.kind === "gemini" && key.startsWith("sk-"))) throw new Error(body.kind === "claude" ? "A Claude key starts with sk-ant-" : "That doesn't look like a Gemini key.");
       const full = path.join(HOME(), file); let old = ""; try { old = fs.readFileSync(full, "utf8"); } catch {}
       fs.writeFileSync(full, [key, ...old.split(/\r?\n/).filter(l => l.trim() && l.trim() !== key)].join("\n") + "\n", { mode: 0o600 });       // (the newest first; the ones before are her spares)
+      send(res, 200, { ok: true }); return true;
+    }
+    if (p === "/api/solo/voice") {                          // her trained voice: a small file that sits on top of a brain
+      const name = path.basename(String(body.name || "")), had = layer.get()?.name;
+      if (name) {
+        const full = path.join(HOME(), "models", name);
+        if (!/lora|adapter/i.test(name) || !fs.existsSync(full)) throw new Error("that voice file isn't on this phone");
+        layer.set(full); log({ kind: "brain", detail: `he gave her the voice file ${name}` });
+      } else if (had) {
+        const link = path.join(HOME(), "models", had);
+        try { fs.rmSync(fs.realpathSync(link), { force: true }); } catch {} fs.rmSync(link, { force: true });
+        layer.set(""); log({ kind: "brain", detail: `he took her voice file ${had} off this phone` });
+      }
       send(res, 200, { ok: true }); return true;
     }
     if (p === "/api/solo/brain/remove") {

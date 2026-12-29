@@ -90,6 +90,11 @@ function config() {
 }
 
 // The brain model he picked (v2.07), as localModel in config.json: Termux's brain loop and her app both read it there.
+function chooseVoice(file) {
+  const f = path.join(DATA, "config.json"), c = readJson(f, {});
+  if (file) c.localLora = file; else delete c.localLora;
+  writeAtomic(f, JSON.stringify(c, null, 2) + "\n");
+}
 function chooseBrain(file) {
   const f = path.join(DATA, "config.json"), c = readJson(f, {});
   if (file) c.localModel = file; else delete c.localModel;
@@ -1009,21 +1014,34 @@ const LIFE_GAP = 20 * 60000, LIFE_QUIET = 10 * 60000, LIFE_DAY = 24;
 let lifeAbort = null, spokeAt = Date.now(), pageCharging = { at: 0, on: false };
 async function readAPage(what) {
   if (lifeAbort) return { error: "She's already reading." };
-  if (inFlight || streaming || tuning() || (await localState()) !== "ok") return { error: "Her offline brain is busy or isn't running." };
+  const trouble = await brainTrouble();
+  if (trouble) return { error: trouble };
   const gone = lifeAbort = new AbortController();
   try {
     const chat = budgets(await localCtx(), 180).chat;
     const p = life.step(Math.max(500, Math.min(1500, Math.floor(chat * 0.7 * 3.2) - 120)), what);
-    if (!p) return { error: what === "write" ? "Nothing to write yet: she needs a few pages read first, and a day's break after her last piece." : "There's nothing left on her shelf to read." };
-    const out = await localChat({ messages: p.messages, max_tokens: 180, life: true }, false, gone.signal);
+    if (!p) return { error: what === "write" ? life.whyNotWrite() : "There's nothing left on her shelf to read." };
+    const out = await localChat({ messages: p.messages, max_tokens: 220, grammar: p.grammar, life: true }, false, gone.signal);
     if (out.error || !out.r) return { error: out.error === "cancelled" ? "She put the book down to answer you." : "Her brain didn't answer." };
     const j = await out.r.json().catch(() => ({}));
-    const entry = life.record(p, j.choices?.[0]?.message?.content || "");
-    if (!entry) return { error: p.kind === "read" ? "She couldn't make anything of that page. She'll try it again." : "Nothing came that was worth keeping. She'll try again." };
+    const said = String(j.choices?.[0]?.message?.content || "");
+    const entry = life.record(p, said);
+    if (!entry) log({ kind: "life", detail: `couldn't use what she answered (${p.kind}): ${said.slice(0, 300) || "(nothing)"}` });
+    if (!entry) return { error: (p.kind === "read" ? "She couldn't make anything of that page. She'll try it again." : "Nothing came that was worth keeping. She'll try again.") + (said.trim() ? ` What her brain said: "${said.trim().replace(/\s+/g, " ").slice(0, 160)}"` : " Her brain said nothing.") };
     log({ kind: "life", detail: entry.writing ? `wrote some of "${entry.title}"${entry.state === "writing" ? "" : " (" + entry.state + ")"}` : `read a page of ${entry.title}: liked it ${entry.like}/10` });
     return { entry };
   } catch (e) { log({ kind: "error", where: "her own life", detail: e.message }); return { error: "The page didn't get read: " + e.message }; }
   finally { lifeAbort = null; }
+}
+// Which thing is in the way, in words.
+async function brainTrouble() {
+  if (inFlight || streaming) return "She's busy answering something. Try again in a moment.";
+  if (tuning()) return "Her offline brain is being tuned. Try again in a few minutes.";
+  const state = await localState(0);
+  if (state === "ok") return "";
+  if (!host.brains().list.length) return "She has no offline brain yet. Add a brain file under Brain.";
+  if (state === "loading") return "Her brain is still loading. Give it a minute.";
+  return host.why() || "Her offline brain isn't running.";
 }
 // On her own: only while charging, never within ten minutes of being spoken to, never with a warm battery.
 async function lifeTick() {
@@ -1142,7 +1160,7 @@ const server = http.createServer(async (req, res) => {
       if (lstate === "down") startBrain("status check found it down");
       const allKeys = apiKeys(), keys = liveClaudeKeys().map(([, k]) => k);      // (resting keys don't count: v1.73)
       const gkeys = geminiKeys();
-      return send(res, 200, { claudeKeysResting: allKeys.length - keys.length, online, onlineChecked, ui: uiNow(), local, localState: lstate, localError: lastLocalError || undefined, localSpeed: speed.read ? { read: speed.read, write: speed.write } : undefined, localModel: brainModel() || undefined, brainWork: workSummary(), friendBrain: friend.info() || undefined, tuning: tuning() || undefined, cores: (url.searchParams.has("onscreen") ? noteCores() : coresOnScreen) || undefined, localRoom: Math.floor((budgets(localProps.n_ctx, 220).sys - 8) * 3.2), localChatRoom: Math.floor(budgets(localProps.n_ctx, 220).chat * 3.2), hearing, remote: !!config().remote, hasKey: keys.length > 0, keyCount: keys.length, keyInUse: keys.length ? Math.min(activeKey, keys.length - 1) + 1 : 0,
+      return send(res, 200, { claudeKeysResting: allKeys.length - keys.length, online, onlineChecked, ui: uiNow(), local, localState: lstate, localError: lastLocalError || undefined, localSpeed: speed.read ? { read: speed.read, write: speed.write } : undefined, localModel: brainModel() || undefined, localName: brainModel() ? host.label(brainModel()) : undefined, localStage: lstate, noBrain: !local && !host.brains().list.length || undefined, brainWork: workSummary(), friendBrain: friend.info() || undefined, tuning: tuning() || undefined, cores: (url.searchParams.has("onscreen") ? noteCores() : coresOnScreen) || undefined, localRoom: Math.floor((budgets(localProps.n_ctx, 220).sys - 8) * 3.2), localChatRoom: Math.floor(budgets(localProps.n_ctx, 220).chat * 3.2), hearing, remote: !!config().remote, hasKey: keys.length > 0, keyCount: keys.length, keyInUse: keys.length ? Math.min(activeKey, keys.length - 1) + 1 : 0,
         geminiKeyCount: gkeys.length, geminiKeyInUse: gkeys.length ? Math.min(activeGemini, gkeys.length - 1) + 1 : 0, geminiModel: geminiModelCache,
         model: config().claudeModel, piper: piperVoices(), solo: solo.SOLO || undefined, host: IN_APP ? "app" : "termux", boot: BOOT_ID, time: new Date().toISOString(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
     }
@@ -1271,7 +1289,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, b || { top: [] });
     }
     if (p.startsWith("/api/hearing/") && await ears.handle(req, res, url, send)) return;      // her own app running her hearing (hearhost.js)
-    if (p.startsWith("/api/solo") && await solo.handle(req, res, url, send, { readBody, brains: host.brains, voiceUrl: PIPER_URL, log, brainWhy: async () => (await localState(0)) === "ok" ? "" : host.why() })) return;      // Nessari Solo (solo.js)
+    if (p.startsWith("/api/solo") && await solo.handle(req, res, url, send, { readBody, brains: host.brains, layer: { get: host.layer, set: file => { chooseVoice(file); host.newLayer(); } }, voiceUrl: PIPER_URL, log, brainWhy: async () => (await localState(0)) === "ok" ? "" : host.why() })) return;      // Nessari Solo (solo.js)
     if (p.startsWith("/api/brain/")) {                      // her own app running her brain (brainhost.js)
       // v2.07: which of the brain models on the phone she thinks with (⋯ > Offline brain)
       if (p === "/api/brain/models" && req.method === "GET") {
