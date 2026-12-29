@@ -557,11 +557,15 @@ const saveSpeed = () => {
   if (speedSaved.model === speed.model && speedSaved.basis === speed.basis && !moved(speedSaved.read, speed.read) && !moved(speedSaved.write, speed.write)) return;
   try { writeAtomic(SPEED_FILE, JSON.stringify(speed)); speedSaved = { ...speed }; } catch {}
 };
-// A real answer of her own brain's: its speed, and how long it took (marked beside the brain in the list).
-function replyCame(t) {
+// A real answer of her own brain's: its speed, and the answer itself for the brain's grade (brainscore.js).
+// Only talk is graded: a reply held to a set shape (a tool, a note, a page read) says nothing about her manner.
+function replyCame(t, text, cut, body) {
   noteSpeed(t);
-  if (t?.predicted_n > 0) host.noteAnswer(brainModel(), ((t.prompt_ms || 0) + (t.predicted_ms || 0)) / 1000);
+  if (body?.grammar || !t) return;
+  host.noteAnswer(brainModel(), { secs: ((t.prompt_ms || 0) + (t.predicted_ms || 0)) / 1000, text, cut, wantsMood: JSON.stringify(body?.messages || "").includes("[mood:") });
 }
+// what a streamed answer said, put back together from its pieces
+const saidIn = raw => [...raw.matchAll(/"content":("(?:[^"\\]|\\.)*")/g)].map(m => { try { return JSON.parse(m[1]); } catch { return ""; } }).join("");
 function noteSpeed(t) {
   if (!t) return;
   const model = brainModel();
@@ -1310,6 +1314,7 @@ const server = http.createServer(async (req, res) => {
         if (!host.active() && brainRunning(0)) { host.stopTermux(); brainStartedAt = 0; setTimeout(() => startBrain("he picked another brain"), 1500); }   // (Termux runs it: started again on the new one)
         return send(res, 200, { ok: true, ...host.brains() });
       }
+      if (p === "/api/brain/rate" && req.method === "POST") { const b = await readBody(req); return send(res, host.rate(String(b.name || ""), !!b.up) ? 200 : 400, host.brains()); }
       if (p === "/api/brain/tune" && req.method === "POST") return send(res, 200, await host.tune(benchOnce, async () => (await localState(0)) === "ok"));
       if (await host.handle(req, res, url, send)) return;
     }
@@ -1388,7 +1393,7 @@ const server = http.createServer(async (req, res) => {
       if (fr) return send(res, 200, { text: j.choices?.[0]?.message?.content || "", friend: true });
       // (The check-up's test is made with Termux on the screen, where Android gives the brain more cores than it gets
       // with her page there. Counted in, it made her look faster than she is, and what she sends was sized to that.)
-      if (!body.test) replyCame(j.timings);
+      if (!body.test) replyCame(j.timings, j.choices?.[0]?.message?.content, j.choices?.[0]?.finish_reason === "length", body);
       if (notes && !body.test) keepNotes(notes);                // (robot-doctor's speed test isn't worth keeping)
       return send(res, 200, { text: j.choices?.[0]?.message?.content || "", timings: j.timings && { read: j.timings.prompt_n, readPerSec: j.timings.prompt_per_second, cached: j.timings.cache_n, wrote: j.timings.predicted_n, writePerSec: j.timings.predicted_per_second } });
     }
@@ -1405,14 +1410,14 @@ const server = http.createServer(async (req, res) => {
       if (!fr && tuning()) return send(res, 503, { error: "The offline brain is being tuned right now (robot-tune). It'll be back in a few minutes." });
       if (!fr && !(await waitForBrain(120000, gone.signal))) return send(res, 503, { error: host.why() || "The offline brain isn't running and wouldn't start. In Termux run: robot-doctor" });
       const { r, error, notes } = fr || await localChat(body, true, gone.signal);
-      if (error || !r.body) return send(res, 502, { error: "The offline brain refused: " + (error || "empty answer") });
+      if (error || !r.body) { host.noteFail(brainModel()); return send(res, 502, { error: "The offline brain refused: " + (error || "empty answer") }); }
       res.sse = true; res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
-      let tail = "", firstAt = 0;
+      let tail = "", firstAt = 0, raw = "";
       streaming++;
-      try { for await (const chunk of r.body) { res.write(chunk); tail = (tail + Buffer.from(chunk).toString("utf8")).slice(-3000); if (!firstAt && /"content":"[^"]/.test(tail)) firstAt = Date.now(); } } catch {} finally { streaming--; }
+      try { for await (const chunk of r.body) { res.write(chunk); const piece = Buffer.from(chunk).toString("utf8"); tail = (tail + piece).slice(-3000); if (raw.length < 60000) raw += piece; if (!firstAt && /"content":"[^"]/.test(tail)) firstAt = Date.now(); } } catch {} finally { streaming--; }
       if (firstAt && !body.test && !fr) noteFirstWord("classic", reqAt, firstAt, Date.now(), "offline");
       const m = !fr && tail.match(/"timings":(\{[^{}]*\})/);             // the last piece says how fast it went (her own brain's only)
-      if (m) try { replyCame(JSON.parse(m[1])); } catch {}
+      if (m && !body.test) try { replyCame(JSON.parse(m[1]), saidIn(raw), /"finish_reason":"length"/.test(tail), body); } catch {}
       if (notes && !gone.signal.aborted) keepNotes(notes);
       return res.end();
     }
@@ -1492,7 +1497,7 @@ const server = http.createServer(async (req, res) => {
               }
               const rest = unthink?.(null); if (rest) { reply += rest; out({ w: rest }); }
             } catch {} finally { streaming--; }
-            const m = tail.match(/"timings":(\{[^{}]*\})/); if (m) try { replyCame(JSON.parse(m[1])); } catch {}
+            const m = tail.match(/"timings":(\{[^{}]*\})/); if (m) try { replyCame(JSON.parse(m[1]), reply, ranOut, { messages: built.messages }); } catch {}
             if (notes && !gone.signal.aborted) keepNotes(notes);
           }
         }

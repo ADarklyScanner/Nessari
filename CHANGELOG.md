@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-28 · v2.26 · A grade for each brain
+- The colour in the brain list is now a grade out of 100: speed, whether it stays me (no writing your side, no assistant talk, no refusing, not cut off or repeating), whether it keeps running, and your own thumbs up or down.
+- Pick a brain to see each part and what it often gets wrong.
+
 ## 2026-12-28 · v2.25 · Colours that mean she answered
 - Offline brain list: a colour only after a real answer, with how long it takes. Green is quickest, then yellow, then orange. A brain that only loads says so.
 
