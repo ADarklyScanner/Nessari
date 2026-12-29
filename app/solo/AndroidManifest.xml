@@ -4,7 +4,7 @@
      The package name must never change, and every build has to be signed with the same key, or Android will not
      install it over the one before. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.darkly.nessari.solo" android:versionCode="7" android:versionName="1.6">
+    package="com.darkly.nessari.solo" android:versionCode="8" android:versionName="1.7">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="33" />
 
     <uses-permission android:name="android.permission.INTERNET" />
@@ -20,6 +20,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- "Find files for her": looking through the phone for brain files, once he turns it on -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
@@ -31,7 +34,7 @@
     <!-- extractNativeLibs: her server, brain, voice and hearing are files packed in as libraries; Android puts them on
          storage, where they can be run and read. allowBackup off: her memory stays on this phone. -->
     <application android:label="Nessari Solo" android:icon="@drawable/icon" android:extractNativeLibs="true" android:allowBackup="false"
-        android:usesCleartextTraffic="true" android:hardwareAccelerated="true" android:largeHeap="true"
+        android:usesCleartextTraffic="true" android:hardwareAccelerated="true" android:largeHeap="true" android:requestLegacyExternalStorage="true"
         android:theme="@android:style/Theme.Black.NoTitleBar">
         <activity android:name="com.darkly.nessari.SoloActivity" android:exported="true" android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|keyboard|screenLayout|uiMode|density"

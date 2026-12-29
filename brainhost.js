@@ -199,6 +199,8 @@ export function pick(want) {
   say(`he picked ${label(name)} for her offline brain${before ? ` (it was ${label(before.name)})` : ""}`, false);
   return "";
 }
+/** Stays on the brain she has while more arrive: with none picked she'd take the biggest, which a phone may not carry. */
+export function keepPick() { if (cfg("localModel")) return; const id = brains().pickedId; if (id) deps.choose(id); }
 // The one he picked keeps dying: back to the one before, said once.
 function pickedFailed(model, why) {
   const named = cfg("localModel"), prev = readSmall(".brain-choice-prev");

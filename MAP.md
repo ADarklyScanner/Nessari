@@ -61,6 +61,7 @@ _Updated: 2026-10-15_
   - **Camera and sensor readings** : live camera, Test look, and every sensor's numbers
 - **Her own life** : read and write while charging (on/off), bring things up (on/off), read a page or write now, her writing, what she wants to ask you, her books and what she thinks of them
 - **Behaviour** : how often she talks on her own, react to things, quiet at night, Hush for an hour, morning and daily rundown, notifications out loud
+- **Find files for her** (Nessari Solo) : brains and voice layers found on the phone or in a chosen folder, added in one tap
 - **Tricks and fun** : buttons for videos: trick book, photo, 10s video, 15s memo, face moves, songs, sounds, effects, vibration, Morse, voice styles, Stop everything
 - **Body** : connect USB or Bluetooth, hold-to-drive pad, parts list, safety switches (stop if tipped, move on her own)
   - **Toy car** : the WL Tech FPV car: connected or not, Drive the car, Check, speed 1 2 3, steering trim, play with the car on her own (off)
