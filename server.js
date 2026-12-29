@@ -557,6 +557,11 @@ const saveSpeed = () => {
   if (speedSaved.model === speed.model && speedSaved.basis === speed.basis && !moved(speedSaved.read, speed.read) && !moved(speedSaved.write, speed.write)) return;
   try { writeAtomic(SPEED_FILE, JSON.stringify(speed)); speedSaved = { ...speed }; } catch {}
 };
+// A real answer of her own brain's: its speed, and how long it took (marked beside the brain in the list).
+function replyCame(t) {
+  noteSpeed(t);
+  if (t?.predicted_n > 0) host.noteAnswer(brainModel(), ((t.prompt_ms || 0) + (t.predicted_ms || 0)) / 1000);
+}
 function noteSpeed(t) {
   if (!t) return;
   const model = brainModel();
@@ -1383,7 +1388,7 @@ const server = http.createServer(async (req, res) => {
       if (fr) return send(res, 200, { text: j.choices?.[0]?.message?.content || "", friend: true });
       // (The check-up's test is made with Termux on the screen, where Android gives the brain more cores than it gets
       // with her page there. Counted in, it made her look faster than she is, and what she sends was sized to that.)
-      if (!body.test) noteSpeed(j.timings);
+      if (!body.test) replyCame(j.timings);
       if (notes && !body.test) keepNotes(notes);                // (robot-doctor's speed test isn't worth keeping)
       return send(res, 200, { text: j.choices?.[0]?.message?.content || "", timings: j.timings && { read: j.timings.prompt_n, readPerSec: j.timings.prompt_per_second, cached: j.timings.cache_n, wrote: j.timings.predicted_n, writePerSec: j.timings.predicted_per_second } });
     }
@@ -1407,7 +1412,7 @@ const server = http.createServer(async (req, res) => {
       try { for await (const chunk of r.body) { res.write(chunk); tail = (tail + Buffer.from(chunk).toString("utf8")).slice(-3000); if (!firstAt && /"content":"[^"]/.test(tail)) firstAt = Date.now(); } } catch {} finally { streaming--; }
       if (firstAt && !body.test && !fr) noteFirstWord("classic", reqAt, firstAt, Date.now(), "offline");
       const m = !fr && tail.match(/"timings":(\{[^{}]*\})/);             // the last piece says how fast it went (her own brain's only)
-      if (m) try { noteSpeed(JSON.parse(m[1])); } catch {}
+      if (m) try { replyCame(JSON.parse(m[1])); } catch {}
       if (notes && !gone.signal.aborted) keepNotes(notes);
       return res.end();
     }
@@ -1487,7 +1492,7 @@ const server = http.createServer(async (req, res) => {
               }
               const rest = unthink?.(null); if (rest) { reply += rest; out({ w: rest }); }
             } catch {} finally { streaming--; }
-            const m = tail.match(/"timings":(\{[^{}]*\})/); if (m) try { noteSpeed(JSON.parse(m[1])); } catch {}
+            const m = tail.match(/"timings":(\{[^{}]*\})/); if (m) try { replyCame(JSON.parse(m[1])); } catch {}
             if (notes && !gone.signal.aborted) keepNotes(notes);
           }
         }

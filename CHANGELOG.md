@@ -2,6 +2,9 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-28 · v2.25 · Colours that mean she answered
+- Offline brain list: a colour only after a real answer, with how long it takes. Green is quickest, then yellow, then orange. A brain that only loads says so.
+
 ## 2026-12-28 · v2.24 · A first open for someone new
 - A new Nessari Solo asks what you are (a man, a woman, just me) and what I am (me, Gus, Sparky or a plain robot).
 - With no brain yet, one button downloads a small one (Llama 3.2 3B, about 1.9 GB). Built with Llama.

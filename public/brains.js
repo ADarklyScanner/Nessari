@@ -6,12 +6,13 @@ window.wireBrains = (row, select, detail, note) => {
   const say = (el, t) => { el.textContent = t || ""; el.hidden = !t; };
   const size = mb => mb >= 1024 ? (mb / 1024).toFixed(1) + " GB" : mb + " MB";
   const where = m => `${size(m.mb)} · ${m.folder}`;
-  const mark = m => m.tried === "worked" ? "✅ works" : m.tried === "crashed" ? "❌ crashed" : "⬜ not tried";
+  // (green is an answer in under half a minute, then yellow, then orange; loading alone earns no colour)
+  const mark = m => m.tried === "crashed" ? "❌ crashed" : m.secs ? `${m.secs <= 30 ? "🟩" : m.secs <= 90 ? "🟨" : "🟧"} answers in ${m.secs < 100 ? m.secs + " s" : Math.round(m.secs / 60) + " min"}` : m.tried === "worked" ? "⬜ loads, no answer yet" : "⬜ not tried";
   let watching = 0, shown = "";
   async function fill() {
     let b; try { b = await get("/api/brain/models"); } catch { return null; }
     row.hidden = !b.list.length;
-    const now = JSON.stringify(b.list.map(m => [m.id, m.mb, m.folder, m.tried]));
+    const now = JSON.stringify(b.list.map(m => [m.id, m.mb, m.folder, m.tried, m.secs]));
     if (now !== shown) { shown = now; select.textContent = ""; for (const m of b.list) select.append(new Option(`${mark(m)} · ${m.name} · ${where(m)}`, m.id)); }
     if (b.pickedId) select.value = b.pickedId;
     const m = b.list.find(x => x.id === select.value);
