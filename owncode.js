@@ -5,7 +5,8 @@ import path from "node:path";
 
 // Only what she is made of: never data/, where his notes, chats and keys are.
 const PLACES = [["", /\.(js|md)$/], ["public", /\.(js|html|css)$/]];
-const SKIP = new Set(["that", "this", "your", "you", "own", "code", "file", "files", "what", "how", "does", "the", "and", "for", "with", "work", "works", "about", "can", "see", "know", "when", "why", "where", "look", "tell", "show", "read"]);
+const SKIP = new Set(["that", "this", "your", "you", "own", "code", "file", "files", "what", "how", "does", "the", "and", "for", "with", "work", "works", "about", "can", "see", "know", "when", "why", "where", "look", "tell", "show", "read",
+  "decide", "decides", "choose", "chose", "pick", "why", "change", "changes", "get", "make", "happen", "happens"]);   // words about the asking, not the thing
 const words = q => [...new Set(String(q || "").toLowerCase().match(/[a-z]{3,}/g) || [])].filter(w => !SKIP.has(w)).map(w => w.replace(/(ing|ies|es|s)$/, "") || w);
 
 export async function lookUp(root, question, max = 900) {
@@ -30,7 +31,7 @@ export async function lookUp(root, question, max = 900) {
       const n = p.low.split(w).length - 1;
       if (n) { found++; score += rare[k] * (2 + Math.min(n, 6) / 2); }
       if (p.name.includes(w)) score += rare[k];
-      if (new RegExp(`(function |const |^\\s*)${w}\\w*\\s*[(=:]`, "m").test(p.low)) score += rare[k] * 3;   // where it is made
+      if (new RegExp(`(function |const |^\\s*)\\w*${w}\\w*\\s*[(=:]`, "m").test(p.low)) score += rare[k] * 3;   // where it is made
       if (p.low.split("\n").some(l => /^\s*\/\//.test(l) && l.includes(w))) score += rare[k] * 2;             // where it is explained
     });
     p.score = score * (1 + found);

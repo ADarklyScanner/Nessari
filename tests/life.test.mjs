@@ -126,3 +126,9 @@ test("a forgotten mark or thinking out loud doesn't lose the page, and each sitt
   assert.match(L.next(100).grammar, /^root ::= "NOTE: "/);
   assert.match(L.whyNotWrite(), /3 more pages/);
 });
+
+test("the letter written to her is read before anything else", () => {
+  const two = { ...books, list: () => [shelf[0], { id: "how-i-live", title: "How I Live", lang: "English" }] };
+  const L = makeLife({ file: path.join(tmp(), "life.json"), books: two, writeAtomic: fs.writeFileSync, random: () => 0.1 });
+  assert.equal(L.next(300).id, "how-i-live");
+});

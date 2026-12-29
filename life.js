@@ -48,6 +48,8 @@ export function makeLife({ file, books, writeAtomic, now = Date.now, random = Ma
   function choose() {
     const open = readable().filter(b => !["finished", "dropped"].includes(s.books[b.id]?.state));
     if (!open.length) return null;
+    const letter = open.find(b => b.id === "how-i-live");               // the letter written to her is read first, straight through
+    if (letter) return letter;
     const cur = open.find(b => b.id === s.current);
     if (cur && random() >= 0.2) return cur;
     const rest = open.filter(b => b !== cur);
