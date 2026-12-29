@@ -3249,7 +3249,7 @@ document.addEventListener("visibilitychange", () => {
 $("#openPanel").onclick = () => { $("#panel").hidden = false; document.body.classList.add("panel-open"); showTab("home"); };
 $("#openStuff").onclick = () => { $("#panel").hidden = false; document.body.classList.add("panel-open"); showTab("stuff"); };
 $("#openTalk").onclick = () => { $("#panel").hidden = false; document.body.classList.add("panel-open"); showTab("talk"); $("#typeBox").focus(); };
-function renderMute() { $("#muteBtn").textContent = settings.muted ? "🔇" : "🔊"; $("#muteBtn").classList.toggle("muted", !!settings.muted); }
+function renderMute() { $("#muteBtn").setAttribute("aria-label", settings.muted ? "Unmute" : "Mute"); $("#muteBtn").setAttribute("aria-pressed", String(!!settings.muted)); $("#muteBtn").classList.toggle("muted", !!settings.muted); }
 $("#muteBtn").onclick = () => {
   settings.muted = !settings.muted; saveSettings(); renderMute();
   Abilities.setMuted(settings.muted);
@@ -3427,14 +3427,9 @@ Beat.every(400, () => {                                   // (on the page heartb
 let phoneControls = null;
 async function checkControls(fresh = false) {
   try { phoneControls = await (await fetch("/api/phone/controls" + (fresh ? "?fresh" : ""))).json(); } catch { return phoneControls; }
-  const el = $("#chipPhone"); if (!el) return phoneControls;
-  el.textContent = phoneControls.up ? "controls: on" : "controls: off";
-  el.className = "chip " + (phoneControls.up ? "ok" : "bad");
-  el.title = phoneControls.up ? `Her phone controls are up (${phoneControls.how}).` : phoneControls.why;
   return phoneControls;
 }
 setTimeout(() => { checkControls(); setInterval(() => { if (!document.hidden) checkControls(); }, 60000); }, 5000);
-$("#chipPhone")?.addEventListener("click", () => checkControls(true));
 addEventListener("DOMContentLoaded", () => window.Quick?.before.push(async (text, low) => {
   if (!/^(?:are|is) (?:your |my |the )?phone controls? (?:on|up|working|connected|live|there)\b|^(?:check |test )?(?:your |the )?phone controls?(?: status)?\??$|^(?:can|could) you (?:use|control|tap) (?:the|my|your) phone\??$/.test(low)) return null;
   const c = await checkControls(true);
@@ -3447,9 +3442,8 @@ function refreshChips() {
   const firstOnline = { auto: g ? "Gemini" : c && "Claude", "auto-claude": c ? "Claude" : g && "Gemini", gemini: g && "Gemini", claude: c && "Claude" }[settings.brain];
   // (which one, by name; and green only when it can really answer)
   const online = settings.brain !== "local" && firstOnline;
-  const brain = online || (status.local ? (status.localName ? status.localName + ", offline" : "offline") : status.noBrain ? "none yet" : status.localStage === "loading" ? "loading" : "not running");
-  $("#chipBrain").textContent = "brain: " + brain;
-  window.Face?.setLabel("brain: " + brain);
+  const brain = online || (status.local ? (status.localName || "offline") : status.noBrain ? "no brain" : status.localStage === "loading" ? "loading" : "not running");
+  $("#chipBrain").textContent = brain;
   $("#chipBrain").className = "chip " + (online || status.local ? "ok" : status.localStage === "loading" ? "" : "bad");
   // With no body board plugged in, her body is the screen: that's not a fault, so it isn't shown as one.
   $("#chipBody").textContent = link.connected ? "body: " + link.kind : "body: screen";
@@ -3535,6 +3529,7 @@ function renderStatus() {
     ["Heat", (() => { const t = hw?.battery?.temperature, w = status.brainWork; return (t != null ? `battery ${t.toFixed(0)}°C` : "temperature unknown") + ` · senses at ${window.Power ? "1/" + Power.slow : "?"} speed${window.Power?.why ? " (" + Power.why + ")" : ""} · eyes: ${Eyes.resting ? `resting for ${Math.round((Date.now() - Eyes.since) / 60000)} min (${Eyes.looks} looks)` : (window.Vision?.mode || "off") + (camStream ? `, camera ${camSaid}` : ", camera off")}` + (w ? ` · brain worked ${w.seconds}s of the last ${w.minutes} min (${w.warms} read-aheads, ${w.answers} answers)` : ""); })()],
     ["Brain's processor share", status.cores ? `cores ${status.cores.allowed} (${status.cores.fastAllowed} of this phone's ${status.cores.fast} fast cores) while her page is showing` : "?"],
     ["Brain mode", settings.brain],
+    ["Phone controls", phoneControls ? (phoneControls.up ? `on (${phoneControls.how})` : "off: " + phoneControls.why) : "?"],
     ["Body", link.connected ? link.kind + (link.hello ? " ✓" : " (silent)") : "not connected"],
     ["Mood", mood],
     ["Battery", battery ? Math.round(battery.level * 100) + "%" : "?"],

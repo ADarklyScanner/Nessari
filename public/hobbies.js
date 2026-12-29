@@ -814,7 +814,7 @@
   H.stuffName = () => isHer() ? "Her stuff" : (petOf()?.stuff || "Her stuff");
   H.relabel = () => {
     const n = H.stuffName();
-    try { const b = document.querySelector("#openStuff"); if (b) { b.textContent = n; b.setAttribute("aria-label", n); } } catch {}
+    try { const b = document.querySelector("#openStuff"); if (b) { b.title = n; b.setAttribute("aria-label", n); } } catch {}
     try { const b = document.querySelector('#tabs [data-tab="stuff"] b'); if (b) b.textContent = n; } catch {}
     try { const t = document.querySelector("#panelTitle"); if (t && !document.querySelector("#tab-stuff")?.hidden) t.textContent = n; } catch {}
     try { TAB_TITLES.stuff = n; } catch {}

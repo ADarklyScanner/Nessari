@@ -11,7 +11,7 @@ _Updated: 2026-10-15_
   - **Makeup and pastimes** : lipstick, mascara, blush, perfume, nails, tarot, sigils, humming, holiday hats
   - **Touch** : knows where and how you touch (tap, stroke, scratch, tickle, boop, pinch, slap) and reacts
 - **Chips** : brain, body, phone controls (tap to recheck) and battery, at the top
-- **Buttons on the face** : Chat, Her stuff, Settings, and the speaker (mute) button
+- **Top row on the face** : the brain's name and the battery, then icons: who she is, sound, Chat, Her stuff, Settings
 - **Talk circle** : the mic button; tap for one sentence (green), double tap or hold for always listening (purple, name needed)
 - **Type box** : type to her instead of talking
 - **Suggestion buttons** `public/picks.js` : one-tap offers for what you might want next; tap an empty spot to see them

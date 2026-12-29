@@ -15,18 +15,19 @@
 
 <!-- ============ FACE (home screen) ============ -->
 <main id="faceView">
-  <div id="chips">
-    <span class="chip" id="chipBrain">brain …</span>
-    <span class="chip" id="chipBody">body …</span>
-    <span class="chip" id="chipPhone" title="Her phone controls (open apps, tap, switches)">controls …</span>
-    <span class="chip" id="chipBatt">🔋 …</span>
+  <div id="topBar">
+    <div id="chips">
+      <span class="chip" id="chipBrain">…</span>
+      <span class="chip" id="chipBatt">🔋 …</span>
+      <span class="chip" id="chipBody" hidden>body</span>
+    </div>
+    <div id="faceBtns">
+      <button id="muteBtn" class="ghost" aria-label="Mute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/></svg></button>
+      <button id="openTalk" class="ghost" aria-label="Open chat" title="Chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg></button>
+      <button id="openStuff" class="ghost" aria-label="Her stuff" title="Her stuff"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/></svg></button>
+      <button id="openPanel" class="ghost" aria-label="Open settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8"/><circle cx="12" cy="12" r="6.6"/></svg></button>
+    </div>
   </div>
-  <div id="faceBtns">
-    <button id="openTalk" class="ghost" aria-label="Open chat">Chat</button>
-    <button id="openStuff" class="ghost" aria-label="Her stuff">Her stuff</button>
-    <button id="openPanel" class="ghost" aria-label="Open settings">Settings</button>
-  </div>
-  <button id="muteBtn" class="ghost" aria-label="Mute">🔊</button>
 
   <canvas id="face" aria-label="Robot face"></canvas>
 

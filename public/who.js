@@ -98,7 +98,7 @@
     const mute = $("#muteBtn"); if (!mute || btn) return;
     btn = document.createElement("button"); btn.id = "whoBtn"; btn.className = "ghost";
     pop = document.createElement("div"); pop.id = "whoPop"; pop.hidden = true;
-    mute.after(btn, pop);
+    mute.before(btn); document.querySelector("#faceView").append(pop);
     btn.onclick = e => { e.stopPropagation(); if (W.open) W.close(); else W.show(); };
     document.addEventListener("click", e => { if (W.open && !e.target.closest("#whoPop, #whoBtn")) W.close(); }, true);
     W.mark();
