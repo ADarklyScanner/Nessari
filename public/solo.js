@@ -14,6 +14,23 @@
   const mb = n => n >= 1073741824 ? (n / 1073741824).toFixed(1) + " GB" : Math.round(n / 1048576) + " MB";
   const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+  // a button that fetches her a first brain, shown only while she has none (first open, and under Offline brain)
+  window.SoloBrain = { offer(at) {
+    const note = line(), btn = mk("button", { type: "button", textContent: "Get her a brain (1.9 GB download)", hidden: true });
+    const small = mk("p", { className: "muted", textContent: "Llama 3.2 from Meta. Built with Llama. Use Wi-Fi.", hidden: true });
+    btn.onclick = async () => { btn.disabled = true; try { await post("/api/solo/brain/get"); } catch (e) { say(note, e.message); } tick(); };
+    const tick = async () => {
+      if (!at.isConnected) return;
+      let has = true, s = null;
+      try { has = !!(await (await fetch("/api/brain/models")).json()).list.length; s = (await (await fetch("/api/solo")).json()).starter; } catch {}
+      const going = s && !s.done && !s.error;
+      btn.hidden = small.hidden = has || going; btn.disabled = false;
+      say(note, going ? `Downloading her brain: ${s.of ? Math.floor(100 * s.got / s.of) + "% of " + mb(s.of) : mb(s.got)}. Keep Nessari open.` : s?.error || (s?.done ? "Her brain is in." : ""));
+      if (going) setTimeout(tick, 1000); else if (s?.done) document.dispatchEvent(new Event("solo-brains"));
+    };
+    at.append(btn, small, note); setTimeout(tick, 0);       // (once the screen it sits on is in place)
+  } };
+
   function build() {
     const after = document.querySelector("#modelNote"); if (!after || document.querySelector("#soloBox")) return;
     const box = mk("div", { id: "soloBox" });
@@ -149,6 +166,7 @@
     box.append(mk("div", { className: "row" }, key("claude"), key("gemini"), mk("span", { className: "muted", textContent: "Only for online brains." })), keyNote);
     let v = ""; try { v = app.soloVersion(); } catch {}
     box.append(mk("p", { className: "muted", textContent: `Nessari Solo ${v}. ` }, mk("a", { href: "/licences.txt", textContent: "Licences", style: "color:inherit" })));
+    const firstBrain = mk("div"); box.prepend(firstBrain); window.SoloBrain.offer(firstBrain);
     after.after(box);
   }
   build();

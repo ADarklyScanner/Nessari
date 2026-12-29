@@ -2564,7 +2564,7 @@ const NESSARI_TRAITS = { sarcasm: 6, warmth: 7, chaos: 5, bluntness: 5, confiden
 const NESSARI_RELATIONSHIP = "You know him well and you like him. You're easy to talk to: you tease him a little, you're curious about his life, and you're on his side.";
 const PRESETS = {
   "Nessari": {
-    name: "Nessari", figure: "woman", identity: "a grown woman's mind stuck in a very small robot",
+    name: "Nessari", figure: "woman", identity: "a woman's mind stuck in a very small robot",
     inspiredBy: "Dr. Andrea (Kimmy Schmidt), Izzy (Total Drama), Jordan (Scrubs), Dee Dee (Dexter's Lab), Muriel Bagge",
     traits: NESSARI_TRAITS,
     body: "frustrated",
@@ -2616,10 +2616,17 @@ function band(t, v) {
   return t.say[v <= 3 ? 0 : v <= 6 ? 1 : 2];
 }
 
+// Kept out of the builder and its preview: her age (said to her brain so it never plays her as a child), and who she is
+// talking with, from the questions on first open (the notes everywhere else say "he").
+const QUIET_ADULT = "(You are an adult. It goes without saying, so never say it.)";
+const QUIET_YOU = { woman: "(The person you talk with is a woman: say she and her. Where your notes say he, him or his, they mean her.)", them: "(Say they and them for the person you talk with. Where your notes say he, him or his, they mean that person.)" };
+const quietLines = () => [QUIET_ADULT, QUIET_YOU[settings.you]].filter(Boolean);
+
 function buildPersona(p) {
   const out = [];
   out.push(`# ${p.name}`, "");
   out.push(`You are ${p.name}: ${p.identity}.` + (p.inspiredBy ? ` Your personality is inspired by ${p.inspiredBy}.` : ""));
+  out.push(...quietLines());
   if (p.mastery) out.push(`You are a master of ${p.mastery}. It's a passion, not your whole personality: bring it up when he does or when it really fits.`);       // (up here, so the offline brain's cut keeps it)
   out.push("");
   for (const t of TRAITS) if (t.key !== "talk" && t.key !== "swearing") out.push(band(t, p.traits[t.key] ?? 5));
@@ -2666,6 +2673,9 @@ async function loadPersonality() {
   // later keeps her conversation and notes (saveKeyOf).
   else if (p && !personality.save) { personality.save = slugOf(personality.name); await savePersonality().catch(() => {}); }
   if (p && upgradePersona(personality)) await savePersonality().catch(() => {});
+  // Once (v2.24): the age is no longer part of how she describes herself (it is said quietly, buildPersona).
+  if (p && /a grown woman's mind/.test(personality.identity || "")) { personality.identity = personality.identity.replace("a grown woman's mind", "a woman's mind"); await savePersonality().catch(() => {}); }
+  if (fresh) try { localStorage.setItem("nessari-welcome", "1"); } catch {}
   // Once (v1.71): his Nessari gets the friendlier, more mainstream settings. The one before is kept as a backup
   // (Personality > Saves and backups > Undo brings her back exactly as she was).
   if (p && saveKeyOf(personality) === "nessari" && !personality.mainstream1) {
@@ -2783,7 +2793,7 @@ function readPersonaForm() {
   personality.figure = FIGURES[$("#pFigure").value] ? $("#pFigure").value : figureOf();
   personality.voice = { ...(personality.voice || {}), uri: $("#pVoice").value || "", pitch: Number($("#pPitch").value) || 1, rate: Number($("#pSpeed").value) || 1 };
 }
-function previewPersona() { readPersonaForm(); $("#pPreview").textContent = buildPersona(personality); }
+function previewPersona() { readPersonaForm(); $("#pPreview").textContent = buildPersona(personality).split("\n").filter(l => !quietLines().includes(l)).join("\n"); }
 
 (function initPersonaTab() {
   const sel = $("#pPreset");
@@ -3855,11 +3865,45 @@ $("#setRemote").onchange = async () => {
 };
 
 /* ================= boot ================= */
+// First open of a new Nessari Solo: what are you, what is she, and a brain for her if she has none.
+function welcome() {
+  let due = false; try { due = !!localStorage.getItem("nessari-welcome"); } catch {}
+  if (!due || !status.solo) return;
+  const mk = (tag, text, style) => Object.assign(document.createElement(tag), { textContent: text || "" }, style ? { style } : {});
+  const over = mk("div", "", "position:fixed;inset:0;z-index:1000;background:#0c0712;color:#eee;overflow:auto;padding:28px 18px;display:flex;flex-direction:column;gap:14px;align-items:stretch;max-width:480px;margin:0 auto");
+  over.id = "welcome";
+  const pick = (title, choices, chosen) => {
+    const row = mk("div", "", "display:flex;flex-wrap:wrap;gap:8px"); let value = chosen;
+    for (const [v, label] of choices) {
+      const b = mk("button", label); b.type = "button";
+      const mark = () => { for (const x of row.children) x.style.outline = x === b ? "2px solid #2dd4bf" : "none"; };
+      b.onclick = () => { value = v; mark(); };
+      row.append(b); if (v === chosen) queueMicrotask(mark);
+    }
+    over.append(mk("h3", title, "margin:8px 0 0"), row);
+    return () => value;
+  };
+  const you = pick("What are you?", [["man", "A man"], ["woman", "A woman"], ["them", "Just me"]], "them");
+  const she = pick("What am I?", [["Nessari", "Nessari, a woman"], ["Grumpy old robot", "Gus, a grumpy old man"], ["Hyper puppy-bot", "Sparky, a puppy"], ["Plain robot", "A plain robot"]], "Nessari");
+  const brain = mk("div"); over.append(brain); window.SoloBrain?.offer(brain);
+  const go = mk("button", "Start", "margin-top:8px"); go.type = "button";
+  go.onclick = async () => {
+    go.disabled = true;
+    settings.you = you(); saveSettings();
+    if (she() !== "Nessari") personality = structuredClone(PRESETS[she()]);
+    await savePersonality().catch(() => {});
+    try { localStorage.removeItem("nessari-welcome"); } catch {}
+    over.remove();
+  };
+  over.append(go); document.body.append(over);
+}
+
 (async function boot() {
   drawFace();
   await loadRobotFiles();
   await loadConversation();
   await refreshStatus();
+  welcome();
   await Tricks.loadCustom(); await Tricks.loadStats(); await Mind.loadWorld();
   Tricks.checkChangelog();
   setTimeout(() => Tricks.earsStart(), 3000);

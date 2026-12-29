@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-28 · v2.24 · A first open for someone new
+- A new Nessari Solo asks what you are (a man, a woman, just me) and what I am (me, Gus, Sparky or a plain robot).
+- With no brain yet, one button downloads a small one (Llama 3.2 3B, about 1.9 GB). Built with Llama.
+- I say I'm a woman, not a "grown woman". That I'm an adult is still understood.
+
 ## 2026-12-28 · v2.23 · One button to find my files
 - Under Offline brain, "Find files for her" (Nessari Solo): it looks through the phone for brains and voice layers I don't have, ticks them all, and puts each where it goes. Books are left out. Termux keeps its files to itself, so "Look in Termux or another folder" points me there once.
 
