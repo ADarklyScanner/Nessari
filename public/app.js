@@ -1795,7 +1795,7 @@ function screenSight(said) {
 // Asked about her code or how something of hers works, the offline brain gets the part of her files that matches.
 async function ownCodeFor(said) {
   if (!/\b(your (own )?(code|files?|programming)|in your code|how (do|does) (you|your))\b/i.test(said || "")) return "";
-  try { const r = await api("/api/owncode?max=900&q=" + encodeURIComponent(said)); return r.found ? `(${r.found})` : ""; } catch { return ""; }
+  try { const r = await api("/api/owncode?max=900&q=" + encodeURIComponent(said)); return `(${r.about}${r.found ? "\n" + r.found : ""})`; } catch { return ""; }
 }
 function quickSenses() {
   // Her battery is only mentioned to her when it's actually low. Told "battery 78%, about 3 hours left" before every
@@ -2172,7 +2172,7 @@ function endAppend() {
 // Strip command tags, mood tags and any tag-like junk; also hide an unfinished "[..." still arriving.
 function cleanLocal(t) {
   return takeMood(t.replace(/\[(drive|part|stop|song|sfx|vibrate|effect|hands?)(?::[^\]]*)?\]/gi, ""))
-    .replace(/\[[a-z _-]{2,20}(?::[^\]\n]{0,40})?\]/gi, "").replace(/\[[^\]]*$/, "").replace(/\s{2,}/g, " ");
+    .replace(/^\s*\[[a-z ,'-]{2,60}\]\s*/i, "").replace(/\[[a-z _-]{2,20}(?::[^\]\n]{0,40})?\]/gi, "").replace(/\[[^\]]*$/, "").replace(/\s{2,}/g, " ");
 }
 const tidyTalk = t => window.Talk ? Talk.tidy(t) : t;
 
