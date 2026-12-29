@@ -1007,20 +1007,20 @@ setTimeout(() => { if (mem.closing) sumUpTalk(); else coreWarm(); }, 3 * 60000).
 const life = makeLife({ file: path.join(DATA, "life.json"), books: library, writeAtomic });
 const LIFE_GAP = 20 * 60000, LIFE_QUIET = 10 * 60000, LIFE_DAY = 24;
 let lifeAbort = null, spokeAt = Date.now(), pageCharging = { at: 0, on: false };
-async function readAPage() {
+async function readAPage(what) {
   if (lifeAbort) return { error: "She's already reading." };
   if (inFlight || streaming || tuning() || (await localState()) !== "ok") return { error: "Her offline brain is busy or isn't running." };
   const gone = lifeAbort = new AbortController();
   try {
     const chat = budgets(await localCtx(), 180).chat;
-    const p = life.next(Math.max(500, Math.min(1500, Math.floor(chat * 0.7 * 3.2) - 120)));
-    if (!p) return { error: "There's nothing left on her shelf to read." };
+    const p = life.step(Math.max(500, Math.min(1500, Math.floor(chat * 0.7 * 3.2) - 120)), what);
+    if (!p) return { error: what === "write" ? "Nothing to write yet: she needs a few pages read first, and a day's break after her last piece." : "There's nothing left on her shelf to read." };
     const out = await localChat({ messages: p.messages, max_tokens: 180, life: true }, false, gone.signal);
     if (out.error || !out.r) return { error: out.error === "cancelled" ? "She put the book down to answer you." : "Her brain didn't answer." };
     const j = await out.r.json().catch(() => ({}));
     const entry = life.record(p, j.choices?.[0]?.message?.content || "");
-    if (!entry) return { error: "She couldn't make anything of that page. She'll try it again." };
-    log({ kind: "life", detail: `read a page of ${entry.title}: liked it ${entry.like}/10` });
+    if (!entry) return { error: p.kind === "read" ? "She couldn't make anything of that page. She'll try it again." : "Nothing came that was worth keeping. She'll try again." };
+    log({ kind: "life", detail: entry.writing ? `wrote some of "${entry.title}"${entry.state === "writing" ? "" : " (" + entry.state + ")"}` : `read a page of ${entry.title}: liked it ${entry.like}/10` });
     return { entry };
   } catch (e) { log({ kind: "error", where: "her own life", detail: e.message }); return { error: "The page didn't get read: " + e.message }; }
   finally { lifeAbort = null; }
@@ -1338,6 +1338,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- offline brain: local llama-server (Nessari) ----
     // her own life: the record, the switch, a page read now, and what the screen knows about the charger
+    if (p === "/api/life/news" && req.method === "GET") return send(res, 200, life.news() || {});
     if (p === "/api/life" && req.method === "GET") return send(res, 200, { ...life.view(), note: life.note(Math.max(200, Math.min(900, Number(url.searchParams.get("max")) || 700))) });
     if (p === "/api/life" && req.method === "POST") {
       const body = await readBody(req);
@@ -1345,7 +1346,9 @@ const server = http.createServer(async (req, res) => {
       if (body.forget) life.forgetQuestion(String(body.forget));
       if (typeof body.charging === "boolean") pageCharging = { at: Date.now(), on: body.charging };
       if (body.heard) { life.heard(String(body.heard)); spokeAt = Date.now(); }
-      const got = body.read ? await readAPage() : {};
+      if (typeof body.share === "boolean") life.share(body.share);
+      if (body.told) life.told(String(body.told));
+      const got = body.read ? await readAPage("read") : body.write ? await readAPage("write") : {};
       return send(res, 200, { ...life.view(), ...(got.error ? { error: got.error } : {}) });
     }
 

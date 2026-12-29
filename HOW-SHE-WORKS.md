@@ -184,7 +184,7 @@ The offline brain gets a shortened version.
 - `car.js`: drives the WL Tech FPV toy car.
 - `lookups.js`: free look-ups that need no key (weather, scores and so on).
 - `web.js`: search, reading a page as plain text, and Reddit (read-only).
-- `life.js` (v2.17): her own life, in `data/life.json`: while charging and left alone she reads a page of a library book on her offline brain; her opinions, books and questions for him are recorded, and her prompt gets a short copy with the rule that nothing else happened. Screen: `public/ownlife.js`.
+- `life.js` (v2.17): her own life, in `data/life.json`: while charging and left alone she reads a page of a library book on her offline brain; her opinions, books, questions for him and her own writing (a few lines at a time, finished or given up) are recorded; things worth telling him are queued and said from the record when she has a quiet moment, and her prompt gets a short copy with the rule that nothing else happened. Screen: `public/ownlife.js`.
 - `library.js`: her books.
 - `piper_tts.py`: her natural voice.
 

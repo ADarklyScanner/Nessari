@@ -2952,6 +2952,8 @@ function idleTick() {
     const due = Agent.volunteer();
     if (due) { scheduleAuto(); due.then(ok => { if (ok) { Manners.note(); lastTalk = Date.now(); } }); return; }
   }
+  // Something that happened on her own that she hasn't told him: said in the record's own words, no brain.
+  if (window.OwnLife?.waiting() && canSpeakUp()) { scheduleAuto(); OwnLife.bringUp().then(ok => { if (ok) { Manners.note(); lastTalk = Date.now(); } }); return; }
   const mv = window.Talk?.move ? Talk.move() : "say";
   if (mv === "quiet") { logEvent("auto", { detail: "had a quiet moment and left it quiet" }); scheduleAuto(); return; }
   if (mv === "choice" && canSpeakUp()) { scheduleAuto(); Talk.askChoice().then(ok => { if (ok) { Manners.note(); lastTalk = Date.now(); } }); return; }

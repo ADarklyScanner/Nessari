@@ -178,8 +178,10 @@
   </div>
 
   <div class="tab" id="tab-own" hidden>
-    <div class="group"><label class="check"><span><b>Read while charging</b><small>A page at a time, on her offline brain, when you've left her alone for a while</small></span><input id="ownOn" type="checkbox"></label></div>
-    <div class="row"><button type="button" id="ownRead">Read a page now</button><span id="ownSay" class="muted"></span></div>
+    <div class="group"><label class="check"><span><b>Read and write while charging</b><small>A little at a time, on her offline brain, when you've left her alone for a while</small></span><input id="ownOn" type="checkbox"></label><label class="check"><span><b>Bring things up</b><small>She starts the conversation when something happened to her</small></span><input id="ownShare" type="checkbox"></label></div>
+    <div class="row"><button type="button" id="ownRead">Read a page now</button><button type="button" id="ownWrite">Write now</button><span id="ownSay" class="muted"></span></div>
+    <h3>Her writing</h3>
+    <ul id="ownWorks" class="memList"></ul>
     <h3>Wants to ask you</h3>
     <ul id="ownAsk" class="memList"></ul>
     <h3>Her books</h3>
