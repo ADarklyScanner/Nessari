@@ -91,6 +91,32 @@ async function bring() {
   finally { bringing = false; }
 }
 
+// ---------------- a first brain, with one tap ----------------
+// A new person has no brain file, so her app can fetch a small one itself (Llama 3.2 3B, about 1.9 GB, from Meta).
+const STARTER = { name: "Llama-3.2-3B-Instruct-Q4_0.gguf", url: process.env.NESSARI_STARTER_URL || "https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_0.gguf", least: Number(process.env.NESSARI_STARTER_LEAST) || 1.5e9 };
+let fetching = null;                                        // { got, of, done, error }
+export const starter = () => fetching;
+export function getStarter(log) {
+  if (fetching && !fetching.done && !fetching.error) return;
+  const s = fetching = { got: 0, of: 0, done: false, error: "" };
+  const dir = path.join(HOME(), "..", "brain", "models"), file = path.join(dir, STARTER.name), part = file + ".part";
+  (async () => {
+    fs.mkdirSync(dir, { recursive: true });
+    const free = fs.statfsSync(dir); if (free.bavail * free.bsize < 2.3e9) throw new Error("There isn't room: it needs about 2 GB free.");
+    const r = await fetch(STARTER.url);
+    if (!r.ok) throw new Error("the download said no (" + r.status + ")");
+    s.of = Number(r.headers.get("content-length")) || 0;
+    const out = await fs.promises.open(part, "w");
+    try { for await (const piece of r.body) { await out.write(piece); s.got += piece.length; } } finally { await out.close(); }
+    const head = Buffer.alloc(4), fd = fs.openSync(part, "r"); fs.readSync(fd, head, 0, 4, 0); fs.closeSync(fd);
+    if ((s.of && s.got !== s.of) || s.got < STARTER.least || head.toString() !== "GGUF") throw new Error("it didn't all come through");
+    fs.renameSync(part, file);
+    fs.mkdirSync(path.join(HOME(), "models"), { recursive: true });
+    try { fs.symlinkSync(file, path.join(HOME(), "models", STARTER.name)); } catch {}
+    s.done = true; log({ kind: "brain", detail: "downloaded her first brain" });
+  })().catch(e => { fs.rmSync(part, { force: true }); s.error = `The download stopped: ${e.message}. Tap to try again.`; });
+}
+
 // ---------------- what her page asks for ----------------
 const KEYS = { claude: [".robot-key", /^sk-ant-\S{20,}$/], gemini: [".robot-gemini-key", /^[\w-]{30,}$/] };
 export async function handle(req, res, url, send, { readBody, brains, keep, layer, voiceUrl, log, brainWhy }) {
@@ -99,7 +125,7 @@ export async function handle(req, res, url, send, { readBody, brains, keep, laye
   if (p === "/api/solo" && req.method === "GET") {
     let voice = null; try { voice = await (await fetch(voiceUrl + "/voices", { signal: AbortSignal.timeout(1500) })).json(); } catch {}
     let roomMB = null; try { const s = fs.statfsSync(HOME()); roomMB = Math.round(s.bavail * s.bsize / 1048576); } catch {}
-    send(res, 200, { solo: true, voice, roomMB, brain: await brainWhy(), layer: layer.get() }); return true;
+    send(res, 200, { solo: true, voice, roomMB, brain: await brainWhy(), layer: layer.get(), starter: starter() }); return true;
   }
   if (req.method !== "POST" || !/^application\/json/.test(req.headers["content-type"] || "")) { send(res, 415, { error: "not from her page" }); return true; }
   const body = await readBody(req, 8192);
@@ -125,6 +151,7 @@ export async function handle(req, res, url, send, { readBody, brains, keep, laye
       }
       send(res, 200, { ok: true }); return true;
     }
+    if (p === "/api/solo/brain/get") { getStarter(log); send(res, 200, { ok: true }); return true; }
     if (p === "/api/solo/brain/keep") { keep(); send(res, 200, { ok: true }); return true; }
     if (p === "/api/solo/brain/remove") {
       const b = brains(), m = b.list.find(x => x.id === body.id);
