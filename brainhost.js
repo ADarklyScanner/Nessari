@@ -367,7 +367,7 @@ export function why() {
   if (!SOLO) return "";
   if (app?.fetch) return "";
   const m = models()[0];
-  if (!m) return "I don't have a brain yet. In my settings, under Brain, tap \"Add a brain file (.gguf)\" and pick one.";
+  if (!m) return "I don't have a brain yet. In my settings, under Brain, tap \"Find files for her\".";
   if (!app) return now() - bornAt < 15000 ? "My offline brain is still waking up. Give me a few seconds." : "My offline brain can't start: the part of this app that runs it isn't answering. Close the app fully and open it again.";
   if (!app.program) return "My offline brain can't start: this copy of the app is missing the program that runs it. Install the app again.";
   if (failing && now() - failing.at < 10 * 60000 && failing.name === m.name && !(app.state === "running" && now() - app.started > 120000)) return `My offline brain, ${m.name}, won't run on this phone: ${failing.why}.`;

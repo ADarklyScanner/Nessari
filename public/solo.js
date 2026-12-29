@@ -50,7 +50,7 @@
     }
     const results = mk("div", { hidden: true });
     const info = () => { try { return JSON.parse(app.findings()); } catch { return { list: [] }; } };
-    async function look() {
+    async function findFiles() {
       results.hidden = true;
       if (!app.mayLook()) {
         say(fileNote, "Turn on \"Allow access to manage all files\" for Nessari, then come back.");
@@ -77,7 +77,7 @@
         if (await fetch("/api/brain/models").then(r => r.json()).then(j => j.pickedId).catch(() => "")) keep();      // (she stays on the one she has)
         app.addFound(ids); await sleep(400); watch("found");
       };
-      for (const b of boxes) { b.c.onchange = sum; results.append(mk("label", { className: "row" }, b.c, mk("span", { textContent: `${b.x.name} · ${mb(b.x.size)} · ${b.x.kind === "voice" ? "voice layer" : "brain"} · ${b.x.where}` }))); }
+      for (const b of boxes) { b.c.onchange = sum; results.append(mk("label", { style: "display:flex;flex-direction:row;gap:12px;align-items:center;margin:10px 0" }, b.c, mk("span", { textContent: `${b.x.name} · ${mb(b.x.size)} · ${b.x.kind === "voice" ? "voice layer" : "brain"} · ${b.x.where}` }))); }
       if (!boxes.length) results.append(mk("p", { className: "muted", textContent: "Nothing new found." })); else { sum(); results.append(total); }
       results.append(mk("div", { className: "row" }, ...(boxes.length ? [add] : []), button("Look in Termux or another folder", async () => {
         const before = app.findings(); results.hidden = true; say(fileNote, "In the menu at the top left, pick Termux (or a folder), then \"Use this folder\".");
@@ -95,7 +95,7 @@
       if (!confirm(`Remove ${m.name} (${mb(m.mb * 1048576)}) from this app?${m.id === list.pickedId ? " It's her only offline brain." : ""}`)) return;
       try { await post("/api/solo/brain/remove", { id: m.id }); say(fileNote, `${m.name} is gone.`); document.dispatchEvent(new Event("solo-brains")); } catch (e) { say(fileNote, "I couldn't remove it: " + e.message); }
     });
-    box.append(mk("div", { className: "row" }, button("Find files for her", look), button("Add a book", pick(false)), removeBrain), fileNote, results);
+    box.append(mk("div", { className: "row" }, button("Find files for her", findFiles), button("Add a book", pick(false)), removeBrain), fileNote, results);
     // her trained voice (the nessari-…-lora.gguf the training notebook makes)
     const layerNote = line();
     const removeLayer = button("Remove her voice layer", async () => { if (confirm("Take the voice layer off and delete it from this app?")) { await post("/api/solo/voice", {}); say(layerNote, ""); removeLayer.hidden = true; } });

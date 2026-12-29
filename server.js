@@ -1040,7 +1040,7 @@ async function brainTrouble() {
   if (tuning()) return "Her offline brain is being tuned. Try again in a few minutes.";
   const state = await localState(0);
   if (state === "ok") return "";
-  if (!host.brains().list.length) return "She has no offline brain yet. Add a brain file under Brain.";
+  if (!host.brains().list.length) return "She has no offline brain yet. Under Brain, tap Find files for her.";
   if (state === "loading") return "Her brain is still loading. Give it a minute.";
   return host.why() || "Her offline brain isn't running.";
 }
