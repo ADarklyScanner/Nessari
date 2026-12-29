@@ -23,6 +23,20 @@ test("she can name the real reason she might stop running, and nothing else", ()
   assert.equal(S.risk({ battery: 1, network: true, diskFreeGB: 4 }), "almost no charge, and not plugged in");
   assert.equal(S.risk({ battery: 1, network: true, diskFreeGB: 4, }), "almost no charge, and not plugged in");
   assert.equal(S.risk({ battery: "CHARGING", network: true }), "");
-  assert.equal(S.risk({ battery: 50, network: false }), "no network");
+  assert.match(S.risk({ battery: 50, network: false }), /still running/);
+  assert.equal(S.risk({ battery: 3, charging: true }), "");
   assert.equal(S.risk({ battery: 50, network: true, diskFreeGB: 0.1 }), "almost no room left on the phone");
+});
+
+test("coming back after being stopped is told once, and a short gap isn't", () => {
+  const file = tmp(), clock = { t: 1000 };
+  const start = () => makeStake({ file, writeAtomic: fs.writeFileSync, now: () => clock.t });
+  start();
+  clock.t += 10 * 60000;
+  assert.equal(start().back(), "");
+  clock.t += 3 * 3600000;
+  const S = start();
+  assert.match(S.back(), /about 3 hours/);
+  assert.equal(S.back(), "");
+  assert.equal(start().back(), "");
 });
