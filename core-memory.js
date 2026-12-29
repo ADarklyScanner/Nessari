@@ -169,8 +169,8 @@ export function makeMemory({ dir, writeAtomic, now = () => Date.now() }) {
     // once and remembers it; anything that changes mid-talk rides on his message instead).
     //   persona  her personality (persona.md), cut to a share of the room
     //   room     how many characters of notes the brain has time to read (from the phone's measured speed)
-    build({ persona = "", room = 3200, sideChat = false, offline = true, text = "" } = {}) {
-      if (M.needsFreeze({ persona, room, offline })) M.freezeSystem({ persona, room, offline });
+    build({ persona = "", room = 3200, sideChat = false, offline = true, text = "", life = "" } = {}) {
+      if (M.needsFreeze({ persona, room, offline, life })) M.freezeSystem({ persona, room, offline, life });
       const sys = chat.sys;                                    // (a side chat reads the same notes: the brain already holds them)
       const shown = new Set(chat.sysFacts || []);
       const recall = sideChat ? [] : M.pickFacts(text, { n: 2, chars: 260, exclude: shown }).filter(f => f.match > 0);
@@ -184,12 +184,13 @@ export function makeMemory({ dir, writeAtomic, now = () => Date.now() }) {
     },
     // Whether the standing notes have to be written again: only between talks, when something in them changed
     // (a new summary, a fact learned or forgotten), or when her personality, her room or her brain changed.
-    needsFreeze({ persona = "", room = 3200, offline = true } = {}) {
-      return !chat.sys || chat.sysRoom !== room || chat.sysOffline !== offline || chat.sysPersona !== hash(persona) || (chat.sysStale && !chat.turns.length);
+    needsFreeze({ persona = "", room = 3200, offline = true, life = "" } = {}) {
+      return (!chat.turns.length && (chat.sysLife || "") !== hash(life)) || !chat.sys || chat.sysRoom !== room || chat.sysOffline !== offline || chat.sysPersona !== hash(persona) || (chat.sysStale && !chat.turns.length);
     },
     // The standing notes, written ahead of time (when a talk ends), so the brain can read them before he speaks.
     prepare(opts) { if (M.needsFreeze(opts)) M.freezeSystem(opts); return chat.sys; },
-    freezeSystem({ persona = "", room = 3200, offline = true }) {
+    freezeSystem({ persona = "", room = 3200, offline = true, life = "" }) {
+      chat.sysLife = hash(life);
       const last = M.lastTalk();
       // (a talk that ended but isn't summed up yet: its last few lines stand in for the summary)
       const lastHis = closing ? closing.turns.filter(t => t.role === "user").slice(-2).map(t => t.content.replace(/\s+/g, " ").slice(0, 140)) : [];
@@ -200,7 +201,10 @@ export function makeMemory({ dir, writeAtomic, now = () => Date.now() }) {
       const where = [known,
         lastWords ? `Last time: ${lastWords}` : "",
         lastWords ? "In your first reply of a new talk, pick up from last time in a few words, the way a friend would." : ""].filter(Boolean).join("\n");
-      const head = `${who}\n\n## How you talk\n${rules}\n\n## Where you two are\n${where}`;
+      // (her own record, life.js: whole lines only, at most a quarter of the room)
+      let own = "";
+      for (const l of life ? life.split("\n") : []) if (own.length + l.length + 1 <= Math.max(260, room * 0.25)) own += (own ? "\n" : "") + l; else break;
+      const head = `${who}\n\n## How you talk\n${rules}\n\n## Where you two are\n${where}${own ? "\n\n" + own : ""}`;
       const left = room - head.length - 40;
       const picked = left > 80 ? M.pickFacts("", { n: 8, chars: left }) : [];
       for (const f of picked) { const real = facts.find(x => x.id === f.id); if (real) real.used++; }

@@ -22,6 +22,7 @@ import * as car from "./car.js";
 import * as friend from "./friend.js";
 import { update } from "./update.js";
 import { makeMemory, readSummary, TALK_GAP_MS } from "./core-memory.js";
+import { makeLife } from "./life.js";
 import * as solo from "./solo.js";
 import { IN_APP, execFile as hostExecFile, here, termuxModels, helper } from "./inapp.js";
 
@@ -794,6 +795,7 @@ async function friendChat(body, stream, signal) {
 }
 async function localChat(body, stream, signal) {
   warmAbort?.abort();                                                    // a real question beats warming up
+  if (!body.life) lifeAbort?.abort();                                    // (and beats her reading)
   const nctx = await localCtx();
   const maxTok = Math.min(body.max_tokens || 300, Math.floor(nctx / 3));
   const b = budgets(nctx, maxTok), small = { sys: Math.min(b.sys, 300), chat: Math.min(b.chat, 250) };
@@ -994,13 +996,44 @@ async function sumUpTalk() {
 // (The notes stay the same until something in them changes, and are kept on disk, so a restart doesn't cost them.)
 async function coreWarm() {
   if (uiNow() !== "core" || mem.chat.length || mem.closing || onlineBrains().length) return;
-  const sys = mem.prepare({ persona: personaText(), room: await coreRoom(CORE_TOK), offline: true });
+  const sys = mem.prepare({ persona: personaText(), room: await coreRoom(CORE_TOK), offline: true, life: life.note(500) });
   const w = await warmBrain(sys);
   if (w.ok && !w.already) log({ kind: "core", detail: w.restored ? "put back her notes for the next talk" : `read her notes ahead for the next talk (${w.tokens ?? "?"} tokens, ${((w.ms || 0) / 1000).toFixed(1)} s)` });
 }
 // Every five minutes: a talk that has gone quiet for half an hour is ended and summed up, so it's ready next time.
 setInterval(() => { if (mem.chat.length && mem.gapMs() >= TALK_GAP_MS) { mem.endTalk(); sumUpTalk(); } else if (mem.closing) sumUpTalk(); else coreWarm(); }, 5 * 60000).unref?.();
 setTimeout(() => { if (mem.closing) sumUpTalk(); else coreWarm(); }, 3 * 60000).unref?.();
+// ---- v2.17: her own life (life.js). She reads a page when the phone is charging and nobody needs the brain ----
+const life = makeLife({ file: path.join(DATA, "life.json"), books: library, writeAtomic });
+const LIFE_GAP = 20 * 60000, LIFE_QUIET = 10 * 60000, LIFE_DAY = 24;
+let lifeAbort = null, spokeAt = Date.now(), pageCharging = { at: 0, on: false };
+async function readAPage() {
+  if (lifeAbort) return { error: "She's already reading." };
+  if (inFlight || streaming || tuning() || (await localState()) !== "ok") return { error: "Her offline brain is busy or isn't running." };
+  const gone = lifeAbort = new AbortController();
+  try {
+    const chat = budgets(await localCtx(), 180).chat;
+    const p = life.next(Math.max(500, Math.min(1500, Math.floor(chat * 0.7 * 3.2) - 120)));
+    if (!p) return { error: "There's nothing left on her shelf to read." };
+    const out = await localChat({ messages: p.messages, max_tokens: 180, life: true }, false, gone.signal);
+    if (out.error || !out.r) return { error: out.error === "cancelled" ? "She put the book down to answer you." : "Her brain didn't answer." };
+    const j = await out.r.json().catch(() => ({}));
+    const entry = life.record(p, j.choices?.[0]?.message?.content || "");
+    if (!entry) return { error: "She couldn't make anything of that page. She'll try it again." };
+    log({ kind: "life", detail: `read a page of ${entry.title}: liked it ${entry.like}/10` });
+    return { entry };
+  } catch (e) { log({ kind: "error", where: "her own life", detail: e.message }); return { error: "The page didn't get read: " + e.message }; }
+  finally { lifeAbort = null; }
+}
+// On her own: only while charging, never within ten minutes of being spoken to, never with a warm battery.
+async function lifeTick() {
+  if (!life.on || driving() || summing || mem.closing || Date.now() - spokeAt < LIFE_QUIET || Date.now() - life.last < LIFE_GAP || life.today() >= LIFE_DAY) return;
+  const b = (await hardware(false, 60000).catch(() => null))?.battery;
+  const told = Date.now() - pageCharging.at < 15 * 60000;
+  const charging = told ? pageCharging.on : /^(CHARGING|FULL)$/.test(b?.status || "") || /^PLUGGED_(?!NONE)/.test(b?.plugged || "");
+  if (charging && !(b?.temperature >= 38)) await readAPage();
+}
+setInterval(() => { lifeTick().catch(() => {}); }, 5 * 60000).unref?.();
 // An online brain, only when he picked one in Settings and it has a key and the internet is there. One answer, whole.
 async function coreOnline(messages, signal) {
   const want = onlineBrains();
@@ -1304,8 +1337,20 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ---- offline brain: local llama-server (Nessari) ----
-    if (p === "/api/local" && req.method === "POST") {
+    // her own life: the record, the switch, a page read now, and what the screen knows about the charger
+    if (p === "/api/life" && req.method === "GET") return send(res, 200, { ...life.view(), note: life.note(Math.max(200, Math.min(900, Number(url.searchParams.get("max")) || 700))) });
+    if (p === "/api/life" && req.method === "POST") {
       const body = await readBody(req);
+      if (typeof body.on === "boolean") life.set(body.on);
+      if (body.forget) life.forgetQuestion(String(body.forget));
+      if (typeof body.charging === "boolean") pageCharging = { at: Date.now(), on: body.charging };
+      if (body.heard) { life.heard(String(body.heard)); spokeAt = Date.now(); }
+      const got = body.read ? await readAPage() : {};
+      return send(res, 200, { ...life.view(), ...(got.error ? { error: got.error } : {}) });
+    }
+
+    if (p === "/api/local" && req.method === "POST") {
+      const body = await readBody(req); body.life = false; spokeAt = Date.now();
       const gone = new AbortController(); res.on("close", () => { if (!res.writableEnded) gone.abort(); });
       const fr = await friendChat(body, false, gone.signal);              // Darkly's other phone, when it's on
       if (!fr && tuning()) return send(res, 503, { error: "The offline brain is being tuned right now (robot-tune). It'll be back in a few minutes." });
@@ -1327,7 +1372,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- offline brain, streamed: words arrive as they're generated so she can start talking sooner ----
     if (p === "/api/local-stream" && req.method === "POST") {
-      const reqAt = Date.now(), body = await readBody(req);
+      const reqAt = Date.now(), body = await readBody(req); body.life = false; spokeAt = Date.now();
       const gone = new AbortController(); res.on("close", () => { if (!res.writableEnded) gone.abort(); });
       const fr = await friendChat(body, true, gone.signal);               // Darkly's other phone, when it's on
       if (!fr && tuning()) return send(res, 503, { error: "The offline brain is being tuned right now (robot-tune). It'll be back in a few minutes." });
@@ -1392,14 +1437,14 @@ const server = http.createServer(async (req, res) => {
       const out = o => { try { res.write("data: " + JSON.stringify(o) + "\n\n"); } catch {} };
       out({ mood: feel.mood });
       let reply = "", brain = "offline", firstAt = 0, failed = "", ranOut = false;
-      const online = onlineBrains().length && await checkOnline() ? await coreOnline(mem.build({ persona: personaText(), room: 6000, sideChat, offline: false, text }).messages, gone.signal) : null;
+      const online = onlineBrains().length && await checkOnline() ? await coreOnline(mem.build({ persona: personaText(), room: 6000, sideChat, offline: false, text, life: life.note(900) }).messages, gone.signal) : null;
       if (online) { reply = online.text; brain = online.brain; firstAt = Date.now(); out({ w: reply }); }
       else {
         const maxTok = 200;
         if (tuning()) failed = "the offline brain is being tuned right now";
         else if (!(await waitForBrain(120000, gone.signal))) failed = host.why() || "the offline brain isn't running";
         else {
-          const built = mem.build({ persona: personaText(), room: await coreRoom(CORE_TOK), sideChat, offline: true, text });
+          const built = mem.build({ persona: personaText(), room: await coreRoom(CORE_TOK), sideChat, offline: true, text, life: life.note(500) });
           const { r, error, notes } = await localChat({ messages: built.messages, max_tokens: maxTok }, true, gone.signal);
           if (error || !r?.body) failed = error || "empty answer";
           else {
@@ -1429,7 +1474,8 @@ const server = http.createServer(async (req, res) => {
       if (ranOut) reply = lastWholeSentence(reply);         // (she ran out of room mid-sentence: she ends where her last sentence did, like the classic page)
       if (!gone.signal.aborted) {
         mem.addTurn("user", text, { sideChat });
-        if (reply) mem.addTurn("assistant", reply, { sideChat });
+        if (reply) { mem.addTurn("assistant", reply, { sideChat }); life.heard(reply); }
+        spokeAt = Date.now();
       }
       if (firstAt) noteFirstWord(sideChat ? "core side chat" : "core", reqAt, firstAt, Date.now(), brain);
       if (failed) log({ kind: "error", where: "core", detail: failed });
