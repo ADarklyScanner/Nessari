@@ -561,7 +561,7 @@
       if (!(m[1] || proper) || /^(joke|test|problem|waste|mess|disaster|shame|lot|bit|mistake|nightmare|dream|idea|way|one|thing|kind|part|end|point|reason|question|time|day|life|fun)$/i.test(head)) return null;
       return V()?.hand || V()?.objectsVisible?.().length ? ["learn_thing", { name }] : null; }],
     [/how many fingers|count my fingers/i, () => ["count_fingers", {}]],
-    [/what (?:am i|i'?m) holding|what(?:'s| is) (?:this|that)\b|what (?:objects|things) (?:do|can) you see/i, () => ["see_objects", {}]],
+    [/what (?:am i|i'?m) holding|what(?:'s| is) (?:this|that)\b|what (?:objects|things) (?:do|can) you see/i, m => /\b(screen|square|shape|tank|aquarium)\b|\byour\b/i.test(m.input) ? null : ["see_objects", {}]],
     [/what (?:do|can) you see|who(?:'s| is) (?:there|here)|can you see me|how many (?:people|faces)|am i smiling|look at me/i, () => ["see_people", {}]],
     [/what colou?r/i, () => ["what_color", {}]],
     [/read (?:this|that|it|the \w+)|what does (?:this|that|it) say/i, () => ["read_text", {}]],

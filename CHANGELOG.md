@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-29 · v2.28 · Asisel's tank
+- The tank under my chin is my colour now, not teal.
+- Ask me about something on my screen and I look at what is really drawn there right then.
+
 ## 2026-12-28 · v2.27 · Finding the newest one
 - Nessari Solo is numbered 1.1.01 and up from here. Check for update goes by which was released last (it had been missing 1.10).
 
