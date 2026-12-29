@@ -1344,7 +1344,7 @@ const server = http.createServer(async (req, res) => {
       if (await host.handle(req, res, url, send)) return;
     }
     if (p === "/api/thought" && req.method === "POST") return send(res, 200, { ok: thoughts.add(await readBody(req)) });
-    if (p === "/api/stake" && req.method === "POST") return send(res, 200, { about: stake.about(), risk: stake.risk(await readBody(req)) });
+    if (p === "/api/stake" && req.method === "POST") { const b = await readBody(req); return send(res, 200, b.back ? { back: stake.back() } : { about: stake.about(), risk: stake.risk(b) }); }
     if (p === "/api/thought" && req.method === "GET") return send(res, 200, { about: thoughts.about() });
     if (p === "/api/owncode" && req.method === "GET" && url.searchParams.get("wrong")) return send(res, 200, { about: self.about(), found: [await troubles(LOG_FILE, url.searchParams.get("q") || ""), await lookUp(ROOT, url.searchParams.get("q") || "", 700)].filter(Boolean).join("\n") });
     if (p === "/api/owncode" && req.method === "GET") return send(res, 200, { about: self.about(), found: await lookUp(ROOT, url.searchParams.get("q") || "", Math.min(3000, Number(url.searchParams.get("max")) || 900)) });
@@ -1407,7 +1407,7 @@ const server = http.createServer(async (req, res) => {
       const n = life.news();
       if (n) { life.told(n.id); lastSpokeUp = Date.now(); return send(res, 200, { title: "Nessari", text: n.line }); }
       const b = (await hardware(false, 10 * 60000).catch(() => null))?.battery;
-      const risk = stake.risk({ battery: b?.percentage, network: true, diskFreeGB: (await hardware(false, 10 * 60000).catch(() => null))?.disk?.freeGB });
+      const risk = stake.risk({ battery: b?.percentage, charging: /^(CHARGING|FULL)$/i.test(b?.status || ""), network: true, diskFreeGB: (await hardware(false, 10 * 60000).catch(() => null))?.disk?.freeGB });
       if (risk && Date.now() - lastRiskTold > 2 * 3600000) { lastRiskTold = lastSpokeUp = Date.now(); return send(res, 200, { title: "Nessari", text: `Hey. ${risk[0].toUpperCase()}${risk.slice(1)}, and I'll stop running if that doesn't change.` }); }
       return send(res, 200, {});
     }
