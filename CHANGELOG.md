@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-29 · v2.32 · All of me
+- I can see my own code, and say so when asked.
+- While charging I read it through, every page, and keep a note on each.
+- No more stage directions in square brackets at the start of what I say.
+
 ## 2026-12-29 · v2.31 · My moods
 - Ask how I decide my mood and I read the right part of myself.
 - There's a letter for me in my library, How I Live, from Claude. I read it first.

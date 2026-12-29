@@ -7,6 +7,7 @@
 
 import http from "node:http";
 import { lookUp } from "./owncode.js";
+import { makeSelf } from "./selfread.js";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -1021,6 +1022,7 @@ setInterval(() => { if (mem.chat.length && mem.gapMs() >= TALK_GAP_MS) { mem.end
 setTimeout(() => { if (mem.closing) sumUpTalk(); else coreWarm(); }, 3 * 60000).unref?.();
 // ---- v2.17: her own life (life.js). She reads a page when the phone is charging and nobody needs the brain ----
 const life = makeLife({ file: path.join(DATA, "life.json"), books: library, writeAtomic });
+const self = makeSelf({ root: ROOT, file: path.join(DATA, "selfread.json"), writeAtomic });
 const LIFE_GAP = 20 * 60000, LIFE_QUIET = 10 * 60000, LIFE_DAY = 24;
 let lifeAbort = null, spokeAt = Date.now(), pageCharging = { at: 0, on: false };
 async function readAPage(what) {
@@ -1044,6 +1046,19 @@ async function readAPage(what) {
   } catch (e) { log({ kind: "error", where: "her own life", detail: e.message }); return { error: "The page didn't get read: " + e.message }; }
   finally { lifeAbort = null; }
 }
+// A page of her own code (selfread.js), in the sittings her books don't take.
+async function readMyself() {
+  if (lifeAbort || await brainTrouble()) return;
+  const p = self.next(); if (!p) return;
+  const gone = lifeAbort = new AbortController();
+  try {
+    const out = await localChat({ messages: p.messages, max_tokens: 80, grammar: p.grammar, life: true }, false, gone.signal);
+    if (out.error || !out.r) return;
+    const j = await out.r.json().catch(() => ({}));
+    if (self.record(p, j.choices?.[0]?.message?.content)) log({ kind: "life", detail: `read her own code: ${p.file} from line ${p.line}` });
+  } catch (e) { log({ kind: "error", where: "reading her own code", detail: e.message }); }
+  finally { lifeAbort = null; }
+}
 // Which thing is in the way, in words.
 async function brainTrouble() {
   if (inFlight || streaming) return "She's busy answering something. Try again in a moment.";
@@ -1056,11 +1071,12 @@ async function brainTrouble() {
 }
 // On her own: only while charging, never within ten minutes of being spoken to, never with a warm battery.
 async function lifeTick() {
-  if (!life.on || driving() || summing || mem.closing || Date.now() - spokeAt < LIFE_QUIET || Date.now() - life.last < LIFE_GAP || life.today() >= LIFE_DAY) return;
+  if (!life.on || driving() || summing || mem.closing || Date.now() - spokeAt < LIFE_QUIET) return;
   const b = (await hardware(false, 60000).catch(() => null))?.battery;
   const told = Date.now() - pageCharging.at < 15 * 60000;
   const charging = told ? pageCharging.on : /^(CHARGING|FULL)$/.test(b?.status || "") || /^PLUGGED_(?!NONE)/.test(b?.plugged || "");
-  if (charging && !(b?.temperature >= 38)) await readAPage();
+  if (!charging || b?.temperature >= 38) return;
+  if (Date.now() - life.last >= LIFE_GAP && life.today() < LIFE_DAY) await readAPage(); else await readMyself();
 }
 setInterval(() => { lifeTick().catch(() => {}); }, 5 * 60000).unref?.();
 // An online brain, only when he picked one in Settings and it has a key and the internet is there. One answer, whole.
@@ -1319,7 +1335,7 @@ const server = http.createServer(async (req, res) => {
       if (p === "/api/brain/tune" && req.method === "POST") return send(res, 200, await host.tune(benchOnce, async () => (await localState(0)) === "ok"));
       if (await host.handle(req, res, url, send)) return;
     }
-    if (p === "/api/owncode" && req.method === "GET") return send(res, 200, { found: await lookUp(ROOT, url.searchParams.get("q") || "", Math.min(3000, Number(url.searchParams.get("max")) || 900)) });
+    if (p === "/api/owncode" && req.method === "GET") return send(res, 200, { about: self.about(), found: await lookUp(ROOT, url.searchParams.get("q") || "", Math.min(3000, Number(url.searchParams.get("max")) || 900)) });
     if (p === "/api/phone/direct" && req.method === "POST") {           // one command to Android: close what's in the background, the bloat back off, a switch
       const body = await readBody(req);
       return send(res, 200, { result: await phone.direct(String(body.do || ""), { what: body.what, to: body.to }) });
