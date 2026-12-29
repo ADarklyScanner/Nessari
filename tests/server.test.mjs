@@ -87,3 +87,12 @@ test("a dropped connection to the offline brain is asked again, whole", async ()
   assert.equal(mine.length, 2);
   assert.equal(JSON.parse(mine[1]).messages.at(-1).content, JSON.parse(mine[0]).messages.at(-1).content);   // (the same question, not cut down)
 });
+
+test("she reads a page when asked, and it goes in her record", async () => {
+  const before = brain.asked.length;
+  const r = await (await fetch(BASE + "/api/life", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ read: true }) })).json();
+  assert.ok(brain.asked.length > before, r.error || "the brain was asked");
+  assert.match(brain.asked.at(-1), /reading a book by yourself/);
+  assert.match(r.error || "", /couldn't make anything/);       // (the pretend brain says "Fine, thanks.", which isn't a reading)
+  assert.match((await (await fetch(BASE + "/api/life")).json()).note, /haven't read anything/);
+});

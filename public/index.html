@@ -145,6 +145,7 @@
       <button data-tab="watch"><span class="ico">🛡</span><span><b>Room watch</b></span><span class="go">›</span></button>
       <h3>Her</h3>
       <button data-tab="memory"><span class="ico">📓</span><span><b>What she remembers</b></span><span class="go">›</span></button>
+      <button data-tab="own"><span class="ico">📖</span><span><b>Her own life</b></span><span class="go">›</span></button>
       <button data-tab="persona"><span class="ico">🎭</span><span><b>Personality</b></span><span class="go">›</span></button>
       <button data-tab="voice"><span class="ico">🎙</span><span><b>Voice and hearing</b></span><span class="go">›</span></button>
       <button data-tab="brain"><span class="ico">🧠</span><span><b>Brain</b></span><span class="go">›</span></button>
@@ -174,6 +175,15 @@
     <h3>The last times you talked</h3>
     <p class="muted" id="talkNone">She writes a talk up a few minutes after it goes quiet.</p>
     <ul id="talkNotes" class="memList"></ul>
+  </div>
+
+  <div class="tab" id="tab-own" hidden>
+    <div class="group"><label class="check"><span><b>Read while charging</b><small>A page at a time, on her offline brain, when you've left her alone for a while</small></span><input id="ownOn" type="checkbox"></label></div>
+    <div class="row"><button type="button" id="ownRead">Read a page now</button><span id="ownSay" class="muted"></span></div>
+    <h3>Wants to ask you</h3>
+    <ul id="ownAsk" class="memList"></ul>
+    <h3>Her books</h3>
+    <ul id="ownShelf" class="memList"></ul>
   </div>
 
   <div class="tab" id="tab-talk" hidden>
@@ -470,6 +480,7 @@
 <script src="brains.js"></script>
 <script src="app.js"></script>
 <script src="memory.js"></script>
+<script src="ownlife.js"></script>
 <script src="autocam.js"></script>
 <script src="senses.js"></script>
 <script src="stick.js"></script>

@@ -1712,6 +1712,7 @@ ${window.Mind?.RULES || ""}`;
   // every second (sensors, clock) are NOT in here; they ride along at the end of your message.
   // Her memory goes last: when she learns something, only the new line has to be read.
   let who = persona, mem = memory || "(nothing yet)";
+  const own = window.OwnLife?.note(offline) || "";            // (what she really did on her own: life.js)
   // What she is for. It used to say only what she isn't ("not an assistant"), so she performed. Her personality is
   // how she does the job, not instead of it.
   // What she is for. v1.71: she's someone to talk to as well as a helper. (It used to say he doesn't chat, keep it
@@ -1743,7 +1744,7 @@ You're his companion and his helper. He built you to be useful and to be good co
   if (offline && status.localRoom) {
     const cut = (t, n) => { if (t.length <= n) return t; const c = t.slice(0, n), e = Math.max(c.lastIndexOf(". "), c.lastIndexOf("\n")); return (e > n * 0.6 ? c.slice(0, e + 1) : c).trim(); };
     who = cut(who, Math.max(400, Math.floor(status.localRoom * 0.3)));   // (v1.73: back to v1.70's share; her notes are smaller now)
-    mem = localMemory(Math.max(0, status.localRoom - rules.length - agentLine.length - voice.length - job.length - bodyNow.length - tail.length - who.length - 120));
+    mem = localMemory(Math.max(0, status.localRoom - rules.length - agentLine.length - voice.length - job.length - bodyNow.length - tail.length - who.length - own.length - 120));
   }
   // In two parts for Claude (parts = true): what hardly ever changes, then what changes now and then, each cached on its own.
   const head = `${who}\n\n${job}\n${voice ? "\n" + voice + "\n" : ""}\n## Rules\n${rules}${agentLine ? "\n" + agentLine : ""}\n${tail}`;
@@ -1751,7 +1752,7 @@ You're his companion and his helper. He built you to be useful and to be good co
   const shop = !offline && window.Hobbies?.context ? Hobbies.context() : "";
   const webNote = !offline && window.Web ? Web.context() : "";                    // (her reach onto the web)
   const fresh = window.WhatsNew ? WhatsNew.context(offline) : "";                  // (what she can do now that she couldn't, for two weeks after an update)       // (hers: the side business; the others': their pet and hobbies)
-  const rest = `## Your body right now\n${bodyNow}${recent ? "\n\n## The last few times you two talked\n" + recent : ""}${study ? "\n\n" + study : ""}${shop ? "\n\n" + shop : ""}${webNote ? "\n\n" + webNote : ""}${fresh ? "\n\n" + fresh : ""}\n\n## What you know and remember\n${mem}`;
+  const rest = `## Your body right now\n${bodyNow}${recent ? "\n\n## The last few times you two talked\n" + recent : ""}${study ? "\n\n" + study : ""}${shop ? "\n\n" + shop : ""}${webNote ? "\n\n" + webNote : ""}${fresh ? "\n\n" + fresh : ""}${own ? "\n\n" + own : ""}\n\n## What you know and remember\n${mem}`;
   return parts ? { head, rest } : `${head}\n\n${rest}`;
 }
 // The offline brain's copy of her notes is frozen between full re-reads (an "epoch"): a changed note means it reads
@@ -2528,6 +2529,7 @@ async function ask(userText, opts = {}) {
   if (reply && !failed) convo.asked = /\?["')\]]*\s*$/.test(reply);       // she asked him something: his answer is for her
   if (opts.auto && reply && !failed && convo.asked) { convo.open = true; convo.follows = 0; }     // (also when she asked out of the blue)
   if (real && reply && !failed && !side) window.Talk?.after(userText, reply);
+  if (reply && !failed && !side) window.OwnLife?.heard(reply);
   if (gen === askGen) styleOnce = null;
 }
 let localSpoke = false;
@@ -3282,7 +3284,7 @@ $("#closePanel").onclick = () => { $("#panel").hidden = true; document.body.clas
 $$("#tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
 // (stuff: Hobbies.relabel() renames it for Gus, Sparky and Robot)
 const TAB_TITLES = { home: "Settings", talk: "Chat", stuff: "Her stuff",     status: "Status", persona: "Personality", voice: "Voice and hearing", brain: "Brain", look: "Look and screen",
-  memory: "Memory", sensors: "Eyes and senses", life: "Behaviour", reminders: "Timers and reminders", watch: "Room watch", tricks: "Tricks and fun", body: "Body", phone: "Phone and app", files: "Files", logs: "Logs" };
+  memory: "Memory", own: "Her own life", sensors: "Eyes and senses", life: "Behaviour", reminders: "Timers and reminders", watch: "Room watch", tricks: "Tricks and fun", body: "Body", phone: "Phone and app", files: "Files", logs: "Logs" };
 let tabNow = "home";
 $("#panelBack").onclick = () => showTab("home");
 function showTab(name) {
@@ -3293,6 +3295,7 @@ function showTab(name) {
   const page = $("#tab-" + name); if (page && name !== "talk") page.scrollTop = 0;
   if (name === "status") renderStatus();
   if (name === "memory") window.Memory?.render();
+  if (name === "own") window.OwnLife?.render();
   if (name === "brain") window.Memory?.brains();
   if (name === "files") openDir("");
   if (name === "logs") loadLogs();
