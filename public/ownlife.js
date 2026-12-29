@@ -4,15 +4,27 @@
 (() => {
   const el = s => document.querySelector(s);
   const hers = () => ["nessari", "default"].includes(window.saveSlug ? saveSlug() : "nessari");
-  let full = "", short = "", at = 0;
+  let full = "", short = "", at = 0, next = null;
   const post = async body => (await fetch("/api/life", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json();
   async function refresh() {
     try {
       const talking = Date.now() - (window.lastSpokeAt || 0) < 30 * 60000;
       const a = await (await fetch("/api/life?max=900")).json();
       full = a.note || "";
+      const n = await (await fetch("/api/life/news")).json();
+      next = n.id ? n : null;
       if (!talking || !at) { short = (await (await fetch("/api/life?max=450")).json()).note || ""; at = Date.now(); }
     } catch {}
+  }
+  // She brings it up: kept in the chat as something she said on her own, so his answer has something to hang on.
+  async function bringUp() {
+    const n = next; next = null;
+    if (!n || !hers()) return false;
+    transcriptLine("bot", n.line, { why: "you brought this up yourself, from your own record" });
+    logEvent("said", { text: n.line, brain: "none (her own record)" });
+    post({ told: n.id }).catch(() => {});
+    await speak(n.line); window.lastSpokeAt = Date.now();
+    return true;
   }
   const tellCharger = () => navigator.getBattery?.().then(b => post({ charging: b.charging })).catch(() => {});
 
@@ -26,7 +38,13 @@
   };
   const STATE = { finished: "finished", dropped: "gave up on it" };
   function show(v) {
-    el("#ownOn").checked = v.on;
+    el("#ownOn").checked = v.on; el("#ownShare").checked = v.share;
+    const made = el("#ownWorks"); made.textContent = "";
+    for (const w of v.works) {
+      const li = item(w.title, `${w.form} · ${w.state === "writing" ? (w.stalled ? "stalled" : "in progress") : w.state === "dropped" ? "given up" : "finished"}`);
+      const p = document.createElement("p"); p.textContent = w.text; p.style.whiteSpace = "pre-wrap"; li.querySelector("span").append(p); made.append(li);
+    }
+    if (!v.works.length) made.append(item("Nothing started yet."));
     const ask = el("#ownAsk"), shelf = el("#ownShelf");
     ask.textContent = ""; shelf.textContent = "";
     for (const q of v.questions) ask.append(item(q.text, q.book, async () => show(await post({ forget: q.id }))));
@@ -41,14 +59,17 @@
   }
   async function render() { try { show(await (await fetch("/api/life")).json()); el("#ownSay").textContent = ""; } catch { el("#ownSay").textContent = "Couldn't reach her."; } }
   el("#ownOn").onchange = async e => { show(await post({ on: e.target.checked })); at = 0; refresh(); };
-  el("#ownRead").onclick = async () => {
-    const b = el("#ownRead"); b.disabled = true; el("#ownSay").textContent = "Reading…";
-    try { const v = await post({ read: true }); show(v); el("#ownSay").textContent = v.error || ""; at = 0; refresh(); }
+  async function sit(what, saying) {
+    const both = [el("#ownRead"), el("#ownWrite")]; both.forEach(x => x.disabled = true); el("#ownSay").textContent = saying;
+    try { const v = await post({ [what]: true }); show(v); el("#ownSay").textContent = v.error || ""; at = 0; refresh(); }
     catch { el("#ownSay").textContent = "Couldn't reach her."; }
-    b.disabled = false;
-  };
+    both.forEach(x => x.disabled = false);
+  }
+  el("#ownRead").onclick = () => sit("read", "Reading…");
+  el("#ownWrite").onclick = () => sit("write", "Writing…");
+  el("#ownShare").onchange = async e => { show(await post({ share: e.target.checked })); refresh(); };
 
-  window.OwnLife = { render, note: offline => hers() ? (offline ? short : full) : "", heard: reply => { if (hers()) post({ heard: reply }).catch(() => {}); } };
+  window.OwnLife = { render, bringUp, waiting: () => !!next && hers(), note: offline => hers() ? (offline ? short : full) : "", heard: reply => { if (hers()) post({ heard: reply }).catch(() => {}); } };
   refresh(); tellCharger();
   setInterval(() => { refresh(); tellCharger(); }, 5 * 60000);
 })();

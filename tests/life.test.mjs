@@ -66,3 +66,54 @@ test("the new screen's standing notes carry the record, and only change between 
   mem.addTurn("user", "hello");
   assert.match(mem.prepare({ room: 3000, life: "## Your own life (the true record)\nYou're reading C." }), /reading B/);
 });
+
+const piece = (text, want = 8, done = "no") => `TITLE: The Proud One\nKIND: poem\nTEXT: ${text}\nWANT: ${want}\nDONE: ${done}`;
+function reader(clock) {
+  const L = make(tmp(), clock);
+  for (let i = 0; i < 3; i++) L.record(L.next(100), answer(7));
+  return L;
+}
+
+test("after a few pages she starts something, adds to it, and finishes it", () => {
+  const clock = { t: 1e12 };
+  assert.equal(make(tmp(), clock).step(100, "write"), null, "nothing read, nothing to write from");
+  const L = reader(clock);
+  const first = L.step(100, "write");
+  assert.equal(first.kind, "start");
+  assert.equal(L.record(first, "I'd love to write something!"), null);
+  L.record(first, piece("He kept the lamp and lost the house,\nand called it even."));
+  const more = L.step(100, "write");
+  assert.equal(more.kind, "more");
+  assert.equal(L.record(more, piece("He kept the lamp and lost the house, and called it even.")), null, "the same lines again aren't more");
+  L.record(L.step(100, "write"), piece("Nobody asked him which he wanted."));
+  L.record(L.step(100, "write"), piece("The stairs still smell of his going.", 9, "yes"));
+  const w = L.view().works[0];
+  assert.equal(w.state, "finished");
+  assert.equal(w.text.split("\n").length, 4);
+  assert.match(L.note(900), /The Proud One/);
+  assert.equal(L.step(100, "write"), null, "a day's break before the next one");
+});
+
+test("a piece she stops wanting gets given up", () => {
+  const L = reader({ t: 1e12 });
+  L.record(L.step(100, "write"), piece("Rules for keeping a goat indoors."));
+  for (const line of ["Never name it after a relative.", "Count the spoons every morning.", "Apologise to the neighbours early."]) L.record(L.step(100, "write"), piece(line, 1));
+  assert.equal(L.view().works[0].state, "dropped");
+});
+
+test("she has news to bring up, one an hour, and can be told not to", () => {
+  const clock = { t: 1e12 }, L = reader(clock);
+  const n = L.news();
+  assert.match(n.line, /bugging me.*right to fall\?/);
+  L.told(n.id);
+  assert.equal(L.view().questions.length, 0, "a question she brought up counts as asked");
+  L.record(L.step(100, "write"), piece("He kept the lamp and lost the house."));
+  assert.equal(L.news(), null, "not two in an hour");
+  clock.t += 2 * 3600000;
+  assert.match(L.news().line, /started writing/);
+  L.share(false);
+  assert.equal(L.news(), null);
+  L.share(true);
+  clock.t += 5 * 86400000;
+  assert.equal(L.news(), null, "old news isn't brought up");
+});

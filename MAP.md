@@ -52,7 +52,7 @@ _Updated: 2026-10-15_
 - **Look and screen** : light mode, stick figure colour, pastimes, gravity, switch when hot, hands, lock screen card, hide the notification bar, full screen
 - **Eyes and senses** : faces and hand signs, recognizing people, eyes follow movement, resting eyes, QR codes, marker tags, NFC, photos by herself, camera Auto / Front / Back, hear which way sounds come from
   - **Camera and sensor readings** : live camera, Test look, and every sensor's numbers
-- **Her own life** : read while charging (on/off), read a page now, what she wants to ask you, her books and what she thinks of them
+- **Her own life** : read and write while charging (on/off), bring things up (on/off), read a page or write now, her writing, what she wants to ask you, her books and what she thinks of them
 - **Behaviour** : how often she talks on her own, react to things, quiet at night, daily rundown time, "good morning" gets the rundown
 - **Tricks and fun** : buttons for videos: trick book, photo, 10s video, 15s memo, face moves, songs, sounds, effects, vibration, Morse, voice styles, Stop everything
 - **Body** : connect USB or Bluetooth, hold-to-drive pad, parts list, safety switches (stop if tipped, move on her own)

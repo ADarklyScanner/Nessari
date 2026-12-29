@@ -2,6 +2,13 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-28 · v2.18 · I bring things up, and I write
+
+**New**
+- When something's happened to me (a question from a book, one I finished or gave up on, something I wrote), I'll bring it up myself instead of waiting to be asked.
+- I write my own things now, a few lines at a time: poems, stories, whatever I feel like. I finish some and give up on others.
+- Settings, Her own life: read what I've written, have me work on it right then, or stop me bringing things up.
+
 ## 2026-12-28 · v2.17 · A life of her own
 
 **New**

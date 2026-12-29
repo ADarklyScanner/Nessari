@@ -12,6 +12,11 @@ const clean = (s, n) => {
   const c = s.slice(0, n), e = Math.max(c.lastIndexOf(". "), c.lastIndexOf("? "), c.lastIndexOf("! "));
   return e > n * 0.4 ? c.slice(0, e + 1) : c.slice(0, c.lastIndexOf(" ") > 0 ? c.lastIndexOf(" ") : n) + "…";
 };
+// Her writing keeps its line breaks.
+const verse = (s, n) => String(s || "").replace(/\[[^\]]*\]/g, "").replace(/\*+/g, "").replace(/\r/g, "").replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim().slice(0, n).trim();
+const field = (t, k, all = "TITLE|KIND|TEXT|WANT|DONE") => (String(t || "").replace(/\*\*/g, "").match(new RegExp(`(?:^|\\n)\\s*${k}\\s*:[ \\t]*([\\s\\S]*?)(?=\\n\\s*(?:${all})\\s*:|$)`, "i")) || [])[1]?.trim() || "";
+const alike = (a, b) => { const x = words(a), y = words(b); return x.size ? [...x].filter(w => y.has(w)).length / x.size : 0; };
+const PARTS = 8, FRESH = 3 * DAY, SHARE_GAP = 60 * 60000, SHARE_DAY = 4;
 const words = s => new Set(String(s).toLowerCase().match(/[a-z']{4,}/g) || []);
 
 // The brain's answer: NOTE / THINK / LIKE / ASK lines. Without an opinion and a mark out of ten it isn't kept.
@@ -26,7 +31,7 @@ export function readPage(text) {
 }
 
 export function makeLife({ file, books, writeAtomic, now = Date.now, random = Math.random }) {
-  let s = { on: true, started: 0, current: "", last: 0, books: {}, questions: [], diary: [] };
+  let s = { on: true, started: 0, current: "", last: 0, books: {}, questions: [], diary: [], works: [], share: true, news: [] };
   try { s = { ...s, ...JSON.parse(fs.readFileSync(file, "utf8")) }; } catch {}
   const save = () => { fs.mkdirSync(path.dirname(file), { recursive: true }); writeAtomic(file, JSON.stringify(s, null, 1)); };
   const likeOf = b => b.likes.length ? b.likes.reduce((a, x) => a + x, 0) / b.likes.length : 5;
@@ -46,7 +51,80 @@ export function makeLife({ file, books, writeAtomic, now = Date.now, random = Ma
     return rest.at(-1);
   }
 
+  // News: something that happened to her and that she could tell him about, in words taken from the record.
+  const news = (kind, line, rank = 1) => { s.news = [...s.news, { id: now().toString(36) + s.news.length.toString(36), at: now(), kind, line, rank, told: 0 }].slice(-30); };
+  const short = t => clean(t, 60);
+  const active = () => s.works.find(w => w.state === "writing");
+  const want = w => w.wants.slice(-3).reduce((a, x) => a + x, 0) / Math.max(1, w.wants.slice(-3).length);
+  const readSome = () => Object.values(s.books).reduce((n, h) => n + h.pages, 0);
+  // A new piece needs something to come from (a few pages read) and a day's break after the last one.
+  const canStart = () => !active() && readSome() >= 3 && now() - (s.works.at(-1)?.last || 0) > DAY;
+
+  // What to ask the brain when it's her writing rather than her reading.
+  function writingJob() {
+    const w = active();
+    if (w) return { kind: "more", id: w.id, messages: [
+      { role: "system", content: `You are Nessari, working on your own ${w.form} called "${w.title}". Nobody is talking to you. Add only the next one to three lines; don't repeat what's there. Answer exactly like this:
+TEXT: the new lines
+WANT: 0 to 10, how much you still want to work on this
+DONE: yes if the piece is now finished, otherwise no` },
+      { role: "user", content: `So far:\n${w.parts.map(p => p.text).join("\n").slice(-600)}` }] };
+    const [id, h] = Object.entries(s.books).sort((a, b) => b[1].last - a[1].last)[0];
+    return { kind: "start", from: h.title, messages: [
+      { role: "system", content: `You are Nessari, starting something of your own to write. Nobody is talking to you. It can be a poem, a story, a list of rules, a letter, anything you like. Answer exactly like this:
+TITLE: a short title
+KIND: poem, story, list, letter or another word
+TEXT: only the first one to three lines` },
+      { role: "user", content: `You've been reading "${short(h.title)}" and thought: "${h.think.at(-1)?.text || ""}" Start something.` }] };
+  }
+
+  function recordWriting(p, text) {
+    const t = now(), body = verse(field(text, "TEXT"), 400);
+    if (body.length < 20) return null;
+    let w;
+    if (p.kind === "start") {
+      const title = clean(field(text, "TITLE"), 60);
+      if (title.length < 3 || active()) return null;
+      w = { id: t.toString(36), title, form: clean(field(text, "KIND").toLowerCase(), 20) || "piece", from: p.from, state: "writing", began: t, last: t, parts: [{ at: t, text: body }], wants: [] };
+      s.works = [...s.works, w].slice(-20);
+      news("started", `I started writing something: a ${w.form} called "${w.title}". So far it goes: ${body}`, 3);
+    } else {
+      w = s.works.find(x => x.id === p.id && x.state === "writing");
+      if (!w || w.parts.some(x => alike(body, x.text) > 0.8)) return null;       // (saying it again isn't more)
+      const wanted = parseInt((field(text, "WANT").match(/\d+/) || [])[0], 10);
+      w.parts.push({ at: t, text: body }); w.last = t;
+      if (wanted >= 0 && wanted <= 10) w.wants.push(wanted);
+      if (w.parts.length >= PARTS || (w.parts.length >= 3 && /^yes/i.test(field(text, "DONE")))) {
+        w.state = "finished"; news("finished", `I finished my ${w.form}, "${w.title}". It's on my own page if you want to read it.`, 4);
+      } else if (w.wants.length >= 3 && want(w) < 4) {
+        w.state = "dropped"; news("dropped", `I gave up on "${w.title}". It stopped being any fun to write.`, 3);
+      }
+    }
+    s.started ||= t; s.last = t;
+    s.diary = [...s.diary, { at: t, work: w.id, title: w.title, think: body }].slice(-60);
+    save();
+    return { title: w.title, state: w.state, text: body, writing: true };
+  }
+
   const L = {
+    get sharing() { return s.share !== false; },
+    share(on) { s.share = !!on; save(); },
+    // The thing she'd bring up now, or null. Paced here: one an hour, a few a day, nothing stale.
+    news() {
+      if (!L.on || !L.sharing) return null;
+      const told = s.news.filter(n => n.told && now() - n.told < DAY);
+      if (told.length >= SHARE_DAY || told.some(n => now() - n.told < SHARE_GAP)) return null;
+      const n = s.news.filter(n => !n.told && now() - n.at < FRESH).sort((a, b) => b.rank - a.rank || b.at - a.at)[0];
+      return n ? { id: n.id, line: n.line } : null;
+    },
+    told(id) { const n = s.news.find(n => n.id === id); if (n && !n.told) { n.told = now(); const q = s.questions.find(q => !q.asked && n.line.includes(q.text)); if (q) q.asked = n.told; save(); } },
+
+    // One sitting: a page of reading, or some of her writing.
+    step(chars, what) {
+      if (what === "write") return active() || canStart() ? writingJob() : null;
+      if (!what && (active() ? random() < 0.35 : canStart() && random() < 0.3)) return writingJob();
+      return L.next(chars) || (active() ? writingJob() : null);
+    },
     get on() { return s.on !== false; },
     get last() { return s.last; },
     set(on) { s.on = !!on; save(); },
@@ -67,17 +145,19 @@ NOTE: what this page says, one sentence
 THINK: what you make of it, one or two sentences
 LIKE: a number from 0 (bored) to 10 (can't put it down)
 ASK: one real question you'd like to ask him about it, or none${before ? `\nLast time, about this book, you thought: "${before.text}" If this page changes that, say what changed.` : ""}`;
-      return { id: b.id, title: b.title, author: b.author, at, off, of: got.of, length: page.length, full: got.text.length,
+      return { kind: "read", id: b.id, title: b.title, author: b.author, at, off, of: got.of, length: page.length, full: got.text.length,
         messages: [{ role: "system", content: system }, { role: "user", content: `From "${b.title}":\n\n${page}` }] };
     },
 
     // What she made of it. Returns the entry, or null when the answer wasn't usable (the page stays unread).
     record(p, text) {
+      if (p.kind !== "read") return recordWriting(p, text);
       const r = readPage(text);
       if (!r) return null;
       const t = now();
       const h = s.books[p.id] ||= { title: p.title, author: p.author, at: 0, off: 0, of: p.of, pages: 0, likes: [], think: [], state: "reading", began: t };
       h.pages++; h.last = t; h.of = p.of; h.likes = [...h.likes, r.like].slice(-20);
+      const was = h.think.at(-1)?.text;
       h.think = [...h.think, { at: t, text: r.think, page: h.pages }].slice(-8);
       h.off = p.off + p.length; h.at = p.at;
       if (h.off >= p.full - 1) { h.at = p.at + 1; h.off = 0; }
@@ -89,8 +169,14 @@ ASK: one real question you'd like to ask him about it, or none${before ? `\nLast
       const entry = { at: t, book: p.id, title: p.title, ...r };
       s.diary = [...s.diary, entry].slice(-60);
       const waiting = s.questions.filter(q => !q.asked);
-      if (r.ask && waiting.length < WAITING && !s.questions.some(q => q.text.toLowerCase() === r.ask.toLowerCase()))
-        s.questions = [...s.questions, { id: t.toString(36), at: t, text: r.ask, book: p.title, asked: 0 }].slice(-30);
+      const asks = r.ask && waiting.length < WAITING && !s.questions.some(q => q.text.toLowerCase() === r.ask.toLowerCase());
+      if (asks) s.questions = [...s.questions, { id: t.toString(36), at: t, text: r.ask, book: p.title, asked: 0 }].slice(-30);
+      const name = short(p.title);
+      if (h.state === "finished") news("book", `I finished "${name}". Where I ended up: ${r.think}`, 4);
+      else if (h.state === "dropped") news("book", `I put down "${name}". ${r.think}`, 3);
+      else if (asks) news("ask", `Something from "${name}" has been bugging me. ${r.ask}`, 2);
+      else if (was && alike(r.think, was) < 0.2 && /\b(changed|now|actually|take (it|that) back|was wrong)\b/i.test(r.think)) news("changed", `I've changed my mind about "${name}". ${r.think}`, 3);
+      else if (r.like >= 8 || r.like <= 2) news("page", `I've been chewing on something from "${name}". ${r.think}`, 1);
       save();
       return entry;
     },
@@ -113,7 +199,7 @@ ASK: one real question you'd like to ask him about it, or none${before ? `\nLast
         like: Math.round(likeOf(h)), stalled: h.state === "reading" && now() - h.last > STALL_DAYS * DAY,
         think: h.think.map(x => ({ at: x.at, text: x.text })), last: h.last
       })).sort((a, b) => b.last - a.last);
-      return { on: L.on, shelf, questions: s.questions.filter(q => !q.asked), diary: s.diary.slice(-10).reverse() };
+      return { on: L.on, share: L.sharing, works: [...s.works].reverse().map(w => ({ title: w.title, form: w.form, state: w.state, stalled: w.state === "writing" && now() - w.last > STALL_DAYS * DAY, text: w.parts.map(p => p.text).join("\n"), last: w.last })), shelf, questions: s.questions.filter(q => !q.asked), diary: s.diary.slice(-10).reverse() };
     },
 
     // The short copy for her prompt, no longer than max characters. The rule comes first so it's never the part cut.
@@ -121,6 +207,9 @@ ASK: one real question you'd like to ask him about it, or none${before ? `\nLast
       if (!L.on) return "";
       const head = "## Your own life (the true record)\nThis is everything you've done on your own. Never add to it: if it isn't here, it didn't happen.";
       const v = L.view();
+      const w = v.works[0];
+      const mine = !w ? "" : w.state === "writing" ? `You're writing a ${w.form} of your own, "${w.title}". Latest line: ${clean(w.text.split("\n").at(-1), 110)}`
+        : `Your ${w.form} "${w.title}": ${w.state === "dropped" ? "you gave up on it" : "you finished it"}.`;
       if (!v.shelf.length) return `${head}\nNothing yet: you haven't read anything by yourself.`;
       const how = n => n >= 8 ? "love it" : n >= 6 ? "like it" : n >= 4 ? "so-so on it" : "don't like it";
       const [a, ...others] = v.shelf;
@@ -130,6 +219,7 @@ ASK: one real question you'd like to ask him about it, or none${before ? `\nLast
         : a.state === "dropped" ? `You gave up on "${name(a.title)}": it wasn't for you.`
         : `You're reading "${name(a.title)}", ${far(a)}, and ${how(a.like)}. You mean to finish it${a.stalled ? ", but it's stalled for days" : ""}.`];
       if (a.think.length) lines.push(`What you think of it: ${a.think.at(-1).text}`);
+      if (mine) lines.push(mine);
       if (v.questions.length) lines.push(`Something you want to ask him when it fits: ${v.questions[0].text}`);
       if (a.think.length > 1) lines.push(`Earlier you thought: ${a.think.at(-2).text}`);
       for (const o of others.slice(0, 3)) lines.push(`Also: "${name(o.title)}", ${o.state === "reading" ? `${far(o)}, ${how(o.like)}` : o.state === "dropped" ? "gave up on it" : "finished"}.`);
