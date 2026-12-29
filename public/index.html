@@ -133,33 +133,49 @@
 
   <!-- the list every other page is reached from -->
   <div class="tab" id="tab-home">
-    <div class="group">
-      <div class="row"><button type="button" id="update">Update her</button></div>
-      <p id="updateNote" hidden></p>
-    </div>
+    <input id="find" type="search" placeholder="Find a setting" autocomplete="off" aria-label="Find a setting">
+    <div id="findList" class="group menu" hidden></div>
     <nav id="tabs">
-      <button data-tab="talk"><span class="ico">💬</span><span><b>Chat</b></span><span class="go">›</span></button>
-      <button data-tab="stuff"><span class="ico">🜏</span><span><b>Her stuff</b></span><span class="go">›</span></button>
-      <button data-tab="status"><span class="ico">📋</span><span><b>Status</b></span><span class="go">›</span></button>
-      <button data-tab="reminders"><span class="ico">⏰</span><span><b>Timers and reminders</b></span><span class="go">›</span></button>
-      <button data-tab="watch"><span class="ico">🛡</span><span><b>Room watch</b></span><span class="go">›</span></button>
-      <h3>Her</h3>
-      <button data-tab="memory"><span class="ico">📓</span><span><b>What she remembers</b></span><span class="go">›</span></button>
-      <button data-tab="own"><span class="ico">📖</span><span><b>Her own life</b></span><span class="go">›</span></button>
-      <button data-tab="persona"><span class="ico">🎭</span><span><b>Personality</b></span><span class="go">›</span></button>
-      <button data-tab="voice"><span class="ico">🎙</span><span><b>Voice and hearing</b></span><span class="go">›</span></button>
-      <button data-tab="brain"><span class="ico">🧠</span><span><b>Brain</b></span><span class="go">›</span></button>
-      <button data-tab="look"><span class="ico">🖥</span><span><b>Look and screen</b></span><span class="go">›</span></button>
-      <button data-tab="sensors"><span class="ico">👁</span><span><b>Eyes and senses</b></span><span class="go">›</span></button>
-      <button data-tab="life"><span class="ico">🌙</span><span><b>Behaviour</b></span><span class="go">›</span></button>
-      <button data-tab="tricks"><span class="ico">🎪</span><span><b>Tricks and fun</b></span><span class="go">›</span></button>
-      <h3>This phone</h3>
-      <button data-tab="body"><span class="ico">🤖</span><span><b>Body</b></span><span class="go">›</span></button>
-      <button data-tab="phone"><span class="ico">📱</span><span><b>Phone and app</b></span><span class="go">›</span></button>
-      <h3>Under the hood</h3>
-      <button data-tab="files"><span class="ico">📁</span><span><b>Files</b></span><span class="go">›</span></button>
-      <button data-tab="logs"><span class="ico">🧾</span><span><b>Logs</b></span><span class="go">›</span></button>
+      <div class="group menu">
+        <button data-tab="persona"><span class="ico">🎭</span><span><b>Personality</b></span><span class="go">›</span></button>
+        <button data-tab="memory"><span class="ico">📓</span><span><b>Memory</b></span><span class="go">›</span></button>
+        <button data-tab="voice"><span class="ico">🎙</span><span><b>Voice and hearing</b></span><span class="go">›</span></button>
+        <button data-tab="brain"><span class="ico">🧠</span><span><b>Brain</b></span><span class="go">›</span></button>
+        <button data-tab="life"><span class="ico">🌙</span><span><b>Behaviour</b></span><span class="go">›</span></button>
+      </div>
+      <div class="group menu">
+        <button data-tab="look"><span class="ico">🖥</span><span><b>Look and screen</b></span><span class="go">›</span></button>
+        <button data-tab="sensors"><span class="ico">👁</span><span><b>Eyes and senses</b></span><span class="go">›</span></button>
+        <button data-tab="phone"><span class="ico">📱</span><span><b>Phone and app</b></span><span class="go">›</span></button>
+      </div>
+      <div class="group menu">
+        <button data-tab="tools"><span class="ico">🎪</span><span><b>Tools</b></span><span class="go">›</span></button>
+        <button data-tab="advanced"><span class="ico">🛠</span><span><b>Advanced</b></span><span class="go">›</span></button>
+      </div>
     </nav>
+    <div id="foot"><button type="button" id="update" class="ghost">Check for update</button><p id="updateNote" class="muted" hidden></p><p id="verLine" class="muted"></p></div>
+  </div>
+
+  <div class="tab" id="tab-tools" hidden>
+    <nav><div class="group menu">
+        <button data-tab="reminders"><span class="ico">⏰</span><span><b>Timers and reminders</b></span><span class="go">›</span></button>
+        <button data-tab="watch"><span class="ico">🛡</span><span><b>Room watch</b></span><span class="go">›</span></button>
+        <button data-tab="tricks"><span class="ico">🎪</span><span><b>Tricks and fun</b></span><span class="go">›</span></button>
+        <button data-tab="body"><span class="ico">🤖</span><span><b>Body and car</b></span><span class="go">›</span></button>
+    </div></nav>
+  </div>
+
+  <div class="tab" id="tab-advanced" hidden>
+    <nav><div class="group menu">
+        <button data-tab="status"><span class="ico">📋</span><span><b>Status</b></span><span class="go">›</span></button>
+        <button data-tab="logs"><span class="ico">🧾</span><span><b>Logs</b></span><span class="go">›</span></button>
+        <button data-tab="files"><span class="ico">📁</span><span><b>Files</b></span><span class="go">›</span></button>
+    </div></nav>
+    <div class="group">
+      <div class="row"><button type="button" id="btnReport" class="ghost">Copy a problem report</button><span id="reportSay" class="muted"></span></div>
+      <div class="row"><button id="btnTryCore">Try the new Nessari</button><span class="muted">A lighter Nessari built for talking and remembering. You can switch back any time.</span></div>
+      <div class="row"><button type="button" id="btnDefaults" class="ghost danger">Put settings back to how they came</button></div>
+    </div>
   </div>
 
   <div class="tab" id="tab-status" hidden>
@@ -169,15 +185,18 @@
   </div>
 
   <div class="tab" id="tab-memory" hidden>
+    <div class="seg pages"><button data-tab="memory" class="on">About you</button><button data-tab="own">Her own life</button></div>
     <h3>About you</h3>
     <form id="teach" class="row"><input id="teachText" class="grow" type="text" placeholder="Something she should know about you" maxlength="300" autocomplete="off"><button>Add</button></form>
     <ul id="memList" class="memList"></ul>
     <h3>The last times you talked</h3>
     <p class="muted" id="talkNone">She writes a talk up a few minutes after it goes quiet.</p>
     <ul id="talkNotes" class="memList"></ul>
+    <div class="row"><button id="btnForget" class="ghost">Clear conversation</button></div>
   </div>
 
   <div class="tab" id="tab-own" hidden>
+    <div class="seg pages"><button data-tab="memory">About you</button><button data-tab="own" class="on">Her own life</button></div>
     <div class="group"><label class="check"><span><b>Read and write while charging</b><small>A little at a time, on her offline brain, when you've left her alone for a while</small></span><input id="ownOn" type="checkbox"></label><label class="check"><span><b>Bring things up</b><small>She starts the conversation when something happened to her</small></span><input id="ownShare" type="checkbox"></label></div>
     <div class="row"><button type="button" id="ownRead">Read a page now</button><button type="button" id="ownWrite">Write now</button><span id="ownSay" class="muted"></span></div>
     <h3>Her writing</h3>
@@ -235,15 +254,21 @@
     <label>Name <input id="pName"></label>
     <label>Who she is <input id="pIdentity"></label>
     <label>Inspired by <input id="pInspired"></label>
-    <h3>Figure and voice</h3>
+    <details class="more"><summary>Figure and voice</summary>
     <label>Stick figure <select id="pFigure"></select></label>
+    <div hidden>
     <label>Voice <select id="pVoice"></select></label>
     <p class="muted" id="pVoiceNote"></p>
     <label class="pick"><span><b>Pitch</b></span><input id="pPitch" type="range" min="0.4" max="2" step="0.02"></label>
     <label class="pick"><span><b>Speed</b></span><input id="pSpeed" type="range" min="0.6" max="1.6" step="0.02"></label>
     <div class="row"><button id="pHear" class="ghost" type="button">Hear it</button></div>
-    <h3>Traits</h3>
+    </div>
+    <div class="row"><button type="button" class="ghost" data-tab="voice">Her voice</button></div>
+    </details>
+    <details class="more"><summary>Traits</summary>
     <div id="pTraits"></div>
+    </details>
+    <details class="more"><summary>How she talks and what she knows</summary>
     <label>How she feels about her robot body <select id="pBody">
       <option value="frustrated">Frustrated: knows she deserves a better body</option>
       <option value="proud">Proud of her ridiculous little body</option>
@@ -260,16 +285,19 @@
     <label>Master of <input id="pMastery" placeholder="e.g. demonology and Luciferianism"></label>
     <label>What she knows about it <textarea id="pExpertise" rows="4"></textarea></label>
     <label>Anything else <textarea id="pNotes" rows="3"></textarea></label>
+    </details>
     <div class="row"><button id="pSave">Update personality</button><button id="pTest" class="ghost">Update and say hi</button><button id="pUndo" class="ghost">Undo last update</button></div>
-    <h3>Saved personalities</h3>
+    <details class="more"><summary>Saved copies</summary>
     <div class="row"><input id="pSaveName" placeholder="Name for this copy" class="grow"><button id="pSaveAs" class="ghost">Save a copy</button></div>
     <div id="pSaved"></div>
     <details id="pBackupsBox"><summary>Automatic backups</summary>
       <div id="pVersions"></div>
       <div class="row"><button id="pClearBackups" class="ghost">Delete all automatic backups</button></div>
     </details>
-    <h3>What she'll be told</h3>
+    </details>
+    <details class="more"><summary>What she'll be told</summary>
     <pre id="pPreview"></pre>
+    </details>
   </div>
 
   <div class="tab" id="tab-tricks" hidden>
@@ -301,10 +329,11 @@
       <label class="pick"><span><b>Camera</b></span><select id="setCamPick"><option value="auto">Auto (she picks)</option><option value="user">Front</option><option value="environment">Back</option></select></label>
       <label class="check"><span><b>Hear which way sounds come from (all microphones, in her app)</b></span><input id="setSoundDir" type="checkbox"></label>
     </div>
-    <h3>Camera and sensor readings</h3>
+    <details class="more"><summary>Camera and sensor readings</summary>
     <video id="cam" autoplay playsinline muted></video>
     <div class="row"><button id="btnCam">Camera on</button><button id="btnSnap" class="ghost">Test look</button></div>
     <pre id="sensorDump"></pre>
+    </details>
   </div>
 
   <div class="tab" id="tab-files" hidden>
@@ -356,17 +385,19 @@
       <label class="check"><span><b>Keep listening with the screen off</b></span><input id="setOffListen" type="checkbox"></label>
       <label class="check"><span><b>Hear claps and loud noises</b></span><input id="setEars" type="checkbox"></label>
     </div>
-    <h3>How she hears</h3>
+    <details class="more"><summary>How she hears</summary>
     <div class="group">
       <label class="pick"><span><b>Turning speech into words</b></span><select id="setHearing"><option value="auto">Automatic</option><option value="offline">Offline only</option><option value="online">Online only</option></select></label>
       <label class="pick app-only" hidden><span><b>Speech service</b></span><select id="setRecognizer"></select></label>
       <label class="check app-only" hidden><span><b>Mute the listening beeps</b></span><input id="setQuietBeep" type="checkbox"></label>
       <div class="row"><button id="btnTestHearing" class="ghost">Test hearing</button></div>
     </div>
+    </details>
     <h3>Her voice</h3>
     <div class="group">
       <label class="pick"><span><b id="voiceFor">Her voice</b></span><select id="setVoice"></select></label>
       <p class="muted" id="piperNote"></p>
+      <label class="pick"><span><b>Volume</b></span><input id="setVolume" type="range" min="0.1" max="1" step="0.05"></label>
       <label class="pick"><span><b>Speed</b></span><input id="setRate" type="range" min="0.6" max="1.6" step="0.05"></label>
       <label class="pick"><span><b>Pitch</b></span><input id="setPitch" type="range" min="0.5" max="1.8" step="0.05"></label>
       <div class="row"><button id="btnTestVoice" class="ghost">Test voice</button></div>
@@ -376,19 +407,15 @@
   <div class="tab" id="tab-brain" hidden>
     <div class="group">
       <label class="pick"><span><b>Which brain answers you</b></span><select id="setBrain"><option value="local">Offline, on the phone</option><option value="auto">Gemini, then Claude, then offline</option><option value="auto-claude">Claude, then Gemini, then offline</option><option value="gemini">Gemini only</option><option value="claude">Claude only</option></select></label>
-      <div class="row"><button id="btnTryCore">Try the new Nessari</button><span class="muted">A lighter Nessari built for talking and remembering. You can switch back any time.</span></div>
       <label class="pick" id="modelRow" hidden><span><b>Offline brain</b></span><select id="brainModel"></select></label>
       <p class="muted file" id="modelFile" hidden></p>
       <p class="muted" id="modelNote" hidden></p>
       <label class="pick"><span><b>Her own chatter</b></span><select id="setChatter"><option value="offline">Offline brain</option><option value="brain">Same as above</option></select></label>
     </div>
-    <h3>Conversation</h3>
-    <div class="group">
-      <div class="row"><button id="btnForget" class="ghost">Clear conversation</button></div>
-    </div>
   </div>
 
   <div class="tab" id="tab-look" hidden>
+    <div class="group"><label class="pick"><span><b>Text size</b></span><select id="setTextSize"><option value="1">Normal</option><option value="1.15">Large</option><option value="1.3">Largest</option></select></label></div>
     <h3>Light mode</h3>
     <div class="group">
       <label class="check"><span><b>Light mode</b></span><input id="setLight" type="checkbox"></label>
@@ -412,12 +439,19 @@
       <label class="pick"><span><b>Talks on her own</b></span><select id="setAuto"><option value="off">Never</option><option value="rare">Rarely</option><option value="normal">Sometimes</option><option value="chatty">A lot</option></select></label>
       <label class="check"><span><b>React to things</b></span><input id="setReact" type="checkbox"></label>
       <label class="check"><span><b>Quiet at night</b></span><input id="setNight" type="checkbox"></label>
+      <div class="row"><button type="button" id="btnHush" class="ghost">Hush for an hour</button></div>
+    </div>
+    <h3>Every day</h3>
+    <div class="group">
+      <label class="check"><span><b>Morning rundown</b></span><input id="setMorning" type="checkbox"></label>
       <label class="pick"><span><b>Daily rundown at</b></span><input id="setRundownAt" type="time"></label>
       <label class="check"><span><b>"Good morning" gets the rundown</b></span><input id="setRundownOnMorning" type="checkbox"></label>
+      <label class="check"><span><b>Say new notifications out loud</b></span><input id="setAnnounce" type="checkbox"></label>
     </div>
   </div>
 
   <div class="tab" id="tab-phone" hidden>
+    <div class="group"><label class="check"><span><b>Look for updates by itself</b><small>Once a day. It only tells you; you choose when</small></span><input id="setUpdateCheck" type="checkbox"></label></div>
     <div id="appSettings" hidden>
       <h3>Her app</h3>
       <div class="group">
@@ -426,17 +460,12 @@
       </div>
     </div>
     <p class="muted" id="appOffer" hidden>Her own app: in Termux, type <b>robot-app</b>.</p>
-    <h3>Notifications</h3>
-    <div class="group">
-      <label class="check"><span><b>Morning rundown</b></span><input id="setMorning" type="checkbox"></label>
-      <label class="check"><span><b>Say new notifications out loud</b></span><input id="setAnnounce" type="checkbox"></label>
-    </div>
     <h3>Weather</h3>
     <div class="group">
       <div class="row"><input id="setPlace" type="text" placeholder="Your town" autocomplete="off"><button id="btnPlace" class="ghost">Set town</button></div>
       <p class="muted" id="weatherPlace"></p>
     </div>
-    <h3>Darkly Agent</h3>
+    <details class="more"><summary>Darkly Agent</summary>
     <div class="group" id="agentBox">
       <label class="check"><span><b>Stay linked to Darkly Agent</b><br><span class="muted">Off: she doesn't contact it, sync its books or pass on its trades.</span></span><input id="setDarkly" type="checkbox"></label>
       <p class="muted" id="agentState">Not connected.</p>
@@ -448,11 +477,13 @@
       <pre id="agentLog"></pre>
       <button id="btnAgentOff" class="ghost" hidden>Disconnect</button>
     </div>
-    <h3>Remote control</h3>
+    </details>
+    <details class="more"><summary>Remote control</summary>
     <div class="group">
       <label class="check"><span><b>Let another phone control her</b></span><input id="setRemote" type="checkbox"></label>
       <pre id="remoteInfo"></pre>
     </div>
+    </details>
   </div>
 </section>
 
@@ -483,6 +514,7 @@
 <script src="app.js"></script>
 <script src="memory.js"></script>
 <script src="ownlife.js"></script>
+<script src="menu.js"></script>
 <script src="autocam.js"></script>
 <script src="senses.js"></script>
 <script src="stick.js"></script>

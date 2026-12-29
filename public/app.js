@@ -9,7 +9,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /* ================= settings ================= */
 const DEFAULTS = { brain: "local", listen: "push", wake: "", voice: "", rate: 1.05, pitch: 1, facing: "user", camPick: "auto", soundDir: true, tipStop: true,
-  engine: "auto", piperVoice: "",
+  engine: "auto", piperVoice: "", volume: 1, textSize: "1", updateCheck: true,
   auto: "normal", chatter: "offline", hearing: "auto", faces: true, tags: true, nfc: false, autoPhoto: false, offListen: true, lockCard: true, hands: true, restEyes: true, attend: "name", morning: true, watchAlarm: "off", announce: false, bright: null, lightIdle: true, lightBusy: true, lightTurn: true, agentAllow: {}, rundownAt: "", rundownOnMorning: true, light: false, autoLight: true, lightColor: "white", lightUi: false, react: true, night: true, autoMove: false, carPlay: false, track: true, ears: true, qr: true, vision: true, eyeMode: "motion", muted: false, voiceStyle: "normal", selfTalk: false, quietUntil: 0, azazel: true, tarotNightly: true, tarotAt: 21 };
 // How much of the conversation is kept (v1.71: was 80 messages, trimmed to 60; she lost the thread too fast).
 const HISTORY_MAX = 240, HISTORY_KEEP = 200;
@@ -285,7 +285,7 @@ function piperPlay(got, my, vs) {
   return new Promise(res => {
     if (my !== speakToken) { URL.revokeObjectURL(got.url); return res(); }
     const a = piperAudio = new Audio(got.url);
-    a.volume = Math.min(1, (vs.volume ?? 1) * roomVolume());
+    a.volume = Math.min(1, (vs.volume ?? 1) * (settings.volume ?? 1) * roomVolume());
     if (vs.cartoon) { a.preservesPitch = false; a.playbackRate = clamp(1 + (vs.pitch - 1) * 0.3, 0.75, 1.35); }   // (only the cartoon styles, chipmunk and villain: anything else would muddy a natural voice)
     const peak = Math.max(0.02, ...got.env) * 0.35;
     const kick = setInterval(() => { if (my !== speakToken || piperAudio !== a) return; if ((got.env[Math.floor(a.currentTime / 0.08)] || 0) > peak) Face.kick(); }, 70);
@@ -351,7 +351,7 @@ function speak(text) {
       u.rate = clamp(settings.rate * vs.rate * pv.rate, 0.3, 3);
       u.pitch = clamp(settings.pitch * vs.pitch * pv.pitch, 0, 2);
       if (!pv.flat) u.rate = clamp(u.rate * (mood === "excited" ? 1.06 : mood === "sad" ? 0.94 : 1), 0.3, 3);   // (mood moves her speed, not her pitch: a moved pitch sounds processed; the robot stays flat)
-      u.volume = (vs.volume ?? 1) * roomVolume();
+      u.volume = (vs.volume ?? 1) * (settings.volume ?? 1) * roomVolume();
       u.onboundary = e => { window.Face?.kick(); window.speakChar = e.charIndex; };   // each spoken word pulses the mouth
       u.onstart = () => { started = true; window.speakIndex = speakingNow.indexOf(u); window.speakChar = 0; try { window.Behaviors?.onSentence(u.text, speakIndex, speakingNow.length); } catch {} };
       return u;
@@ -2131,7 +2131,7 @@ function speakAppend(text) {
     const u = new SpeechSynthesisUtterance(text);
     const pv = personaVoice(), v = pv.v;
     if (v) u.voice = v;
-    u.rate = clamp(settings.rate * vs.rate * pv.rate, 0.3, 3); u.pitch = clamp(settings.pitch * vs.pitch * pv.pitch, 0, 2); u.volume = (vs.volume ?? 1) * roomVolume();
+    u.rate = clamp(settings.rate * vs.rate * pv.rate, 0.3, 3); u.pitch = clamp(settings.pitch * vs.pitch * pv.pitch, 0, 2); u.volume = (vs.volume ?? 1) * (settings.volume ?? 1) * roomVolume();
     let started = false, done = false;
     const viaPhone = why => {
       if (done || tok !== speakToken) return; done = true;
@@ -3276,19 +3276,21 @@ if (inApp) {
   // Back closes whatever is open; with nothing open, her app goes to the background (still running)
   window.onAppBack = () => {
     if (!$("#permHelp").hidden) { $("#permHelp").hidden = true; return true; }
-    if (!$("#panel").hidden) { if (tabNow !== "home" && tabNow !== "talk") showTab("home"); else $("#closePanel").click(); return true; }
+    if (!$("#panel").hidden) { if (tabNow !== "home" && tabNow !== "talk") showTab(PARENT[tabNow] || "home"); else $("#closePanel").click(); return true; }
     if (document.body.classList.contains("typing")) { $("#faceBox").blur(); return true; }
     return false;
   };
 } else if (/Android/.test(navigator.userAgent)) $("#appOffer").hidden = false;
 
 $("#closePanel").onclick = () => { $("#panel").hidden = true; document.body.classList.remove("panel-open"); };
-$$("#tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+$$("#panel [data-tab]").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+// The page each page is reached from, for the back button.
+const PARENT = { reminders: "tools", watch: "tools", tricks: "tools", body: "tools", status: "advanced", logs: "advanced", files: "advanced" };
 // (stuff: Hobbies.relabel() renames it for Gus, Sparky and Robot)
 const TAB_TITLES = { home: "Settings", talk: "Chat", stuff: "Her stuff",     status: "Status", persona: "Personality", voice: "Voice and hearing", brain: "Brain", look: "Look and screen",
-  memory: "Memory", own: "Her own life", sensors: "Eyes and senses", life: "Behaviour", reminders: "Timers and reminders", watch: "Room watch", tricks: "Tricks and fun", body: "Body", phone: "Phone and app", files: "Files", logs: "Logs" };
+  tools: "Tools", advanced: "Advanced", memory: "Memory", own: "Her own life", sensors: "Eyes and senses", life: "Behaviour", reminders: "Timers and reminders", watch: "Room watch", tricks: "Tricks and fun", body: "Body and car", phone: "Phone and app", files: "Files", logs: "Logs" };
 let tabNow = "home";
-$("#panelBack").onclick = () => showTab("home");
+$("#panelBack").onclick = () => showTab(PARENT[tabNow] || "home");
 function showTab(name) {
   if (name === "settings") name = "home";                 // (the old all-in-one Settings tab is now the list itself)
   tabNow = name;
@@ -3452,6 +3454,7 @@ function refreshChips() {
   // With no body board plugged in, her body is the screen: that's not a fault, so it isn't shown as one.
   $("#chipBody").textContent = link.connected ? "body: " + link.kind : "body: screen";
   $("#chipBody").className = "chip" + (link.connected ? " ok" : "");
+  $("#chipBody").hidden = !link.connected;
   $("#chipBatt").textContent = battery ? `🔋 ${Math.round(battery.level * 100)}%${battery.charging ? "⚡" : ""}` : "🔋 ?";
 }
 

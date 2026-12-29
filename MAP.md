@@ -28,7 +28,12 @@ _Updated: 2026-10-15_
   - **Buttons** : tricks, moods, face moves, effects, sounds, songs, hands, body moves, vibration, voices
 
 ## Panel tabs
-- **Settings list** : the Panel's home page; every tab below is reached from it; "Avatar" closes it
+- **Settings list** : find a setting by name; Personality, Memory, Voice and hearing, Brain, Behaviour / Look and screen, Eyes and senses, Phone and app / Tools, Advanced; Check for update and the version at the bottom. "Avatar" closes it. Chat and Her stuff open from the buttons on her face
+  - **Memory** : two sides, About you and Her own life; Clear conversation
+  - **Behaviour** : talks on her own, reacts, quiet at night, Hush for an hour; morning and daily rundown, notifications out loud
+  - **Tools** : Timers and reminders, Room watch, Tricks and fun, Body and car
+  - **Advanced** : Status, Logs, Files, copy a problem report, try the new Nessari, put settings back to how they came
+  - **Also** : text size (Look and screen), voice volume (Voice and hearing), look for updates by itself (Phone and app)
 - **Chat** : the conversation, with a picture button to send her a photo or screenshot
 - **Her stuff** : her sigils, music, tarot, Azazel and the shop
   - **Places on the web** : her saved sites, with Open and What's new buttons
@@ -47,17 +52,17 @@ _Updated: 2026-10-15_
   - **When she listens** : on tap, or all the time
   - **What she answers** : only her name; name, a look or a follow-up; or everything
   - **Speech to words** : automatic, offline only, or online only; Test hearing
-  - **Her voice** : one list of named voices with a speed score (~99 fastest); speed, pitch, Test voice
+  - **Her voice** : one list of named voices with a speed score (~99 fastest); volume, speed, pitch, Test voice
 - **Brain** : which brain answers (Gemini first, Claude first, one only, or offline only), and which one does her own chatter
 - **Look and screen** : light mode, stick figure colour, pastimes, gravity, switch when hot, hands, lock screen card, hide the notification bar, full screen
 - **Eyes and senses** : faces and hand signs, recognizing people, eyes follow movement, resting eyes, QR codes, marker tags, NFC, photos by herself, camera Auto / Front / Back, hear which way sounds come from
   - **Camera and sensor readings** : live camera, Test look, and every sensor's numbers
 - **Her own life** : read and write while charging (on/off), bring things up (on/off), read a page or write now, her writing, what she wants to ask you, her books and what she thinks of them
-- **Behaviour** : how often she talks on her own, react to things, quiet at night, daily rundown time, "good morning" gets the rundown
+- **Behaviour** : how often she talks on her own, react to things, quiet at night, Hush for an hour, morning and daily rundown, notifications out loud
 - **Tricks and fun** : buttons for videos: trick book, photo, 10s video, 15s memo, face moves, songs, sounds, effects, vibration, Morse, voice styles, Stop everything
 - **Body** : connect USB or Bluetooth, hold-to-drive pad, parts list, safety switches (stop if tipped, move on her own)
   - **Toy car** : the WL Tech FPV car: connected or not, Drive the car, Check, speed 1 2 3, steering trim, play with the car on her own (off)
-- **Phone and app** : her app's battery setting, morning rundown, announce notifications, your town for weather, Darkly Agent link, remote control
+- **Phone and app** : look for updates by itself, her app's battery setting, your town for weather, Darkly Agent link, remote control
 - **Files** : browse and edit her data files
 - **Logs** : what she heard, said and did
 
