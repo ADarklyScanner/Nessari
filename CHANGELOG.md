@@ -2,6 +2,9 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-28 · v2.21 · One row on the home screen
+- Home screen: one row along the top. Chat, her stuff, settings, sound and who she is are icons; the brain sign shows just the name (or no brain, loading, not running); the "controls" sign is gone (it is in Advanced, Status).
+
 ## 2026-12-28 · v2.20 · A shorter settings list
 
 **Changed**

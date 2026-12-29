@@ -16,13 +16,20 @@ button.ghost{background:transparent}
 /* ---------- face ---------- */
 #faceView{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
   background:radial-gradient(ellipse at 50% 45%,#2a0f36 0%,var(--bg) 70%)}
-#chips{position:absolute;top:calc(10px + env(safe-area-inset-top));left:10px;display:flex;gap:6px;flex-wrap:wrap;max-width:70%}
+/* the home screen's one row along the top: what she's on and the battery at the left, the icon buttons at the right */
+#topBar{position:absolute;top:calc(8px + env(safe-area-inset-top));left:6px;right:6px;display:flex;align-items:center;gap:4px;z-index:2;justify-content:flex-end;pointer-events:none}
+#chips{flex:1;display:flex;gap:4px;min-width:0}
+#chips .chip{white-space:nowrap;font-size:.72rem;padding:4px 6px}
+#chipBrain,#chipBody{overflow:hidden;text-overflow:ellipsis;min-width:0}
+#chipBatt{flex:none}
+#faceBtns{flex:none;display:flex;gap:3px}
+#faceBtns button{width:34px;height:36px;min-width:0;min-height:0;padding:0;display:grid;place-items:center;background:rgba(20,10,30,.6);pointer-events:auto}
+#faceBtns svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+body.stick.stick-ui #topBar{right:40px}
+body.stick.stick-ui.avatar #topBar{right:8px}
 .chip{font-size:.75rem;padding:4px 8px;border-radius:999px;background:#1c1029;border:1px solid var(--line);color:var(--muted)}
 .chip.ok{color:var(--ok);border-color:#1f5a44}
 .chip.bad{color:var(--bad);border-color:#5a1f2a}
-#faceBtns{position:absolute;top:calc(8px + env(safe-area-inset-top));right:10px;display:flex;gap:6px;z-index:1}
-#faceBtns button{padding:8px 10px;font-size:.85rem;background:rgba(20,10,30,.6)}
-#chips{top:calc(54px + env(safe-area-inset-top))}
 /* The face fills the whole screen; captions and the mic sit on top of it near the bottom */
 #face{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0;
   touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}   /* a finger moving on her is a touch on her, never the start of a scroll: without this the phone cancels the touch after a few pixels, and nothing can be stroked, pushed or carried */
@@ -150,9 +157,8 @@ input[type=range]{width:100%}
 .tricks button{padding:8px 10px;font-size:.85rem}
 .tricks button.on{border-color:var(--glow);color:var(--glow)}
 
-#muteBtn{position:absolute;top:calc(54px + env(safe-area-inset-top));right:10px;z-index:1;padding:6px 12px;font-size:1.1rem;background:rgba(20,10,30,.6)}
-#muteBtn.muted{border-color:var(--bad)}
-#chips{max-width:calc(100% - 90px)}
+#muteBtn.muted{border-color:var(--bad);color:var(--bad)}
+#muteBtn.muted svg{opacity:.55}
 
 /* ---- light mode (stick.js): a black screen, her, the chat box, and one tiny grey dot that brings the rest back ---- */
 #stickDot{display:none;position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;z-index:2;width:16px;height:16px;padding:0;border-radius:50%;border:0;background:#2b2b2b;min-width:0;min-height:0}
@@ -160,9 +166,7 @@ input[type=range]{width:100%}
 body.stick #stickDot{display:block}
 /* her colour body (also stick.js): the same figure in steel, with her buttons showing as they do around her face */
 body.avatar #stickDot{display:none}
-body.stick.stick-ui.avatar #faceBtns{right:10px}
 body.stick:not(.stick-ui) #chips,body.stick:not(.stick-ui) #faceBtns,body.stick:not(.stick-ui) #muteBtn,body.stick:not(.stick-ui) #micBtn{display:none}
-body.stick.stick-ui #faceBtns{right:40px}
 body.stick #faceView,body.stick{background:#000}
 body.stick:not(.stick-ui) #faceBox{background:#0a0a0a;border-color:#1c1c1c;color:#8a8a8a}
 body.stick:not(.stick-ui) #faceBox::placeholder{color:#3a3a3a}
@@ -193,9 +197,9 @@ body.stick #agentChip{background:#0a0a0a;border-color:#333;color:#888}
 body.typing #picks{display:none}
 body.stick:not(.stick-ui) #picks button{background:#070707;border-color:#262626;color:#9a9a9a}
 
-/* who's who: the button under the mute button, and the list it pops up */
-#whoBtn{position:absolute;top:calc(98px + env(safe-area-inset-top));right:10px;z-index:1;padding:6px 12px;font-size:1.1rem;background:rgba(20,10,30,.6)}
-#whoPop{position:absolute;top:calc(142px + env(safe-area-inset-top));right:10px;z-index:5;width:min(330px,88vw);max-height:66vh;overflow:auto;padding:6px;border-radius:14px;background:#120a1c;border:1px solid var(--line,#3a2a55);box-shadow:0 8px 30px rgba(0,0,0,.6)}
+/* who's who: the button beside the mute button, and the list it pops up */
+#whoBtn{font-size:1.05rem;line-height:1}
+#whoPop{position:absolute;top:calc(52px + env(safe-area-inset-top));right:8px;z-index:5;width:min(330px,88vw);max-height:66vh;overflow:auto;padding:6px;border-radius:14px;background:#120a1c;border:1px solid var(--line,#3a2a55);box-shadow:0 8px 30px rgba(0,0,0,.6)}
 #whoPop[hidden]{display:none}
 .who-row{display:flex;align-items:stretch;gap:4px;margin-bottom:4px}
 .who-pick{flex:1;display:flex;align-items:center;gap:10px;text-align:left;padding:9px 10px;border-radius:10px;background:transparent;border:1px solid transparent;color:inherit;min-width:0}
@@ -211,7 +215,7 @@ body.stick:not(.stick-ui) #whoBtn,body.stick:not(.stick-ui) #whoPop{display:none
 body.stick #whoBtn{background:#070707;border-color:#262626}
 body.stick #whoPop{background:#060606;border-color:#262626;color:#bdbdbd}
 body.stick .who-row.now .who-pick{border-color:#2e2e2e;background:#0d0d0d}
-body.typing #whoBtn,body.panel-open #whoBtn,body.panel-open #whoPop{display:none}
+body.typing #whoBtn,body.typing #muteBtn,body.panel-open #whoPop{display:none}
 /* the row of status chips is as wide as the screen but mostly empty: a touch between the chips goes through to her */
 #chips{pointer-events:none}
 #chips .chip{pointer-events:auto}
