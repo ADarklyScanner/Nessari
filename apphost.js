@@ -13,6 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { refused } from "./guard.js";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.ROBOT_DATA || path.join(ROOT, "data");
@@ -135,6 +136,7 @@ export async function handleHost(req, res) {
   const p = new URL(req.url, "http://x").pathname;
   if (!p.startsWith("/api/host/")) return false;
   if (!isLocal(req)) { json(res, 403, { error: "only from this phone" }); return true; }
+  if (refused(req, req.socket.localPort || HOST_PORT)) { json(res, 403, { error: "only for her own scripts" }); return true; }      // (a web page could otherwise hand her new code)
   try {
     if (p === "/api/host/manifest") { json(res, 200, manifest()); return true; }
     if (p === "/api/host/push" && req.method === "POST") {

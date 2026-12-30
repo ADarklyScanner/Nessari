@@ -61,12 +61,17 @@ final class MiniHttp implements Runnable {
             c.setSoTimeout(30000);
             Ask a = read(c.getInputStream());
             Answer r;
-            try { r = a == null ? Answer.json(400, "{\"error\":\"not a request\"}") : handler.handle(a); if (r == null) r = Answer.json(404, "{\"error\":\"no such thing\"}"); }
+            try { r = a == null ? Answer.json(400, "{\"error\":\"not a request\"}") : !hers(a.head.get("host"), a.head.get("origin"), c.getLocalPort()) ? Answer.json(403, "{\"error\":\"not from her\"}") : handler.handle(a); if (r == null) r = Answer.json(404, "{\"error\":\"no such thing\"}"); }
             catch (Throwable t) { r = Answer.json(500, "{\"error\":" + quote(String.valueOf(t.getMessage() == null ? t : t.getMessage())) + "}"); }
             OutputStream out = c.getOutputStream();
             out.write(utf8("HTTP/1.1 " + r.code + (r.code == 200 ? " OK" : " Error") + "\r\nContent-Type: " + r.type + "\r\nContent-Length: " + r.body.length + "\r\n" + r.extra + "Connection: close\r\n\r\n"));
             out.write(r.body); out.flush();
         } catch (Throwable t) { } finally { try { c.close(); } catch (IOException e) { } }
+    }
+
+    /** Asked for by this phone's own address, and by no web page: her server and her app send no Origin (guard.js). */
+    static boolean hers(String host, String origin, int port) {
+        return origin == null && host != null && (host.equalsIgnoreCase("127.0.0.1:" + port) || host.equalsIgnoreCase("localhost:" + port));
     }
 
     static Ask read(InputStream in) throws IOException {

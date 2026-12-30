@@ -69,7 +69,7 @@ import java.util.Set;
 public class MainActivity extends Activity {
     static int PORT = 3000;                                   // (her app that needs no Termux uses its own: SoloActivity)
     static String HOME = "http://127.0.0.1:3000/";
-    static final String VERSION = "2.0";
+    static final String VERSION = "2.1";
     static final String TERMUX_RUN = "com.termux.permission.RUN_COMMAND";
     static final int REQ_PERMS = 1, REQ_FILE = 2, REQ_TERMUX = 3;
 
@@ -675,6 +675,10 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------------ what her page can call
 
     class Bridge {
+        /** Her code key (guard.js), when her server runs inside this app: only this app can read the file. */
+        @JavascriptInterface public String runKey() {
+            return ServerHost.read(new java.io.File(getFilesDir(), "her/.nessari-run-key")).trim();
+        }
         @JavascriptInterface public String info() {
             PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
             return obj("version", VERSION, "sdk", Build.VERSION.SDK_INT, "phone", Build.MANUFACTURER + " " + Build.MODEL,

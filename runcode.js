@@ -1,4 +1,4 @@
-// Her running code, when running it beats guessing. Her own sandbox: a throwaway folder, a short time limit, nothing
+// Her running code, when running it beats guessing. Not a security sandbox: a throwaway folder, a short time limit, nothing
 // kept after. The same process rights as her server already has, same as Termux always gave her, nothing wider.
 import { execFile } from "node:child_process";
 import fs from "node:fs";
