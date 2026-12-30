@@ -19,6 +19,9 @@ const PIPER_PORT = Number(process.env.PIPER_PORT) || 5590;
 
 const updater = () => import(fs.existsSync(new URL("./update.js", import.meta.url)) ? "./update.js" : "../update.js");
 
+// (a copy of her keeps this file beside guard.js; the repository keeps it one folder up)
+const { refused } = await import(fs.existsSync(new URL("./guard.js", import.meta.url)) ? "./guard.js" : "../guard.js");
+
 export const allowed = cmd => /^termux-[a-z-]+$/.test(cmd) || ["adb", "pdftotext", "pdfinfo"].includes(cmd);
 const isLocal = req => /^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(req.socket.remoteAddress || "");
 const json = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
@@ -68,6 +71,7 @@ export function modelPath(name) {
 
 export async function handle(req, res) {
   if (!isLocal(req)) { json(res, 403, { error: "only from this phone" }); return; }
+  if (refused(req, req.socket.localPort || PORT)) { json(res, 403, { error: "only for her" }); return; }      // (this helper runs adb: no web page gets to ask it)
   const p = new URL(req.url, "http://x").pathname;
   try {
     if (p === "/status") { json(res, 200, { ok: true, pid: process.pid, brain: brainPids().length > 0, hearing: hearingPids().length > 0, piper: await piperAnswers() }); return; }

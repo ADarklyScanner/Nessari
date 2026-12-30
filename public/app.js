@@ -69,6 +69,9 @@ async function api(path, opts = {}) {
   if (!r.ok) { const e = new Error(j.error?.message || j.error || ("HTTP " + r.status)); e.status = r.status; throw e; }   // (the status says whether the file is missing or something went wrong)
   return j;
 }
+// What running code needs (guard.js). Typed in (a browser) wins; otherwise her own app hands it over. Kept apart from
+// her settings on purpose: those are saved to her server, where another app on the phone could ask for them.
+const codeKey = () => { try { return localStorage.getItem("nessariRunKey") || window.NessariApp?.runKey?.() || ""; } catch { return ""; } };
 const readFile = async p => (await api("/api/files?path=" + encodeURIComponent(p))).content;
 // The third argument is either `true` (append) or options: { append, keepalive }. keepalive lets a save finish
 // even as her page is being closed or sent to the background.
@@ -1640,7 +1643,7 @@ async function runToolInner(name, input) {
     }
     if (name === "read_own_code") return (await api("/api/owncode?max=3000&q=" + encodeURIComponent(input.about || ""))).found || "Nothing in your code matches those words.";
     if (name === "run_code") {
-      const r = await api("/api/run-code", { method: "POST", body: JSON.stringify({ code: input.code || "" }) });
+      const r = await api("/api/run-code", { method: "POST", headers: { "content-type": "application/json", "x-nessari-key": codeKey() }, body: JSON.stringify({ code: input.code || "" }) });
       return (r.ok ? "" : "Didn't finish clean. ") + r.text;
     }
     if (name === "see_my_face") {
@@ -3351,6 +3354,11 @@ if (inApp) {
 
 $("#closePanel").onclick = () => { $("#panel").hidden = true; document.body.classList.remove("panel-open"); };
 $$("#panel [data-tab]").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+document.getElementById("runKeySave").onclick = () => {
+  const box = document.getElementById("runKey"), k = box.value.trim();
+  try { if (k) localStorage.setItem("nessariRunKey", k); else localStorage.removeItem("nessariRunKey"); } catch {}
+  box.value = ""; document.getElementById("runKeySay").textContent = k ? "Saved on this screen." : "Cleared.";
+};
 // The page each page is reached from, for the back button.
 const PARENT = { reminders: "tools", watch: "tools", tricks: "tools", body: "tools", status: "advanced", logs: "advanced", files: "advanced" };
 // (stuff: Hobbies.relabel() renames it for Gus, Sparky and Robot)

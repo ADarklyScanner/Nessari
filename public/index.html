@@ -173,6 +173,8 @@
         <button data-tab="files"><span class="ico">📁</span><span><b>Files</b></span><span class="go">›</span></button>
     </div></nav>
     <div class="group">
+      <div class="row"><input id="runKey" class="grow" type="password" placeholder="Code key (only if running code asks for it)" autocomplete="off"><button type="button" id="runKeySave" class="ghost">Save</button></div>
+      <p id="runKeySay" class="muted">Her own app normally has this already. In a browser, type what <code>cat ~/.nessari-run-key</code> shows in Termux.</p>
       <div class="row"><button type="button" id="btnReport" class="ghost">Copy a problem report</button><span id="reportSay" class="muted"></span></div>
       <div class="row"><button id="btnTryCore">Try the new Nessari</button><span class="muted">A lighter Nessari built for talking and remembering. You can switch back any time.</span></div>
       <div class="row"><button type="button" id="btnDefaults" class="ghost danger">Put settings back to how they came</button></div>

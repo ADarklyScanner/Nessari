@@ -11,6 +11,7 @@ import { makeThoughts } from "./thoughts.js";
 import { makeStake } from "./stake.js";
 import { makeSelf } from "./selfread.js";
 import { run as runCode } from "./runcode.js";
+import { refused, runKey, keyMatches } from "./guard.js";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -1141,6 +1142,10 @@ const server = http.createServer(async (req, res) => {
       return send(res, 404, { error: "Not found" });
     }
 
+    // Coming from this phone isn't enough: it has to be her own page or one of her scripts (guard.js).
+    const why = refused(req, PORT, p.startsWith("/api/"));
+    if (why) { log({ kind: "refused", where: p.slice(0, 80), detail: why }); return send(res, 403, { error: "Not allowed: " + why }); }
+
     // ---- remote control: the robot's own page picks up commands and reports its state ----
     if (p === "/api/rtc/offer" && req.method === "POST") {
       const body = await readBody(req, 256 * 1024);
@@ -1352,6 +1357,7 @@ const server = http.createServer(async (req, res) => {
     // Short JS she can actually run, not just guess at: her own throwaway sandbox, same process rights her server
     // already has, a few seconds, nothing kept after. See runcode.js for exactly what that means.
     if (p === "/api/run-code" && req.method === "POST") {
+      if (!keyMatches(req.headers["x-nessari-key"], runKey())) return send(res, 403, { error: "Running code needs her code key (Settings > Advanced)." });
       const b = await readBody(req, 64 * 1024);
       return send(res, 200, await runCode(String(b.code || ""), { timeoutMs: 4000, maxOut: 4000 }));
     }
@@ -1894,6 +1900,7 @@ for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => { killP
 // Inside her app, Termux's server can still be letting go of the port for a moment after handing her over.
 server.on("error", e => { if (IN_APP && e.code === "EADDRINUSE") { console.log("port " + PORT + " still taken; trying again"); setTimeout(() => server.listen(PORT, "0.0.0.0"), 2000); } else throw e; });
 server.listen(PORT, "0.0.0.0", () => {
+  runKey();      // (made now, so her app has it to hand her screen)
   console.log(`Darkly robot brain on http://127.0.0.1:${PORT}  (files: ${DATA}${IN_APP ? "; inside her app" : ""})`);
   log({ kind: "boot", port: PORT, ...(IN_APP ? { where: "app" } : {}) });
 });

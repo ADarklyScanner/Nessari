@@ -2,6 +2,11 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-29 · v2.39 · Only mine
+- A web page can no longer ask me for anything: what comes in has to name this phone and come from my own screen or my own scripts. The same goes for the door Termux uses and its helper.
+- Running code needs my code key. My own app hands it to my screen; in a browser it's typed once (Settings, Advanced).
+- Another app on this phone can still ask for my other things. Only running code is behind the key.
+
 ## 2026-12-29 · v2.38 · Running it instead of guessing
 - A new tool, `run_code`: short JavaScript she can actually run and see the real result of, instead of guessing or describing what code would probably do.
 - Same sandbox already built and tested for this (her own throwaway folder, a few seconds, nothing kept after, the same process rights her server already has — same as Termux always gave her, nothing wider).
