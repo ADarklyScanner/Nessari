@@ -18,6 +18,7 @@ _Updated: 2026-10-15_
 - **Type box** : type to her instead of talking
 - **Suggestion buttons** `public/picks.js` : one-tap offers for what you might want next; tap an empty spot to see them
 - **STOP button** : red, always on screen; stops every motor
+- **Night Watch** `public/nightwatch.js` : the switch in Phone and app; she shows as a light in the Night Watch app
 - **Light mode (stick figure)** `public/stick.js` : a stick figure on black; far less drawing, cooler phone
   - **Pastimes** : about forty (juggling, yo-yo, skateboard, handstand, a nap, a cat to pet)
   - **Touch map** : head, arms, hands, belly, feet; petting and poking get different reactions

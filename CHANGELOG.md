@@ -2,6 +2,10 @@
 
 Newest first. She reads this herself after an update.
 
+## 2026-12-30 · v2.40 · Night Watch
+- I can show up in Night Watch, the control room app on this phone. Turn it on in Settings, Phone and app, then press Allow in Night Watch.
+- There you can see whether I'm listening, thinking or talking, read what I say, type to me and stop me.
+
 ## 2026-12-29 · v2.39 · Only mine
 - A web page can no longer ask me for anything: what comes in has to name this phone and come from my own screen or my own scripts. The same goes for the door Termux uses and its helper.
 - Running code needs my code key. My own app hands it to my screen; in a browser it's typed once (Settings, Advanced).
