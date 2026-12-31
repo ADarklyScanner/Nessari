@@ -169,14 +169,14 @@ export function makeMemory({ dir, writeAtomic, now = () => Date.now() }) {
     // once and remembers it; anything that changes mid-talk rides on his message instead).
     //   persona  her personality (persona.md), cut to a share of the room
     //   room     how many characters of notes the brain has time to read (from the phone's measured speed)
-    build({ persona = "", room = 3200, sideChat = false, offline = true, text = "", life = "" } = {}) {
+    build({ persona = "", room = 3200, sideChat = false, offline = true, text = "", life = "", felt = "" } = {}) {
       if (M.needsFreeze({ persona, room, offline, life })) M.freezeSystem({ persona, room, offline, life });
       const sys = chat.sys;                                    // (a side chat reads the same notes: the brain already holds them)
       const shown = new Set(chat.sysFacts || []);
       const recall = sideChat ? [] : M.pickFacts(text, { n: 2, chars: 260, exclude: shown }).filter(f => f.match > 0);
       for (const f of recall) { const real = facts.find(x => x.id === f.id); if (real) real.used++; }
       const gap = M.gapMs(), firstLine = !sideChat && !chat.turns.length && isFinite(gap) && gap >= TALK_GAP_MS;
-      const notes = [firstLine ? `it's been ${gapWords(gap)} since you last talked` : "", recall.length ? "you remember: " + recall.map(f => f.text).join("; ") : "", state.mood !== "calm" ? `you feel ${state.mood}${state.moodWhy ? " (" + state.moodWhy + ")" : ""}` : ""].filter(Boolean);
+      const notes = [firstLine ? `it's been ${gapWords(gap)} since you last talked` : "", recall.length ? "you remember: " + recall.map(f => f.text).join("; ") : "", state.mood !== "calm" ? `you feel ${state.mood}${state.moodWhy ? " (" + state.moodWhy + ")" : ""}` : "", sideChat ? "" : felt].filter(Boolean);
       const turns = (sideChat ? side.turns : chat.turns).map(t => ({ role: t.role, content: t.content }));
       while (turns.length && turns[0].role !== "user") turns.shift();
       const user = { role: "user", content: notes.length ? `${text}\n(${notes.join("; ")})` : text };

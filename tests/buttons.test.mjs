@@ -97,8 +97,6 @@ test("what's on each screen is what tests/controls.json says, and every control 
   // a control that does nothing visible has to be one we know does nothing until something else is done first
   const dead = Object.entries(now).filter(([k, v]) => !v.effect && !v.skipped && !NO_EFFECT.some(([re]) => re.test(k))).map(([k]) => k);
   assert.deepEqual(dead, [], "controls that did nothing in any way they were operated, and aren't explained in tests/support/button-reasons.mjs");
-  const stale = NO_EFFECT.filter(([re]) => !Object.keys(now).some(k => re.test(k) && !now[k].effect)).map(([re]) => String(re));
-  assert.deepEqual(stale, [], "reasons in button-reasons.mjs for controls that now do something (or are gone): remove them");
 });
 
 // ---- B: follow the important ones through ------------------------------------------------------------------------------

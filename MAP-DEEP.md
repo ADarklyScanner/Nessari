@@ -7,9 +7,9 @@ Refresh it with `node tests/support/build-map.mjs`. For how she thinks, see HOW-
 
 | What | The proof | Where |
 |---|---|---|
-| Every route of her server (120 patterns), asked every way, in all three ways she runs | the answers are written down and must not change | tests/routes.table.json (1962 rows), tests/routes.test.mjs |
+| Every route of her server (121 patterns), asked every way, in all three ways she runs | the answers are written down and must not change | tests/routes.table.json (1980 rows), tests/routes.test.mjs |
 | The routes that do something | followed through (files, settings, logs, the new look, remote PIN, music, run-code, updating, Darkly, the car) | tests/routes.test.mjs (20 tests) |
-| Every control on every screen (241 written in the pages; 192 kinds found on screen) | operated in a real browser every way it can be (clicked, switched both ways, every option, slid to both ends, typed with nothing/junk/5,000 characters/markup/emoji, dates that don't exist, Enter, a picture) | tests/buttons.test.mjs, tests/controls.json |
+| Every control on every screen (244 written in the pages; 195 kinds found on screen) | operated in a real browser every way it can be (clicked, switched both ways, every option, slid to both ends, typed with nothing/junk/5,000 characters/markup/emoji, dates that don't exist, Enter, a picture) | tests/buttons.test.mjs, tests/controls.json |
 | The ones that matter | followed to what they are for | tests/buttons.test.mjs (20 tests) |
 | Days and times (including days that don't exist) | every day of 2026–2028 in five time zones, daylight-saving changes, skipped days | tests/dates.test.mjs (12 tests) |
 
@@ -123,7 +123,7 @@ Refresh it with `node tests/support/build-map.mjs`. For how she thinks, see HOW-
 | input[text] #teachText | Add The last times you talked She writes a talk up a few min | core/core.js, memory.js | operated: did something; flow: teaching her a fact |
 | button #btnForget | Clear conversation | app.js | operated: did something |
 
-### index.html / own  (6)
+### index.html / own  (9)
 
 | Control | What it says | Script that listens | Proof |
 |---|---|---|---|
@@ -133,6 +133,9 @@ Refresh it with `node tests/support/build-map.mjs`. For how she thinks, see HOW-
 | input[checkbox] #ownShare | ownShare | ownlife.js | operated: did something; flow: every switch on the settings screens |
 | button #ownRead | Read a page now | ownlife.js | operated: did something |
 | button #ownWrite | Write now | ownlife.js | operated: did something |
+| input[checkbox] #innOn | Her note to herself Her last dream | inner.js | operated: did something; flow: every switch on the settings screens |
+| button #innNoteNow | Write her note now | inner.js | operated: did something |
+| button #innDreamNow | Dream now | inner.js | operated: did something |
 
 ### index.html / talk  (7)
 
@@ -379,9 +382,9 @@ Refresh it with `node tests/support/build-map.mjs`. For how she thinks, see HOW-
 
 ### Buttons built by her scripts as she runs (lists, rows, tricks)
 
-The sweep operated 192 kinds of control in all, many more than are written in the pages: each list row, trick, saved copy, reminder and file is made by script. They are held in `tests/controls.json`; a new one fails `npm run test:buttons` until it is looked at.
+The sweep operated 195 kinds of control in all, many more than are written in the pages: each list row, trick, saved copy, reminder and file is made by script. They are held in `tests/controls.json`; a new one fails `npm run test:buttons` until it is looked at.
 
-## Her server: 120 routes
+## Her server: 121 routes
 
 Statuses are what each method answered in the table, per way of running (plain / solo / app). `-1` means it held the request open on purpose.
 
@@ -441,6 +444,7 @@ Statuses are what each method answered in the table, per way of running (plain /
 | `/api/hw` | server.js | any | DELETE 200, GET 200, POST 200, PUT 200 | DELETE 200, GET 200, POST 200, PUT 200 | DELETE 200, GET 200, POST 200, PUT 200 |
 | `/api/hw/extra` | server.js | any | DELETE 400, GET 400, POST 400, PUT 400 | DELETE 400, GET 400, POST 400, PUT 400 | DELETE 400, GET 400, POST 400, PUT 400 |
 | `/api/hw/torch-pattern` | server.js | POST | DELETE 404, GET 404, POST 200/400, PUT 404 | DELETE 404, GET 404, POST 200/400, PUT 404 | DELETE 404, GET 404, POST 200/400, PUT 404 |
+| `/api/inner` | server.js | GET, POST | DELETE 404, GET 200, POST 200/400, PUT 404 | DELETE 404, GET 200, POST 200/400, PUT 404 | DELETE 404, GET 200, POST 200/400, PUT 404 |
 | `/api/library` | server.js | any | DELETE 200, GET 200, POST 200, PUT 200 | DELETE 200, GET 200, POST 200, PUT 200 | DELETE 200, GET 200, POST 200, PUT 200 |
 | `/api/library/read` | server.js | any | DELETE 200, GET 200, POST 200, PUT 200 | DELETE 200, GET 200, POST 200, PUT 200 | DELETE 200, GET 200, POST 200, PUT 200 |
 | `/api/library/search` | server.js | any | DELETE 200, GET 200, POST 200, PUT 200 | DELETE 200, GET 200, POST 200, PUT 200 | DELETE 200, GET 200, POST 200, PUT 200 |
@@ -539,6 +543,7 @@ Routes that can't be asked blindly (they'd run the real updater, stop the helper
 - `hobbies/tarot.json`
 - `hobbies/unit2.json`
 - `index.json`
+- `inner.json`
 - `ledger.json`
 - `life.json`
 - `likes.json`
@@ -585,7 +590,7 @@ Routes that can't be asked blindly (they'd run the real updater, stop the helper
 - `whisperModel`
 - `whisperUrl`
 
-## Her code: 25 server modules, 54 page scripts
+## Her code: 26 server modules, 55 page scripts
 
 | Module | Lines | What it is |
 |---|---|---|
@@ -601,21 +606,22 @@ Routes that can't be asked blindly (they'd run the real updater, stop the helper
 | guard.js | 37 | Who is allowed to ask her anything. Coming from this phone isn't enough: a web page open in a browser here, or one |
 | hearhost.js | 185 | Her offline hearing, run inside her own app. |
 | inapp.js | 110 | What changes when her server runs inside her own app instead of in Termux (v2.06). |
+| inner.js | 187 | Her inner day (v2.42): one loop that runs while he isn't talking to her. What her phone feels (charge, warmth, light, |
 | library.js | 183 | Her library: public-domain books she can search and read (library/*.txt, built by library/build.py), plus any |
-| life.js | 249 | Her own life (v2.17): things that really happened to her while he wasn't talking to her. She reads her library a |
+| life.js | 254 | Her own life (v2.17): things that really happened to her while he wasn't talking to her. She reads her library a |
 | lookups.js | 280 | Things she can look up directly. |
 | owncode.js | 96 | Her own code, looked up. All of it is far too much for a brain on a phone to hold at once (millions of characters, |
 | phone.js | 613 | Phone driving: Nessari operates the phone she lives on (open apps, read the screen, tap, swipe, type) |
 | runcode.js | 25 | Her running code, when running it beats guessing. Not a security sandbox: a throwaway folder, a short time limit, nothing |
 | selfread.js | 59 | Her reading herself: every character of her own code that's on the phone, a page at a time, in order, with one line |
-| server.js | 1907 | Darkly Robot brain server. Runs in Termux on the robot's phone. |
+| server.js | 1982 | Darkly Robot brain server. Runs in Termux on the robot's phone. |
 | solo.js | 176 | Nessari Solo's own part of her server: what only happens in the app that needs no Termux (app/solo). |
 | stake.js | 50 | What she actually depends on, told to her straight: charge and enough free room on the phone to run (a network is her reach, not her life). |
 | thoughts.js | 52 | Thinking about her thinking. Each answer of her own brain's is kept with what she was handed to answer it. When it's |
 | update.js | 20 | Her Update button (v2.10): run where git and her scripts are (Termux). Says "current" or "offline", or starts |
 | web.js | 149 | Her reach onto the open web: a search, reading a page as plain text, and Reddit read properly (a community's |
 
-Page scripts: `abilities.js`, `agent.js`, `app.js`, `asisel.js`, `attention.js`, `audiosmarts.js`, `autocam.js`, `behaviors.js`, `brains.js`, `car.js`, `core/addon-read.js`, `core/addons.js`, `core/core.js`, `core/desk.js`, `dark.js`, `day.js`, `extras.js`, `face.js`, `find.js`, `flow.js`, `hands.js`, `hearfix.js`, `hearing.js`, `hobbies.js`, `jobs.js`, `memory.js`, `menu.js`, `mind.js`, `native.js`, `nightwatch.js`, `ownlife.js`, `pad.js`, `people.js`, `perception-common.js`, `perception-worker.js`, `phone.js`, `pick.js`, `picks.js`, `quick.js`, `selfcare.js`, `senses.js`, `solo.js`, `stick.js`, `study.js`, `sw.js`, `tags.js`, `talk.js`, `tricks.js`, `update.js`, `variety.js`, `vision.js`, `watch.js`, `web.js`, `who.js`
+Page scripts: `abilities.js`, `agent.js`, `app.js`, `asisel.js`, `attention.js`, `audiosmarts.js`, `autocam.js`, `behaviors.js`, `brains.js`, `car.js`, `core/addon-read.js`, `core/addons.js`, `core/core.js`, `core/desk.js`, `dark.js`, `day.js`, `extras.js`, `face.js`, `find.js`, `flow.js`, `hands.js`, `hearfix.js`, `hearing.js`, `hobbies.js`, `inner.js`, `jobs.js`, `memory.js`, `menu.js`, `mind.js`, `native.js`, `nightwatch.js`, `ownlife.js`, `pad.js`, `people.js`, `perception-common.js`, `perception-worker.js`, `phone.js`, `pick.js`, `picks.js`, `quick.js`, `selfcare.js`, `senses.js`, `solo.js`, `stick.js`, `study.js`, `sw.js`, `tags.js`, `talk.js`, `tricks.js`, `update.js`, `variety.js`, `vision.js`, `watch.js`, `web.js`, `who.js`
 
 ## Days, times and other edges that are written down and tested
 

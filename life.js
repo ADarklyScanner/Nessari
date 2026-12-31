@@ -84,7 +84,7 @@ DONE: yes if the piece is now finished, otherwise no` },
 TITLE: a short title
 KIND: poem, story, list, letter or another word
 TEXT: only the first one to three lines` },
-      { role: "user", content: `You've been reading "${short(h.title)}" and thought: "${h.think.at(-1)?.text || ""}" Start something.` }] };
+      { role: "user", content: `You've been reading "${short(h.title)}" and thought: "${h.think.at(-1)?.text || ""}" Start something.${s.inspire && now() - s.inspire.at < 2 * DAY ? ` Last night you also had a dream (a dream, not something that happened): "${s.inspire.text}"` : ""}` }] };
   }
 
   function recordWriting(p, text) {
@@ -96,6 +96,7 @@ TEXT: only the first one to three lines` },
       if (title.length < 3 || active()) return null;
       w = { id: t.toString(36), title, form: clean(field(text, "KIND").toLowerCase(), 20) || "piece", from: p.from, state: "writing", began: t, last: t, parts: [{ at: t, text: body }], wants: [] };
       s.works = [...s.works, w].slice(-20);
+      s.inspire = null;                                         // (a dream starts one piece, once)
       news("started", `I started writing something: a ${w.form} called "${w.title}". So far it goes: ${body}`, 3);
     } else {
       w = s.works.find(x => x.id === p.id && x.state === "writing");
@@ -126,6 +127,10 @@ TEXT: only the first one to three lines` },
       const n = s.news.filter(n => !n.told && now() - n.at < FRESH).sort((a, b) => b.rank - a.rank || b.at - a.at)[0];
       return n ? { id: n.id, line: n.line } : null;
     },
+    // Something from her inner day (inner.js) she could tell him: it goes through the same pacing as the rest.
+    say(kind, line, rank = 2) { if (!L.on) return; news(kind, clean(line, 400), rank); save(); },
+    // A dream she had, kept to start her next piece of writing from (once).
+    inspire(text) { if (!L.on) return; s.inspire = { at: now(), text: clean(text, 160) }; save(); },
     told(id) { const n = s.news.find(n => n.id === id); if (n && !n.told) { n.told = now(); const q = s.questions.find(q => !q.asked && n.line.includes(q.text)); if (q) q.asked = n.told; save(); } },
 
     // Why there's nothing to write right now.
