@@ -29,6 +29,7 @@ import * as friend from "./friend.js";
 import { update } from "./update.js";
 import { makeMemory, readSummary, TALK_GAP_MS } from "./core-memory.js";
 import { makeLife } from "./life.js";
+import { makeInner } from "./inner.js";
 import * as solo from "./solo.js";
 import { IN_APP, execFile as hostExecFile, here, termuxModels, helper } from "./inapp.js";
 
@@ -1017,7 +1018,7 @@ async function sumUpTalk() {
 // (The notes stay the same until something in them changes, and are kept on disk, so a restart doesn't cost them.)
 async function coreWarm() {
   if (uiNow() !== "core" || mem.chat.length || mem.closing || onlineBrains().length) return;
-  const sys = mem.prepare({ persona: personaText(), room: await coreRoom(CORE_TOK), offline: true, life: life.note(500) });
+  const sys = mem.prepare({ persona: personaText(), room: await coreRoom(CORE_TOK), offline: true, life: lifeNote(500) });
   const w = await warmBrain(sys);
   if (w.ok && !w.already) log({ kind: "core", detail: w.restored ? "put back her notes for the next talk" : `read her notes ahead for the next talk (${w.tokens ?? "?"} tokens, ${((w.ms || 0) / 1000).toFixed(1)} s)` });
 }
@@ -1030,6 +1031,31 @@ const stake = makeStake({ file: path.join(DATA, "stake.json"), writeAtomic });
 setInterval(() => stake.heartbeat(), 60000).unref?.();
 const thoughts = makeThoughts({ file: path.join(DATA, "thoughts.json"), writeAtomic });
 const self = makeSelf({ root: ROOT, file: path.join(DATA, "selfread.json"), writeAtomic });
+// ---- v2.42: her inner day (inner.js). What the phone feels moves her drives; the drives choose what she does alone ----
+const inner = makeInner({ file: path.join(DATA, "inner.json"), writeAtomic });
+let pageBody = { at: 0, light: null, movedAt: 0 };
+// Her own record (life.js) with her notes and dreams (inner.js) woven in right after its rule, so the rule is never the part cut.
+function lifeNote(max, innerMax = 240) {
+  const l = life.note(max), extra = inner.lines(innerMax);
+  if (!extra.length) return l;
+  if (!l) return inner.note(innerMax);
+  const at = l.indexOf("\n", l.indexOf("\n") + 1);                 // (the heading and its rule are two lines)
+  return at < 0 ? `${l}\n${extra.join("\n")}` : `${l.slice(0, at)}\n${extra.join("\n")}${l.slice(at)}`;
+}
+const lightOf = hw => {
+  if (pageBody.light != null && Date.now() - pageBody.at < 15 * 60000) return pageBody.light;
+  const k = Object.keys(hw?.sensors || {}).find(n => /light/i.test(n) && !/colou?r|temperature|cct/i.test(n));
+  const v = k && hw.sensors[k]?.[0];
+  return Number.isFinite(v) ? v : null;
+};
+const isCharging = b => { const told = Date.now() - pageCharging.at < 15 * 60000; return told ? pageCharging.on : /^(CHARGING|FULL)$/.test(b?.status || "") || /^PLUGGED_(?!NONE)/.test(b?.plugged || ""); };
+// What she's felt and done since her last dream or note, counted from her own record.
+function innerCtx(b, charging, hw) {
+  const diary = life.view().diary, talks = mem.talks;
+  return { charging, hour: new Date().getHours(), tempC: b?.temperature ?? undefined, pct: b?.percentage ?? undefined, lux: lightOf(hw),
+    fresh: diary.filter(d => d.at > inner.lastDream).length + talks.filter(t => t.end > inner.lastDream).length,
+    freshNote: diary.filter(d => d.at > inner.lastNote).length + talks.filter(t => t.end > inner.lastNote).length };
+}
 const LIFE_GAP = 20 * 60000, LIFE_QUIET = 10 * 60000, LIFE_DAY = 24;
 let lifeAbort = null, spokeAt = Date.now(), pageCharging = { at: 0, on: false }, lastSpokeUp = 0, lastRiskTold = 0;
 async function readAPage(what) {
@@ -1049,6 +1075,7 @@ async function readAPage(what) {
     if (!entry) log({ kind: "life", detail: `couldn't use what she answered (${p.kind}): ${said.slice(0, 300) || "(nothing)"}` });
     if (!entry) return { error: (p.kind === "read" ? "She couldn't make anything of that page. She'll try it again." : "Nothing came that was worth keeping. She'll try again.") + (said.trim() ? ` What her brain said: "${said.trim().replace(/\s+/g, " ").slice(0, 160)}"` : " Her brain said nothing.") };
     log({ kind: "life", detail: entry.writing ? `wrote some of "${entry.title}"${entry.state === "writing" ? "" : " (" + entry.state + ")"}` : `read a page of ${entry.title}: liked it ${entry.like}/10` });
+    inner.sat(entry.writing ? "write" : "read", entry.like);
     return { entry };
   } catch (e) { log({ kind: "error", where: "her own life", detail: e.message }); return { error: "The page didn't get read: " + e.message }; }
   finally { lifeAbort = null; }
@@ -1064,8 +1091,8 @@ async function readMyself() {
     if (out.error || !out.r) return;
     const j = await out.r.json().catch(() => ({}));
     const said = j.choices?.[0]?.message?.content;
-    if (t) { if (thoughts.record(p, said)) log({ kind: "life", detail: "looked back at her own thinking" }); }
-    else if (self.record(p, said)) log({ kind: "life", detail: `read her own code: ${p.file} from line ${p.line}` });
+    if (t) { if (thoughts.record(p, said)) { log({ kind: "life", detail: "looked back at her own thinking" }); inner.sat("look"); } }
+    else if (self.record(p, said)) { log({ kind: "life", detail: `read her own code: ${p.file} from line ${p.line}` }); inner.sat("look"); }
   } catch (e) { log({ kind: "error", where: "reading her own code", detail: e.message }); }
   finally { lifeAbort = null; }
 }
@@ -1079,14 +1106,48 @@ async function brainTrouble() {
   if (state === "loading") return "Her brain is still loading. Give it a minute.";
   return host.why() || "Her offline brain isn't running.";
 }
+// One sitting of her inner day (inner.js): the note she leaves herself, or a dream. The brain writes it, inner.js keeps it.
+async function sitInner(kind) {
+  if (lifeAbort) return { error: "She's already busy with something of her own." };
+  const trouble = await brainTrouble();
+  if (trouble) return { error: trouble };
+  const hw = await hardware(false, 60000).catch(() => null), b = hw?.battery, ctx = innerCtx(b, isCharging(b), hw);
+  const feel = inner.view(ctx).body?.words || [];
+  const diary = life.view().diary, talk = mem.lastTalk()?.summary || "";
+  const p = kind === "dream"
+    ? inner.dreamJob([...diary.slice(0, 8).map(d => d.think || d.note), ...mem.talks.slice(-4).map(t => t.summary), ...inner.recentFeels()], { feel })
+    : inner.noteJob({ today: diary.slice(0, 4).map(d => d.title ? `${d.title}: ${d.think || d.note}` : d.think), talk, feel, mood: mem.state.mood });
+  if (!p) return { error: kind === "dream" ? "She hasn't had enough happen to have anything to dream about yet." : "She hasn't had enough happen to write herself a note yet." };
+  const gone = lifeAbort = new AbortController();
+  try {
+    const out = await localChat({ messages: p.messages, max_tokens: 200, grammar: p.grammar, life: true }, false, gone.signal);
+    if (out.error || !out.r) return { error: out.error === "cancelled" ? "She stopped to answer you." : "Her brain didn't answer." };
+    const j = await out.r.json().catch(() => ({}));
+    const said = String(j.choices?.[0]?.message?.content || "");
+    const got = inner.record(p, said);
+    if (!got) { log({ kind: "life", detail: `couldn't use what she answered (${p.kind}): ${said.slice(0, 300) || "(nothing)"}` }); return { error: "Nothing came that was worth keeping. She'll try again." }; }
+    if (got.dream) { life.say("dream", got.line, 2); life.inspire(got.dream.text); log({ kind: "life", detail: `dreamed: ${got.dream.text.replace(/\n/g, " / ")}` }); }
+    else log({ kind: "life", detail: `wrote herself a note: ${got.note.today} Next: ${got.note.next}` });
+    return got;
+  } catch (e) { log({ kind: "error", where: "her inner day", detail: e.message }); return { error: "That didn't work: " + e.message }; }
+  finally { lifeAbort = null; }
+}
 // On her own: only while charging, never within ten minutes of being spoken to, never with a warm battery.
+// She always feels what the phone feels (inner.js). With her inner day on, what she does with the quiet is chosen by her
+// drives, and the log says why; with it off, it is exactly what it was: a page every twenty minutes, or her own code.
 async function lifeTick() {
+  if (driving()) return;
+  const hw = await hardware(false, 60000).catch(() => null), b = hw?.battery, charging = isCharging(b);
+  inner.feel({ pct: b?.percentage, charging, tempC: b?.temperature, lux: lightOf(hw), movedAt: pageBody.movedAt });
   if (!life.on || driving() || summing || mem.closing || Date.now() - spokeAt < LIFE_QUIET) return;
-  const b = (await hardware(false, 60000).catch(() => null))?.battery;
-  const told = Date.now() - pageCharging.at < 15 * 60000;
-  const charging = told ? pageCharging.on : /^(CHARGING|FULL)$/.test(b?.status || "") || /^PLUGGED_(?!NONE)/.test(b?.plugged || "");
   if (!charging || b?.temperature >= 38) return;
-  if (Date.now() - life.last >= LIFE_GAP && life.today() < LIFE_DAY) await readAPage(); else await readMyself();
+  const canRead = Date.now() - life.last >= LIFE_GAP && life.today() < LIFE_DAY;
+  if (!inner.on) { if (canRead) await readAPage(); else await readMyself(); return; }
+  const w = inner.want({ ...innerCtx(b, charging, hw), canRead });
+  if (w.do !== "look" && w.do !== "read") log({ kind: "life", detail: `chose to ${w.do}: ${w.why}` });
+  if (w.do === "dream" || w.do === "note") await sitInner(w.do);
+  else if (w.do === "read") await readAPage();
+  else if (w.do === "look") await readMyself();
 }
 setInterval(() => { lifeTick().catch(() => {}); }, 5 * 60000).unref?.();
 // An online brain, only when he picked one in Settings and it has a key and the internet is there. One answer, whole.
@@ -1424,21 +1485,35 @@ const server = http.createServer(async (req, res) => {
       if (risk && Date.now() - lastRiskTold > 2 * 3600000) { lastRiskTold = lastSpokeUp = Date.now(); return send(res, 200, { title: "Nessari", text: `Hey. ${risk[0].toUpperCase()}${risk.slice(1)}, and I'll stop running if that doesn't change.` }); }
       return send(res, 200, {});
     }
-    if (p === "/api/life" && req.method === "GET") return send(res, 200, { ...life.view(), note: life.note(Math.max(200, Math.min(900, Number(url.searchParams.get("max")) || 700))) });
+    if (p === "/api/life" && req.method === "GET") return send(res, 200, { ...life.view(), note: lifeNote(Math.max(200, Math.min(900, Number(url.searchParams.get("max")) || 700))) });
     if (p === "/api/life" && req.method === "POST") {
       const body = await readBody(req);
       if (typeof body.on === "boolean") life.set(body.on);
       if (body.forget) life.forgetQuestion(String(body.forget));
       if (typeof body.charging === "boolean") pageCharging = { at: Date.now(), on: body.charging };
-      if (body.heard) { life.heard(String(body.heard)); spokeAt = Date.now(); }
+      if (body.heard) { life.heard(String(body.heard)); spokeAt = Date.now(); inner.talked(); }
       if (typeof body.share === "boolean") life.share(body.share);
       if (body.told) life.told(String(body.told));
       const got = body.read ? await readAPage("read") : body.write ? await readAPage("write") : {};
       return send(res, 200, { ...life.view(), ...(got.error ? { error: got.error } : {}) });
     }
 
+    // her inner day: how she is, what she left herself, her last dream; the switch; what the page can feel that the server can't
+    if (p === "/api/inner" && req.method === "GET") {
+      const hw = await hardware(false, 60000).catch(() => null), b = hw?.battery;
+      return send(res, 200, inner.view(innerCtx(b, isCharging(b), hw)));
+    }
+    if (p === "/api/inner" && req.method === "POST") {
+      const body = await readBody(req);
+      if (typeof body.on === "boolean") inner.set(body.on);
+      if (Number.isFinite(body.light) || body.movedAt) pageBody = { at: Date.now(), light: Number.isFinite(body.light) ? body.light : pageBody.light, movedAt: Number(body.movedAt) || pageBody.movedAt };
+      const got = body.dream ? await sitInner("dream") : body.note ? await sitInner("note") : {};
+      const hw = await hardware(false, 60000).catch(() => null), b = hw?.battery;
+      return send(res, 200, { ...inner.view(innerCtx(b, isCharging(b), hw)), ...(got.error ? { error: got.error } : {}) });
+    }
+
     if (p === "/api/local" && req.method === "POST") {
-      const body = await readBody(req); body.life = false; spokeAt = Date.now();
+      const body = await readBody(req); body.life = false; spokeAt = Date.now(); inner.talked();
       const gone = new AbortController(); res.on("close", () => { if (!res.writableEnded) gone.abort(); });
       const fr = await friendChat(body, false, gone.signal);              // Darkly's other phone, when it's on
       if (!fr && tuning()) return send(res, 503, { error: "The offline brain is being tuned right now (robot-tune). It'll be back in a few minutes." });
@@ -1460,7 +1535,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- offline brain, streamed: words arrive as they're generated so she can start talking sooner ----
     if (p === "/api/local-stream" && req.method === "POST") {
-      const reqAt = Date.now(), body = await readBody(req); body.life = false; spokeAt = Date.now();
+      const reqAt = Date.now(), body = await readBody(req); body.life = false; spokeAt = Date.now(); inner.talked();
       const gone = new AbortController(); res.on("close", () => { if (!res.writableEnded) gone.abort(); });
       const fr = await friendChat(body, true, gone.signal);               // Darkly's other phone, when it's on
       if (!fr && tuning()) return send(res, 503, { error: "The offline brain is being tuned right now (robot-tune). It'll be back in a few minutes." });
@@ -1525,14 +1600,14 @@ const server = http.createServer(async (req, res) => {
       const out = o => { try { res.write("data: " + JSON.stringify(o) + "\n\n"); } catch {} };
       out({ mood: feel.mood });
       let reply = "", brain = "offline", firstAt = 0, failed = "", ranOut = false;
-      const online = onlineBrains().length && await checkOnline() ? await coreOnline(mem.build({ persona: personaText(), room: 6000, sideChat, offline: false, text, life: life.note(900) }).messages, gone.signal) : null;
+      const online = onlineBrains().length && await checkOnline() ? await coreOnline(mem.build({ persona: personaText(), room: 6000, sideChat, offline: false, text, life: lifeNote(900), felt: inner.felt() }).messages, gone.signal) : null;
       if (online) { reply = online.text; brain = online.brain; firstAt = Date.now(); out({ w: reply }); }
       else {
         const maxTok = 200;
         if (tuning()) failed = "the offline brain is being tuned right now";
         else if (!(await waitForBrain(120000, gone.signal))) failed = host.why() || "the offline brain isn't running";
         else {
-          const built = mem.build({ persona: personaText(), room: await coreRoom(CORE_TOK), sideChat, offline: true, text, life: life.note(500) });
+          const built = mem.build({ persona: personaText(), room: await coreRoom(CORE_TOK), sideChat, offline: true, text, life: lifeNote(500), felt: inner.felt() });
           const { r, error, notes } = await localChat({ messages: built.messages, max_tokens: maxTok }, true, gone.signal);
           if (error || !r?.body) failed = error || "empty answer";
           else {
@@ -1563,7 +1638,7 @@ const server = http.createServer(async (req, res) => {
       if (!gone.signal.aborted) {
         mem.addTurn("user", text, { sideChat });
         if (reply) { mem.addTurn("assistant", reply, { sideChat }); life.heard(reply); }
-        spokeAt = Date.now();
+        spokeAt = Date.now(); inner.talked();
       }
       if (firstAt) noteFirstWord(sideChat ? "core side chat" : "core", reqAt, firstAt, Date.now(), brain);
       if (failed) log({ kind: "error", where: "core", detail: failed });

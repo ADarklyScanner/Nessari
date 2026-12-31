@@ -3374,7 +3374,7 @@ function showTab(name) {
   const page = $("#tab-" + name); if (page && name !== "talk") page.scrollTop = 0;
   if (name === "status") renderStatus();
   if (name === "memory") window.Memory?.render();
-  if (name === "own") window.OwnLife?.render();
+  if (name === "own") { window.OwnLife?.render(); window.InnerDay?.render(); }
   if (name === "brain") window.Memory?.brains();
   if (name === "files") openDir("");
   if (name === "logs") loadLogs();
