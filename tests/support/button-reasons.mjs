@@ -28,5 +28,7 @@ export const NO_EFFECT = [
 
 // Controls that can't be re-found after the first action because their screen changes under them.
 export const NOT_OPERATED = [
+  [/^voice \| select#setRecognizer/, "a choice with no choices here (the phone's speech services), so there's nothing to pick", "phone only"],
+  [/^brain \| select#brainModel/, "a choice with no choices here (brain files on the phone), so there's nothing to pick", "phone only"],
   [/^\(face\) \| button#stopBtn/, "STOP closes the panel and moves to the face", "STOP flow test"],
 ];
