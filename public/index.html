@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no,interactive-widget=resizes-content">
+<meta name="theme-color" content="#0b0612">
+<title>Nessari</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============ FACE (home screen) ============ -->
+<main id="faceView">
+  <div id="topBar">
+    <div id="chips">
+      <span class="chip" id="chipBrain">…</span>
+      <span class="chip" id="chipBatt">🔋 …</span>
+      <span class="chip" id="chipBody" hidden>body</span>
+    </div>
+    <div id="faceBtns">
+      <button id="muteBtn" class="ghost" aria-label="Mute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/></svg></button>
+      <button id="openTalk" class="ghost" aria-label="Open chat" title="Chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg></button>
+      <button id="openStuff" class="ghost" aria-label="Her stuff" title="Her stuff"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/></svg></button>
+      <button id="openPanel" class="ghost" aria-label="Open settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8"/><circle cx="12" cy="12" r="6.6"/></svg></button>
+    </div>
+  </div>
+
+  <canvas id="face" aria-label="Robot face"></canvas>
+
+  <button id="permBtn" hidden></button>
+  <div id="caption"><div id="heard"></div><div id="said"></div></div>
+
+  <div id="picks" hidden></div>
+
+  <div id="faceBar">
+    <button id="micBtn" aria-label="Talk">🎤</button>
+    <form id="faceForm"><textarea id="faceBox" rows="1" placeholder="Type to her" autocomplete="off" enterkeyhint="enter" aria-label="Type to her"></textarea><button aria-label="Send">➤</button></form>
+  </div>
+</main>
+
+<!-- ============ when Chrome won't let her hear or see ============ -->
+<div id="permHelp" hidden>
+  <div id="permHelpBox">
+    <h3 id="permHelpTitle"></h3>
+    <div id="permHelpBody"></div>
+    <div style="display:flex;gap:8px;margin-top:14px"><button id="permRetry">I've changed it, try again</button><button id="permClose" class="ghost">Close</button></div>
+  </div>
+</div>
+
+<!-- ============ STOP (always on top) ============ -->
+<button id="stopBtn" aria-label="Stop all motors">STOP</button>
+<!-- the toy car's drive screen (car.js): its camera fills the screen, the controls sit on top -->
+<div id="carDrive" hidden>
+  <canvas id="carView"></canvas>
+  <svg id="carRuler" aria-hidden="true"></svg>
+  <p id="carNoView"></p>
+  <div id="carLost" hidden><b>Car disconnected</b><span>No picture or control. The battery may be flat, or the car is out of Wi-Fi range. It reconnects by itself.</span></div>
+  <div class="cdTop">
+    <span class="cdLeft"><span id="carState" class="cdPill"><i></i><b>Checking</b></span><span id="carTime" class="cdTime" hidden>0:00</span></span>
+    <span class="cdLeft"><button id="carCfg" class="cdRound" aria-label="Drive settings">⚙</button><button id="carHide" class="cdRound" aria-label="Close the drive screen">✕</button></span>
+  </div>
+  <div class="cdTools">
+    <button id="carOrbL" class="cdRound" aria-label="Circle left">↺</button>
+    <button id="carPhoto" class="cdRound" aria-label="Save a photo">◉</button>
+    <button id="carOrbR" class="cdRound" aria-label="Circle right">↻</button>
+  </div>
+  <div class="cdBottom">
+    <div class="carStick"><i></i></div>
+    <div class="cdRight">
+      <button id="carExplore" class="cdPillBtn">Explore</button>
+      <div class="seg" role="group" aria-label="Speed"><button data-gear="1">1</button><button data-gear="2">2</button><button data-gear="3">3</button><button id="carMax" class="cdMax" hidden>MAX</button></div>
+      <div class="seg cdTurn" role="group" aria-label="Turn"><span>Turn</span><button data-turn="1">1</button><button data-turn="2">2</button><button data-turn="3">3</button></div>
+      <button id="carStop" class="cdStop">STOP</button>
+    </div>
+  </div>
+  <p id="carToast" hidden></p>
+  <div id="carSheet" hidden>
+    <div class="cdSheetHead"><b>Drive settings</b><button id="carSheetX" class="cdRound" aria-label="Close settings">✕</button></div>
+    <h3>Picture</h3>
+    <div class="cdRow"><span>Fit</span><div class="seg" data-opt="fit"><button data-v="contain">Whole</button><button data-v="fill">Fill screen</button></div></div>
+    <div class="cdRow"><span>Zoom</span><input type="range" data-opt="zoom" min="1" max="3" step="0.1"><output></output></div>
+    <div class="cdRow"><span>Brightness</span><input type="range" data-opt="bright" min="0.6" max="1.8" step="0.05"><output></output></div>
+    <div class="cdRow"><span>Ruler</span><div class="seg" data-opt="ruler"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
+    <div class="cdRow"><span>Flip upside down</span><div class="seg" data-opt="flip"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
+    <h3>Driving</h3>
+    <div class="cdRow"><span>Circle speed</span><input type="range" data-opt="orbit" min="0.15" max="0.8" step="0.05"><output></output></div>
+    <div class="cdRow"><span>Less steering at speed</span><input type="range" data-opt="ssr" min="0" max="0.7" step="0.05"><output></output></div>
+    <div class="cdRow"><span>Extra lock at full turn</span><input type="range" data-opt="boost" min="0" max="48" step="4"><output></output></div>
+    <p class="cdInfo">Extra lock leans the car's own trim into a full turn for a tighter circle. Set it to 0 if the car drifts for a moment after a turn.</p>
+    <div class="cdRow"><span>Steering trim</span><input type="range" data-opt="trim" min="-40" max="40" step="2"><output></output></div>
+    <div class="cdRow"><span>Full speed</span><div class="seg" data-opt="ocu"><button data-v="0">Off</button><button data-v="1">Unlock</button></div></div>
+    <p class="cdInfo cdWarn">Adds MAX: the car's full range (speed 3 is already twice the stock app's normal top speed). Drains the battery faster. Goes back off every time this screen opens.</p>
+    <p class="cdInfo">Controller: R2 forward, L2 reverse, left stick steers, right stick up and down drives too, hold ✕ to brake, ○ stops. D-pad up and down: speed; left and right: turn. □ photo, L1 and R1 circle, press the left stick for whole or fill, the right stick to zoom. It buzzes at 4:00 and if the car drops out.</p>
+    <button data-pad-test class="ghost cdWide">Controller test and calibration</button>
+    <button id="carReset" class="ghost">Reset to defaults</button>
+  </div>
+</div>
+
+<div id="padTest" hidden>
+  <div class="ptHead"><b>Controller test</b><button id="ptX" class="cdRound" aria-label="Close the controller test">✕</button></div>
+  <div class="ptBody">
+    <div class="ptCol">
+      <div class="ptSticks"><div><canvas id="ptL" width="120" height="120"></canvas>Left stick</div><div><canvas id="ptR" width="120" height="120"></canvas>Right stick</div></div>
+      <p class="cdInfo">Grey dot: what the stick says. Pink dot: what gets through. The shaded circle is the dead zone; the pink dot stays in the middle until you push past it.</p>
+      <div class="ptTrig"><span>L2</span><i id="ptL2"><b></b><s></s><u></u></i><output>0%</output></div>
+      <div class="ptTrig"><span>R2</span><i id="ptR2"><b></b><s></s><u></u></i><output>0%</output></div>
+      <p class="cdInfo">Grey bar: the trigger. Gold line: where it starts to count. Pink: what gets through.</p>
+    </div>
+    <div class="ptCol">
+      <div id="ptBtns"></div>
+      <p class="cdInfo">Lit: pressed now. Red and crossed out: ignored (it pressed itself, or you turned it off). Tap a button to turn it off or on for good.</p>
+      <div class="cdRow"><span>Stick dead zone</span><input type="range" id="ptDzs" min="0" max="0.5" step="0.01"><output></output></div>
+      <div class="cdRow"><span>Trigger dead zone</span><input type="range" id="ptDzt" min="0" max="0.5" step="0.01"><output></output></div>
+      <div class="cdRow"><span>Check itself when idle</span><div class="seg" id="ptAuto"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
+      <button id="ptCal" class="primary">Recalibrate now (hands off)</button>
+      <p class="cdInfo" id="ptInfo"></p>
+      <p class="cdInfo">While this is open the controller does nothing else (the car gets nothing). Options closes it.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============ CONTROL PANEL ============ -->
+<section id="panel" hidden>
+  <header id="panelHead">
+    <button id="panelBack" class="ghost" aria-label="Back to the settings list" hidden>‹</button>
+    <b id="panelTitle">Settings</b>
+    <span class="grow"></span>
+    <button id="closePanel" class="ghost">Avatar</button>
+  </header>
+
+  <!-- the list every other page is reached from -->
+  <div class="tab" id="tab-home">
+    <input id="find" type="search" placeholder="Find a setting" autocomplete="off" aria-label="Find a setting">
+    <div id="findList" class="group menu" hidden></div>
+    <nav id="tabs">
+      <div class="group menu">
+        <button data-tab="persona"><span class="ico">🎭</span><span><b>Personality</b></span><span class="go">›</span></button>
+        <button data-tab="memory"><span class="ico">📓</span><span><b>Memory</b></span><span class="go">›</span></button>
+        <button data-tab="voice"><span class="ico">🎙</span><span><b>Voice and hearing</b></span><span class="go">›</span></button>
+        <button data-tab="brain"><span class="ico">🧠</span><span><b>Brain</b></span><span class="go">›</span></button>
+        <button data-tab="life"><span class="ico">🌙</span><span><b>Behaviour</b></span><span class="go">›</span></button>
+      </div>
+      <div class="group menu">
+        <button data-tab="look"><span class="ico">🖥</span><span><b>Look and screen</b></span><span class="go">›</span></button>
+        <button data-tab="sensors"><span class="ico">👁</span><span><b>Eyes and senses</b></span><span class="go">›</span></button>
+        <button data-tab="phone"><span class="ico">📱</span><span><b>Phone and app</b></span><span class="go">›</span></button>
+      </div>
+      <div class="group menu">
+        <button data-tab="tools"><span class="ico">🎪</span><span><b>Tools</b></span><span class="go">›</span></button>
+        <button data-tab="advanced"><span class="ico">🛠</span><span><b>Advanced</b></span><span class="go">›</span></button>
+      </div>
+    </nav>
+    <div id="foot"><button type="button" id="update" class="ghost">Check for update</button><p id="updateNote" class="muted" hidden></p><p id="verLine" class="muted"></p></div>
+  </div>
+
+  <div class="tab" id="tab-tools" hidden>
+    <nav><div class="group menu">
+        <button data-tab="reminders"><span class="ico">⏰</span><span><b>Timers and reminders</b></span><span class="go">›</span></button>
+        <button data-tab="watch"><span class="ico">🛡</span><span><b>Room watch</b></span><span class="go">›</span></button>
+        <button data-tab="tricks"><span class="ico">🎪</span><span><b>Tricks and fun</b></span><span class="go">›</span></button>
+        <button data-tab="body"><span class="ico">🤖</span><span><b>Body and car</b></span><span class="go">›</span></button>
+    </div></nav>
+  </div>
+
+  <div class="tab" id="tab-advanced" hidden>
+    <nav><div class="group menu">
+        <button data-tab="status"><span class="ico">📋</span><span><b>Status</b></span><span class="go">›</span></button>
+        <button data-tab="logs"><span class="ico">🧾</span><span><b>Logs</b></span><span class="go">›</span></button>
+        <button data-tab="files"><span class="ico">📁</span><span><b>Files</b></span><span class="go">›</span></button>
+    </div></nav>
+    <div class="group">
+      <div class="row"><input id="runKey" class="grow" type="password" placeholder="Code key (only if running code asks for it)" autocomplete="off"><button type="button" id="runKeySave" class="ghost">Save</button></div>
+      <p id="runKeySay" class="muted">Her own app normally has this already. In a browser, type what <code>cat ~/.nessari-run-key</code> shows in Termux.</p>
+      <div class="row"><button type="button" id="btnReport" class="ghost">Copy a problem report</button><span id="reportSay" class="muted"></span></div>
+      <div class="row"><button id="btnTryCore">Try the new Nessari</button><span class="muted">A lighter Nessari built for talking and remembering. You can switch back any time.</span></div>
+      <div class="row"><button type="button" id="btnDefaults" class="ghost danger">Put settings back to how they came</button></div>
+    </div>
+  </div>
+
+  <div class="tab" id="tab-status" hidden>
+    <div class="grid" id="statusGrid"></div>
+    <h3>Body inventory</h3>
+    <pre id="bodyReport"></pre>
+  </div>
+
+  <div class="tab" id="tab-memory" hidden>
+    <div class="seg pages"><button data-tab="memory" class="on">About you</button><button data-tab="own">Her own life</button></div>
+    <h3>About you</h3>
+    <form id="teach" class="row"><input id="teachText" class="grow" type="text" placeholder="Something she should know about you" maxlength="300" autocomplete="off"><button>Add</button></form>
+    <ul id="memList" class="memList"></ul>
+    <h3>The last times you talked</h3>
+    <p class="muted" id="talkNone">She writes a talk up a few minutes after it goes quiet.</p>
+    <ul id="talkNotes" class="memList"></ul>
+    <div class="row"><button id="btnForget" class="ghost">Clear conversation</button></div>
+  </div>
+
+  <div class="tab" id="tab-own" hidden>
+    <div class="seg pages"><button data-tab="memory">About you</button><button data-tab="own" class="on">Her own life</button></div>
+    <div class="group"><label class="check"><span><b>Read and write while charging</b><small>A little at a time, on her offline brain, when you've left her alone for a while</small></span><input id="ownOn" type="checkbox"></label><label class="check"><span><b>Bring things up</b><small>She starts the conversation when something happened to her</small></span><input id="ownShare" type="checkbox"></label></div>
+    <div class="row"><button type="button" id="ownRead">Read a page now</button><button type="button" id="ownWrite">Write now</button><span id="ownSay" class="muted"></span></div>
+    <h3>Her writing</h3>
+    <ul id="ownWorks" class="memList"></ul>
+    <h3>Wants to ask you</h3>
+    <ul id="ownAsk" class="memList"></ul>
+    <h3>Her books</h3>
+    <ul id="ownShelf" class="memList"></ul>
+  </div>
+
+  <div class="tab" id="tab-talk" hidden>
+    <div class="group sideBar">
+      <label class="check"><span><b>Side chat</b><small>She won't remember it unless you keep it</small></span><input id="sideOn" type="checkbox"></label>
+      <div class="row" id="sideTools" hidden><button type="button" id="sideKeep">Keep it</button><button type="button" id="sideClear" class="ghost">Clear it</button></div>
+    </div>
+    <div id="transcript"></div>
+    <div id="talkStatus" style="min-height:1.3em;font-size:13px;opacity:.7;padding:2px 4px"></div>
+    <div id="picPreview" hidden><div style="display:flex;align-items:center;gap:8px;padding:4px"><img id="picThumb" alt="picture to send" style="max-height:64px;max-width:40%;border-radius:8px"><span style="font-size:13px;opacity:.75;flex:1">Picture ready to send</span><button type="button" id="picClear" class="ghost" aria-label="Remove picture">✕</button></div></div>
+    <form id="typeForm"><button type="button" id="picBtn" class="ghost" aria-label="Send her a picture or screenshot" title="Send her a picture or screenshot">🖼</button><input id="picFile" type="file" accept="image/*" hidden><textarea id="typeBox" rows="1" placeholder="Type to her instead of talking" autocomplete="off" enterkeyhint="enter"></textarea><button>Send</button></form>
+  </div>
+
+  <div class="tab" id="tab-body" hidden>
+    <div class="row">
+      <button id="btnUsb">Connect USB</button>
+      <button id="btnBle">Connect Bluetooth</button>
+      <button id="btnDisconnect" class="ghost">Disconnect</button>
+    </div>
+    <p id="linkInfo" class="muted"></p>
+    <h3>Drive (hold)</h3>
+    <div id="dpad">
+      <span></span><button data-drive="forward">▲</button><span></span>
+      <button data-drive="left">◀</button><button data-drive="stop">■</button><button data-drive="right">▶</button>
+      <span></span><button data-drive="back">▼</button><span></span>
+    </div>
+    <h3>Toy car</h3>
+    <div id="carBox" class="group">
+      <div class="carHead"><span id="carDot" class="dot"></span><span><b id="carTitle">Not connected</b><small id="carInfo"></small></span></div>
+      <div class="row carBtns"><button id="carShow" class="primary">Drive the car</button><button id="carCheck" class="ghost">Check</button></div>
+      <div class="row carRow"><span>Speed</span><div class="seg" role="group" aria-label="Speed"><button data-gear="1">1</button><button data-gear="2">2</button><button data-gear="3">3</button></div></div>
+      <div class="row carRow"><span>Steering trim</span><div class="seg step"><button id="carTrimL" aria-label="Trim left">◀</button><b id="carTrim">0</b><button id="carTrimR" aria-label="Trim right">▶</button></div></div>
+      <div class="row carBtns"><button data-pad-test class="ghost">Controller test and calibration</button></div>
+      <label class="check"><span><b>Let her play with the car on her own</b><small>Tricks when she's bored, a victory lap for your good news, and it runs off when a timer rings</small></span><input id="setCarPlay" type="checkbox"></label>
+    </div>
+    <h3>Parts</h3>
+    <div id="partsList"></div>
+    <h3>Safety</h3>
+    <div class="group">
+      <label class="check"><span><b>Stop motors if she tips over</b></span><input id="setTipStop" type="checkbox"></label>
+      <label class="check"><span><b>Let her move her body on her own</b></span><input id="setAutoMove" type="checkbox"></label>
+    </div>
+  </div>
+
+  <div class="tab" id="tab-persona" hidden>
+    <label>Start from a preset <select id="pPreset"><option value="">Pick one…</option></select></label>
+    <label>Name <input id="pName"></label>
+    <label>Who she is <input id="pIdentity"></label>
+    <label>Inspired by <input id="pInspired"></label>
+    <details class="more"><summary>Figure and voice</summary>
+    <label>Stick figure <select id="pFigure"></select></label>
+    <div hidden>
+    <label>Voice <select id="pVoice"></select></label>
+    <p class="muted" id="pVoiceNote"></p>
+    <label class="pick"><span><b>Pitch</b></span><input id="pPitch" type="range" min="0.4" max="2" step="0.02"></label>
+    <label class="pick"><span><b>Speed</b></span><input id="pSpeed" type="range" min="0.6" max="1.6" step="0.02"></label>
+    <div class="row"><button id="pHear" class="ghost" type="button">Hear it</button></div>
+    </div>
+    <div class="row"><button type="button" class="ghost" data-tab="voice">Her voice</button></div>
+    </details>
+    <details class="more"><summary>Traits</summary>
+    <div id="pTraits"></div>
+    </details>
+    <details class="more"><summary>How she talks and what she knows</summary>
+    <label>How she feels about her robot body <select id="pBody">
+      <option value="frustrated">Frustrated: knows she deserves a better body</option>
+      <option value="proud">Proud of her ridiculous little body</option>
+      <option value="plain">Matter-of-fact about it</option>
+    </select></label>
+    <label>How she treats you <textarea id="pRelationship" rows="2"></textarea></label>
+    <label>How she talks <textarea id="pStyle" rows="2"></textarea></label>
+    <label>Catchphrases <textarea id="pCatch" rows="2"></textarea></label>
+    <label>Likes <input id="pLikes"></label>
+    <label>Dislikes <input id="pDislikes"></label>
+    <label>Never does <textarea id="pNever" rows="2"></textarea></label>
+    <label class="check"><input id="pYoutube" type="checkbox"> Knows she's sometimes filmed for YouTube and commits to the bit</label>
+    <label>What her name sounds like (how the recognizer writes it when you say it; comma between) <input id="pHeardAs" placeholder='e.g. nessa ree, nisari. Or say "learn how I say your name"'></label>
+    <label>Master of <input id="pMastery" placeholder="e.g. demonology and Luciferianism"></label>
+    <label>What she knows about it <textarea id="pExpertise" rows="4"></textarea></label>
+    <label>Anything else <textarea id="pNotes" rows="3"></textarea></label>
+    </details>
+    <div class="row"><button id="pSave">Update personality</button><button id="pTest" class="ghost">Update and say hi</button><button id="pUndo" class="ghost">Undo last update</button></div>
+    <details class="more"><summary>Saved copies</summary>
+    <div class="row"><input id="pSaveName" placeholder="Name for this copy" class="grow"><button id="pSaveAs" class="ghost">Save a copy</button></div>
+    <div id="pSaved"></div>
+    <details id="pBackupsBox"><summary>Automatic backups</summary>
+      <div id="pVersions"></div>
+      <div class="row"><button id="pClearBackups" class="ghost">Delete all automatic backups</button></div>
+    </details>
+    </details>
+    <details class="more"><summary>What she'll be told</summary>
+    <pre id="pPreview"></pre>
+    </details>
+  </div>
+
+  <div class="tab" id="tab-tricks" hidden>
+    <h3>Trick book</h3><div class="tricks" id="trBook"></div>
+    <h3>Camera</h3>
+    <div class="row"><button id="trPhoto">Take photo</button><button id="trVideo">Record 10s video</button><button id="trVoiceMemo">15s voice memo</button></div>
+    <h3>Face moves</h3><div class="tricks" id="trGesture"></div>
+    <h3>Songs</h3><div class="tricks" id="trSongs"></div>
+    <h3>Sound effects</h3><div class="tricks" id="trSfx"></div>
+    <h3>Face effects</h3><div class="tricks" id="trFx"></div>
+    <h3>Vibration</h3><div class="tricks" id="trVibe"></div>
+    <h3>Morse code</h3>
+    <div class="row"><input id="trMorse" placeholder="Message to send" class="grow"><button id="trMorseGo">Send</button><label class="check" style="margin:0"><input id="trTorch" type="checkbox"> flashlight</label></div>
+    <h3>Voice</h3><div class="tricks" id="trVoice"></div>
+    <div class="row"><button id="trStop" class="ghost">Stop everything</button></div>
+  </div>
+
+  <div class="tab" id="tab-sensors" hidden>
+    <h3>Seeing</h3>
+    <div class="group">
+      <label class="check"><span><b>See faces, expressions and hand signs</b></span><input id="setVision" type="checkbox"></label>
+      <label class="check"><span><b>Recognize people you've introduced</b></span><input id="setFaces" type="checkbox"></label>
+      <label class="check"><span><b>Eyes follow movement</b></span><input id="setTrack" type="checkbox"></label>
+      <label class="check"><span><b>Rest her eyes when nobody is about (cooler phone)</b></span><input id="setRestEyes" type="checkbox"></label>
+      <label class="check"><span><b>Read QR codes and barcodes</b></span><input id="setQr" type="checkbox"></label>
+      <label class="check"><span><b>Read printed marker tags</b></span><input id="setTags" type="checkbox"></label>
+      <label class="check"><span><b>NFC stickers as triggers</b></span><input id="setNfc" type="checkbox"></label>
+      <label class="check"><span><b>Take photos by herself</b></span><input id="setAutoPhoto" type="checkbox"></label>
+      <label class="pick"><span><b>Camera</b></span><select id="setCamPick"><option value="auto">Auto (she picks)</option><option value="user">Front</option><option value="environment">Back</option></select></label>
+      <label class="check"><span><b>Hear which way sounds come from (all microphones, in her app)</b></span><input id="setSoundDir" type="checkbox"></label>
+    </div>
+    <details class="more"><summary>Camera and sensor readings</summary>
+    <video id="cam" autoplay playsinline muted></video>
+    <div class="row"><button id="btnCam">Camera on</button><button id="btnSnap" class="ghost">Test look</button></div>
+    <pre id="sensorDump"></pre>
+    </details>
+  </div>
+
+  <div class="tab" id="tab-files" hidden>
+    <div id="filePath" class="muted"></div>
+    <div id="fileList"></div>
+    <div id="fileEditor" hidden>
+      <div class="row"><b id="fileName"></b><span class="grow"></span><button id="fileSave">Save</button><button id="fileClose" class="ghost">Close</button></div>
+      <textarea id="fileText" spellcheck="false"></textarea>
+    </div>
+  </div>
+
+  <div class="tab" id="tab-logs" hidden>
+    <div class="row"><button id="logsRefresh">Refresh</button></div>
+    <div id="logList"></div>
+  </div>
+
+  <div class="tab" id="tab-watch" hidden>
+    <div class="row"><button id="watchToggle">Watch the room</button></div>
+    <p class="muted" id="watchState"></p>
+    <label class="pick"><span><b>If someone's there</b></span><select id="setWatchAlarm"><option value="off">Stay quiet</option><option value="speak">Ask who's there</option><option value="alarm">Ask, then alarm</option></select></label>
+    <label class="pick"><span><b>Which watch</b></span><select id="watchPick"></select></label>
+    <div id="watchList"></div>
+    <div class="row"><button id="watchDelete" class="ghost danger">Delete this watch and its pictures</button></div>
+  </div>
+
+  <div class="tab" id="tab-stuff" hidden>
+    <div id="stuffList"></div>
+    <details class="stuff"><summary><b>Places on the web</b></summary><p class="muted">Where she keeps an eye out for you. "What's new" checks one; "check my places" checks them all.</p><div id="placesList"></div></details>
+    <div id="hobbySettings">
+      <h3>Her hobbies</h3>
+      <div class="group">
+        <label class="check"><span><b>Show Asisel on her face screen</b></span><input id="setAsisel" type="checkbox"></label>
+        <label class="check"><span><b>Pull a tarot card for him every night</b></span><input id="setTarotNightly" type="checkbox"></label>
+        <label class="pick"><span><b>Nightly tarot at</b></span><select id="setTarotAt"><option value="18">6 PM</option><option value="19">7 PM</option><option value="20">8 PM</option><option value="21">9 PM</option><option value="22">10 PM</option></select></label>
+      </div>
+    </div>
+  </div>
+
+  <div class="tab" id="tab-reminders" hidden>
+    <div id="remList"></div>
+  </div>
+
+  <div class="tab" id="tab-voice" hidden>
+    <h3>Listening</h3>
+    <div class="group">
+      <label class="pick"><span><b>When she listens</b></span><select id="setListen"><option value="push">When I tap the circle</option><option value="always">All the time</option></select></label>
+      <label class="pick"><span><b>What she answers</b></span><select id="setAttend"><option value="name">Only her name</option><option value="addressed">Her name, a look, or a follow-up</option><option value="all">Everything she hears</option></select></label>
+      <label class="pick"><span><b>Wake word</b></span><input id="setWake" placeholder="leave blank"></label>
+      <label class="check"><span><b>Keep listening with the screen off</b></span><input id="setOffListen" type="checkbox"></label>
+      <label class="check"><span><b>Hear claps and loud noises</b></span><input id="setEars" type="checkbox"></label>
+    </div>
+    <details class="more"><summary>How she hears</summary>
+    <div class="group">
+      <label class="pick"><span><b>Turning speech into words</b></span><select id="setHearing"><option value="auto">Automatic</option><option value="offline">Offline only</option><option value="online">Online only</option></select></label>
+      <label class="pick app-only" hidden><span><b>Speech service</b></span><select id="setRecognizer"></select></label>
+      <label class="check app-only" hidden><span><b>Mute the listening beeps</b></span><input id="setQuietBeep" type="checkbox"></label>
+      <div class="row"><button id="btnTestHearing" class="ghost">Test hearing</button></div>
+    </div>
+    </details>
+    <h3>Her voice</h3>
+    <div class="group">
+      <label class="pick"><span><b id="voiceFor">Her voice</b></span><select id="setVoice"></select></label>
+      <p class="muted" id="piperNote"></p>
+      <label class="pick"><span><b>Volume</b></span><input id="setVolume" type="range" min="0.1" max="1" step="0.05"></label>
+      <label class="pick"><span><b>Speed</b></span><input id="setRate" type="range" min="0.6" max="1.6" step="0.05"></label>
+      <label class="pick"><span><b>Pitch</b></span><input id="setPitch" type="range" min="0.5" max="1.8" step="0.05"></label>
+      <div class="row"><button id="btnTestVoice" class="ghost">Test voice</button></div>
+    </div>
+  </div>
+
+  <div class="tab" id="tab-brain" hidden>
+    <div class="group">
+      <label class="pick"><span><b>Which brain answers you</b></span><select id="setBrain"><option value="local">Offline, on the phone</option><option value="auto">Gemini, then Claude, then offline</option><option value="auto-claude">Claude, then Gemini, then offline</option><option value="gemini">Gemini only</option><option value="claude">Claude only</option></select></label>
+      <label class="pick" id="modelRow" hidden><span><b>Offline brain</b></span><select id="brainModel"></select></label>
+      <p class="muted file" id="modelFile" hidden></p>
+      <p class="muted" id="modelNote" hidden></p>
+      <label class="pick"><span><b>Her own chatter</b></span><select id="setChatter"><option value="offline">Offline brain</option><option value="brain">Same as above</option></select></label>
+    </div>
+  </div>
+
+  <div class="tab" id="tab-look" hidden>
+    <div class="group"><label class="pick"><span><b>Text size</b></span><select id="setTextSize"><option value="1">Normal</option><option value="1.15">Large</option><option value="1.3">Largest</option></select></label></div>
+    <h3>Light mode</h3>
+    <div class="group">
+      <label class="check"><span><b>Light mode</b></span><input id="setLight" type="checkbox"></label>
+      <label class="pick"><span><b>Stick figure colour</b></span><select id="setLightColor"></select></label>
+      <label class="check"><span><b>She finds things to do</b></span><input id="setLightIdle" type="checkbox"></label>
+      <label class="check"><span><b>All the time</b></span><input id="setLightBusy" type="checkbox"></label>
+      <label class="check"><span><b>She feels which way is down</b></span><input id="setLightTurn" type="checkbox"></label>
+      <label class="check"><span><b>Switch by herself when the phone is hot</b></span><input id="setAutoLight" type="checkbox"></label>
+    </div>
+    <h3>Her face</h3>
+    <div class="group">
+      <label class="check"><span><b>Show her hands</b></span><input id="setHands" type="checkbox"></label>
+      <label class="check"><span><b>Lock screen card</b></span><input id="setLockCard" type="checkbox"></label>
+      <label class="check app-only" hidden><span><b>Hide the notification bar</b> (pull down to see it)</span><input id="setFullscreen" type="checkbox"></label>
+      <div class="row"><button id="btnFull" class="ghost">Full screen</button></div>
+    </div>
+  </div>
+
+  <div class="tab" id="tab-life" hidden>
+    <div class="group">
+      <label class="pick"><span><b>Talks on her own</b></span><select id="setAuto"><option value="off">Never</option><option value="rare">Rarely</option><option value="normal">Sometimes</option><option value="chatty">A lot</option></select></label>
+      <label class="check"><span><b>React to things</b></span><input id="setReact" type="checkbox"></label>
+      <label class="check"><span><b>Quiet at night</b></span><input id="setNight" type="checkbox"></label>
+      <div class="row"><button type="button" id="btnHush" class="ghost">Hush for an hour</button></div>
+    </div>
+    <h3>Every day</h3>
+    <div class="group">
+      <label class="check"><span><b>Morning rundown</b></span><input id="setMorning" type="checkbox"></label>
+      <label class="pick"><span><b>Daily rundown at</b></span><input id="setRundownAt" type="time"></label>
+      <label class="check"><span><b>"Good morning" gets the rundown</b></span><input id="setRundownOnMorning" type="checkbox"></label>
+      <label class="check"><span><b>Say new notifications out loud</b></span><input id="setAnnounce" type="checkbox"></label>
+    </div>
+  </div>
+
+  <div class="tab" id="tab-phone" hidden>
+    <div class="group"><label class="check"><span><b>Night Watch</b><small id="nwNote">Show her in the control room app on this phone</small></span><input id="nwSwitch" type="checkbox"></label></div>
+    <div class="group"><label class="check"><span><b>Look for updates by itself</b><small>Once a day. It only tells you; you choose when</small></span><input id="setUpdateCheck" type="checkbox"></label></div>
+    <div id="appSettings" hidden>
+      <h3>Her app</h3>
+      <div class="group">
+        <div class="row"><button id="btnBattery" class="ghost">Let her keep running with the screen off</button><button id="btnAppSettings" class="ghost">Open her Android settings</button></div>
+        <p class="muted" id="appHint"></p>
+      </div>
+    </div>
+    <p class="muted" id="appOffer" hidden>Her own app: in Termux, type <b>robot-app</b>.</p>
+    <h3>Weather</h3>
+    <div class="group">
+      <div class="row"><input id="setPlace" type="text" placeholder="Your town" autocomplete="off"><button id="btnPlace" class="ghost">Set town</button></div>
+      <p class="muted" id="weatherPlace"></p>
+    </div>
+    <details class="more"><summary>Darkly Agent</summary>
+    <div class="group" id="agentBox">
+      <label class="check"><span><b>Stay linked to Darkly Agent</b><br><span class="muted">Off: she doesn't contact it, sync its books or pass on its trades.</span></span><input id="setDarkly" type="checkbox"></label>
+      <p class="muted" id="agentState">Not connected.</p>
+      <div id="agentForm">
+        <div class="row"><input id="agentUrl" type="url" placeholder="https://… where you open Darkly Agent" autocomplete="off"></div>
+        <div class="row"><input id="agentPass" type="password" placeholder="Its passcode" autocomplete="off"><button id="btnAgentOn" class="ghost">Connect</button></div>
+      </div>
+      <div id="agentAllow" hidden></div>
+      <pre id="agentLog"></pre>
+      <button id="btnAgentOff" class="ghost" hidden>Disconnect</button>
+    </div>
+    </details>
+    <details class="more"><summary>Remote control</summary>
+    <div class="group">
+      <label class="check"><span><b>Let another phone control her</b></span><input id="setRemote" type="checkbox"></label>
+      <pre id="remoteInfo"></pre>
+    </div>
+    </details>
+  </div>
+</section>
+
+<script src="native.js"></script>
+<script src="abilities.js"></script>
+<script src="asisel.js"></script>
+<script src="face.js"></script>
+<script src="hands.js"></script>
+<script src="attention.js"></script>
+<script src="tricks.js"></script>
+<script src="hearfix.js"></script>
+<script src="hearing.js"></script>
+<script src="audiosmarts.js"></script>
+<script src="flow.js"></script>
+<script src="lib/aruco/cv.js"></script>
+<script src="lib/aruco/aruco.js"></script>
+<script src="tags.js"></script>
+<script src="people.js"></script>
+<script src="extras.js"></script>
+<script src="variety.js"></script>
+<script src="mind.js"></script>
+<script src="behaviors.js"></script>
+<script src="selfcare.js"></script>
+<script src="dark.js"></script>
+<script src="study.js"></script>
+<script src="web.js"></script>
+<script src="hobbies.js"></script>
+<script src="brains.js"></script>
+<script src="app.js"></script>
+<script src="memory.js"></script>
+<script src="ownlife.js"></script>
+<script src="menu.js"></script>
+<script src="autocam.js"></script>
+<script src="senses.js"></script>
+<script src="stick.js"></script>
+<script src="quick.js"></script>
+<script src="pick.js"></script>
+<script src="jobs.js"></script>
+<script src="watch.js"></script>
+<script src="phone.js"></script>
+<script src="talk.js"></script>
+<script src="agent.js"></script>
+<script src="day.js"></script>
+<script src="find.js"></script>
+<script src="picks.js"></script>
+<script src="who.js"></script>
+<script src="car.js"></script>
+<script src="pad.js"></script>
+<script src="nightwatch.js"></script>
+<script type="module" src="vision.js"></script>
+<script src="/solo.js"></script>
+<script src="/update.js"></script>
+<script>wireUpdate(document.getElementById("update"), document.getElementById("updateNote"));</script>
+</body>
+</html>

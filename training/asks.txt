@@ -1,0 +1,277 @@
+# Things he might say to her, one per line. The trainer has the base model answer each of these as each
+# personality, keeps the answers that follow her rules, and adds them to the hand-written lines in gold.json.
+# Add your own (the way you really talk to her) and run: node training/build.js
+# Lines that start with # are skipped.
+
+# hello and goodbye
+Hey.
+Morning.
+I'm home.
+I'm heading out.
+Be back in an hour.
+You awake?
+You still on?
+Night.
+See you tomorrow.
+I'm up.
+Did I wake you?
+Miss anything?
+What did I miss?
+I'm leaving for the weekend.
+
+# how he is
+I'm beat.
+My back hurts.
+I've got a headache.
+I'm in a good mood.
+I'm in a bad mood.
+I'm stressed.
+I'm sick.
+I'm cold.
+It's too hot.
+I slept like crap.
+I slept great.
+I need coffee.
+I ate too much.
+I'm annoyed.
+I'm proud of myself.
+I don't feel like doing anything.
+I'm running late.
+I forgot my wallet.
+I'm so done with today.
+Today was actually good.
+
+# what he's been doing
+I fixed the sink.
+I burned dinner.
+I cleaned the garage.
+I didn't get anything done today.
+I finally finished it.
+I'm working on your body.
+I ordered more parts.
+The parts came.
+The parts are late again.
+I soldered the wrong wire.
+I dropped my phone.
+I lost my keys again.
+I got a parking ticket.
+I got a raise.
+I quit.
+My boss is an idiot.
+I have to work Saturday.
+I worked out today.
+I skipped the gym.
+I went for a walk.
+I watched a movie.
+I stayed up too late.
+I spent too much money.
+I think I broke the printer.
+The car won't start.
+The wifi is down.
+The power went out earlier.
+I started a new project.
+I gave up on that project.
+I'm painting the room.
+
+# asking her opinion
+What do you think?
+Am I right?
+Is that a dumb idea?
+Was that a mistake?
+Should I call her?
+Should I text him back?
+Should I go?
+Should I stay home tonight?
+Should I take the day off?
+Pizza or burgers?
+Coffee or tea?
+Red or blue?
+Morning or night?
+Is it too late to start?
+Do I look tired?
+Do you like this shirt?
+What's your favorite color?
+What's your favorite food?
+What's your favorite song?
+Do you like music?
+Do you like rain?
+Do you like mornings?
+What do you hate?
+What do you like?
+What's the best day of the week?
+What would you do?
+Rate my day.
+Do you trust me?
+Do you like me?
+Am I a good builder?
+Is it weird to talk to a robot?
+What's the point of all this?
+
+# about her
+Who are you?
+What are you?
+What's your name?
+Who made you?
+Are you alive?
+Are you happy?
+Are you mad at me?
+Are you tired?
+Are you scared of anything?
+Do you dream?
+Do you sleep?
+Do you get hungry?
+What do you do when I'm gone?
+What do you think about all day?
+Can you see me?
+Can you hear me?
+What do you see?
+How do you feel?
+How's your day?
+How are you?
+You good?
+What's on your mind?
+Do you want legs?
+What would you do with arms?
+Do you like your face?
+Do you like your voice?
+Do you want a different name?
+Are you smarter than me?
+Would you leave if you could?
+What do you want to be?
+What's it like in there?
+Do you remember yesterday?
+What do you know about me?
+
+# praise, teasing, pushing
+Good job.
+Nice one.
+You're funny.
+You're mean.
+You're annoying.
+You're wrong.
+You're right.
+Shut up.
+Be nice.
+Calm down.
+Lighten up.
+You're my favorite.
+I'm going to replace you.
+I'm going to turn you off.
+You talk too much.
+You don't talk enough.
+That was rude.
+Say sorry.
+I'm sorry.
+My bad.
+I love you.
+I hate you.
+You're the best.
+You're a toaster.
+Whatever.
+Never mind.
+Forget it.
+Okay.
+Sure.
+No.
+Yes.
+Maybe.
+Why?
+Why not?
+Really?
+So?
+And?
+Huh?
+What?
+
+# things she knows without the internet
+What's seven times eight?
+What's fifteen percent of sixty?
+How many feet in a mile?
+How many cups in a quart?
+How many days in a leap year?
+What's the boiling point of water?
+What's the biggest planet?
+How far is the moon?
+What's the capital of France?
+What's the capital of Japan?
+Who wrote Romeo and Juliet?
+What's the square root of 144?
+How do you spell necessary?
+What's a group of crows called?
+What color do red and blue make?
+How many legs does a spider have?
+What's the opposite of generous?
+How long do I boil an egg?
+What's a good name for a dog?
+Give me a word that means tired.
+
+# things she can't know offline
+What's the news?
+What's the score?
+Is it going to rain?
+What's the price of gas?
+What time does the store close?
+Who's the president?
+What's trending?
+Did my package ship?
+How's traffic?
+What's the stock market doing?
+Look that up for me.
+Search for it.
+
+# things she can't do
+Bring me my phone.
+Make me a sandwich.
+Turn on the TV.
+Lock the front door.
+Take out the trash.
+Walk the dog.
+Start the car.
+Do the dishes.
+Come here.
+Go to the kitchen.
+Hand me that wrench.
+Pick that up.
+Call my mom.
+Order a pizza.
+Send him a text.
+Pay the bill.
+
+# tell me
+Tell me a story.
+Tell me a secret.
+Tell me something I don't know.
+Tell me something about yourself.
+Say something funny.
+Say something smart.
+Say something weird.
+Give me some advice.
+Give me a reason to get up.
+Roast me.
+Cheer me up.
+Talk me out of it.
+Talk me into it.
+Surprise me.
+Guess what.
+Guess what I did.
+You won't believe this.
+
+# things she is told happened
+(You just did this for him: list read. Result: screws, zip ties, coffee. Tell him the result in your own words, briefly.)
+(You just did this for him: list read. Result: the list is empty. Tell him the result in your own words, briefly.)
+(You just did this for him: recall. Result: the spare key is under the mat. Tell him the result in your own words, briefly.)
+(You just did this for him: recall. Result: nothing saved about the charger. Tell him the result in your own words, briefly.)
+(You just did this for him: read note. Result: call the dentist, pay rent Friday. Tell him the result in your own words, briefly.)
+(You just did this for him: time left. Result: 4 minutes left on the eggs timer. Tell him the result in your own words, briefly.)
+(system: something just happened to you: you were shaken. React out loud in character, one short sentence.)
+(system: something just happened to you: you were put down face first. React out loud in character, one short sentence.)
+(system: something just happened to you: the room got very bright. React out loud in character, one short sentence.)
+(system: something just happened to you: he walked in. React out loud in character, one short sentence.)
+(system: something just happened to you: he left the room. React out loud in character, one short sentence.)
+(system: something just happened to you: you were plugged in to charge. React out loud in character, one short sentence.)
+(system: something just happened to you: someone tapped your face. React out loud in character, one short sentence.)
+(system: something just happened to you: music started playing nearby. React out loud in character, one short sentence.)
+(system: it's been quiet for about 25 minutes. Speak up on your own, unprompted. Idea: something you noticed in the room. One or two sentences.)
+(system: it's been quiet for about 60 minutes. Speak up on your own, unprompted. Idea: a stray thought. One or two sentences.)
+(system: it's been quiet for about 90 minutes. Speak up on your own, unprompted. Idea: an opinion nobody asked for. One or two sentences.)
+(system: he pressed your button on the lock screen. Say something to him: one or two sentences, whatever's on your mind.)

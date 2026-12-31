@@ -1,0 +1,370 @@
+:root{
+  --bg:#0b0612; --panel:#160c22; --line:#33204a; --ink:#efe6fa; --muted:#9a86b3;
+  --purple:#bf40bf; --glow:#e07ae0; --gold:#ffd700; --ok:#3ed598; --bad:#ff5a6e;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:#2a1740;border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer}
+button:active{transform:scale(.97)}
+button.ghost{background:transparent}
+[hidden]{display:none!important}
+.muted{color:var(--muted);font-size:.9rem}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.grow{flex:1}
+
+/* ---------- face ---------- */
+#faceView{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:radial-gradient(ellipse at 50% 45%,#2a0f36 0%,var(--bg) 70%)}
+/* the home screen's one row along the top: what she's on and the battery at the left, the icon buttons at the right */
+#topBar{position:absolute;top:calc(8px + env(safe-area-inset-top));left:6px;right:6px;display:flex;align-items:center;gap:4px;z-index:2;justify-content:flex-end;pointer-events:none}
+#chips{flex:1;display:flex;gap:4px;min-width:0}
+#chips .chip{white-space:nowrap;font-size:.72rem;padding:4px 6px}
+#chipBrain,#chipBody{overflow:hidden;text-overflow:ellipsis;min-width:0}
+#chipBatt{flex:none}
+#faceBtns{flex:none;display:flex;gap:3px}
+#faceBtns button{width:34px;height:36px;min-width:0;min-height:0;padding:0;display:grid;place-items:center;background:rgba(20,10,30,.6);pointer-events:auto}
+#faceBtns svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+body.stick.stick-ui #topBar{right:40px}
+body.stick.stick-ui.avatar #topBar{right:8px}
+.chip{font-size:.75rem;padding:4px 8px;border-radius:999px;background:#1c1029;border:1px solid var(--line);color:var(--muted)}
+.chip.ok{color:var(--ok);border-color:#1f5a44}
+.chip.bad{color:var(--bad);border-color:#5a1f2a}
+/* The face fills the whole screen; captions and the mic sit on top of it near the bottom */
+#face{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0;
+  touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}   /* a finger moving on her is a touch on her, never the start of a scroll: without this the phone cancels the touch after a few pixels, and nothing can be stroked, pushed or carried */
+#faceView{justify-content:flex-end;padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+#chips,#caption,#faceBar{z-index:1}
+/* the bar under her face: the mic, and a box to type to her without leaving her face */
+#faceBar{position:relative;display:flex;align-items:center;gap:10px;width:min(92vw,520px);margin-top:10px}
+#faceForm{flex:1;display:flex;gap:8px;min-width:0;align-items:flex-end}
+#faceBox{flex:1;min-width:0;padding:12px 14px;border-radius:22px;resize:none;line-height:1.35;max-height:8.5em;overflow-y:hidden;background:rgba(20,10,30,.72);border:1px solid var(--line)}
+#faceBox:focus{outline:none;border-color:var(--purple)}
+#faceForm button{border-radius:999px;padding:10px 16px;background:rgba(42,23,64,.85)}
+/* while he's typing the keyboard takes half the screen: her face shrinks to fit above it, and the extras get out of the way */
+body.typing #faceView{padding-bottom:8px}
+body.typing #caption{min-height:0;margin-top:4px}
+body.typing #chips{display:none}
+#caption{position:relative;min-height:4.5em;max-width:88vw;text-align:center;margin-top:10px;text-shadow:0 1px 6px #000}
+#heard{color:var(--muted);font-size:.95rem}
+#said{font-size:1.1rem;max-height:5.6em;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}  /* at most four lines, the newest ones: a long answer doesn't climb up over her chin and hands */
+#caption > div{transition:opacity .6s}
+#caption > div.gone{opacity:0}
+/* the talk circle: grey = not listening, purple = always listening (her name), green = the next thing you say */
+#micBtn{flex:none;width:58px;height:58px;padding:0;border-radius:50%;font-size:1.5rem;background:#1a1a20;border:2px solid #4a4a55;filter:grayscale(1);opacity:.55;transition:background .2s,border-color .2s,box-shadow .2s,opacity .2s;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#micBtn.always{background:#3a1c52;border-color:var(--purple);box-shadow:0 0 14px rgba(176,108,255,.45);filter:none;opacity:1}
+#micBtn.once{background:#0f4a2a;border-color:#4dff88;box-shadow:0 0 22px #4dff88;filter:none;opacity:1}
+#permBtn{position:relative;z-index:1;max-width:88vw;margin-bottom:6px;padding:10px 16px;border-radius:14px;background:#4a1c2c;border:1px solid #ff8193;font-size:.95rem;line-height:1.3}
+#permBtn.ask{background:#1c3a4a;border-color:#7af0ff}
+#permHelp{position:fixed;inset:0;z-index:60;background:rgba(5,2,10,.86);display:flex;align-items:center;justify-content:center;padding:18px}
+#permHelp[hidden]{display:none}
+#permHelpBox{max-width:460px;max-height:86vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+#permHelpBox h3{margin:0 0 10px}
+#permHelpBox ol{margin:8px 0;padding-left:22px}
+#permHelpBox li{margin:6px 0}
+body.typing #permBtn{display:none}
+#stopBtn{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:50;width:78px;height:78px;border-radius:50%;
+  background:#b3122b;border:3px solid #ff8193;font-weight:800;letter-spacing:.5px;box-shadow:0 0 16px rgba(255,60,90,.5)}
+/* STOP is for motors. With no body there's nothing to stop, so it stays off her face until one is connected (it's always in the panel). */
+#stopBtn{display:none}
+body.has-body #stopBtn,body.panel-open #stopBtn{display:block}
+body.panel-open:not(.has-body) #stopBtn{display:none}            /* no body to stop: the settings header gets the room (Tricks has its own "Stop everything") */
+body.panel-open:not(.has-body) #panelHead{padding-right:8px !important}
+body.has-body:not(.panel-open) #stopBtn{bottom:calc(96px + env(safe-area-inset-bottom))}
+body.typing:not(.panel-open) #stopBtn{display:none}
+
+/* ---------- panel ---------- */
+#panel{position:fixed;inset:0;background:var(--bg);z-index:20;display:flex;flex-direction:column}
+#panelHead{display:flex;gap:6px;align-items:center;padding:calc(8px + env(safe-area-inset-top)) 8px 8px;border-bottom:1px solid var(--line)}
+/* the settings list: one row per page, like a phone's own settings */
+#panelHead{gap:10px}
+#panelTitle{font-size:1.02rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
+#panelHead .grow{flex:1 1 0;min-width:0}
+#panelBack{font-size:1.5rem;line-height:1;padding:4px 14px}
+#tabs{display:block}
+#tabs button{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:13px 6px;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;white-space:normal}
+#tabs .ico{flex:none;width:2em;text-align:center;font-size:1.35rem}
+#tabs button > span:nth-child(2){flex:1;min-width:0}
+#tabs b{display:block;color:var(--ink);font-weight:600;font-size:1rem}
+#tabs i{display:block;font-style:normal;color:var(--muted);font-size:.82rem;margin-top:2px}
+#tabs .go{color:var(--muted);font-size:1.3rem}
+#tabs h3{margin:20px 6px 4px}
+/* a page's settings: grouped cards, a title and a line of explanation on the left, the control on the right */
+.group{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:2px 12px;margin-bottom:6px}
+.group > label{margin:0;padding:12px 0;border-bottom:1px solid var(--line)}
+.group > *:last-child{border-bottom:0}
+.group > label.check{justify-content:space-between;gap:14px}
+.group label b{display:block;color:var(--ink);font-weight:500;font-size:.98rem}
+.group label small{display:block;color:var(--muted);font-size:.8rem;margin-top:2px;line-height:1.3}
+.group > label.pick select,.group > label.pick input{margin-top:8px}
+.group > .row{padding:10px 0}
+.group > p{margin:0 0 10px}
+.group > pre{margin:10px 0;border:0;padding:0;background:transparent}
+.group [hidden],label[hidden],details[hidden]{display:none !important}
+label.check input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:26px;border-radius:13px;background:#2a2333;border:1px solid var(--line);position:relative;margin:0;transition:background .15s}
+label.check input[type=checkbox]::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#8a7f99;transition:transform .15s,background .15s}
+label.check input[type=checkbox]:checked{background:#4a2470;border-color:var(--purple)}
+label.check input[type=checkbox]:checked::after{transform:translateX(20px);background:var(--glow)}
+button.danger{color:var(--bad);border-color:var(--bad)}
+details summary{color:var(--muted);padding:12px 2px;cursor:pointer}
+.tab{flex:1;overflow-y:auto;padding:12px 12px 110px}
+h3{font-size:.8rem;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:18px 0 8px}
+pre{white-space:pre-wrap;word-break:break-word;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:.82rem;margin:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px}
+.stat b{display:block;font-size:1rem}
+.stat span{font-size:.72rem;color:var(--muted);text-transform:uppercase}
+/* Talk tab: messages scroll, the type box stays below them and clear of the STOP button */
+#tab-talk{display:flex;flex-direction:column;overflow:hidden;padding-bottom:0}
+#transcript{display:flex;flex-direction:column;gap:8px;flex:1;overflow-y:auto;padding-bottom:8px}
+.line{padding:8px 12px;border-radius:12px;max-width:88%;background:var(--panel);border:1px solid var(--line)}
+.line.me{align-self:flex-end;background:#2a1740;white-space:pre-line}
+#typeBox{resize:none;line-height:1.35;max-height:8.5em;overflow-y:hidden}
+.line.act{align-self:center;font-size:.8rem;color:var(--muted);background:transparent;border-style:dashed}
+details.line.act{max-width:88%;min-width:0;padding:3px 12px;line-height:1.35}
+details.line.act summary{list-style:none;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+details.line.act summary::-webkit-details-marker{display:none}
+details.line.act summary::before{content:"▸ ";color:var(--muted)}
+details.line.act[open] summary{white-space:normal;overflow-wrap:anywhere}
+details.line.act[open] summary::before{content:"▾ "}
+#typeForm{display:flex;align-items:flex-end;gap:8px;padding:8px 0 calc(16px + env(safe-area-inset-bottom)) 0;background:var(--bg);border-top:1px solid var(--line)}
+/* With the panel open, STOP moves up into the top bar, away from Send and the keyboard */
+body.panel-open #stopBtn{top:calc(8px + env(safe-area-inset-top));bottom:auto;right:8px;width:70px;height:42px;border-radius:12px;font-size:.9rem;border-width:2px}
+body.panel-open #panelHead{padding-right:86px}
+body.panel-open .tab{padding-bottom:24px}
+#typeBox,.tab input:not([type=checkbox]):not([type=range]),.tab select,textarea{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%}
+#dpad{display:grid;grid-template-columns:repeat(3,72px);gap:8px;justify-content:center;user-select:none}
+#dpad button{height:64px;font-size:1.4rem;touch-action:none}
+.part{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px}
+.part.missing{opacity:.6;border-style:dashed}
+.part .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.part .acts button{padding:6px 10px;font-size:.85rem}
+#cam{width:100%;max-height:40vh;background:#000;border-radius:10px;object-fit:cover}
+#fileList .f{display:flex;justify-content:space-between;padding:10px;border-bottom:1px solid var(--line);cursor:pointer}
+#fileText{min-height:55vh;font-family:ui-monospace,Menlo,monospace;font-size:.82rem;resize:vertical}
+#logList .l{font-family:ui-monospace,Menlo,monospace;font-size:.75rem;padding:6px 0;border-bottom:1px solid var(--line);word-break:break-word}
+#logList .l.error{color:var(--bad)}
+label{display:block;margin:12px 0;color:var(--muted);font-size:.9rem}
+label select,label input{margin-top:6px;display:block}
+label.check{display:flex;gap:8px;align-items:center}
+input[type=range]{width:100%}
+.trait{margin:10px 0}
+.trait .top{display:flex;justify-content:space-between;color:var(--ink);font-size:.95rem}
+.trait .top span{color:var(--glow);font-size:.85rem}
+.trait .ends{display:flex;justify-content:space-between;color:var(--muted);font-size:.75rem}
+
+.tricks{display:flex;flex-wrap:wrap;gap:6px}
+.tricks button{padding:8px 10px;font-size:.85rem}
+.tricks button.on{border-color:var(--glow);color:var(--glow)}
+
+#muteBtn.muted{border-color:var(--bad);color:var(--bad)}
+#muteBtn.muted svg{opacity:.55}
+
+/* ---- light mode (stick.js): a black screen, her, the chat box, and one tiny grey dot that brings the rest back ---- */
+#stickDot{display:none;position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;z-index:2;width:16px;height:16px;padding:0;border-radius:50%;border:0;background:#2b2b2b;min-width:0;min-height:0}
+#stickDot::after{content:"";position:absolute;inset:-14px}                      /* small to look at, easy to hit */
+body.stick #stickDot{display:block}
+/* her colour body (also stick.js): the same figure in steel, with her buttons showing as they do around her face */
+body.avatar #stickDot{display:none}
+body.stick:not(.stick-ui) #chips,body.stick:not(.stick-ui) #faceBtns,body.stick:not(.stick-ui) #muteBtn,body.stick:not(.stick-ui) #micBtn{display:none}
+body.stick #faceView,body.stick{background:#000}
+body.stick:not(.stick-ui) #faceBox{background:#0a0a0a;border-color:#1c1c1c;color:#8a8a8a}
+body.stick:not(.stick-ui) #faceBox::placeholder{color:#3a3a3a}
+body.stick:not(.stick-ui) #faceForm button{background:#0a0a0a;border-color:#1c1c1c;color:#555}
+body.stick:not(.stick-ui) #caption{color:#777;text-shadow:none}
+body.stick:not(.stick-ui) #caption #heard{color:#555}
+
+/* ---- what's playing (jobs.js): a small bar above the chat box while her music is on ---- */
+#musicBar{position:relative;z-index:1;display:flex;align-items:center;gap:6px;max-width:92vw;margin-bottom:6px;padding:4px 6px 4px 12px;border-radius:14px;background:#140a1f;border:1px solid var(--line);font-size:.85rem;color:var(--muted)}
+#musicBar span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#musicBar button{padding:6px 9px;font-size:.9rem;background:transparent;border:0;min-width:0}
+body.stick:not(.stick-ui) #musicBar{background:#0a0a0a;border-color:#1c1c1c;color:#666}
+
+/* ---- Darkly Agent asking for something (agent.js): the question, with Yes and No ---- */
+#agentCard{position:fixed;left:12px;right:12px;top:calc(56px + env(safe-area-inset-top));z-index:30;background:#16101f;border:1px solid #6b3fa0;border-radius:14px;padding:14px 16px;box-shadow:0 8px 30px rgba(0,0,0,.6)}
+#agentCard p{margin:0 0 12px;font-size:16px;line-height:1.35;color:#f1e9ff}
+#agentCard div{display:flex;gap:10px}
+#agentCard button{flex:1;min-height:46px;font-size:16px}
+body.stick #agentCard{background:#0a0a0a;border-color:#333}
+#agentLog:empty{display:none}
+#agentChip{position:fixed;left:50%;transform:translateX(-50%);top:calc(62px + env(safe-area-inset-top));z-index:29;background:#1d1430;border:1px solid #6b3fa0;color:#d9c8ff;border-radius:999px;padding:5px 12px;font-size:13px;min-height:0;min-width:0}
+body.stick #agentChip{background:#0a0a0a;border-color:#333;color:#888}
+
+/* ---- things to tap instead of things to say (picks.js) ---- */
+#picks{position:relative;z-index:1;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:94vw;margin-top:8px}
+#picks[hidden]{display:none}
+#picks button{padding:7px 12px;font-size:.88rem;border-radius:999px;background:#1a1028;border:1px solid var(--line,#3a2a55);color:#e8dcff;min-width:44px}
+body.typing #picks{display:none}
+body.stick:not(.stick-ui) #picks button{background:#070707;border-color:#262626;color:#9a9a9a}
+
+/* who's who: the button beside the mute button, and the list it pops up */
+#whoBtn{font-size:1.05rem;line-height:1}
+#whoPop{position:absolute;top:calc(52px + env(safe-area-inset-top));right:8px;z-index:5;width:min(330px,88vw);max-height:66vh;overflow:auto;padding:6px;border-radius:14px;background:#120a1c;border:1px solid var(--line,#3a2a55);box-shadow:0 8px 30px rgba(0,0,0,.6)}
+#whoPop[hidden]{display:none}
+.who-row{display:flex;align-items:stretch;gap:4px;margin-bottom:4px}
+.who-pick{flex:1;display:flex;align-items:center;gap:10px;text-align:left;padding:9px 10px;border-radius:10px;background:transparent;border:1px solid transparent;color:inherit;min-width:0}
+.who-row.now .who-pick{border-color:var(--line,#3a2a55);background:rgba(255,255,255,.05)}
+.who-ic{font-size:1.5rem;flex:none}
+.who-tx{display:flex;flex-direction:column;min-width:0}
+.who-tx b{font-size:.95rem}
+.who-tx small{opacity:.65;font-size:.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who-new{flex:none;width:40px;padding:0;border-radius:10px;background:transparent;border:1px solid transparent;color:inherit;opacity:.55;font-size:1.05rem;min-width:0}
+.who-new[hidden]{display:none}
+.who-foot{display:block;padding:4px 8px 6px;opacity:.5;font-size:.72rem}
+body.stick:not(.stick-ui) #whoBtn,body.stick:not(.stick-ui) #whoPop{display:none}
+body.stick #whoBtn{background:#070707;border-color:#262626}
+body.stick #whoPop{background:#060606;border-color:#262626;color:#bdbdbd}
+body.stick .who-row.now .who-pick{border-color:#2e2e2e;background:#0d0d0d}
+body.typing #whoBtn,body.typing #muteBtn,body.panel-open #whoPop{display:none}
+/* the row of status chips is as wide as the screen but mostly empty: a touch between the chips goes through to her */
+#chips{pointer-events:none}
+#chips .chip{pointer-events:auto}
+
+/* Her stuff (hobbies.js) */
+#stuffList details.stuff { margin: 0 0 14px; border: 1px solid rgba(185, 140, 255, .25); border-radius: 10px; padding: 8px 10px; }
+#stuffList summary { cursor: pointer; padding: 4px 0; }
+#stuffList .sigils { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+#stuffList button.sigil { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; background: rgba(0, 0, 0, .35); font-size: 11px; line-height: 1.2; }
+#stuffList .piece { align-items: center; gap: 10px; margin: 6px 0; }
+#stuffList .piece button { min-width: 40px; }
+#stuffList table.hours { width: 100%; border-collapse: collapse; }
+#stuffList table.hours td { padding: 4px 6px; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+#stuffList table.hours tr.now td { color: #c9a7ff; font-weight: 600; }
+#stuffList p.diary { font-style: italic; margin: 8px 0; }
+.ghostshot{width:31%;margin:4px 1% 0 0;border-radius:6px;border:1px solid var(--line);aspect-ratio:4/3;object-fit:cover}
+
+.place{border-top:1px solid var(--line);padding:8px 0}
+.place .pl-top{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+.place .pl-top > span:first-child{min-width:0;overflow-wrap:anywhere}
+.place .pl-btns{display:flex;gap:6px;flex-shrink:0}
+.place .pl-out{white-space:pre-wrap;font-size:.85rem;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}
+.place .pl-out:empty{display:none}
+#placeAdd{flex:1;min-width:0}
+
+/* the toy car (car.js). Body > Toy car: status, speed, trim. The drive screen: the car's camera full screen with
+   the controls floating on it, glass on black so the picture stays the main thing */
+.seg{display:inline-flex;background:#1a0f27;border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+.seg button{min-width:44px;padding:8px 0;border:0;border-radius:9px;background:transparent;color:var(--muted);font-weight:600}
+.seg button.on{background:var(--purple);color:#fff}
+.seg.step b{min-width:44px;align-self:center;text-align:center;font-weight:600}
+.dot{flex:none;width:10px;height:10px;border-radius:50%;background:#5a4a6e}
+.dot.ok{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.dot.warn{background:var(--gold)}
+#carBox .carHead{display:flex;gap:12px;align-items:center;padding:14px 0 6px}
+#carBox .carHead .dot{margin-top:2px;align-self:flex-start;margin-top:7px}
+#carBox .carHead b{display:block;font-weight:600}
+#carBox .carHead small{display:block;color:var(--muted);font-size:.82rem;line-height:1.35;margin-top:2px}
+#carBox .carBtns button{flex:1}
+#carBox .carBtns .primary{flex:2}
+#carBox .carRow{justify-content:space-between;border-top:1px solid var(--line)}
+button.primary{background:var(--purple);border-color:var(--purple);color:#fff;font-weight:600}
+
+#carDrive{position:fixed;inset:0;z-index:60;background:#000;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#carView{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#carNoView{position:absolute;left:24px;right:24px;top:50%;transform:translateY(-50%);margin:0;text-align:center;color:#8f8a99;font-size:.95rem;line-height:1.4}
+#carDrive .cdTop{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;
+  padding:calc(12px + env(safe-area-inset-top)) 14px 24px;background:linear-gradient(rgba(0,0,0,.55),transparent)}
+.cdPill{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.12);font-size:.85rem}
+.cdPill i{width:8px;height:8px;border-radius:50%;background:#777}
+.cdPill.ok i{background:var(--ok);box-shadow:0 0 6px var(--ok)}
+.cdPill.warn i{background:var(--gold)}
+.cdPill b{font-weight:500}
+.cdRound{width:42px;height:42px;padding:0;border-radius:50%;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.14);font-size:1rem}
+#carDrive .cdBottom{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;
+  padding:28px 20px calc(20px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.5))}
+#carDrive .carStick{position:relative;border-radius:50%;touch-action:none;margin:0;width:150px;height:150px;background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.22)}
+#carDrive .carStick i{position:absolute;left:50%;top:50%;border-radius:50%;pointer-events:none;width:58px;height:58px;margin:-29px 0 0 -29px;background:rgba(255,255,255,.85);border:0;box-shadow:0 2px 10px rgba(0,0,0,.5)}
+.cdRight{display:flex;flex-direction:column;align-items:center;gap:14px}
+#carDrive .seg{background:rgba(0,0,0,.45);border-color:rgba(255,255,255,.14)}
+#carDrive .seg button{min-width:40px;color:#ddd}
+#carDrive .seg button.on{background:rgba(255,255,255,.9);color:#000}
+.cdPillBtn{min-width:132px;padding:9px 14px;border-radius:999px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.18);color:#fff;font-size:.9rem;font-weight:600}
+.cdPillBtn.on{background:var(--purple);border-color:var(--purple)}
+.cdStop{width:84px;height:84px;padding:0;border-radius:50%;background:#d0213d;border:3px solid rgba(255,255,255,.85);color:#fff;font-weight:700;letter-spacing:.5px;box-shadow:0 4px 16px rgba(0,0,0,.5)}
+body.car-driving #stopBtn{display:none}
+#carView.fill{object-fit:cover}
+#carRuler{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none}
+#carRuler line,#carRuler polyline{vector-effect:non-scaling-stroke;stroke-width:1px;fill:none}
+#carRuler .mid{stroke-dasharray:2 4;stroke-opacity:.5}
+#carRuler .side{stroke-dasharray:4 5;stroke-opacity:.35}
+#carRuler text{stroke:#000;stroke-width:2px;stroke-opacity:.5;vector-effect:non-scaling-stroke}
+#carDrive.down #carRuler{display:none!important}
+#carDrive.down #carView{filter:grayscale(1) brightness(.45)!important}
+.cdLeft{display:inline-flex;align-items:center;gap:8px}
+.cdTime{padding:7px 11px;border-radius:999px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.12);font-size:.85rem;font-variant-numeric:tabular-nums}
+.cdTime.late{color:var(--gold);border-color:var(--gold)}
+#carDrive .cdTools{position:absolute;right:14px;top:calc(66px + env(safe-area-inset-top));display:flex;gap:8px}
+#carDrive .cdTools .on{background:var(--purple);border-color:var(--purple)}
+#carDrive .cdTools button:disabled{opacity:.35}
+#carDrive .seg .cdMax{color:var(--gold)}
+#carDrive .seg .cdMax.on{background:var(--gold);color:#16011e}
+#carDrive .cdTurn span{align-self:center;padding:0 6px 0 8px;color:#aaa;font-size:.8rem}
+#carDrive .cdTurn button{min-width:34px}
+#carLost{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,calc(100% - 32px));padding:14px 16px;border-radius:14px;background:rgba(0,0,0,.7);border:1px solid var(--gold);text-align:center;line-height:1.4}
+#carLost b{display:block;color:var(--gold);margin-bottom:4px}
+#carLost span{font-size:.88rem;color:#ccc}
+#carToast{position:absolute;left:50%;bottom:calc(196px + env(safe-area-inset-bottom));transform:translateX(-50%);margin:0;padding:7px 14px;border-radius:999px;background:rgba(0,0,0,.7);font-size:.85rem;white-space:nowrap}
+#carSheet{touch-action:pan-y;position:absolute;top:0;right:0;bottom:0;width:min(340px,100%);overflow-y:auto;z-index:2;padding:calc(12px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));background:rgba(14,6,22,.94);border-left:1px solid rgba(255,255,255,.12)}
+.cdSheetHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+#carSheet h3{margin:14px 0 6px;font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.cdRow{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 10px;padding:6px 0}
+.cdRow input[type=range]{grid-column:1;grid-row:2}
+.cdRow output{grid-row:1/3;grid-column:2;align-self:center;min-width:52px;text-align:right;font-size:.85rem;color:#ddd}
+.cdRow span{font-size:.9rem}
+.cdInfo{margin:2px 0 6px;color:var(--muted);font-size:.78rem;line-height:1.4}
+.cdWarn{color:var(--gold)}
+#carReset{width:100%;margin-top:10px}
+#carSheet .seg button{padding:8px 10px}
+#carSheet .cdWide{width:100%;margin-top:12px}
+#padTest{position:fixed;inset:0;z-index:70;background:var(--bg);display:flex;flex-direction:column;touch-action:pan-y}
+#padTest[hidden]{display:none}
+.ptHead{display:flex;justify-content:space-between;align-items:center;padding:calc(12px + env(safe-area-inset-top)) 16px 8px}
+.ptBody{flex:1;overflow-y:auto;padding:0 16px calc(20px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:16px 24px;align-content:start}
+.ptCol{display:flex;flex-direction:column;gap:8px;min-width:260px;flex:1}
+.ptSticks{display:flex;gap:14px}
+.ptSticks div{text-align:center;color:var(--muted);font-size:.75rem}
+.ptSticks canvas{display:block;width:120px;height:120px}
+.ptTrig{display:grid;grid-template-columns:28px 1fr 44px;gap:8px;align-items:center;font-size:.8rem;color:var(--muted)}
+.ptTrig i{position:relative;height:14px;border-radius:7px;background:#1a0f27;border:1px solid var(--line);overflow:hidden}
+.ptTrig b,.ptTrig s{position:absolute;left:0;top:0;bottom:0}
+.ptTrig b{background:var(--line)}
+.ptTrig s{background:var(--glow)}
+.ptTrig u{position:absolute;top:0;bottom:0;width:2px;background:var(--gold)}
+#ptBtns{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:6px}
+#ptBtns button{padding:8px 0;border-radius:8px;background:#1a0f27;color:var(--muted);font-size:.8rem}
+#ptBtns button.on{background:var(--purple);border-color:var(--purple);color:#fff}
+#ptBtns button.ign{text-decoration:line-through;border-color:var(--bad);color:var(--bad);background:none}
+#ptBtns button.ign.on{background:rgba(255,90,110,.25)}
+#padTest .seg button.on{background:var(--purple);color:#fff}
+@media (max-height:440px){.cdRight{gap:8px}.cdStop{width:68px;height:68px}#carDrive .cdBottom{padding-top:16px}#carToast{bottom:auto;top:calc(66px + env(safe-area-inset-top))}}
+
+/* What she remembers, the side chat, and the offline brain's full file name */
+.file{overflow-wrap:anywhere}
+.memList{list-style:none;margin:0 0 14px;padding:0}
+.memList li{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.memList li span{flex:1;min-width:0;overflow-wrap:anywhere}
+.memList li small{display:block;color:var(--muted);font-size:.78rem}
+.memList li button{flex:none;background:transparent;border:0;color:var(--muted);padding:0 4px}
+.sideBar{flex:none}
+#tab-talk.side #transcript{border-left:2px dashed var(--line);padding-left:8px}
+
+/* v2.20: a shorter settings list */
+#find{width:100%;box-sizing:border-box;margin-bottom:10px;padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.group.menu button, #tabs .group.menu button{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:12px 2px;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;white-space:normal}
+.group.menu{margin-bottom:10px}
+.group.menu > button:last-child,#tabs .group.menu button:last-child{border-bottom:0}
+.group.menu .ico{flex:none;width:2em;text-align:center;font-size:1.25rem}
+.group.menu button > span:nth-child(2){flex:1;min-width:0}
+.group.menu b{display:block;font-weight:500}
+.group.menu small{display:block;color:var(--muted);font-size:.8rem}
+.group.menu .go{color:var(--muted);font-size:1.3rem}
+#findList[hidden]{display:none}
+#foot{text-align:center;margin-top:14px}
+#foot button{font-size:.85rem}
+.seg.pages{display:flex;margin-bottom:10px}
+.seg.pages button{flex:1}
+.seg.pages button.on{background:#4a2470}
+details.more{border-top:1px solid var(--line);padding:4px 0;margin:8px 0}
+details.more > summary{padding:10px 2px;cursor:pointer;color:var(--muted)}
+.found{outline:2px solid var(--glow);outline-offset:2px;border-radius:8px}
+.chip[hidden]{display:none}
