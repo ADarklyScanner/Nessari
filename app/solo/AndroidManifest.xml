@@ -4,7 +4,7 @@
      The package name must never change, and every build has to be signed with the same key, or Android will not
      install it over the one before. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.darkly.nessari.solo" android:versionCode="26" android:versionName="1.1.15">
+    package="com.darkly.nessari.solo" android:versionCode="27" android:versionName="1.1.16">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="33" />
 
     <uses-permission android:name="android.permission.INTERNET" />

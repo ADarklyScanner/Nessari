@@ -15,6 +15,9 @@
   const day = d => { const t = new Date(d); return isNaN(t) ? "" : t.toLocaleDateString([], { month: "short", day: "numeric" }); };
   async function add(text) {
     text = String(text || "").replace(/\s+/g, " ").trim(); if (!text) return;
+    // Right after she starts, before her personality has loaded, her notes' file isn't known yet: a fact taught in
+    // those first seconds went to "memories/default.md", which she never reads again. Wait for her to be loaded.
+    for (let i = 0; i < 50 && !personality; i++) await new Promise(r => setTimeout(r, 100));
     const line = `- ${new Date().toISOString().slice(0, 10)}: ${text}\n`;
     await writeFile(memFile(), line, true); memory += line;
   }

@@ -1,6 +1,7 @@
 # Nessari
 A phone robot: a Galaxy S22 is her head and brain, with a face, voice, eyes, ears, an offline brain, and a tank body on the way.
 _Updated: 2026-10-15_
+_The deepest map, built from her code and tests and kept honest by a test: `MAP-DEEP.md` (every screen, control, route, file and edge)._
 
 ## Face and screens
 - **Face** `public/face.js` : her home screen, drawn live: eyes, brows, a talking mouth with teeth and tongue, nose, ears, jaw nodes

@@ -1654,10 +1654,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ---- the toy car (car.js): the WL Tech FPV car, over its own Wi-Fi ----
-    if (p.startsWith("/api/car/")) return car.handle(p, req, res, { send, readBody });
+    if (p.startsWith("/api/car/")) return await car.handle(p, req, res, { send, readBody });   // (awaited, so a bad body gets its answer from the catch below instead of none at all)
 
     // ---- Darkly Agent: it asks her for things, she asks it things (darkly.js). Only from this phone. ----
-    if (p.startsWith("/api/darkly/")) return darkly.handle(p, req, res, { send, readBody, url });
+    if (p.startsWith("/api/darkly/")) return await darkly.handle(p, req, res, { send, readBody, url });
 
     // ---- weather (Open-Meteo: free, no key) and look-ups (Wikipedia). Both need internet; neither needs an account. ----
     if (p === "/api/weather/place" && req.method === "POST") {
@@ -1756,7 +1756,7 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/music/file") {
       const lib = musicList(), rel = url.searchParams.get("path") || "";
       const file = path.resolve(lib.dir || "/nonexistent", rel);
-      if (!lib.dir || !file.startsWith(lib.dir + path.sep) || !fs.existsSync(file)) return send(res, 404, { error: "No such song" });
+      if (!lib.dir || !file.startsWith(lib.dir + path.sep) || !fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return send(res, 404, { error: "No such song" });   // (a folder isn't a song)
       const size = fs.statSync(file).size, type = AUDIO_TYPES[path.extname(file).toLowerCase()] || "application/octet-stream";
       const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || "");
       let start = 0, end = size - 1;

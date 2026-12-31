@@ -82,6 +82,7 @@ function start() {
 }
 $("#go").onclick = async () => {
   pin = $("#pin").value.trim();
+  if (/[^\x20-\x7e]/.test(pin)) { $("#err").textContent = "Wrong PIN"; return; }       // (a header can only carry plain characters; it can't be her PIN anyway)
   const r = await fetch("/api/remote/state", { headers: { "x-pin": pin } });
   if (r.ok) { localStorage.setItem("nessari-pin", pin); start(); } else $("#err").textContent = r.status === 401 ? "Wrong PIN" : "Remote control is off on her.";
 };

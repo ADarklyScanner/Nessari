@@ -2747,6 +2747,7 @@ async function loadPersonality() {
   personality.traits = { ...PRESETS["Nessari"].traits, ...(personality.traits || {}) };
   persona = buildPersona(personality);       // always rebuilt, so personality wording improvements arrive with updates
   window.Stick?.refresh?.(); nameBoxes();
+  try { if (tabNow === "persona") { renderPersonaForm(); renderVersions(); } } catch {}   // (the tab was opened before she had loaded)
 }
 
 const P_SAVED = "personality-saved", P_KEEP = 5;      // copies he saved by name; and how many automatic backups are kept
@@ -2819,6 +2820,7 @@ const P_FIELDS = { pName: "name", pIdentity: "identity", pInspired: "inspiredBy"
 
 function renderPersonaForm() {
   const p = personality;
+  if (!p) return;       // (opened before she has finished loading: loadPersonality draws it once she has)
   for (const [id, k] of Object.entries(P_FIELDS)) $("#" + id).value = p[k] ?? "";
   $("#pYoutube").checked = !!p.youtube;
   renderPersonaVoice();

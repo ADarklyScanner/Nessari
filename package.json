@@ -1,11 +1,12 @@
 {
   "name": "darkly-robot",
-  "version": "2.4.1",
+  "version": "2.4.2",
   "type": "module",
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "test:buttons": "NESSARI_BUTTONS=1 node --test tests/buttons.test.mjs"
   },
   "engines": {
     "node": ">=22"

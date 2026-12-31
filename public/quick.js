@@ -78,7 +78,8 @@
   Q.when = (text, now = Date.now()) => {
     const t = Q.norm(text).toLowerCase();
     let m = t.match(new RegExp("\\b(?:in|for)\\s+(?:about\\s+)?(" + DUR + ")"));
-    if (m) { const d = Q.duration(t.slice(m.index)); if (d) return { at: now + d.seconds * 1000, repeat: "", from: m.index, to: m.index + m[0].indexOf(m[1]) + d.to - d.from }; }
+    if (m) { const d = Q.duration(t.slice(m.index)); if (d) { const at = now + d.seconds * 1000; if (!Number.isFinite(at) || Math.abs(at) > 8.64e15) return null;   // (too far off to be a date at all)
+      return { at, repeat: "", from: m.index, to: m.index + m[0].indexOf(m[1]) + d.to - d.from }; } }
     const n0 = new Date(now);
     const TIME = "(?:at\\s+|around\\s+)?(?:(noon|midday|midnight)|(half past|quarter past|quarter to)\\s+(\\d{1,2})|(\\d{1,2})(?:[:.](\\d\\d))?\\s*(am|pm)?)";
     const DAY = "(?:(today|tonight|tomorrow|this morning|this afternoon|this evening)(?:\\s+(morning|afternoon|evening|night))?|(?:on\\s+|next\\s+|this\\s+)?(" + DAYS.join("|") + "))";
@@ -103,7 +104,7 @@
       span(tm.index, tm[0].length);
       if (tm[1]) { h = tm[1] === "midnight" ? 0 : 12; ampm = "fixed"; }
       else if (tm[2]) { h = +tm[3]; min = tm[2] === "half past" ? 30 : tm[2] === "quarter past" ? 15 : -15; if (min < 0) { h -= 1; min = 45; } }
-      else { h = +tm[4]; min = +(tm[5] || 0); ampm = tm[6] || ""; }
+      else { h = +tm[4]; min = +(tm[5] || 0); ampm = tm[6] || ""; if (h === 0 && !ampm) ampm = "fixed"; }   // (0:00 is midnight, not "the next 12 o'clock")
       if (h > 23 || min > 59) return null;
     }
     const part = dm ? (dm[2] || (/(morning|afternoon|evening|tonight)/.exec(dm[1] || "") || [])[1] || "") : (ev && /(morning|night|evening)/.exec(ev[1]) || [])[1] || "";
@@ -140,9 +141,10 @@
   Q.nextAfter = (r, now = Date.now()) => { const n = everyMin(r); if (n) { let at = r.at; do at += n * 60000; while (at <= now); return at; } const d = new Date(r.at); do d.setDate(d.getDate() + 1); while (d.getTime() <= now || !Q.repeatsOn(r.repeat, d)); return d.getTime(); };
 
   // ---- saying times and lengths of time ----
-  Q.clock = ms => { const d = new Date(ms); let h = d.getHours(); const ap = h < 12 ? "AM" : "PM"; h = h % 12 || 12; return d.getMinutes() ? `${h}:${pad(d.getMinutes())} ${ap}` : `${h} ${ap}`; };
+  const isDate = ms => Number.isFinite(+ms) && Math.abs(+ms) <= 8.64e15;      // (a number that can be a date at all)
+  Q.clock = ms => { if (!isDate(ms)) return "some time"; const d = new Date(ms); let h = d.getHours(); const ap = h < 12 ? "AM" : "PM"; h = h % 12 || 12; return d.getMinutes() ? `${h}:${pad(d.getMinutes())} ${ap}` : `${h} ${ap}`; };
   const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
-  Q.dateWords = (ms, withYear = false) => { const d = new Date(ms); return `${DAYS[d.getDay()][0].toUpperCase() + DAYS[d.getDay()].slice(1)}, ${MONTHS[d.getMonth()][0].toUpperCase() + MONTHS[d.getMonth()].slice(1)} ${ordinal(d.getDate())}${withYear ? " " + d.getFullYear() : ""}`; };
+  Q.dateWords = (ms, withYear = false) => { if (!isDate(ms)) return "some day"; const d = new Date(ms); return `${DAYS[d.getDay()][0].toUpperCase() + DAYS[d.getDay()].slice(1)}, ${MONTHS[d.getMonth()][0].toUpperCase() + MONTHS[d.getMonth()].slice(1)} ${ordinal(d.getDate())}${withYear ? " " + d.getFullYear() : ""}`; };
   Q.span = s => {
     s = Math.max(0, Math.round(s));
     if (s < 90 && s !== 60) return s + (s === 1 ? " second" : " seconds");
@@ -153,6 +155,7 @@
     return parts.join(" and ") || "less than a minute";
   };
   Q.whenWords = (ms, now = Date.now()) => {
+    if (!isDate(ms)) return "at some point";
     const d = new Date(ms), n = new Date(now), days = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date(n).setHours(0, 0, 0, 0)) / 86400000);
     const day = days === 0 ? "today" : days === 1 ? "tomorrow" : days < 7 ? "on " + DAYS[d.getDay()][0].toUpperCase() + DAYS[d.getDay()].slice(1) : "on " + Q.dateWords(ms);
     return `${day} at ${Q.clock(ms)}`;
@@ -566,10 +569,11 @@
     if (/^(?:what(?:'s| is)? ?(?:the |today'?s )?date(?: today| is it)?|what day is it(?: today)?|what(?:'s| is) today(?:'s date)?|what day of the week is it)$/.test(low)) return `${Q.dateWords(now, true)}.`;
     if ((m = low.match(/^how (?:many days|long) (?:until|till|til|to|before|is it (?:until|till|to))\s+(.+)$/))) {
       const target = dayNamed(m[1], now);
+      if (target?.noSuchDay) return `There's no ${target.noSuchDay}.`;
       if (target) { const days = Math.round((target - new Date(now).setHours(0, 0, 0, 0)) / 86400000); return days === 0 ? "That's today." : days === 1 ? "That's tomorrow." : `${days} days, ${Q.dateWords(target)}.`; }
     }
     if ((m = low.match(/^what day (?:of the week )?(?:is|was|will)(?: it)?(?: be)?(?: on)?\s+(.+)$/))) {
-      const target = dayNamed(m[1], now, true); if (target) return `${Q.dateWords(target, true)}.`;
+      const target = dayNamed(m[1], now, true); if (target?.noSuchDay) return `There's no ${target.noSuchDay}.`; if (target) return `${Q.dateWords(target, true)}.`;
     }
 
     // ---- sums and conversions ----
@@ -626,23 +630,39 @@
   };
   Q.clean = clean; Q.lists = { read: readList, write: writeList, name: listName, say: sayList }; Q.yours = yours;
 
-  // "christmas", "friday", "october 31st", "the 15th", "tomorrow" -> midnight of that day (the next one coming), or null
+  // "christmas", "friday", "october 31st", "the 15th", "tomorrow" -> midnight of that day (the next one coming), or null.
+  // A day that is on no calendar ("february 30", "the 99th") comes back as { noSuchDay: "February 30" }, so she can say so
+  // instead of handing back the next real one. February 29 is the next one that exists (a year divisible by 4, except
+  // those by 100 that aren't by 400). Days are counted on the calendar, not in lumps of 24 hours: some days have 23 or 25.
+  const DAYS_IN = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];             // (February at its longest)
   function dayNamed(s, now, pastOk = false) {
     s = Q.digits(s).toLowerCase().replace(/[?.!]/g, "").replace(/\b(\d+)(?:st|nd|rd|th)\b/g, "$1").trim();
     const today = new Date(now); today.setHours(0, 0, 0, 0);
+    const ahead = n => { const d = new Date(today); d.setDate(d.getDate() + n); return d.getTime(); };
     const special = { christmas: [11, 25], "christmas day": [11, 25], "christmas eve": [11, 24], halloween: [9, 31], "new year": [0, 1], "new years": [0, 1], "new year's": [0, 1], "new year's day": [0, 1], "valentine's day": [1, 14], "valentines day": [1, 14], "the fourth of july": [6, 4], "fourth of july": [6, 4], "july 4": [6, 4] }[s];
-    let mo = null, day = null, m;
+    let mo = null, day = null, m, theN = false;
     if (s === "today") return today.getTime();
-    if (s === "tomorrow") return today.getTime() + 86400000;
-    if (DAYS.includes(s.replace(/^next |^this /, ""))) { const want = DAYS.indexOf(s.replace(/^next |^this /, "")); const add = (want - today.getDay() + 7) % 7 || 7; return today.getTime() + add * 86400000; }
+    if (s === "tomorrow") return ahead(1);
+    if (DAYS.includes(s.replace(/^next |^this /, ""))) { const want = DAYS.indexOf(s.replace(/^next |^this /, "")); const add = (want - today.getDay() + 7) % 7 || 7; return ahead(add); }
     if (special) [mo, day] = special;
     else if ((m = s.match(new RegExp("^(?:the )?(" + MONTHS.join("|") + ") (?:the )?(\\d{1,2})$")))) { mo = MONTHS.indexOf(m[1]); day = +m[2]; }
     else if ((m = s.match(new RegExp("^(?:the )?(\\d{1,2}) (?:of )?(" + MONTHS.join("|") + ")$")))) { mo = MONTHS.indexOf(m[2]); day = +m[1]; }
-    else if ((m = s.match(/^the (\d{1,2})$/))) { day = +m[1]; mo = today.getMonth(); if (day < today.getDate()) mo++; }
+    else if ((m = s.match(/^the (\d{1,2})$/))) { day = +m[1]; theN = true; }
     if (day == null) return null;
-    const d = new Date(today.getFullYear(), mo, day);
-    if (!pastOk && d.getTime() < today.getTime()) d.setFullYear(d.getFullYear() + 1);
-    return d.getTime();
+    if (theN) {
+      if (day < 1 || day > 31) return { noSuchDay: `${ordinal(day)} day in any month` };
+      // the next month (this one if it hasn't gone by) that has such a day
+      for (let k = 0; k < 14; k++) {
+        const first = new Date(today.getFullYear(), today.getMonth() + k, 1), c = new Date(first.getFullYear(), first.getMonth(), day);
+        if (c.getMonth() === first.getMonth() && c.getTime() >= today.getTime()) return c.getTime();
+      }
+      return null;
+    }
+    if (day < 1 || day > DAYS_IN[mo]) return { noSuchDay: `${MONTHS[mo][0].toUpperCase() + MONTHS[mo].slice(1)} ${day}` };
+    const make = y => { const c = new Date(y, mo, day); return c.getMonth() === mo ? c : null; };      // (null in a year with no February 29)
+    let y = today.getFullYear(), d = make(y);
+    if (!d || (!pastOk && d.getTime() < today.getTime())) for (let k = 1; k <= 8 && (!d || d.getTime() < today.getTime() && !pastOk || !d); k++) d = make(y + k);
+    return d ? d.getTime() : null;
   }
 
   setTimeout(() => loadReminders().catch(() => {}), 1500);
