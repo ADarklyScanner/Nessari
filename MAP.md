@@ -1,6 +1,6 @@
 # Nessari
 A phone robot: a Galaxy S22 is her head and brain, with a face, voice, eyes, ears, an offline brain, and a tank body on the way.
-_Updated: 2026-10-15_
+_Updated: 2026-12-31_
 
 ## Face and screens
 - **Face** `public/face.js` : her home screen, drawn live: eyes, brows, a talking mouth with teeth and tongue, nose, ears, jaw nodes
@@ -285,6 +285,10 @@ _Updated: 2026-10-15_
 - **Knows what she did herself** : her pastimes, face effects, hands, look changes, camera switches and car tricks go to her brain (`Mind.doings`), so "what was that animation?" gets an answer
 - **Weather and calendar** : umbrella, shiver, sunglasses; witch's hat in late October, Santa hat, party hat; a sandwich at noon
 - **Gestures from words** : a salute for "aye aye", a clap for "bravo", thumbs down for "nope"
+- **Her inner day** `inner.js`, `public/inner.js` (v2.42): what her phone feels (charge, heat, light, being carried) moves four drives (curious, wants him, wants quiet, needs rest), worked out by rules; the drives choose what she does alone (a page, a look at her own thinking, a note to herself, a dream) and the log says why
+  - **Note to herself** : when enough has happened she writes a few lines (where she was, what she wants next) and reads it first next talk
+  - **Dreams** : when she's tired and has had a full day, pieces of it are mixed into a dream; kept as a dream, told to him as one, and it can start her next piece of writing
+  - **Her own life > Her inner day** : the switch (off puts her back to a page every twenty minutes or her own code), her drives, her last note and dream, and buttons to write a note or dream now
 - **Keeping cool** `public/selfcare.js` : slows her senses when hot or low on battery; stick figure above 42°C
 - **Nightly tarot** : a card at the hour set in Her stuff
 - **Pet diaries** : one entry each evening, from what really happened

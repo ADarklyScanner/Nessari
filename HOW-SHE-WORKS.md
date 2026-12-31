@@ -185,6 +185,7 @@ The offline brain gets a shortened version.
 - `lookups.js`: free look-ups that need no key (weather, scores and so on).
 - `web.js`: search, reading a page as plain text, and Reddit (read-only).
 - `life.js` (v2.17): her own life, in `data/life.json`: while charging and left alone she reads a page of a library book on her offline brain; her opinions, books, questions for him and her own writing (a few lines at a time, finished or given up) are recorded; things worth telling him are queued and said from the record when she has a quiet moment, and her prompt gets a short copy with the rule that nothing else happened. Screen: `public/ownlife.js`.
+- `inner.js` (v2.42): her inner day, in `data/inner.json`. What the phone feels (`feel`) moves four drives worked out by rules (`drives`: curiosity, wanting him, wanting quiet, needing rest); `want` picks what she does alone, and her log says why. `noteJob` and `dreamJob` ask the brain for a note to herself or a dream and `record` keeps what comes back. The note and a fresh dream are woven into her standing notes right after the rule in her own-life record (`lifeNote` in `server.js`); how she feels rides on his message only when notable (`felt`, via `core-memory.js` `build`). A dream is always marked as a dream; it is told through `life.say` and can start her next writing (`life.inspire`). One switch turns it all off, and with it off `lifeTick` does exactly what it did before. Screen: `public/inner.js`.
 - `library.js`: her books.
 - `piper_tts.py`: her natural voice.
 
